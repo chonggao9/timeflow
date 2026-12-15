@@ -775,10 +775,6 @@ export async function clearAll() {
   await AsyncStorage.multiRemove([RECORDS_KEY, RECORDS_REV_KEY]);
   await bumpRevision();
   await syncWidgetSnapshot().catch(() => {});
-  try {
-    const { refreshAllWidgets } = require('../utils/widgetRefresh');
-    refreshAllWidgets?.();
-  } catch (e) {}
 }
 
 // 共享插入逻辑（须在事务内调用）：replaceAllData 与 importRecords 复用，

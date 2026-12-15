@@ -1,0 +1,67 @@
+# TimeFlow 架构地图
+
+以 `9d8e4c3` 为盘点基线。TimeFlow 是 Android 离线优先应用，包含行程打卡、番茄专注、两套洞察、桌面小组件、文件备份与可选 WebDAV 云副本。应用没有账号服务。Expo SDK 53 与 React Native 0.79 连接 Android 定位、通知、小组件及文件系统。
+
+## 运行时依赖
+
+箭头指向被调用方。图按职责汇总，文件级检查由 `tests/architecture.test.cjs` 执行。
+
+```mermaid
+flowchart LR
+  Entry["index.js"] --> App["App.js · 导航 / 深链 / 前台生命周期"]
+  Entry --> Headless["widgetTaskHandler · 桌面操作与错误反馈"]
+  App --> Screen["screens / components"]
+  App --> Provider["ThemeContext / LanguageContext"]
+  App --> Backup["backup · 文件 / 恢复 / 云副本"]
+  Screen --> Domain["番茄调度 / 打卡服务 / 统计"]
+  Screen --> Repo["storage · SQLite / 本地偏好"]
+  Screen --> Backup
+  Screen --> Render["Widget 刷新与渲染"]
+  Provider --> Render
+  Headless --> Domain
+  Headless --> Render
+  Domain --> Repo
+  Domain --> Native["Expo 通知 / Android 定位桥"]
+  Render --> Read["widgetData · 展示数据"]
+  Read --> State["番茄状态 / 懒结算"]
+  State -->|"旧状态迁移时读当日专注条数"| Repo
+  Read -->|"当前从仓储导入快照键"| Repo
+  Backup --> Repo
+  Backup --> Cloud["文件系统 / WebDAV"]
+```
+
+## 状态所有权与公开入口
+
+| 概念 | 权威数据及入口 | 派生数据和兼容边界 |
+| --- | --- | --- |
+| 行程、打卡、历史专注 | `storage/store.js` 管理 `timeflow.db` 的 `trips`、`records`、`focus_sessions`，页面通过其查询和写入接口访问 | 保留旧表迁移、历史行程标记、备份导入的 camel/snake 字段兼容 |
+| 前台与桌面打卡 | `services/quickCheckIn.js` 的 `quickCheckIn` 和 `checkInHeadless` | 前台定位竞速与桌面最近已知坐标补位具有不同运行约束 |
+| 番茄当前轮次 | `pomodoro/engine.js` 定义状态转换，`stateStore.js` 管理持久化，`settle.js` 协调结算与通知 | 历史轮次状态继续经现有迁移读取。通知使用绝对结束时间 |
+| 偏好与外观 | `storage/profile.js`、`i18n/LanguageContext.js`、`theme/ThemeContext.js` 和 `config.js` | App 翻译和主题由 App Provider 注入。Widget 在无 Provider 情况下读本地偏好，独立渲染 |
+| 桌面快照 | `syncWidgetSnapshot` 从 SQLite 派生快照，`widgetData.js` 读取异步存储并经 `snapshotNormalize.js` 处理跨日 | 保留现有快照 JSON、旧周统计回退、Widget 注册名、点击动作、深链 |
+| 备份、恢复和凭证 | `backup/format.js` 定义格式，`plan.js` 定义保留与合并策略，`restore.js` 管理安全副本和恢复，`state.js` 管理任务状态 | 文件与 WebDAV 是独立适配器。WebDAV 密码由 SecureStore 保存，备份偏好使用明确白名单 |
+| 洞察指标 | `utils/analytics.js`、`utils/stats.js` 和 `utils/dateUtils.js` | App 图表与 Widget 聚合存在部分同类指标，须先确认统计时间窗和口径 |
+
+## 工具链与生产契约
+
+- `app.json` 与 Expo Config Plugins 配置 Android 发布。Kotlin 高德桥位于 `modules/amap-location`。已注册 Widget、原生权限、版本分发及本地文件格式属于兼容边界。
+- `npm run audit` 串联代码、i18n、备份、番茄、Widget、洞察与 TypeScript 检查。原生行为需要设备或模拟器验证。基线未发现仓库级 CI 工作流。
+- 定位采用高德与系统位置，备份有独立文件和 WebDAV 失败路径，应用更新走独立下载入口。日志主要分布于本地模块、Widget 最近错误和备份状态。认证只涉及用户配置的 WebDAV 服务，无产品账号。
+
+## 治理进度与任务池
+
+| 顺序 | 问题与证据 | 决策或验收 | 状态 |
+| --- | --- | --- | --- |
+| 1 | `store.clearAll` 懒加载刷新服务，导致 Widget 展示和番茄迁移各形成回到仓储的环 | 刷新归唯一调用方 `DataBackupScreen`。审计检查本地运行时导入、再导出、动态导入和字面量 `require` | 已实现 |
+| 2 | `widgetData` 为读取两个键而静态导入 SQLite 仓储；乐观更新也直接写快照键 | 归一快照 I/O 并保留主快照和旧周统计的存储形状 | 待处理 |
+| 3 | `widgetTaskHandler` 与 `widgetRefresh` 重复按名称分类，维护同一渲染选择 | 迁移两种渲染入口至同一分发实现，覆盖现存过渡小组件 | 待处理 |
+| 4 | 备份、语言、主题、Widget 和通知重复声明同一偏好键；部分专注键由 UI 组件导出 | 将跨消费者存储契约移到无运行时依赖的权威模块，保留所有键和白名单 | 待处理 |
+| 5 | `store.js` 与 `stats.js` 维护相同的 90 分钟阈值与 legacy 行程标记 | 保留历史数据标记，秒和毫秒从同一个规则派生 | 待处理 |
+| 6 | `store.js` 新建库与迁移建表分别持有 schema DDL | 先用可执行 SQLite 夹具覆盖旧库和空库，再确定共享范围 | 待验证 |
+| 7 | App 与 Widget 连续签到、周聚合可能有不同时间窗；专注和出行视图也有各自的格式化语义 | 用跨日、漏打卡和历史记录夹具比较口径，遇到产品含义差异时待确认 | 待调查 |
+| 8 | 番茄 CAS 由读取和写入两步组成，备份状态有进程内缓存，恢复涉及多个存储 | 验证实际进程模型和失败边界，再决定是否需要原子存储或迁移 | 待调查 |
+| 9 | UI 模块变更需要视觉验证，网络错误、重试和日志缺少统一验证矩阵 | 按当前页面和集成入口补充行为基线。涉及原生壳、权限或外部契约的调整待确认 | 待调查 |
+
+## 决策 001 · 清空操作由页面发起 Widget 刷新
+
+仓储清空数据后继续生成持久化快照。唯一入口在安全备份和清空均成功后发起桌面刷新，保留原先的异步、不阻塞交互行为。让仓储接收刷新回调或引入全局事件总线都会给单一调用点增加间接层。删除仓储到渲染的边即可去掉两条环。自动门禁覆盖 App、Widget 和本地桥的运行时模块图。

@@ -19,6 +19,7 @@ import { runBackup, getCurrentCounts, collectData } from '../backup/backup';
 import { buildCsv } from '../backup/csv';
 import { useBackupState, updateBackupState } from '../backup/state';
 import { clearAll } from '../storage/store';
+import { refreshAllWidgets } from '../utils/widgetRefresh';
 import HeroCard from '../components/backup/HeroCard';
 import VersionList from '../components/backup/VersionList';
 import VersionDetailSheet from '../components/backup/VersionDetailSheet';
@@ -124,6 +125,7 @@ export default function DataBackupScreen({ visible, initialAction, onClose }) {
     }
     setClearBusy(false);
     setShowClear(false);
+    refreshAllWidgets().catch(() => {});
     show(t('clear.toast'));
     refresh().catch(() => {});
   };
