@@ -1,3 +1,6 @@
+const { mkdtempSync, readdirSync, rmdirSync, unlinkSync } = require('node:fs');
+const { tmpdir } = require('node:os');
+const { join } = require('node:path');
 const assert = require('node:assert/strict');
 const test = require('node:test');
 const { loadWithAdapters } = require('./fixtures/load-with-adapters.cjs');
@@ -5,28 +8,48 @@ const { loadWithAdapters } = require('./fixtures/load-with-adapters.cjs');
 const sqlite = process.getBuiltinModule?.('node:sqlite');
 const options = { skip: sqlite ? false : '当前 Node 不提供内置 SQLite' };
 
-function openFixture(t, sql = '') {
-  const db = new sqlite.DatabaseSync(':memory:');
-  t.after(() => db.close());
+function openFixture(t, sql = '', hooks = {}) {
+  const directory = mkdtempSync(join(tmpdir(), 'timeflow-sqlite-'));
+  const filename = join(directory, 'timeflow.db');
+  const db = new sqlite.DatabaseSync(filename);
+  t.after(() => {
+    db.close();
+    for (const name of readdirSync(directory)) unlinkSync(join(directory, name));
+    rmdirSync(directory);
+  });
   db.exec(sql);
-  const connection = {
-    execAsync: async (statement) => db.exec(statement),
-    getAllAsync: async (statement, ...args) => db.prepare(statement).all(...args),
-    getFirstAsync: async (statement, ...args) => db.prepare(statement).get(...args),
-    runAsync: async (statement, ...args) => db.prepare(statement).run(...args),
+  const makeConnection = (handle, isolated) => ({
+    execAsync: async (statement) => handle.exec(statement),
+    getAllAsync: async (statement, ...args) => {
+      const rows = handle.prepare(statement).all(...args);
+      await hooks.afterRead?.(statement, isolated);
+      return rows;
+    },
+    getFirstAsync: async (statement, ...args) => handle.prepare(statement).get(...args),
+    runAsync: async (statement, ...args) => {
+      const result = handle.prepare(statement).run(...args);
+      await hooks.afterWrite?.(statement, isolated);
+      return result;
+    },
+    closeAsync: async () => handle.close(),
     withTransactionAsync: async (fn) => {
-      db.exec('BEGIN');
+      handle.exec('BEGIN');
       try {
         await fn();
-        db.exec('COMMIT');
+        handle.exec('COMMIT');
       } catch (error) {
-        db.exec('ROLLBACK');
+        handle.exec('ROLLBACK');
         throw error;
       }
     },
-  };
+  });
+  const connection = makeConnection(db, false);
   const adapters = {
-    'expo-sqlite': { openDatabaseAsync: async () => connection },
+    'expo-sqlite': {
+      openDatabaseAsync: async (_, opts) => opts?.useNewConnection
+        ? makeConnection(new sqlite.DatabaseSync(filename, { enableForeignKeyConstraints: false }), true)
+        : connection,
+    },
     '@react-native-async-storage/async-storage': {
       getItem: async () => null,
       setItem: async () => {},
@@ -140,4 +163,28 @@ test('SQLite 今日查询与 Widget 投影按本地午夜处理 23 小时和 25 
       assert.deepEqual(snapshot.focus.past6DaysMinutes, [0, 0, 0, 0, 0, 3]);
     });
   }
+});
+
+test('备份三表从同一个已提交的版本读出', options, async (t) => {
+  let afterTrips;
+  const { db, store } = openFixture(t, '', {
+    afterRead(statement) {
+      if (afterTrips && statement.includes('FROM trips ORDER BY')) {
+        const write = afterTrips;
+        afterTrips = null;
+        write();
+      }
+    },
+  });
+  await store.getDataCounts();
+  afterTrips = () => db.exec(`
+    BEGIN;
+    INSERT INTO trips (id, start_ts, created_at) VALUES ('new-trip', 10, 10);
+    INSERT INTO records (id, timestamp, mode, trip_id) VALUES ('new-record', 11, 'walk', 'new-trip');
+    INSERT INTO focus_sessions (id, timestamp, duration) VALUES ('new-focus', 12, 60);
+    COMMIT;
+  `);
+  const snapshot = await store.readBackupTables();
+  assert.deepEqual(snapshot, { trips: [], records: [], focusSessions: [] });
+  assert.deepEqual({ ...await store.getDataCounts() }, { records: 1, focus: 1, trips: 1 });
 });

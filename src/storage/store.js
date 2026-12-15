@@ -118,6 +118,30 @@ function getDb() {
   return dbPromise;
 }
 
+/**
+ * 独立连接将事务限制在本次操作内。
+ * @template T
+ * @param {(db: SQLite.SQLiteDatabase) => Promise<T>} operation
+ */
+async function withIsolatedTransaction(operation) {
+  await getDb();
+  const db = await SQLite.openDatabaseAsync(DB_NAME, { useNewConnection: true });
+  try {
+    await db.execAsync('PRAGMA foreign_keys = ON;');
+    await db.execAsync('BEGIN;');
+    try {
+      const result = await operation(db);
+      await db.execAsync('COMMIT;');
+      return result;
+    } catch (error) {
+      await db.execAsync('ROLLBACK;').catch(() => {});
+      throw error;
+    }
+  } finally {
+    await db.closeAsync().catch(() => {});
+  }
+}
+
 // 初始化 sync_meta：仅当不存在 'local' 行时插入 device_id。
 async function initSyncMeta(db) {
   const existing = await db.getFirstAsync('SELECT user_id FROM sync_meta WHERE user_id = ?', 'local');
@@ -294,12 +318,16 @@ export async function setLastMode(mode) {
 // ---------------- trips ----------------
 
 /**
+ * @param {SQLite.SQLiteDatabase} db
  * @returns {Promise<import('../types').Trip[]>}
  */
-export async function getTrips() {
-  const db = await getDb();
+async function readTrips(db) {
   const rows = await db.getAllAsync('SELECT id, start_ts AS startTs, end_ts AS endTs, name, is_active AS isActive, created_at AS createdAt FROM trips ORDER BY start_ts ASC');
   return rows.map(r => ({ ...r, isActive: !!r.isActive }));
+}
+
+export async function getTrips() {
+  return readTrips(await getDb());
 }
 
 export async function getTripById(id) {
@@ -446,11 +474,15 @@ async function findOrCreateTripForTimestamp(ts, db) {
 const RECORD_COLS = 'id, timestamp, location_name AS locationName, lat, lng, mode, trip_id AS tripId';
 
 /**
+ * @param {SQLite.SQLiteDatabase} db
  * @returns {Promise<import('../types').TravelRecord[]>}
  */
-export async function getRecords() {
-  const db = await getDb();
+function readRecords(db) {
   return db.getAllAsync(`SELECT ${RECORD_COLS} FROM records ORDER BY timestamp ASC`);
+}
+
+export async function getRecords() {
+  return readRecords(await getDb());
 }
 
 export async function getTodayRecords() {
@@ -527,11 +559,15 @@ export async function deleteRecord(id) {
 const FOCUS_COLS = 'id, timestamp, goal_name AS goalName, duration, category, note, COALESCE(partial, 0) AS partial';
 
 /**
+ * @param {SQLite.SQLiteDatabase} db
  * @returns {Promise<import('../types').FocusSession[]>}
  */
-export async function getFocusSessions() {
-  const db = await getDb();
+function readFocusSessions(db) {
   return db.getAllAsync(`SELECT ${FOCUS_COLS} FROM focus_sessions ORDER BY timestamp ASC`);
+}
+
+export async function getFocusSessions() {
+  return readFocusSessions(await getDb());
 }
 
 export async function getTodayFocusSessions() {
@@ -671,6 +707,15 @@ export async function setSyncMeta(patch) {
 }
 
 // ---------------- 全局工具 ----------------
+
+// 备份、CSV 和恢复预览从同一个 SQLite 读快照取得三张业务表。
+export function readBackupTables() {
+  return withIsolatedTransaction(async (db) => ({
+    trips: await readTrips(db),
+    records: await readRecords(db),
+    focusSessions: await readFocusSessions(db),
+  }));
+}
 
 /** @returns {Promise<import('../types').BackupPackage['counts']>} */
 export async function getDataCounts() {

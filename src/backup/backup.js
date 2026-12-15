@@ -2,7 +2,7 @@
 // 凭证（高德 Key、WebDAV 账号密码）永不入包：偏好仅收 PREF_KEYS 白名单。
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import Constants from 'expo-constants';
-import { getTrips, getRecords, getFocusSessions } from '../storage/store';
+import { readBackupTables } from '../storage/store';
 import { PREF_KEYS, buildPackage, makeBackupFilename } from './format';
 import { computeBackupFingerprint, computeContentHash } from './hash';
 import { listVersions, writeBackupAtomic, removeBackup } from './files';
@@ -28,11 +28,6 @@ async function collectPreferences() {
     try { prefs[key] = await AsyncStorage.getItem(key); } catch (e) { prefs[key] = null; }
   }
   return prefs;
-}
-
-export async function readBackupTables() {
-  const [trips, records, focusSessions] = await Promise.all([getTrips(), getRecords(), getFocusSessions()]);
-  return { trips, records, focusSessions };
 }
 
 export async function collectData() {

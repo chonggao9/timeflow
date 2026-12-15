@@ -1,12 +1,12 @@
 // 恢复：replace（回到这个时间点）/ merge（只补回缺少的记录），事务化执行，
 // 恢复前自动生成 safe 备份，完成后可一键撤销。
 import AsyncStorage from '@react-native-async-storage/async-storage';
-import { clearAll, getDataCounts, importRecords, replaceAllData } from '../storage/store';
+import { clearAll, getDataCounts, importRecords, readBackupTables, replaceAllData } from '../storage/store';
 import { extractCounts, PREF_KEYS } from './format';
 import { computeBackupFingerprint } from './hash';
 import { planRestore } from './plan';
 import { readPackage, removeBackup } from './files';
-import { readBackupTables, withBackupOperation, withSafetyBackup } from './backup';
+import { withBackupOperation, withSafetyBackup } from './backup';
 
 // 偏好白名单回写：只写 PREF_KEYS，其余键一律忽略（防注入）
 export async function restorePreferences(prefs) {

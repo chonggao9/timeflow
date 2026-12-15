@@ -22,9 +22,7 @@ function fixture() {
       clearCalls++;
       goal = null;
     },
-    getTrips: async () => [],
-    getRecords: async () => [],
-    getFocusSessions: async () => goal ? [goal] : [],
+    readBackupTables: async () => ({ trips: [], records: [], focusSessions: goal ? [goal] : [] }),
     async replaceAllData(data) {
       replacements++;
       if (onReplace) await onReplace();

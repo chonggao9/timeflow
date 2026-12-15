@@ -15,11 +15,9 @@ test('恢复预览在同一张表内按主键去重，每表只读取一次', as
     records: [{ id: 'shared' }, { id: 'shared' }, { id: 'focus' }],
     focusSessions: [{ id: 'shared' }],
   };
-  const reads = [];
+  let reads = 0;
   const store = {
-    getTrips: async () => { reads.push('trips'); return current.trips; },
-    getRecords: async () => { reads.push('records'); return current.records; },
-    getFocusSessions: async () => { reads.push('focus'); return current.focusSessions; },
+    readBackupTables: async () => { reads++; return current; },
   };
   const common = {
     '@react-native-async-storage/async-storage': {},
@@ -40,5 +38,5 @@ test('恢复预览在同一张表内按主键去重，每表只读取一次', as
     mergeIds: ['shared', 'focus', 'shared'],
     currentCounts: { records: 1, focus: 1, trips: 2 },
   });
-  assert.deepEqual(reads.sort(), ['focus', 'records', 'trips']);
+  assert.equal(reads, 1);
 });
