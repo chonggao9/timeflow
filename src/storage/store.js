@@ -6,7 +6,7 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import * as SQLite from 'expo-sqlite';
 import { dayStart } from '../utils/dateUtils';
-import { TRIP_TIMEOUT_MS } from '../utils/travelRules';
+import { calculateCheckInStreak, TRIP_TIMEOUT_MS } from '../utils/travelRules';
 import { TRANSPORT_MODE_KEY } from './preferenceKeys';
 import { saveWidgetSnapshot, saveLegacyFocusWeek } from '../../widget/snapshotStorage';
 
@@ -500,8 +500,10 @@ function readRecords(db) {
   return db.getAllAsync(`SELECT ${RECORD_COLS} FROM records ORDER BY timestamp ASC`);
 }
 
-export async function getRecords() {
-  return readRecords(await getDb());
+export async function getCheckInStreak(now = Date.now()) {
+  const db = await getDb();
+  const records = await db.getAllAsync('SELECT timestamp FROM records WHERE timestamp < ?', dayStart(now, 1));
+  return calculateCheckInStreak(records, now);
 }
 
 /**

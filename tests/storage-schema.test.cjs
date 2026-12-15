@@ -69,7 +69,7 @@ function openFixture(t, sql = '', hooks = {}) {
 
 test('SQLite 空库使用当前结构并初始化本地设备行', options, async (t) => {
   const { db, store } = openFixture(t);
-  assert.deepEqual(await store.getRecords(), []);
+  assert.deepEqual((await store.readBackupTables()).records, []);
   assert.deepEqual(await store.getFocusSessions(), []);
   assert.equal(db.prepare('PRAGMA user_version').get().user_version, 2);
   assert.equal(db.prepare('SELECT COUNT(*) AS count FROM sync_meta').get().count, 1);
@@ -102,7 +102,7 @@ test('SQLite V1 混合记录迁移保留行程、专注目标与时长', options
     INSERT INTO records VALUES ('travel', 1700000000000, '站点', 'walk', NULL);
     INSERT INTO records VALUES ('focus', 1700001000000, '阅读', 'focus', 1500);
   `);
-  const records = await store.getRecords();
+  const { records } = await store.readBackupTables();
   assert.equal(records.length, 1);
   assert.equal(records[0].locationName, '站点');
   assert.ok(records[0].tripId);
@@ -146,7 +146,7 @@ test('SQLite 今日查询与 Widget 投影按本地午夜处理 23 小时和 25 
       subtest.mock.timers.enable({ apis: ['Date'], now: at(day, 12) });
 
       const { db, store } = openFixture(subtest);
-      await store.getRecords();
+      await store.getDataCounts();
       db.prepare('INSERT INTO trips (id, start_ts, created_at) VALUES (?, ?, ?)').run('trip', at(day, 0), at(day, 0));
       const addTravel = db.prepare('INSERT INTO records (id, timestamp, mode, trip_id) VALUES (?, ?, ?, ?)');
       const addFocus = db.prepare('INSERT INTO focus_sessions (id, timestamp, duration) VALUES (?, ?, ?)');
@@ -507,4 +507,26 @@ test('单条专注写入等待同一运行时的打卡事务退出', options, as
   release.resolve();
   assert.deepEqual((await result).map((operation) => operation.status), ['fulfilled', 'fulfilled']);
   assert.deepEqual({ ...await store.getDataCounts() }, { records: 0, focus: 1, trips: 0 });
+});
+
+test('个人页签到只读取出行时间，累计超过 Widget 的 60 天范围', options, async (t) => {
+  const now = new Date(2026, 3, 2, 12).getTime();
+  const reads = [];
+  const { db, store } = openFixture(t, '', {
+    afterRead(statement) { reads.push(statement); },
+  });
+  await store.getDataCounts();
+  const add = db.prepare('INSERT INTO records (id, timestamp, mode, trip_id) VALUES (?, ?, ?, ?)');
+  db.prepare('INSERT INTO trips (id, start_ts, created_at) VALUES (?, ?, ?)').run('trip', now, now);
+  for (let offset = 1; offset <= 65; offset++) {
+    add.run(String(offset), new Date(2026, 3, 2 - offset, 12).getTime(), 'walk', 'trip');
+  }
+  add.run('duplicate', new Date(2026, 3, 1, 18).getTime(), 'walk', 'trip');
+  add.run('tomorrow', new Date(2026, 3, 3, 9).getTime(), 'walk', 'trip');
+  db.prepare('INSERT INTO focus_sessions (id, timestamp, duration) VALUES (?, ?, ?)').run('focus', now, 60);
+
+  assert.equal(await store.getCheckInStreak(now), 65);
+  assert.deepEqual(reads, ['SELECT timestamp FROM records WHERE timestamp < ?']);
+  add.run('today', now, 'walk', 'trip');
+  assert.equal(await store.getCheckInStreak(now), 66);
 });

@@ -17,14 +17,13 @@ import Svg, { Defs, LinearGradient as SvgGradient, Stop, Rect } from 'react-nati
 import Constants from 'expo-constants';
 import { Ionicons } from '@expo/vector-icons';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { getRecords } from '../storage/store';
+import { getCheckInStreak } from '../storage/store';
 import { getProfile, saveProfile } from '../storage/profile';
 import { getAmapKey, setAmapKey, getAmapLocKeyRaw, setAmapLocKey } from '../config';
 import { checkForUpdate, openUpdateUrl } from '../utils/updater';
 import { diagnoseLocation } from '../utils/location';
 import { useI18n } from '../i18n/LanguageContext';
 import { radius } from '../theme';
-import { calculateCheckInStreak } from '../utils/travelRules';
 import { useTheme } from '../theme/ThemeContext';
 import PrivacyAgreement from './PrivacyAgreement';
 import BackupStatusCard from '../components/backup/BackupStatusCard';
@@ -126,9 +125,9 @@ export default function ProfileScreen({ route }) {
   const [backupInitialAction, setBackupInitialAction] = useState(null);
 
   const loadProfile = useCallback(async () => {
-    const [p, recs] = await Promise.all([getProfile(), getRecords()]);
+    const [p, streak] = await Promise.all([getProfile(), getCheckInStreak()]);
     setNickname(p?.nickname || '');
-    setStreakDays(calculateCheckInStreak(recs));
+    setStreakDays(streak);
   }, []);
   React.useEffect(() => { loadProfile(); }, [loadProfile]);
 
