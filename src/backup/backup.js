@@ -4,14 +4,23 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
 import Constants from 'expo-constants';
 import { getTrips, getRecords, getFocusSessions } from '../storage/store';
 import { PREF_KEYS, buildPackage, makeBackupFilename, extractCounts } from './format';
-import { computeContentHash } from './hash';
+import { computeBackupFingerprint, computeContentHash } from './hash';
 import { listVersions, writeBackupAtomic, removeBackup } from './files';
 import { planPrune } from './plan';
 import { getBackupState, updateBackupState } from './state';
 import { uploadBackup } from './cloud';
 
 let isRunning = false;
-export function isBackupRunning() { return isRunning; }
+// 创建与撤销共享同一运行时的互斥区，文件校验、恢复和删除之间不会发生同名写入。
+export async function withBackupOperation(operation, busyResult) {
+  if (isRunning) return busyResult;
+  isRunning = true;
+  try {
+    return await operation();
+  } finally {
+    isRunning = false;
+  }
+}
 
 async function collectPreferences() {
   const prefs = {};
@@ -53,9 +62,11 @@ function classifyWriteError(e) {
  * force: 跳过「内容无变化」判定（safe/重试场景）
  * 返回：{ status:'done', name, counts } | { status:'skipped' } | { status:'error', code }
  */
-export async function runBackup({ kind = 'manual', force = false } = {}) {
-  if (isRunning) return { status: 'busy' };
-  isRunning = true;
+export function runBackup({ kind = 'manual', force = false } = {}) {
+  return withBackupOperation(() => performBackup(kind, force), { status: 'busy' });
+}
+
+async function performBackup(kind, force) {
   try {
     const state = await getBackupState();
     const data = await collectData();
@@ -71,6 +82,7 @@ export async function runBackup({ kind = 'manual', force = false } = {}) {
     const now = new Date();
     const pkg = buildPackage(data, data.prefs, { device, createdAt: now.toISOString() });
     const name = makeBackupFilename(kind, now, counts.records);
+    const fingerprint = kind === 'safe' ? computeBackupFingerprint(pkg) : undefined;
 
     let written;
     try {
@@ -113,15 +125,13 @@ export async function runBackup({ kind = 'manual', force = false } = {}) {
       }
     }
 
-    return { status: 'done', name: written.name, counts, size: written.size, cloud };
+    return { status: 'done', name: written.name, counts, size: written.size, cloud, fingerprint };
   } catch (e) {
     // 收集/写状态等意外错误：按 WRITE_FAIL 呈现，不抛出
     try {
       await updateBackupState((s) => ({ ...s, lastError: { code: 'WRITE_FAIL', at: Date.now() } }));
     } catch (e2) {}
     return { status: 'error', code: 'WRITE_FAIL' };
-  } finally {
-    isRunning = false;
   }
 }
 

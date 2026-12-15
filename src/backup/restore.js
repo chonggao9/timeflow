@@ -3,9 +3,10 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { importRecords, replaceAllData } from '../storage/store';
 import { extractCounts, PREF_KEYS } from './format';
+import { computeBackupFingerprint } from './hash';
 import { planRestore } from './plan';
 import { readPackage, removeBackup } from './files';
-import { runBackup, getCurrentCounts, readBackupTables } from './backup';
+import { runBackup, getCurrentCounts, readBackupTables, withBackupOperation } from './backup';
 
 // 偏好白名单回写：只写 PREF_KEYS，其余键一律忽略（防注入）
 export async function restorePreferences(prefs) {
@@ -37,7 +38,7 @@ export async function previewRestore(pkg) {
 /**
  * 执行恢复。pkg 为已通过 validatePackage 的备份对象；mode: 'replace' | 'merge'。
  * 流程：safe 备份（强制写入，失败则中止且数据原样）→ 事务写库 →（replace 时）回写偏好。
- * 返回 { ok:true, safeName, prevCounts, newCounts } 或 { ok:false, code }
+ * 返回 { ok:true, safeName, safeFingerprint, prevCounts, newCounts } 或 { ok:false, code }
  */
 export async function restoreFromPackage(pkg, mode = 'replace') {
   // 1. 恢复前自动备份当前数据（safe 不参与自动清理）
@@ -69,29 +70,34 @@ export async function restoreFromPackage(pkg, mode = 'replace') {
   }
 
   const newCounts = await getCurrentCounts();
-  return { ok: true, safeName: safe.name, prevCounts, newCounts };
+  return { ok: true, safeName: safe.name, safeFingerprint: safe.fingerprint, prevCounts, newCounts };
 }
 
 /**
  * 撤销恢复：用刚才的 safe 备份整体还原，并删除该 safe 文件。
  * 返回 { ok:true } 或 { ok:false, code }
  */
-export async function undoRestore(safeName) {
-  if (!safeName) return { ok: false, code: 'NO_SAFE' };
-  const pkg = await readPackage(safeName);
-  if (!pkg) return { ok: false, code: 'SAFE_GONE' };
-  try {
-    await replaceAllData({
-      trips: pkg.data.trips,
-      records: pkg.data.records,
-      focusSessions: pkg.data.focusSessions,
-    });
-    await restorePreferences(pkg.data.prefs);
-  } catch (e) {
-    return { ok: false, code: 'RESTORE_FAIL' };
-  }
-  await removeBackup(safeName);
-  return { ok: true };
+export function undoRestore(safeName, safeFingerprint) {
+  return withBackupOperation(async () => {
+    if (!safeName || !safeFingerprint) return { ok: false, code: 'NO_SAFE' };
+    const pkg = await readPackage(safeName);
+    // 文件名精确到分钟，完整备份指纹识别本次撤销的实际快照。
+    if (!pkg || computeBackupFingerprint(pkg) !== safeFingerprint) {
+      return { ok: false, code: 'SAFE_GONE' };
+    }
+    try {
+      await replaceAllData({
+        trips: pkg.data.trips,
+        records: pkg.data.records,
+        focusSessions: pkg.data.focusSessions,
+      });
+      await restorePreferences(pkg.data.prefs);
+    } catch (e) {
+      return { ok: false, code: 'RESTORE_FAIL' };
+    }
+    await removeBackup(safeName);
+    return { ok: true };
+  }, { ok: false, code: 'BUSY' });
 }
 
 // 从本机备份文件恢复（列表页入口）：读文件 → 校验 → 恢复

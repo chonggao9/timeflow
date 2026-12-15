@@ -52,14 +52,14 @@ export default function RestoreSheet({ visible, source, onClose, onUndoToast, on
   const handleUndo = async () => {
     if (undoing || !result?.safeName) return;
     setUndoing(true);
-    const res = await undoRestore(result.safeName);
+    const res = await undoRestore(result.safeName, result.safeFingerprint);
     setUndoing(false);
     if (res.ok) {
       onUndoToast?.();
       onFinished?.();
       onClose();
     } else {
-      setErrMsg(t('restore.failRestore'));
+      setErrMsg(res.code === 'BUSY' ? t('restore.busy') : t('restore.failRestore'));
       setStep('error');
     }
   };

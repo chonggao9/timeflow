@@ -4,6 +4,11 @@
 // 沿用旧版规范化思路：只取参与一致性对比的稳定字段，忽略易变外部量。
 import CryptoJS from 'crypto-js';
 
+/** @param {import('../types').BackupPackage} pkg */
+export function computeBackupFingerprint(pkg) {
+  return CryptoJS.SHA256(JSON.stringify(pkg)).toString(CryptoJS.enc.Hex);
+}
+
 /**
  * @param {{ records?: any[], trips?: any[], focusSessions?: any[], prefs?: any }} [data]
  * @returns {string}

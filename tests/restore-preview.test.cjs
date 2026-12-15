@@ -25,6 +25,7 @@ test('恢复预览在同一张表内按主键去重，每表只读取一次', as
     '@react-native-async-storage/async-storage': {},
     '../storage/store': store,
     './format': format,
+    './hash': {},
     './files': {},
     './plan': plan,
   };
