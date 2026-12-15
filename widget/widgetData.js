@@ -1,6 +1,7 @@
 // @ts-check
 import { loadWidgetSnapshot, loadLegacyFocusPast6Days } from './snapshotStorage';
 import { isPlaceholderName } from '../src/utils/stats';
+import { calculateCheckInStreak } from '../src/utils/travelRules';
 import { loadState } from '../src/pomodoro/stateStore';
 import { settleAndPersist } from '../src/pomodoro/settle';
 import { deriveDisplay } from '../src/pomodoro/engine';
@@ -9,38 +10,6 @@ import { modePalette, tripPalette, basePalette } from './widgetTheme';
 
 // 4×2 时间轴最多 4 行（行高 26 × 4 ≈ 设计稿 tl 高 104）
 export const TIMELINE_MAX_ROWS = 4;
-
-// 计算连续打卡天数（纯函数，同 ProfileScreen 算法）
-export function calculateStreak(records, now = Date.now()) {
-  const list = Array.isArray(records) ? records : [];
-  if (list.length === 0) return 0;
-  const dateSet = new Set();
-  for (const r of list) {
-    if (r && r.timestamp) {
-      const d = new Date(r.timestamp);
-      dateSet.add(`${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`);
-    }
-  }
-  if (dateSet.size === 0) return 0;
-
-  const formatDay = (d) =>
-    `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
-
-  const current = new Date(now);
-  current.setHours(0, 0, 0, 0);
-
-  if (!dateSet.has(formatDay(current))) {
-    current.setDate(current.getDate() - 1);
-    if (!dateSet.has(formatDay(current))) return 0;
-  }
-
-  let streak = 0;
-  while (dateSet.has(formatDay(current))) {
-    streak++;
-    current.setDate(current.getDate() - 1);
-  }
-  return streak;
-}
 
 // 计算本周（周一至周日）的打卡状态与今日索引
 export function deriveWeekStatus(records, now = Date.now()) {
@@ -188,7 +157,7 @@ export async function buildTravelData(now = Date.now()) {
   const recentObjList = recentTimestamps.map((ts) => (typeof ts === 'number' ? { timestamp: ts } : ts));
 
   const timeline = deriveTimeline(todayRecords, strings, now);
-  const streakDays = calculateStreak(recentObjList, now);
+  const streakDays = calculateCheckInStreak(recentObjList, now);
   const weekStatus = deriveWeekStatus(recentObjList, now);
   const heatGrid = deriveHeatGrid(recentObjList, now);
 

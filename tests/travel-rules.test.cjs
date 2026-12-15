@@ -1,0 +1,23 @@
+const assert = require('node:assert/strict');
+const test = require('node:test');
+const { calculateCheckInStreak, LEGACY_TRIP_ID, TRIP_TIMEOUT_MS } = require('../src/utils/travelRules.js');
+const { queryJourney } = require('../src/utils/analytics.js');
+
+test('连续打卡按本地自然日计算，允许今天未打卡，连续日内多次打卡只计一次', () => {
+  const now = new Date(2026, 2, 9, 8).getTime();
+  const record = (day, hour) => ({ timestamp: new Date(2026, 2, day, hour).getTime() });
+  assert.equal(calculateCheckInStreak([record(9, 7), record(8, 23), record(8, 1), record(7, 12)], now), 3);
+  assert.equal(calculateCheckInStreak([record(8, 23), record(7, 12)], now), 2);
+  assert.equal(calculateCheckInStreak([record(9, 7), record(7, 12)], now), 1);
+  assert.equal(calculateCheckInStreak([record(7, 12), { timestamp: 0 }], now), 0);
+  assert.equal(calculateCheckInStreak([], now), 0);
+});
+
+test('历史行程标记和跨行程聚合时间阈值保持兼容', () => {
+  assert.equal(LEGACY_TRIP_ID, 'legacy');
+  assert.equal(TRIP_TIMEOUT_MS, 5_400_000);
+  const from = { id: 'from', timestamp: 1_000_000, locationName: 'A', tripId: 'one', mode: 'walk' };
+  const to = { id: 'to', timestamp: from.timestamp + TRIP_TIMEOUT_MS, locationName: 'B', tripId: 'two', mode: 'walk' };
+  assert.ok(queryJourney([from, to], 'n:A', 'n:B'));
+  assert.equal(queryJourney([from, { ...to, timestamp: to.timestamp + 1 }], 'n:A', 'n:B'), null);
+});

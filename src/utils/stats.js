@@ -1,4 +1,6 @@
 // @ts-check
+import { LEGACY_TRIP_ID, TRIP_TIMEOUT_MS } from './travelRules.js';
+
 // ---- 基础统计 ----
 export function median(arr) {
   if (!arr.length) return null;
@@ -20,10 +22,6 @@ export function filterOutliers(arr) {
 
 // ---- 地名占位与业务常量 ----
 export const UNNAMED = '未命名';
-export const TRIP_TIMEOUT_MS = 90 * 60 * 1000; // 90分钟无打卡自动断开行程
-export const TRIP_TIMEOUT_SEC = 90 * 60;       // 5400秒
-// 引用 store 里的 legacy 常量，避免循环依赖：这里直接用字符串标记
-const LEGACY_TRIP = 'legacy';
 
 export function isPlaceholderName(name) {
   return !name || name === UNNAMED || name === '未知位置' || name === 'Unnamed' || name === 'Unknown';
@@ -76,7 +74,7 @@ export function computePathStats(allRecords) {
   // 按行程分组：同一条行程内相邻点才算路段，不同行程断开不串线
   const byTrip = {};
   for (const r of travelRecords) {
-    const trip = r.tripId || LEGACY_TRIP;
+    const trip = r.tripId || LEGACY_TRIP_ID;
     if (!byTrip[trip]) byTrip[trip] = [];
     byTrip[trip].push(r);
   }
@@ -104,11 +102,11 @@ export function computePathStats(allRecords) {
   const allSorted = [...travelRecords].sort((a, b) => a.timestamp - b.timestamp);
   for (let i = 0; i < allSorted.length - 1; i++) {
     const from = allSorted[i], to = allSorted[i + 1];
-    const tripFrom = from.tripId || LEGACY_TRIP;
-    const tripTo = to.tripId || LEGACY_TRIP;
+    const tripFrom = from.tripId || LEGACY_TRIP_ID;
+    const tripTo = to.tripId || LEGACY_TRIP_ID;
     if (tripFrom !== tripTo) {
       const sec = (to.timestamp - from.timestamp) / 1000;
-      if (sec > 0 && sec <= TRIP_TIMEOUT_SEC) {
+      if (sec > 0 && sec <= TRIP_TIMEOUT_MS / 1000) {
         const fromKey = placeKey(from), toKey = placeKey(to);
         if (fromKey !== toKey) {
           const key = `${fromKey}→${toKey}|${to.mode || 'unknown'}`;

@@ -32,6 +32,7 @@ import {
   syncWidgetFocusStats,
 } from '../storage/store';
 import { computePathStats, placeKey } from '../utils/stats';
+import { LEGACY_TRIP_ID } from '../utils/travelRules';
 import { getTimeContextPlaceOptions } from '../utils/analytics';
 import { useTheme } from '../theme/ThemeContext';
 import { useI18n } from '../i18n/LanguageContext';
@@ -337,7 +338,7 @@ export default function HomeScreen() {
     if (!travelRecords.length) return 0;
     const set = new Set();
     for (const r of travelRecords) {
-      set.add(r.tripId || 'legacy');
+      set.add(r.tripId || LEGACY_TRIP_ID);
     }
     return set.size;
   }, [travelRecords]);

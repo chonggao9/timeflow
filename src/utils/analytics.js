@@ -1,5 +1,6 @@
 // @ts-check
-import { placeKey, median, UNNAMED, isPlaceholderName, TRIP_TIMEOUT_MS } from './stats.js';
+import { placeKey, median, UNNAMED, isPlaceholderName } from './stats.js';
+import { LEGACY_TRIP_ID, TRIP_TIMEOUT_MS } from './travelRules.js';
 import { normalizeCategory } from './focusCategories.js';
 import { DAY_MS } from './dateUtils.js';
 
@@ -88,7 +89,7 @@ export function queryJourney(records, fromKey, toKey) {
   // 按行程分组、按时间排序
   const byTrip = new Map();
   for (const r of travelRecords) {
-    const t = r.tripId || 'legacy';
+    const t = r.tripId || LEGACY_TRIP_ID;
     if (!byTrip.has(t)) byTrip.set(t, []);
     byTrip.get(t).push(r);
   }

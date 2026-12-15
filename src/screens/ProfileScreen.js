@@ -24,45 +24,12 @@ import { checkForUpdate, openUpdateUrl } from '../utils/updater';
 import { diagnoseLocation } from '../utils/location';
 import { useI18n } from '../i18n/LanguageContext';
 import { radius } from '../theme';
+import { calculateCheckInStreak } from '../utils/travelRules';
 import { useTheme } from '../theme/ThemeContext';
 import PrivacyAgreement from './PrivacyAgreement';
 import BackupStatusCard from '../components/backup/BackupStatusCard';
 import DataBackupScreen from './DataBackupScreen';
 import WidgetGuideModal from '../components/WidgetGuideModal';
-
-// 计算连续打卡天数
-function calculateStreakDays(records) {
-  if (!records || records.length === 0) return 0;
-  const dateSet = new Set();
-  records.forEach((r) => {
-    if (r.timestamp) {
-      const d = new Date(r.timestamp);
-      const key = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
-      dateSet.add(key);
-    }
-  });
-  if (dateSet.size === 0) return 0;
-
-  const now = new Date();
-  const formatDay = (d) =>
-    `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
-
-  let current = new Date(now.getFullYear(), now.getMonth(), now.getDate());
-  let todayKey = formatDay(current);
-
-  if (!dateSet.has(todayKey)) {
-    current.setDate(current.getDate() - 1);
-    const yesterdayKey = formatDay(current);
-    if (!dateSet.has(yesterdayKey)) return 0;
-  }
-
-  let streak = 0;
-  while (dateSet.has(formatDay(current))) {
-    streak++;
-    current.setDate(current.getDate() - 1);
-  }
-  return streak;
-}
 
 // 统一列表 Row 项：默认统一暖色调图标风格
 function Row({ icon, label, value, onPress, danger, iconColor, iconBg }) {
@@ -161,7 +128,7 @@ export default function ProfileScreen({ route }) {
   const loadProfile = useCallback(async () => {
     const [p, recs] = await Promise.all([getProfile(), getRecords()]);
     setNickname(p?.nickname || '');
-    setStreakDays(calculateStreakDays(recs));
+    setStreakDays(calculateCheckInStreak(recs));
   }, []);
   React.useEffect(() => { loadProfile(); }, [loadProfile]);
 

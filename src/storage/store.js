@@ -7,6 +7,7 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import * as SQLite from 'expo-sqlite';
 import { DAY_MS, dayStart } from '../utils/dateUtils';
+import { TRIP_TIMEOUT_MS } from '../utils/travelRules';
 import { TRANSPORT_MODE_KEY } from './preferenceKeys';
 import { saveWidgetSnapshot, saveLegacyFocusWeek } from '../../widget/snapshotStorage';
 
@@ -40,9 +41,6 @@ async function bumpRevision() {
 }
 
 // 旧数据无 tripId，统一归为该值（一条历史行程）
-export const LEGACY_TRIP = 'legacy';
-export const TRIP_TIMEOUT_MS = 90 * 60 * 1000; // 90分钟无打卡自动断开行程
-
 const makeTripId = () => `${Date.now().toString(36)}${Math.random().toString(36).slice(2, 7)}`;
 const makeId = () => `${Date.now()}-${Math.random().toString(36).slice(2, 7)}`;
 

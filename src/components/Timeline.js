@@ -2,11 +2,10 @@ import React, { useMemo, useState } from 'react';
 import { View, Text, StyleSheet, TouchableOpacity, Alert } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { formatTime, formatDuration, isPlaceholderName, UNNAMED } from '../utils/stats';
+import { LEGACY_TRIP_ID } from '../utils/travelRules';
 import { useTheme } from '../theme/ThemeContext';
 import { useI18n } from '../i18n/LanguageContext';
 import ModeIcon from './ModeIcon';
-
-const LEGACY = 'legacy';
 
 // 按行程分组（按时间降序：最新行程在最上方）
 function groupByTrip(records, trips = []) {
@@ -19,7 +18,7 @@ function groupByTrip(records, trips = []) {
 
   const map = new Map();
   for (const r of records) {
-    const key = r.tripId || LEGACY;
+    const key = r.tripId || LEGACY_TRIP_ID;
     if (!map.has(key)) map.set(key, []);
     map.get(key).push(r);
   }
@@ -132,7 +131,7 @@ export default function Timeline({
                 disabled={!onRenameTrip}
               >
                 <Text style={styles.tripTitleText} numberOfLines={1}>
-                  {g.name || (g.tripId === LEGACY ? t('timeline.legacy') : `${t('timeline.trip')} ${tripNumber}`)}
+                  {g.name || (g.tripId === LEGACY_TRIP_ID ? t('timeline.legacy') : `${t('timeline.trip')} ${tripNumber}`)}
                 </Text>
                 {onRenameTrip && (
                   <Ionicons name="pencil-sharp" size={11} color={colors.ink3} style={{ marginLeft: 3 }} />
