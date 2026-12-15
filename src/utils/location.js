@@ -14,40 +14,26 @@ const REASON_RANK = {
   'timeout': 1, 'error': 1, 'failed': 1, 'unknown': 1,
 };
 
-// 并行竞速：首个「成功拿到坐标」者立即胜出；某一边失败不提前判负，等另一边；
-// 全部失败则按权重返回最有信息量的失败结果。
-// 任一 promise reject 也当作失败处理，确保 pending 必递减、helper 必 settle（杜绝自身卡死）。
-function firstSuccess(promises) {
+// 并行取首个有效结果。全部失败时保留评分最高的失败，同分时取先返回者。
+function firstSuccess(promises, isSuccess, failureRank = () => 0) {
   return new Promise((resolve) => {
-    let pending = promises.length;
+    let remaining = promises.length;
     let bestFailure = null;
-    const settle = (r) => {
-      if (r && r.loc) { resolve(r); return; }
-      const candidate = r || { loc: null, reason: 'failed' };
-      const cur = bestFailure ? (REASON_RANK[bestFailure.reason] || 0) : -1;
-      const next = REASON_RANK[candidate.reason] || 0;
-      if (next > cur) bestFailure = candidate;
-      if (--pending === 0) resolve(bestFailure);
+    let bestRank = -1;
+    const settle = (result) => {
+      if (isSuccess(result)) {
+        resolve(result);
+        return;
+      }
+      const rank = failureRank(result);
+      if (rank > bestRank) {
+        bestRank = rank;
+        bestFailure = result;
+      }
+      if (--remaining === 0) resolve(bestFailure);
     };
-    for (const p of promises) {
-      Promise.resolve(p).then(settle, () => settle(null));
-    }
-  });
-}
-
-// 通用并行竞速：取第一个解析出「有效值(truthy)」的 Promise；全部无效/失败则解析 null。
-// 与上面的 firstSuccess 不同——这里候选的 resolve 值本身即"成功"，无需 loc/权重，反查地名用。
-function firstSuccessValue(promises) {
-  return new Promise((resolve) => {
-    let pending = promises.length;
-    let done = false;
-    for (const p of promises) {
-      Promise.resolve(p).then((v) => {
-        if (v && !done) { done = true; resolve(v); }
-        else if (--pending === 0 && !done) resolve(null);
-      }, () => {
-        if (--pending === 0 && !done) resolve(null);
-      });
+    for (const promise of promises) {
+      Promise.resolve(promise).then(settle, () => settle(null));
     }
   });
 }
@@ -209,13 +195,6 @@ async function systemReverseGeocodeDetailed(lat, lng, timeout = 8000) {
   }
 }
 
-// 系统反查地名（Google Geocoder）：坐标 → 地名，失败/无数据返回 null。
-// 独立封装，可与高德反查并行竞速；超时放宽至 8000ms（适应 IPC 与网络代理延迟）。
-async function systemReverseGeocode(lat, lng, timeout = 8000) {
-  const res = await systemReverseGeocodeDetailed(lat, lng, timeout);
-  return res.name;
-}
-
 // 双后端定位：返回 { loc, reason, provider }。并行竞速，谁先成功用谁。
 export async function getPositionFast({ maxAge = 5 * 60 * 1000, timeoutMs = 25000 } = {}) {
   const amapP = amapGetPosition(timeoutMs).then((r) =>
@@ -225,7 +204,11 @@ export async function getPositionFast({ maxAge = 5 * 60 * 1000, timeoutMs = 2500
   );
   const sysP = systemGetPosition({ maxAge, timeoutMs }).then((r) => ({ ...r, provider: 'system' }));
 
-  const winner = await firstSuccess([amapP, sysP]);
+  const winner = await firstSuccess(
+    [amapP, sysP],
+    (candidate) => Boolean(candidate?.loc),
+    (candidate) => REASON_RANK[candidate?.reason || 'failed'] || 0,
+  );
   return winner && winner.loc
     ? winner
     : { loc: null, reason: winner?.reason || 'failed', detail: winner?.detail || '', provider: winner?.provider || null };
@@ -264,25 +247,13 @@ async function amapReverseGeocodeDetailed(lat, lng, timeout = 4000) {
   }
 }
 
-// 高德逆地理编码（坐标 → 附近地名），作为 SDK 未返回地址时的兜底；失败返回 null
-async function amapReverseGeocode(lat, lng, timeout = 4000) {
-  const res = await amapReverseGeocodeDetailed(lat, lng, timeout);
-  return res.name;
-}
-
-// 并行反查地名：高德(国内) + 系统(Google/国外) 同时跑，谁先拿到地名用谁 —— 无需区分地域，自动适配。
-// 返回 { name, provider } | null，供打卡与定位排查共用，便于区分是哪一路出的结果。
-async function reverseGeocode(lat, lng) {
-  return firstSuccessValue([
-    amapReverseGeocode(lat, lng).then((name) => (name ? { name, provider: 'amap' } : null)),
-    systemReverseGeocode(lat, lng).then((name) => (name ? { name, provider: 'system' } : null)),
-  ]);
-}
-
-// 对外：只取地名（打卡用）。返回 string | null。签名不变，调用方无需改动。
+// 只向打卡调用方返回地名；诊断仍保留两路地址结果的细节。
 export async function reverseGeocodeWithTimeout(lat, lng) {
-  const r = await reverseGeocode(lat, lng);
-  return r ? r.name : null;
+  const result = await firstSuccess([
+    amapReverseGeocodeDetailed(lat, lng),
+    systemReverseGeocodeDetailed(lat, lng),
+  ], (candidate) => Boolean(candidate?.name));
+  return result?.name || null;
 }
 
 // 「定位排查」逐项自检：并行竞速 + 各后端/反查实时结果
