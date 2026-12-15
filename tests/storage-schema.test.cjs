@@ -56,6 +56,7 @@ function openFixture(t, sql = '', hooks = {}) {
       removeItem: async () => hooks.removeLegacy?.(),
     },
     '../utils/dateUtils': require('../src/utils/dateUtils.js'),
+    '../utils/focusRules': require('../src/utils/focusRules.js'),
     '../utils/travelRules': require('../src/utils/travelRules.js'),
     './preferenceKeys': require('../src/storage/preferenceKeys.js'),
     '../../widget/snapshotStorage': {
@@ -529,4 +530,36 @@ test('个人页签到只读取出行时间，累计超过 Widget 的 60 天范�
   assert.deepEqual(reads, ['SELECT timestamp FROM records WHERE timestamp < ?']);
   add.run('today', now, 'walk', 'trip');
   assert.equal(await store.getCheckInStreak(now), 66);
+});
+
+test('洞察任务重命名使用实际分组并在失败时回滚整组', options, async (t) => {
+  const { computeFocusMetrics } = require('../src/utils/analytics.js');
+  let updated = 0;
+  let fail = true;
+  const { store } = openFixture(t, '', {
+    afterWrite(statement) {
+      if (fail && statement.startsWith('UPDATE focus_sessions SET goal_name') && ++updated === 2) {
+        throw new Error('injected goal rename failure');
+      }
+    },
+  });
+  const timestamp = Date.now();
+  await store.importRecords({
+    focusSessions: [
+      { id: 'first', timestamp, goalName: ' 阅读 ', duration: 120, category: 'study' },
+      { id: 'second', timestamp, goalName: '阅读', duration: 60, category: 'study' },
+      { id: 'other', timestamp, goalName: '复习', duration: 60, category: 'study' },
+      { id: 'unnamed', timestamp, goalName: null, duration: 60, category: 'study' },
+    ],
+  });
+  const initial = await store.readInsightsSnapshot(null);
+  const { name } = computeFocusMetrics(initial.focusSessions).categories[0].topTasks[0];
+  assert.equal(name, '阅读');
+  await assert.rejects(store.renameFocusTask(name, '写作'), /injected goal rename failure/);
+  assert.equal(await store.readInsightsSnapshot(initial.revision), null);
+  fail = false;
+  await store.renameFocusTask(name, '写作');
+  const changed = await store.readInsightsSnapshot(initial.revision);
+  const byId = Object.fromEntries(changed.focusSessions.map((session) => [session.id, session.goalName]));
+  assert.deepEqual(byId, { first: '写作', second: '写作', other: '复习', unnamed: null });
 });

@@ -1,5 +1,6 @@
 // @ts-check
 import { buildTrendBuckets } from './trendBuckets.js';
+import { focusGoalGroup } from './focusRules.js';
 import { normalizeCategory } from './focusCategories.js';
 import { addDays, DAY_MS, dayStart, startOfDay, startOfCalendarRange } from './dateUtils.js';
 
@@ -80,7 +81,7 @@ export function computeLikeForLikeProgress(records = [], range = 'week', nowInpu
  * - 时长统计全部
  * - 暴露 partialCount (提前结束次数)
  * - 暴露 maxSessionSec (最长单次)
- * @param {Array<import('../types').FocusSession & { startTime?: number, taskName?: string }>} [focusRecords]
+ * @param {Array<import('../types').FocusSession & { startTime?: number }>} [focusRecords]
  * @param {number | string} [daysCountOrRange]
  * @param {Date} [nowInput]
  */
@@ -189,7 +190,7 @@ export function computeFocusMetrics(focusRecords = [], daysCountOrRange = 1, now
     const sec = Number(r.duration) || 0;
     target.sec += sec;
     target.count += 1;
-    const taskName = (r.goalName || r.taskName || '未命名专注').trim();
+    const taskName = focusGoalGroup(r.goalName);
     target.tasks.set(taskName, (target.tasks.get(taskName) || 0) + sec);
   }
 

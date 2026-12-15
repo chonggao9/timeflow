@@ -16,10 +16,12 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import {
   readInsightsSnapshot,
+  renameFocusTask,
   updateRecord,
   updateFocusSession,
   deleteFocusSession,
 } from '../storage/store';
+import { UNNAMED_FOCUS_GOAL } from '../utils/focusRules';
 import { computePathStats, isPlaceholderName } from '../utils/stats';
 import { useTheme } from '../theme/ThemeContext';
 import { useI18n } from '../i18n/LanguageContext';
@@ -149,7 +151,7 @@ export default function InsightsScreen() {
   const handleStartRenameFocus = useCallback((taskName) => {
     if (!taskName) return;
     setRenameFocusTarget(taskName);
-    setFocusDraftName(taskName === t('home.unnamedFocus') ? '' : taskName);
+    setFocusDraftName(taskName === UNNAMED_FOCUS_GOAL || taskName === t('home.unnamedFocus') ? '' : taskName);
   }, [t]);
 
   const confirmRenameFocus = useCallback(async () => {
@@ -159,16 +161,11 @@ export default function InsightsScreen() {
       Alert.alert(t('common.tip'), t('home.renameEmpty'));
       return;
     }
-    const matched = (focusSessions || []).filter(
-      (s) => (s.taskName || t('home.unnamedFocus')) === renameFocusTarget
-    );
-    for (const session of matched) {
-      await updateFocusSession(session.id, { taskName: name });
-    }
+    await renameFocusTask(renameFocusTarget, name);
     setRenameFocusTarget(null);
     setFocusDraftName('');
     await loadData();
-  }, [renameFocusTarget, focusDraftName, focusSessions, t, loadData]);
+  }, [renameFocusTarget, focusDraftName, t, loadData]);
 
   const rangeOptions = [
     { key: 'today', label: t('insights.rangeToday') },

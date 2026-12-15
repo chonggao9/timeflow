@@ -6,6 +6,7 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import * as SQLite from 'expo-sqlite';
 import { dayStart } from '../utils/dateUtils';
+import { focusGoalGroup } from '../utils/focusRules';
 import { calculateCheckInStreak, TRIP_TIMEOUT_MS } from '../utils/travelRules';
 import { TRANSPORT_MODE_KEY } from './preferenceKeys';
 import { saveWidgetSnapshot, saveLegacyFocusWeek } from '../../widget/snapshotStorage';
@@ -702,6 +703,22 @@ export async function updateFocusSession(id, patch) {
   const values = keys.map(k => normalized[k] ?? null);
   await runWrite(`UPDATE focus_sessions SET ${sets} WHERE id = ?`, ...values, id);
   await syncWidgetSnapshot().catch(() => {});
+}
+
+/**
+ * @param {string} group
+ * @param {string} goalName
+ */
+export async function renameFocusTask(group, goalName) {
+  await withWriteTransaction(async (db) => {
+    /** @type {Array<{id: string, goalName: string | null}>} */
+    const sessions = await db.getAllAsync('SELECT id, goal_name AS goalName FROM focus_sessions');
+    for (const session of sessions) {
+      if (focusGoalGroup(session.goalName) === group) {
+        await db.runAsync('UPDATE focus_sessions SET goal_name = ? WHERE id = ?', goalName, session.id);
+      }
+    }
+  });
 }
 
 export async function deleteFocusSession(id) {

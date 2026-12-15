@@ -9,7 +9,7 @@ import {
   computeMonthHeatmap,
   formatShortDuration,
 } from '../../utils/analytics';
-import { formatDuration } from '../../utils/stats';
+import { UNNAMED_FOCUS_GOAL } from '../../utils/focusRules';
 import { getCategoryMeta } from '../../utils/focusCategories';
 import CalendarHeatmap from './CalendarHeatmap';
 import ChartDrilldownList from './ChartDrilldownList';
@@ -45,7 +45,7 @@ function getCatDisplayName(cat, t) {
 }
 
 function getTaskDisplayName(taskName, t) {
-  if (!taskName || taskName === '未命名专注' || taskName.toLowerCase() === 'unnamed focus') {
+  if (!taskName || taskName === UNNAMED_FOCUS_GOAL || taskName.toLowerCase() === 'unnamed focus') {
     return t('home.unnamedFocus');
   }
   return taskName;
