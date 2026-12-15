@@ -21,71 +21,10 @@ import * as MediaLibrary from 'expo-media-library';
 import * as Clipboard from 'expo-clipboard';
 import { useTheme } from '../theme/ThemeContext';
 import { useI18n } from '../i18n/LanguageContext';
-import { formatDuration, isPlaceholderName, UNNAMED } from '../utils/stats';
-import { formatLocalTime } from '../utils/dateUtils';
+import { formatDuration } from '../utils/stats';
+import { buildTripReceipt, buildTripReceiptText } from '../utils/tripReceipt';
 import ModeIcon from './ModeIcon';
 import { radius, shadow } from '../theme';
-
-const MODE_EMOJIS = {
-  walk: '🚶',
-  bike: '🚲',
-  drive: '🚗',
-  taxi: '🚕',
-  subway: '🚇',
-  transit: '🚌',
-  train: '🚄',
-  flight: '✈️',
-  boat: '🚢',
-};
-
-// 格式化纯文本小票（用于系统分享至微信/备忘录等）
-function buildShareText(trip, t, lang, formatDate) {
-  const recs = trip.records || [];
-  if (!recs.length) return '';
-  const startTs = trip.startTs || trip.firstT || recs[0].timestamp;
-  const endTs = trip.endTs || trip.lastT || recs[recs.length - 1].timestamp;
-  const durationSec = Math.max(0, Math.round((endTs - startTs) / 1000));
-  const dateStr = formatDate(new Date(startTs));
-
-  const firstName = isPlaceholderName(recs[0].locationName) ? t('common.unnamed') : recs[0].locationName;
-  const lastName = isPlaceholderName(recs[recs.length - 1].locationName) ? t('common.unnamed') : recs[recs.length - 1].locationName;
-  const title = recs.length > 1 ? `${firstName} → ${lastName}` : firstName;
-
-  const lines = [];
-  lines.push('┏━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┓');
-  lines.push(`  ✦ TIMEFLOW · ${t('receipt.title')} ✦`);
-  lines.push(`  ${dateStr}`);
-  lines.push('┗━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛');
-  lines.push('');
-  lines.push(`${t('receipt.departure')} / ${t('receipt.arrival')}: ${title}`);
-  lines.push(`${t('receipt.duration')}: ${formatDuration(durationSec, lang)} · ${t('receipt.stops', { n: recs.length })}`);
-  lines.push('');
-  lines.push('────────── [途经明细] ──────────');
-
-  for (let i = 0; i < recs.length; i++) {
-    const r = recs[i];
-    const name = isPlaceholderName(r.locationName) ? t('common.unnamed') : r.locationName;
-    lines.push(`${formatLocalTime(r.timestamp)}  ${name}`);
-    if (i < recs.length - 1) {
-      const nextR = recs[i + 1];
-      const legSec = Math.max(0, Math.round((nextR.timestamp - r.timestamp) / 1000));
-      const m = r.mode || 'walk';
-      const mLabel = t(`mode.${m}`);
-      const emoji = MODE_EMOJIS[m] || '•';
-      lines.push(`   ↓   ${formatDuration(legSec, lang)} · ${mLabel} ${emoji}`);
-    }
-  }
-
-  const shortCode = String(trip.tripId || '').replace(/[^a-zA-Z0-9]/g, '').slice(-6).toUpperCase() || 'TRIP';
-  const d = new Date(startTs);
-  const serialNo = `TF-${d.getFullYear()}${String(d.getMonth() + 1).padStart(2, '0')}${String(d.getDate()).padStart(2, '0')}-${shortCode}`;
-
-  lines.push('───────────────────────────────');
-  lines.push(`${t('receipt.serial')}: ${serialNo}`);
-  lines.push(`★ ${t('receipt.footer')} ★`);
-
-  return lines.join('\n');
-}
 
 // 模拟条形码组件
 function Barcode({ color }) {
@@ -140,22 +79,9 @@ export default function TripReceiptModal({ visible, trip, onClose }) {
 
   if (!visible || !trip) return null;
 
-  const recs = trip.records || [];
-  const startTs = trip.startTs || trip.firstT || (recs[0] ? recs[0].timestamp : Date.now());
-  const endTs = trip.endTs || trip.lastT || (recs[recs.length - 1] ? recs[recs.length - 1].timestamp : startTs);
-  const durationSec = Math.max(0, Math.round((endTs - startTs) / 1000));
+  const receipt = buildTripReceipt(trip, t('common.unnamed'));
+  const { startTs, durationSec, firstName, lastName, serialNo, mode, stops } = receipt;
   const dateStr = formatDate(new Date(startTs));
-
-  const firstName = recs.length > 0
-    ? (isPlaceholderName(recs[0].locationName) ? t('common.unnamed') : recs[0].locationName)
-    : t('common.unnamed');
-  const lastName = recs.length > 0
-    ? (isPlaceholderName(recs[recs.length - 1].locationName) ? t('common.unnamed') : recs[recs.length - 1].locationName)
-    : t('common.unnamed');
-
-  const shortCode = String(trip.tripId || '').replace(/[^a-zA-Z0-9]/g, '').slice(-6).toUpperCase() || 'TRIP';
-  const d = new Date(startTs);
-  const serialNo = `TF-${d.getFullYear()}${String(d.getMonth() + 1).padStart(2, '0')}${String(d.getDate()).padStart(2, '0')}-${shortCode}`;
 
   // 保存小票长图到本地（优先直接存入系统相册）
   const handleSaveLocal = async () => {
@@ -224,7 +150,7 @@ export default function TripReceiptModal({ visible, trip, onClose }) {
 
   // 分享小票：自动复制文本至剪贴板，并尝试呼出系统面板
   const handleShare = async () => {
-    const text = buildShareText(trip, t, lang, formatDate);
+    const text = buildTripReceiptText(receipt, t, lang, dateStr);
     try {
       // 1. 优先自动将小票完整 ASCII 艺术文本写入系统剪贴板（100% 成功保证，无需外部 App）
       await Clipboard.setStringAsync(text);
@@ -282,15 +208,15 @@ export default function TripReceiptModal({ visible, trip, onClose }) {
                 <View style={styles.metricDivider} />
                 <View style={styles.metricItem}>
                   <Text style={styles.metricLabel}>{t('receipt.stops', { n: '' }).trim()}</Text>
-                  <Text style={styles.metricValue}>{t('receipt.stops', { n: recs.length })}</Text>
+                  <Text style={styles.metricValue}>{t('receipt.stops', { n: stops.length })}</Text>
                 </View>
                 <View style={styles.metricDivider} />
                 <View style={styles.metricItem}>
                   <Text style={styles.metricLabel}>{t('home.editMode')}</Text>
                   <View style={styles.modeIconRow}>
-                    <ModeIcon mode={trip.mode || recs[0]?.mode || 'walk'} size={14} color={colors.primaryStrong} />
+                    <ModeIcon mode={mode} size={14} color={colors.primaryStrong} />
                     <Text style={styles.metricValueSmall}>
-                      {t(`mode.${trip.mode || recs[0]?.mode || 'walk'}`)}
+                      {t(`mode.${mode}`)}
                     </Text>
                   </View>
                 </View>
@@ -302,21 +228,14 @@ export default function TripReceiptModal({ visible, trip, onClose }) {
             {/* 途经站点流水 (可滚动以防长途站点过多) */}
             <ScrollView style={styles.stopsScroll} showsVerticalScrollIndicator={false}>
               <View style={styles.stopsContainer}>
-                {recs.map((r, i) => {
-                  const placeName = isPlaceholderName(r.locationName) ? t('common.unnamed') : r.locationName;
-                  const isFirst = i === 0;
-                  const isLast = i === recs.length - 1;
-                  const legSec = i < recs.length - 1
-                    ? Math.max(0, Math.round((recs[i + 1].timestamp - r.timestamp) / 1000))
-                    : null;
-                  const m = r.mode || 'walk';
-
+                {stops.map(({ id, placeName, time, mode, legSec }, i) => {
+                  const isTerminal = i === 0 || i === stops.length - 1;
                   return (
-                    <View key={r.id || i} style={styles.stopBlock}>
+                    <View key={id || i} style={styles.stopBlock}>
                       <View style={styles.stopRow}>
-                        <View style={[styles.stopDot, (isFirst || isLast) && styles.stopDotAccent]} />
-                        <Text style={styles.stopTime}>{formatLocalTime(r.timestamp)}</Text>
-                        <Text style={[styles.stopName, (isFirst || isLast) && styles.stopNameAccent]} numberOfLines={1}>
+                        <View style={[styles.stopDot, isTerminal && styles.stopDotAccent]} />
+                        <Text style={styles.stopTime}>{time}</Text>
+                        <Text style={[styles.stopName, isTerminal && styles.stopNameAccent]} numberOfLines={1}>
                           {placeName}
                         </Text>
                       </View>
@@ -325,9 +244,9 @@ export default function TripReceiptModal({ visible, trip, onClose }) {
                         <View style={styles.legRow}>
                           <View style={styles.legLine} />
                           <View style={styles.legPill}>
-                            <ModeIcon mode={m} size={11} color={colors.ink2} />
+                            <ModeIcon mode={mode} size={11} color={colors.ink2} />
                             <Text style={styles.legText}>
-                              {formatDuration(legSec, lang)} · {t(`mode.${m}`)}
+                              {formatDuration(legSec, lang)} · {t(`mode.${mode}`)}
                             </Text>
                           </View>
                         </View>
