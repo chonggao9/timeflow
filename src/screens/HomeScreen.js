@@ -23,7 +23,7 @@ import {
   getTrips,
   updateTripName,
   getLastMode,
-  getRecordsFingerprint,
+  getDataRevision,
   saveFocusSession,
   getFocusSessions,
   getTodayFocusSessions,
@@ -108,7 +108,7 @@ export default function HomeScreen() {
     setHasActiveTrip(!!trip);
 
     try {
-      const fp = await getRecordsFingerprint();
+      const fp = await getDataRevision();
       if (topPlacesFpRef.current.fp !== fp || !topPlacesFpRef.current.places.length) {
         const all = await getRecords();
         const topPlaces = getTimeContextPlaceOptions(all, 6);
@@ -179,7 +179,7 @@ export default function HomeScreen() {
       return;
     }
     (async () => {
-      const fp = await getRecordsFingerprint();
+      const fp = await getDataRevision();
       let stats = pathStatsCacheRef.current.stats;
       if (pathStatsCacheRef.current.fp !== fp || !stats.length) {
         const all = await getRecords();

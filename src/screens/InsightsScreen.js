@@ -17,7 +17,7 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
 import {
   getRecords,
   getFocusSessions,
-  getRecordsFingerprint,
+  getDataRevision,
   updateRecord,
   updateFocusSession,
   deleteFocusSession,
@@ -114,7 +114,7 @@ export default function InsightsScreen() {
   }, [detailTrip]);
 
   const loadData = useCallback(async () => {
-    const fp = await getRecordsFingerprint();
+    const fp = await getDataRevision();
     if (lastFingerprintRef.current === fp) return;
     lastFingerprintRef.current = fp;
 

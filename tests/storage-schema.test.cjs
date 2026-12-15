@@ -54,7 +54,6 @@ function openFixture(t, sql = '', hooks = {}) {
       getItem: async () => null,
       setItem: async () => {},
       removeItem: async () => hooks.removeLegacy?.(),
-      multiRemove: async () => hooks.removeLegacy?.(),
     },
     '../utils/dateUtils': require('../src/utils/dateUtils.js'),
     '../utils/travelRules': require('../src/utils/travelRules.js'),
@@ -65,7 +64,7 @@ function openFixture(t, sql = '', hooks = {}) {
     },
   };
   const store = loadWithAdapters('src/storage/store.js', adapters);
-  return { db, store };
+  return { db, store, filename };
 }
 
 test('SQLite 空库使用当前结构并初始化本地设备行', options, async (t) => {
@@ -280,10 +279,39 @@ test('旧缓存清理失败时，已提交的替换和清空仍更新页面指�
   });
   const payload = { trips: [{ id: 'trip', startTs: 10 }] };
   await store.importRecords(payload);
-  const previous = await store.getRecordsFingerprint();
+  const previous = await store.getDataRevision();
   await store.replaceAllData(payload);
   assert.equal((await store.getDataCounts()).trips, 1);
-  assert.notEqual(await store.getRecordsFingerprint(), previous);
+  assert.notEqual(await store.getDataRevision(), previous);
   await store.clearAll();
   assert.equal((await store.getDataCounts()).trips, 0);
+});
+
+test('业务数据版本跨连接可见，未提交的编辑和回滚不会推进它', options, async (t) => {
+  const { store, filename } = openFixture(t, 'PRAGMA user_version = 2;');
+  await store.importRecords({
+    trips: [{ id: 'trip', startTs: 10 }],
+    records: [{ id: 'record', timestamp: 11, tripId: 'trip', locationName: 'original' }],
+    focusSessions: [{ id: 'focus', timestamp: 12, duration: 60 }],
+  });
+  const before = await store.getDataRevision();
+  const writer = new sqlite.DatabaseSync(filename);
+  try {
+    writer.exec('BEGIN');
+    writer.prepare('UPDATE records SET location_name = ? WHERE id = ?').run('transient', 'record');
+    assert.equal(await store.getDataRevision(), before);
+    writer.exec('ROLLBACK');
+    assert.equal(await store.getDataRevision(), before);
+
+    writer.prepare('UPDATE records SET location_name = ? WHERE id = ?').run('committed', 'record');
+    const editedTravel = await store.getDataRevision();
+    assert.notEqual(editedTravel, before);
+    writer.prepare('UPDATE focus_sessions SET duration = ? WHERE id = ?').run(120, 'focus');
+    const editedFocus = await store.getDataRevision();
+    assert.notEqual(editedFocus, editedTravel);
+    writer.prepare('UPDATE trips SET name = ? WHERE id = ?').run('renamed', 'trip');
+    assert.notEqual(await store.getDataRevision(), editedFocus);
+  } finally {
+    writer.close();
+  }
 });

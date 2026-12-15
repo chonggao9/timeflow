@@ -3,7 +3,6 @@
 // 存储边界说明：
 // 1. Expo SQLite 仅限 App 进程使用，桌面小组件进程唯一数据通道为 AsyncStorage/SharedPreferences 快照。
 // 2. 业务数据必须走已封装的 store 函数，禁止在业务与 UI 组件层拼接执行裸 SQL。
-// 3. 任何修改业务表的写操作（插入/更新/删除/结程）必须调用 bumpRevision() 推进指纹，确保备份感知。
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import * as SQLite from 'expo-sqlite';
 import { dayStart } from '../utils/dateUtils';
@@ -13,7 +12,6 @@ import { saveWidgetSnapshot, saveLegacyFocusWeek } from '../../widget/snapshotSt
 
 // 旧缓存仅在提交后清理，业务记录以 SQLite 为准。
 const RECORDS_KEY = 'timeflow_records';
-const RECORDS_REV_KEY = 'timeflow_data_rev';
 
 const DB_NAME = 'timeflow.db';
 const DB_VERSION = 2;
@@ -61,30 +59,23 @@ const SCHEMA_SQL = `
     sync_token TEXT,
     schema_version INTEGER NOT NULL DEFAULT 2
   );
+
+  CREATE TABLE IF NOT EXISTS data_revision (
+    id INTEGER PRIMARY KEY CHECK (id = 1),
+    version INTEGER NOT NULL
+  );
+  INSERT OR IGNORE INTO data_revision (id, version) VALUES (1, 0);
+
+  ${['trips', 'records', 'focus_sessions'].flatMap((table) =>
+    ['INSERT', 'UPDATE', 'DELETE'].map((action) => `
+      CREATE TRIGGER IF NOT EXISTS ${table}_revision_${action.toLowerCase()}
+      AFTER ${action} ON ${table}
+      BEGIN
+        UPDATE data_revision SET version = version + 1 WHERE id = 1;
+      END;
+    `)
+  ).join('')}
 `;
-
-// 内存修订版本号缓存：与 AsyncStorage 双写，保证每次修改产生不同指纹
-let currentRev = null;
-async function getRevision() {
-  if (currentRev === null) {
-    try {
-      const v = await AsyncStorage.getItem(RECORDS_REV_KEY);
-      currentRev = v ? Number(v) : 0;
-    } catch (e) {
-      currentRev = 0;
-    }
-  }
-  return currentRev;
-}
-
-async function bumpRevision() {
-  const next = (await getRevision()) + 1;
-  currentRev = next;
-  try {
-    await AsyncStorage.setItem(RECORDS_REV_KEY, String(next));
-  } catch (e) {}
-  return next;
-}
 
 // 旧数据无 tripId，统一归为该值（一条历史行程）
 const makeTripId = () => `${Date.now().toString(36)}${Math.random().toString(36).slice(2, 7)}`;
@@ -306,7 +297,6 @@ async function migrateV1ToV2(db) {
   // 6. 清理 legacy 表并标记版本
   await db.execAsync('DROP TABLE IF EXISTS records_legacy;');
   await db.execAsync(`PRAGMA user_version = ${DB_VERSION};`);
-  await bumpRevision();
 }
 
 // 记住/读取上次出行方式
@@ -348,7 +338,6 @@ export async function updateTripName(id, name) {
   const db = await getDb();
   const val = name ? name.trim() : null;
   await db.runAsync('UPDATE trips SET name = ? WHERE id = ?', val, id);
-  await bumpRevision();
 }
 
 export async function getActiveTrip() {
@@ -403,7 +392,6 @@ export async function endTrip() {
   const lastRecord = await db.getFirstAsync('SELECT timestamp FROM records WHERE trip_id = ? ORDER BY timestamp DESC LIMIT 1', active.id);
   const endTs = lastRecord ? lastRecord.timestamp : Date.now();
   await db.runAsync('UPDATE trips SET is_active = 0, end_ts = ? WHERE id = ?', endTs, active.id);
-  await bumpRevision();
 }
 
 export async function setCurrentTripId(id) {
@@ -413,7 +401,6 @@ export async function setCurrentTripId(id) {
       await db.runAsync('UPDATE trips SET is_active = 1 WHERE id = ?', id);
     }
   });
-  await bumpRevision();
 }
 
 // 根据 timestamp 查找所属 trip（用于补记/导入）。
@@ -532,7 +519,6 @@ export async function saveRecord(record) {
     'INSERT INTO records (id, timestamp, location_name, lat, lng, mode, trip_id) VALUES (?, ?, ?, ?, ?, ?, ?)',
     record.id, record.timestamp, record.locationName ?? null, record.lat ?? null, record.lng ?? null, record.mode ?? 'walk', tripId
   );
-  await bumpRevision();
   await syncWidgetSnapshot().catch(() => {});
 }
 
@@ -544,7 +530,6 @@ export async function updateRecord(id, patch) {
   const sets = validKeys.map(k => `${colMap[k]} = ?`).join(', ');
   const values = validKeys.map(k => patch[k] ?? null);
   await db.runAsync(`UPDATE records SET ${sets} WHERE id = ?`, ...values, id);
-  await bumpRevision();
   await syncWidgetSnapshot().catch(() => {});
 }
 
@@ -559,7 +544,6 @@ export async function deleteRecord(id) {
       await db.runAsync('DELETE FROM trips WHERE id = ?', record.trip_id);
     }
   }
-  await bumpRevision();
   await syncWidgetSnapshot().catch(() => {});
 }
 
@@ -658,7 +642,6 @@ export async function saveFocusSession(record) {
     'INSERT INTO focus_sessions (id, timestamp, goal_name, duration, category, note, partial) VALUES (?, ?, ?, ?, ?, ?, ?)',
     record.id, record.timestamp, record.goalName ?? record.locationName ?? null, record.duration ?? 0, record.category ?? null, record.note ?? null, record.partial ? 1 : 0
   );
-  await bumpRevision();
   await syncWidgetSnapshot(Date.now()).catch(() => {});
 }
 
@@ -675,14 +658,12 @@ export async function updateFocusSession(id, patch) {
   const sets = keys.map(k => `${colMap[k]} = ?`).join(', ');
   const values = keys.map(k => normalized[k] ?? null);
   await db.runAsync(`UPDATE focus_sessions SET ${sets} WHERE id = ?`, ...values, id);
-  await bumpRevision();
   await syncWidgetSnapshot().catch(() => {});
 }
 
 export async function deleteFocusSession(id) {
   const db = await getDb();
   await db.runAsync('DELETE FROM focus_sessions WHERE id = ?', id);
-  await bumpRevision();
   await syncWidgetSnapshot().catch(() => {});
 }
 
@@ -729,17 +710,11 @@ export async function getDataCounts() {
   `);
 }
 
-export async function getRecordsFingerprint() {
+/** @returns {Promise<string>} */
+export async function getDataRevision() {
   const db = await getDb();
-  const [recordsRow, focusRow, tripsRow, rev] = await Promise.all([
-    db.getFirstAsync('SELECT COUNT(*) AS count, COALESCE(MAX(timestamp), 0) AS maxTs FROM records'),
-    db.getFirstAsync('SELECT COUNT(*) AS count, COALESCE(MAX(timestamp), 0) AS maxTs FROM focus_sessions'),
-    db.getFirstAsync('SELECT COUNT(*) AS count, COALESCE(MAX(start_ts), 0) AS maxTs FROM trips'),
-    getRevision(),
-  ]);
-  const totalCount = (recordsRow?.count || 0) + (focusRow?.count || 0);
-  const maxTs = Math.max(recordsRow?.maxTs || 0, focusRow?.maxTs || 0, tripsRow?.maxTs || 0);
-  return `${totalCount}:${maxTs}:${rev}`;
+  const row = await db.getFirstAsync('SELECT CAST(version AS TEXT) AS version FROM data_revision WHERE id = 1');
+  return row.version;
 }
 
 export async function clearAll() {
@@ -749,8 +724,7 @@ export async function clearAll() {
     await db.runAsync('DELETE FROM focus_sessions');
     await db.runAsync("UPDATE sync_meta SET last_sync_at = NULL, sync_token = NULL WHERE user_id = 'local'");
   });
-  await AsyncStorage.multiRemove([RECORDS_KEY, RECORDS_REV_KEY]).catch(() => {});
-  await bumpRevision();
+  await AsyncStorage.removeItem(RECORDS_KEY).catch(() => {});
   await syncWidgetSnapshot().catch(() => {});
 }
 
@@ -832,7 +806,6 @@ export async function replaceAllData(payload) {
     await insertPayloadRows(db, payload);
   });
   await AsyncStorage.removeItem(RECORDS_KEY).catch(() => {});
-  await bumpRevision();
   await syncWidgetSnapshot().catch(() => {});
 }
 
@@ -840,6 +813,5 @@ export async function importRecords(payload) {
   await withIsolatedTransaction('write', async (db) => {
     await insertPayloadRows(db, payload);
   });
-  await bumpRevision();
   await syncWidgetSnapshot().catch(() => {});
 }
