@@ -1,7 +1,7 @@
 // @ts-check
 import { buildTrendBuckets } from './trendBuckets.js';
 import { normalizeCategory } from './focusCategories.js';
-import { dayStart, startOfDay, startOfWeek, startOfMonth } from './dateUtils.js';
+import { addDays, DAY_MS, dayStart, startOfDay, startOfCalendarRange } from './dateUtils.js';
 
 export { startOfDay, startOfWeek, startOfMonth } from './dateUtils.js';
 export { computeTravelTrendBars } from './travelInsights.js';
@@ -20,59 +20,29 @@ export function computeLikeForLikeProgress(records = [], range = 'week', nowInpu
   const now = new Date(nowInput);
   const nowTs = now.getTime();
 
-  let curStart, curEnd, prevStart, prevEnd, daysCount;
+  let curStart = startOfCalendarRange(now, range);
+  const curEnd = nowTs;
+  let prevStart = 0;
+  let prevEnd = 0;
+  let daysCount;
 
-  if (range === 'today') {
-    const curStartD = startOfDay(now);
-    curStart = curStartD.getTime();
-    curEnd = nowTs;
-
-    const prevStartD = new Date(curStartD);
-    prevStartD.setDate(prevStartD.getDate() - 1);
-    prevStart = prevStartD.getTime();
-
-    const prevEndD = new Date(now);
-    prevEndD.setDate(prevEndD.getDate() - 1);
-    prevEnd = prevEndD.getTime();
-    daysCount = 1;
-  } else if (range === 'week') {
-    const curStartD = startOfWeek(now);
-    curStart = curStartD.getTime();
-    curEnd = nowTs;
-
-    const prevStartD = new Date(curStartD);
-    prevStartD.setDate(prevStartD.getDate() - 7);
-    prevStart = prevStartD.getTime();
-
-    const prevEndD = new Date(now);
-    prevEndD.setDate(prevEndD.getDate() - 7);
-    prevEnd = prevEndD.getTime();
-    daysCount = now.getDay() || 7;
+  if (range === 'today' || range === 'week') {
+    const offset = range === 'today' ? -1 : -7;
+    prevStart = addDays(curStart, offset);
+    prevEnd = addDays(now, offset);
+    daysCount = range === 'today' ? 1 : (now.getDay() || 7);
   } else if (range === 'month') {
-    const curStartD = startOfMonth(now);
-    curStart = curStartD.getTime();
-    curEnd = nowTs;
-
-    const prevStartD = new Date(curStartD.getFullYear(), curStartD.getMonth() - 1, 1);
-    prevStart = prevStartD.getTime();
-
-    // 上月同日同一时刻（若上月天数少于当前日期，取上月最后一天同时刻）
-    const targetDay = now.getDate();
-    const daysInPrevMonth = new Date(curStartD.getFullYear(), curStartD.getMonth(), 0).getDate();
-    const safeDay = Math.min(targetDay, daysInPrevMonth);
-    const prevEndD = new Date(curStartD.getFullYear(), curStartD.getMonth() - 1, safeDay, now.getHours(), now.getMinutes(), now.getSeconds(), now.getMilliseconds());
-    prevEnd = prevEndD.getTime();
+    const year = now.getFullYear();
+    const month = now.getMonth();
+    prevStart = new Date(year, month - 1, 1).getTime();
+    // 上月天数较少时取最后一天同一时刻。
+    const day = Math.min(now.getDate(), new Date(year, month, 0).getDate());
+    prevEnd = new Date(year, month - 1, day, now.getHours(), now.getMinutes(), now.getSeconds(), now.getMilliseconds()).getTime();
     daysCount = now.getDate();
   } else {
-    // 'all'
     const sorted = (records || []).slice().sort((a, b) => a.timestamp - b.timestamp);
-    const firstTs = sorted.length > 0 ? sorted[0].timestamp : startOfDay(now).getTime();
-    curStart = firstTs;
-    curEnd = nowTs;
-    prevStart = 0;
-    prevEnd = 0;
-    const diffDays = Math.max(1, Math.ceil((nowTs - firstTs) / (24 * 3600 * 1000)));
-    daysCount = diffDays;
+    curStart = sorted.length > 0 ? sorted[0].timestamp : dayStart(now);
+    daysCount = Math.max(1, Math.ceil((nowTs - curStart) / DAY_MS));
   }
 
   const curRecords = (records || []).filter(r => r.timestamp >= curStart && r.timestamp <= curEnd);

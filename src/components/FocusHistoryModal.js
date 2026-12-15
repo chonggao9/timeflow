@@ -21,7 +21,7 @@ import {
   getCategoryMeta,
   normalizeCategory,
 } from '../utils/focusCategories';
-import { dayStart, startOfWeek, startOfMonth } from '../utils/dateUtils';
+import { startOfCalendarRange } from '../utils/dateUtils';
 
 export default function FocusHistoryModal({
   visible,
@@ -41,11 +41,7 @@ export default function FocusHistoryModal({
 
   // 1. 按时间范围筛选专注记录并倒序排序（focus_sessions 只含专注数据）
   const sortedRecords = useMemo(() => {
-    const now = new Date();
-    const start =
-      range === 'today' ? dayStart(now) :
-      range === 'week' ? startOfWeek(now).getTime() :
-      range === 'month' ? startOfMonth(now).getTime() : -Infinity;
+    const start = startOfCalendarRange(Date.now(), range);
     return (focusSessions || [])
       .filter(r => (r.timestamp || 0) >= start)
       .sort((a, b) => b.timestamp - a.timestamp);

@@ -45,3 +45,17 @@ export function startOfMonth(date) {
   d.setDate(1);
   return d;
 }
+
+/**
+ * 当前统计周期的当地起点。全量历史不设下限。
+ * @param {number | Date} date
+ * @param {string} range
+ */
+export function startOfCalendarRange(date, range) {
+  switch (range) {
+    case 'today': return dayStart(date);
+    case 'week': return startOfWeek(date).getTime();
+    case 'month': return startOfMonth(date).getTime();
+    default: return -Infinity;
+  }
+}
