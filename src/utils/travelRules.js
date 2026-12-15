@@ -1,6 +1,9 @@
 // @ts-check
 export const TRIP_TIMEOUT_MS = 90 * 60 * 1000;
 export const LEGACY_TRIP_ID = 'legacy';
+export const TRANSPORT_MODES = Object.freeze(/** @type {const} */ ([
+  'walk', 'bike', 'drive', 'taxi', 'subway', 'transit', 'train', 'flight', 'boat',
+]));
 
 /**
  * 连续打卡按本地自然日计数，今天尚未打卡时从昨天起算。

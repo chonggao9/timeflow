@@ -13,11 +13,8 @@ import { Ionicons } from '@expo/vector-icons';
 import { useTheme } from '../../theme/ThemeContext';
 import { useI18n } from '../../i18n/LanguageContext';
 import { formatTime, UNNAMED } from '../../utils/stats';
+import { TRANSPORT_MODES } from '../../utils/travelRules';
 import ModeIcon from '../ModeIcon';
-
-const PRIMARY_MODES = ['walk', 'bike', 'drive', 'taxi', 'subway'];
-const MORE_MODES = ['transit', 'train', 'flight', 'boat'];
-const ALL_MODES = [...PRIMARY_MODES, ...MORE_MODES];
 
 export default function PointEditSheet({
   visible,
@@ -179,7 +176,7 @@ export default function PointEditSheet({
                 showsHorizontalScrollIndicator={false}
                 contentContainerStyle={styles.dialogModeScroll}
               >
-                {ALL_MODES.map((m) => {
+                {TRANSPORT_MODES.map((m) => {
                   const isSelected = draftMode === m;
                   return (
                     <TouchableOpacity

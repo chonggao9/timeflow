@@ -7,16 +7,7 @@
  */
 
 /** 9 大标准交通方式 */
-export type TransportMode =
-  | 'walk'
-  | 'bike'
-  | 'drive'
-  | 'taxi'
-  | 'subway'
-  | 'transit'
-  | 'train'
-  | 'flight'
-  | 'boat';
+export type TransportMode = (typeof import('./utils/travelRules').TRANSPORT_MODES)[number];
 
 /** 6 大标准专注分类 + 未分类 */
 export type FocusCategoryKey =

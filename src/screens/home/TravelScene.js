@@ -17,13 +17,10 @@ import ModeIcon from '../../components/ModeIcon';
 import { useTheme } from '../../theme/ThemeContext';
 import { useI18n } from '../../i18n/LanguageContext';
 import { formatDuration } from '../../utils/stats';
+import { TRANSPORT_MODES } from '../../utils/travelRules';
 import { setLastMode } from '../../storage/store';
 
 const AnimatedCircle = Animated.createAnimatedComponent(Circle);
-
-const PRIMARY_MODES = ['walk', 'bike', 'drive', 'taxi', 'subway'];
-const MORE_MODES = ['transit', 'train', 'flight', 'boat'];
-const ALL_MODES = [...PRIMARY_MODES, ...MORE_MODES];
 
 const MODE_PEEK_SLOTS = 4.4;
 const MODE_STRIP_PADDING = 12;
@@ -107,7 +104,7 @@ export default function TravelScene({
   const [modeStripW, setModeStripW] = useState(0);
 
   useEffect(() => {
-    const idx = ALL_MODES.indexOf(mode);
+    const idx = TRANSPORT_MODES.indexOf(mode);
     if (idx < 0 || !modeStripW) return;
     const left = MODE_STRIP_PADDING + idx * modeGeo.slot;
     const right = left + modeGeo.itemW;
@@ -186,7 +183,7 @@ export default function TravelScene({
           }}
           onLayout={(e) => setModeStripW(e.nativeEvent.layout.width)}
         >
-          {ALL_MODES.map((m) => {
+          {TRANSPORT_MODES.map((m) => {
             const isSelected = mode === m;
             return (
               <TouchableOpacity

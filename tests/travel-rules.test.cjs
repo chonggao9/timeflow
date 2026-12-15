@@ -1,7 +1,17 @@
 const assert = require('node:assert/strict');
 const test = require('node:test');
-const { calculateCheckInStreak, LEGACY_TRIP_ID, TRIP_TIMEOUT_MS } = require('../src/utils/travelRules.js');
+const { calculateCheckInStreak, LEGACY_TRIP_ID, TRANSPORT_MODES, TRIP_TIMEOUT_MS } = require('../src/utils/travelRules.js');
 const { queryJourney } = require('../src/utils/analytics.js');
+const { translations } = require('../src/i18n/translations.js');
+
+test('标准出行方式保留既有标识和顺序，并拥有双语翻译', () => {
+  assert.deepEqual(TRANSPORT_MODES, ['walk', 'bike', 'drive', 'taxi', 'subway', 'transit', 'train', 'flight', 'boat']);
+  for (const mode of TRANSPORT_MODES) {
+    const key = 'mode.' + mode;
+    assert.ok(translations.zh[key]);
+    assert.ok(translations.en[key]);
+  }
+});
 
 test('连续打卡按本地自然日计算，允许今天未打卡，连续日内多次打卡只计一次', () => {
   const now = new Date(2026, 2, 9, 8).getTime();

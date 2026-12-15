@@ -2,11 +2,8 @@ import React from 'react';
 import { View, Text, Modal, TouchableOpacity, StyleSheet } from 'react-native';
 import { useTheme } from '../../theme/ThemeContext';
 import { useI18n } from '../../i18n/LanguageContext';
+import { TRANSPORT_MODES } from '../../utils/travelRules';
 import ModeIcon from '../ModeIcon';
-
-const PRIMARY_MODES = ['walk', 'bike', 'drive', 'taxi', 'subway'];
-const MORE_MODES = ['transit', 'train', 'flight', 'boat'];
-const ALL_MODES = [...PRIMARY_MODES, ...MORE_MODES];
 
 export default function SegmentModeSheet({
   visible,
@@ -27,7 +24,7 @@ export default function SegmentModeSheet({
         <View style={styles.dialog}>
           <Text style={styles.dialogTitle}>{t('home.changeSegmentMode')}</Text>
           <View style={styles.segModeGrid}>
-            {ALL_MODES.map((m) => {
+            {TRANSPORT_MODES.map((m) => {
               const isCur = currentMode === m;
               return (
                 <TouchableOpacity

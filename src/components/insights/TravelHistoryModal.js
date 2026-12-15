@@ -9,9 +9,9 @@ import { groupTrips, groupTripsByDate } from '../../utils/analytics';
 import { formatDuration, formatTime, isPlaceholderName } from '../../utils/stats';
 import { radius, shadow } from '../../theme';
 import ModeIcon from '../ModeIcon';
+import { TRANSPORT_MODES } from '../../utils/travelRules';
 import TripDetailView from '../TripDetailView';
 
-const MODES = ['walk', 'bike', 'drive', 'taxi', 'subway', 'transit', 'train', 'flight', 'boat'];
 const hasCoords = (records) => (records || []).filter(r => r.lat != null && r.lng != null).length >= 2;
 
 export default function TravelHistoryModal({
@@ -219,7 +219,7 @@ export default function TravelHistoryModal({
                     {t('insights.tripHistoryAllModes')}
                   </Text>
                 </TouchableOpacity>
-                {MODES.map((m) => {
+                {TRANSPORT_MODES.map((m) => {
                   const active = modeFilter === m;
                   return (
                     <TouchableOpacity
