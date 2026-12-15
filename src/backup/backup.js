@@ -66,6 +66,21 @@ export function runBackup({ kind = 'manual', force = false } = {}) {
   return withBackupOperation(() => performBackup(kind, force), { status: 'busy' });
 }
 
+// 将安全快照与受保护的修改放入同一个互斥区。
+export function withSafetyBackup(operation) {
+  return withBackupOperation(async () => {
+    const backup = await performBackup('safe', true);
+    if (backup.status !== 'done') {
+      return { ok: false, code: backup.status === 'error' ? backup.code : 'SAFE_FAIL' };
+    }
+    try {
+      return await operation(backup);
+    } catch (e) {
+      return { ok: false, code: 'RESTORE_FAIL' };
+    }
+  }, { ok: false, code: 'BUSY' });
+}
+
 async function performBackup(kind, force) {
   try {
     const state = await getBackupState();

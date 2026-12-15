@@ -126,9 +126,11 @@ export default function RestoreSheet({ visible, source, onClose, onUndoToast, on
               <Ionicons name="checkmark" size={40} color={colors.ok} />
             </View>
             <Text style={[styles.centerTitle, { color: colors.ink }]}>{t('restore.doneTitle')}</Text>
-            <Text style={[styles.centerSub, { color: colors.ink2 }]}>
-              {t('restore.doneBody', { n: result?.newCounts?.records ?? counts.records })}
-            </Text>
+            {result?.newCounts && (
+              <Text style={[styles.centerSub, { color: colors.ink2 }]}>
+                {t('restore.doneBody', { n: result.newCounts.records })}
+              </Text>
+            )}
           </View>
           <View style={styles.row}>
             <Btn variant="ghost" label={t('restore.undo')} onPress={handleUndo} loading={undoing} />

@@ -18,7 +18,8 @@ import { planPrune } from '../backup/plan';
 import { runBackup, collectData } from '../backup/backup';
 import { buildCsv } from '../backup/csv';
 import { useBackupState, updateBackupState } from '../backup/state';
-import { clearAll, getDataCounts } from '../storage/store';
+import { getDataCounts } from '../storage/store';
+import { clearWithBackup } from '../backup/restore';
 import { refreshAllWidgets } from '../utils/widgetRefresh';
 import HeroCard from '../components/backup/HeroCard';
 import VersionList from '../components/backup/VersionList';
@@ -106,25 +107,15 @@ export default function DataBackupScreen({ visible, initialAction, onClose }) {
   const handleClearConfirm = async () => {
     if (clearBusy) return;
     setClearBusy(true);
-    const safe = await runBackup({ kind: 'safe', force: true });
-    if (safe.status !== 'done') {
-      setClearBusy(false);
-      setShowClear(false);
-      show(t('clear.failSafe'));
-      return;
-    }
-    try {
-      await clearAll();
-    } catch (e) {
-      // 清空失败：如实告知，不显示成功 toast（safe 备份已在，数据可能原样）
-      setClearBusy(false);
-      setShowClear(false);
-      show(t('restore.failRestore'));
-      refresh().catch(() => {});
-      return;
-    }
+    const result = await clearWithBackup();
     setClearBusy(false);
     setShowClear(false);
+    if (!result.ok) {
+      const clearFailed = result.code === 'RESTORE_FAIL';
+      show(t(clearFailed ? 'restore.failRestore' : 'clear.failSafe'));
+      if (clearFailed) refresh().catch(() => {});
+      return;
+    }
     refreshAllWidgets().catch(() => {});
     show(t('clear.toast'));
     refresh().catch(() => {});
