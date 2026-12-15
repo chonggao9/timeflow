@@ -175,6 +175,11 @@ export async function cancelEndNotification(state) {
 // 非 running → 取消残留排期。返回带最新 notifId 的 state（调用方负责落盘）。
 // prev = 变换前的旧 state：engine 的 pause/reset/switchMode 会把 notifId 清成 null，
 // 取消残留排期必须用旧 state 上的 id（否则暂停/切模式后旧结束通知仍会在 endAt 弹出）。
+/**
+ * @param {import('../types').PomodoroState} state
+ * @param {{title: string, body: string}} [texts]
+ * @param {import('../types').PomodoroState | null} [prev]
+ */
 export async function syncNotifications(state, texts, prev = null) {
   const staleId = prev && prev.notifId && prev.notifId !== state.notifId ? prev.notifId : null;
   if (staleId) await cancelById(staleId);

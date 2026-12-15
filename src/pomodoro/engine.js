@@ -92,6 +92,7 @@ export function start(state, now) {
     sessionId: s.sessionId || `focus-${s.startTs || now}`,
     endAt: now + remaining,
     remainingMs: remaining,
+    notifId: null,
   };
 }
 
@@ -100,7 +101,7 @@ export const resume = start; // 语义别名：用 remainingMs 重新起算 endA
 export function pause(state, now) {
   if (!state.running) return state;
   const remaining = Math.max(0, (state.endAt || now) - now);
-  return { ...state, running: false, endAt: null, remainingMs: remaining };
+  return { ...state, running: false, endAt: null, remainingMs: remaining, notifId: null };
 }
 
 export function reset(state, now) {
@@ -240,6 +241,7 @@ export function addExtraMinutes(state, minutes, now) {
       ...state,
       extraMs: nextExtraMs,
       endAt: state.endAt + realAddMs,
+      notifId: null,
       remainingMs: Math.max(0, (state.endAt + realAddMs) - now),
       updatedAt: now,
     };

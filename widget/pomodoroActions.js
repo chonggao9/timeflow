@@ -1,11 +1,9 @@
 // 番茄组件 headless 点击流水线：
-// load → settle（若已结束先惰性结算）→ engine 纯函数变换 → 通知对账 → saveStateCAS 一次落盘。
+// load → settle（若已结束先惰性结算）→ engine 纯函数变换 → 提交状态 → 通知对账。
 // 版本冲突或存取失败时放弃本次变换，用可读状态渲染。
 // 结算/变换都不写 focus_sessions（手动保存决策）；不弹收获页（App 前台经 pendingHarvests 补显）。
 import { start, pause, reset, switchMode } from '../src/pomodoro/engine';
-import { saveStateCAS } from '../src/pomodoro/stateStore';
-import { settleAndPersist } from '../src/pomodoro/settle';
-import { syncNotifications, cancelEndNotification } from '../src/pomodoro/notifications';
+import { commitPomodoroTransition, settleAndPersist } from '../src/pomodoro/settle';
 import { getWidgetLang, makeStrings, makeNotifTexts } from './widgetStrings';
 
 const DEBOUNCE_MS = 2000; // 与行程打卡同款防抖，避免连点重复动作
@@ -32,16 +30,6 @@ export async function handlePomodoroAction(action) {
   else return null;
   if (!next || next === base) return base; // 幂等（running 中重复 start 等）
 
-  // 3) 通知对账：开始 → 按 endAt 排期结束通知；暂停/重置/切模式 → 用旧 state 的
-  //    notifId 取消残留排期（engine 变换会清 notifId）。失败静默，状态正确性不依赖通知。
   const strings = makeStrings(await getWidgetLang());
-  next = await syncNotifications(next, makeNotifTexts(strings, next.mode), base);
-
-  // 4) 按版本尝试落盘。失败则撤销本次新排期，返回可读状态。
-  const result = await saveStateCAS(base.updatedAt, () => next);
-  if (!result.ok) {
-    if (next.notifId && next.notifId !== base.notifId) await cancelEndNotification(next);
-    return result.state;
-  }
-  return result.state || next;
+  return commitPomodoroTransition(base, next, makeNotifTexts(strings, next.mode));
 }
