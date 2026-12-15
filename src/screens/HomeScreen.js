@@ -33,7 +33,7 @@ import {
 } from '../storage/store';
 import { computePathStats, placeKey } from '../utils/stats';
 import { LEGACY_TRIP_ID } from '../utils/travelRules';
-import { getTimeContextPlaceOptions } from '../utils/analytics';
+import { getTimeContextPlaceOptions } from '../utils/travelInsights';
 import { useTheme } from '../theme/ThemeContext';
 import { useI18n } from '../i18n/LanguageContext';
 import { refreshTravelWidgets, refreshPomodoroWidgets } from '../utils/widgetRefresh';

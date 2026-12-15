@@ -5,7 +5,7 @@ import { Ionicons } from '@expo/vector-icons';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useTheme } from '../../theme/ThemeContext';
 import { useI18n } from '../../i18n/LanguageContext';
-import { groupTrips, groupTripsByDate } from '../../utils/analytics';
+import { groupTrips, groupTripsByDate } from '../../utils/travelInsights';
 import { formatDuration, formatTime, isPlaceholderName } from '../../utils/stats';
 import { radius, shadow } from '../../theme';
 import ModeIcon from '../ModeIcon';

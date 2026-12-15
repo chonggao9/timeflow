@@ -26,3 +26,22 @@ export function addDays(ts, days) {
   d.setDate(d.getDate() + days);
   return d.getTime();
 }
+
+/** @param {number | Date} date */
+export function startOfDay(date) {
+  return new Date(dayStart(new Date(date)));
+}
+
+/** @param {number | Date} date */
+export function startOfWeek(date) {
+  const d = new Date(date);
+  const offset = (d.getDay() + 6) % 7;
+  return new Date(dayStart(d, -offset));
+}
+
+/** @param {number | Date} date */
+export function startOfMonth(date) {
+  const d = startOfDay(date);
+  d.setDate(1);
+  return d;
+}

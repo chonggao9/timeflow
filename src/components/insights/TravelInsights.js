@@ -3,16 +3,8 @@ import { View, Text, StyleSheet, TouchableOpacity } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { useTheme } from '../../theme/ThemeContext';
 import { useI18n } from '../../i18n/LanguageContext';
-import {
-  computeTravelTrendBars,
-  computeMonthHeatmap,
-  computeWeekTravelStats,
-  groupTrips,
-  formatShortDuration,
-  queryJourney,
-  buildDurationHistogram,
-  findLatestTripForRoute,
-} from '../../utils/analytics';
+import { computeMonthHeatmap, formatShortDuration } from '../../utils/analytics';
+import { computeTravelTrendBars, groupTrips, queryJourney } from '../../utils/travelInsights';
 import { formatDuration, formatTime, isPlaceholderName, placeKey } from '../../utils/stats';
 import CalendarHeatmap from './CalendarHeatmap';
 import ChartDrilldownList from './ChartDrilldownList';

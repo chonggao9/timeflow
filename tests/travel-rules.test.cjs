@@ -1,7 +1,7 @@
 const assert = require('node:assert/strict');
 const test = require('node:test');
 const { calculateCheckInStreak, LEGACY_TRIP_ID, TRANSPORT_MODES, TRIP_TIMEOUT_MS } = require('../src/utils/travelRules.js');
-const { queryJourney } = require('../src/utils/analytics.js');
+const { queryJourney } = require('../src/utils/travelInsights.js');
 const { translations } = require('../src/i18n/translations.js');
 
 test('标准出行方式保留既有标识和顺序，并拥有双语翻译', () => {
@@ -30,4 +30,30 @@ test('历史行程标记和跨行程聚合时间阈值保持兼容', () => {
   const to = { id: 'to', timestamp: from.timestamp + TRIP_TIMEOUT_MS, locationName: 'B', tripId: 'two', mode: 'walk' };
   assert.ok(queryJourney([from, to], 'n:A', 'n:B'));
   assert.equal(queryJourney([from, { ...to, timestamp: to.timestamp + 1 }], 'n:A', 'n:B'), null);
+});
+
+test('跨夏令时的路线趋势仍显示前一自然周的路线样本', (t) => {
+  const originalTz = process.env.TZ;
+  process.env.TZ = 'America/Los_Angeles';
+  t.after(() => {
+    if (originalTz === undefined) delete process.env.TZ;
+    else process.env.TZ = originalTz;
+  });
+
+  const spring = new Date(2026, 2, 10, 12);
+  const autumn = new Date(2026, 10, 3, 12);
+  const clock = t.mock.method(Date, 'now', () => spring.getTime());
+  for (const [now, monday] of [
+    [spring, new Date(2026, 2, 2, 10)],
+    [autumn, new Date(2026, 9, 26, 10)],
+  ]) {
+    clock.mock.mockImplementation(() => now.getTime());
+    const timestamp = monday.getTime();
+    const result = queryJourney([
+      { id: 'a', tripId: 'trip', timestamp, mode: 'walk', locationName: 'A' },
+      { id: 'b', tripId: 'trip', timestamp: timestamp + 600_000, mode: 'walk', locationName: 'B' },
+    ], 'n:A', 'n:B');
+    assert.deepEqual(result.weeklyTrend, [null, null, null, null, null, null, 10, null]);
+    assert.equal(result.medianSec, 600);
+  }
 });
