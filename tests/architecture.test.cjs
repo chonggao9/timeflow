@@ -18,6 +18,14 @@ function runtimeSources(directory) {
   });
 }
 
+function runtimeFiles() {
+  return new Set([
+    path.join(ROOT, 'App.js'),
+    path.join(ROOT, 'index.js'),
+    ...['src', 'widget', 'modules'].flatMap((dir) => runtimeSources(path.join(ROOT, dir))),
+  ]);
+}
+
 function runtimeImports(file, files, includeLazy = true) {
   const source = ts.createSourceFile(
     file, fs.readFileSync(file, 'utf8'), ts.ScriptTarget.Latest, false,
@@ -38,12 +46,16 @@ function runtimeImports(file, files, includeLazy = true) {
       specifier = node.arguments[0];
     }
 
-    if (specifier && ts.isStringLiteralLike(specifier) && specifier.text.startsWith('.')) {
-      const base = path.resolve(path.dirname(file), specifier.text);
-      const target = [base, ...SOURCE_EXTENSIONS.map((ext) => base + ext),
-        ...SOURCE_EXTENSIONS.map((ext) => path.join(base, 'index' + ext))]
-        .find((candidate) => files.has(candidate));
-      if (target) dependencies.add(target);
+    if (specifier && ts.isStringLiteralLike(specifier)) {
+      if (specifier.text.startsWith('.')) {
+        const base = path.resolve(path.dirname(file), specifier.text);
+        const target = [base, ...SOURCE_EXTENSIONS.map((ext) => base + ext),
+          ...SOURCE_EXTENSIONS.map((ext) => path.join(base, 'index' + ext))]
+          .find((candidate) => files.has(candidate));
+        if (target) dependencies.add(target);
+      } else {
+        dependencies.add(specifier.text);
+      }
     }
     ts.forEachChild(node, visit);
   }
@@ -53,11 +65,7 @@ function runtimeImports(file, files, includeLazy = true) {
 }
 
 test('App 和 Widget 的运行时模块依赖无循环', () => {
-  const files = new Set([
-    path.join(ROOT, 'App.js'),
-    path.join(ROOT, 'index.js'),
-    ...['src', 'widget', 'modules'].flatMap((dir) => runtimeSources(path.join(ROOT, dir))),
-  ]);
+  const files = runtimeFiles();
   const dependencies = new Map([...files].map((file) => [file, runtimeImports(file, files)]));
   const visiting = new Set();
   const visited = new Set();
@@ -70,7 +78,9 @@ test('App 和 Widget 的运行时模块依赖无循环', () => {
     }
     if (visited.has(file)) return;
     visiting.add(file);
-    for (const dependency of dependencies.get(file)) visit(dependency);
+    for (const dependency of dependencies.get(file)) {
+      if (dependencies.has(dependency)) visit(dependency);
+    }
     visiting.delete(file);
     visited.add(file);
   }
@@ -88,10 +98,29 @@ test('Widget 展示的数据入口静态依赖图隔离 SQLite 仓储', () => {
     assert.notEqual(file, store, 'Widget 展示数据通过快照读取，旧番茄迁移保留按需访问');
     if (visited.has(file)) return;
     visited.add(file);
-    for (const dependency of runtimeImports(file, files, false)) visit(dependency);
+    for (const dependency of runtimeImports(file, files, false)) {
+      if (files.has(dependency)) visit(dependency);
+    }
   }
 
   visit(path.join(ROOT, 'widget/widgetData.js'));
+});
+
+test('SQLite 原生包只由仓储持有', () => {
+  const files = runtimeFiles();
+  const owners = [...files].filter((file) => [...runtimeImports(file, files)]
+    .some((dependency) => dependency === 'expo-sqlite' || dependency.startsWith('expo-sqlite/')));
+  assert.deepEqual(owners, [path.join(ROOT, 'src/storage/store.js')]);
+});
+
+test('Android 注册名称覆盖核心与已有 Widget，且与路由表一致', () => {
+  const { ALL_WIDGETS } = require('../widget/widgetNames.js');
+  const { expo } = require('../app.json');
+  const [, plugin] = expo.plugins.find((item) =>
+    Array.isArray(item) && item[0] === 'react-native-android-widget');
+  const names = plugin.widgets.map((widget) => widget.name);
+  assert.equal(new Set(names).size, names.length);
+  assert.deepEqual(names.sort(), [...ALL_WIDGETS].sort());
 });
 
 test('共享偏好键有唯一来源且备份白名单兼容既有文件', () => {
