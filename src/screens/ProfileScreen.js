@@ -19,7 +19,7 @@ import { Ionicons } from '@expo/vector-icons';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { getCheckInStreak } from '../storage/store';
 import { getProfile, saveProfile } from '../storage/profile';
-import { getAmapKey, setAmapKey, getAmapLocKeyRaw, setAmapLocKey } from '../config';
+import { getAmapKey, setAmapKey, getAmapLocSettings, isValidAmapKey, setAmapLocKey } from '../config';
 import { checkForUpdate, openUpdateUrl } from '../utils/updater';
 import { diagnoseLocation } from '../utils/location';
 import { useI18n } from '../i18n/LanguageContext';
@@ -145,53 +145,45 @@ export default function ProfileScreen({ route }) {
   React.useEffect(() => { loadAmapKey(); }, [loadAmapKey]);
 
   const loadLocKey = useCallback(async () => {
-    const raw = await getAmapLocKeyRaw();
-    setLocKeyState(raw === null ? 'default' : raw === '' ? 'disabled' : 'set');
+    const { state } = await getAmapLocSettings();
+    setLocKeyState(state);
   }, []);
   React.useEffect(() => { loadLocKey(); }, [loadLocKey]);
 
-  // 高德 Key 保存
-  const persistAmapKey = async () => {
-    const val = amapKeyDraft.trim();
-    if (val && !/^[a-zA-Z0-9]{16,64}$/.test(val)) {
-      setAmapKeyInvalid(true);
+  const showKeySaveFailure = () => {
+    Alert.alert(t('profile.amapKeySaveFailTitle'), t('profile.amapKeySaveFailBody'));
+  };
+
+  const saveAmapKey = async (value) => {
+    if (!await setAmapKey(value)) {
+      showKeySaveFailure();
       return;
     }
-    setAmapKeyInvalid(false);
-    await setAmapKey(val || null);
-    setAmapKeySet(!!val);
+    setAmapKeySet(Boolean(value));
     setShowAmapKey(false);
     Alert.alert(t('profile.amapKeySavedTitle'), t('profile.amapKeySavedBody'));
   };
 
-  const clearAmapKeyAction = async () => {
-    await setAmapKey(null);
-    setAmapKeySet(false);
-    setShowAmapKey(false);
-    Alert.alert(t('profile.amapKeySavedTitle'), t('profile.amapKeySavedBody'));
+  const persistAmapKey = async () => {
+    const value = amapKeyDraft.trim();
+    const invalid = value !== '' && !isValidAmapKey(value);
+    setAmapKeyInvalid(invalid);
+    if (!invalid) await saveAmapKey(value);
   };
 
-  // 高德定位 Key 保存
-  const persistLocKey = async (mode) => {
-    if (mode === 'default') {
-      await setAmapLocKey(null);
-      setLocKeyState('default');
-      setShowLocKey(false);
-    } else if (mode === 'disabled') {
-      await setAmapLocKey('');
-      setLocKeyState('disabled');
-      setShowLocKey(false);
-    } else {
-      const val = locKeyDraft.trim();
-      if (!val || !/^[a-zA-Z0-9]{16,64}$/.test(val)) {
-        setLocKeyInvalid(true);
-        return;
-      }
-      setLocKeyInvalid(false);
-      await setAmapLocKey(val);
-      setLocKeyState('set');
-      setShowLocKey(false);
+  const clearAmapKeyAction = () => saveAmapKey('');
+
+  const persistLocKey = async (disable = false) => {
+    const value = disable ? '' : (locKeyDraft.trim() || null);
+    const invalid = Boolean(value) && !isValidAmapKey(value);
+    setLocKeyInvalid(invalid);
+    if (invalid) return;
+    if (!await setAmapLocKey(value)) {
+      showKeySaveFailure();
+      return;
     }
+    await loadLocKey();
+    setShowLocKey(false);
   };
 
   // 高德 Key 入口（已移入「位置调试」弹层：Key 只服务定位场景）
@@ -203,8 +195,8 @@ export default function ProfileScreen({ route }) {
     setShowAmapKey(true);
   };
   const openLocKey = async () => {
-    const raw = await getAmapLocKeyRaw();
-    setLocKeyDraft(raw && raw !== '' ? raw : '');
+    const { customKey } = await getAmapLocSettings();
+    setLocKeyDraft(customKey);
     setLocKeyInvalid(false);
     setShowLocationDebug(false);
     setShowLocKey(true);
@@ -576,6 +568,9 @@ export default function ProfileScreen({ route }) {
             />
             {locKeyInvalid && <Text style={styles.errorText}>{t('profile.amapKeyInvalid')}</Text>}
             <View style={styles.dialogRow}>
+              <TouchableOpacity style={styles.dialogGhost} onPress={() => persistLocKey(true)}>
+                <Text style={styles.dialogGhostText}>{t('profile.amapKeyClear')}</Text>
+              </TouchableOpacity>
               <TouchableOpacity
                 style={[styles.dialogBtn, styles.dialogCancel]}
                 onPress={() => setShowLocKey(false)}
@@ -584,7 +579,7 @@ export default function ProfileScreen({ route }) {
               </TouchableOpacity>
               <TouchableOpacity
                 style={[styles.dialogBtn, styles.dialogOk]}
-                onPress={() => persistLocKey('custom')}
+                onPress={() => persistLocKey()}
               >
                 <Text style={styles.dialogOkText}>{t('common.save')}</Text>
               </TouchableOpacity>

@@ -8,6 +8,10 @@ export async function getAmapKey() {
   try { return (await AsyncStorage.getItem(AMAP_KEY_STORAGE)) || ''; } catch (e) { return ''; }
 }
 
+export function isValidAmapKey(key) {
+  return /^[a-zA-Z0-9]{16,64}$/.test(key);
+}
+
 // 保存高德 Key；传空字符串表示清除。成功返回 true，存储失败返回 false
 export async function setAmapKey(key) {
   const k = String(key || '').trim();
@@ -25,27 +29,29 @@ export async function setAmapKey(key) {
 const AMAP_LOC_KEY_STORAGE = 'timeflow_amap_loc_key';
 const AMAP_LOC_KEY_DEFAULT = 'a8d615eeac26ff100615d2168fa631ff';
 
-export async function getAmapLocKey() {
-  try {
-    const v = await AsyncStorage.getItem(AMAP_LOC_KEY_STORAGE);
-    if (v === null) return AMAP_LOC_KEY_DEFAULT;
-    return v;
-  } catch (e) { return AMAP_LOC_KEY_DEFAULT; }
+async function readAmapLocKey() {
+  try { return await AsyncStorage.getItem(AMAP_LOC_KEY_STORAGE); } catch (e) { return null; }
 }
 
-// 传空字符串表示禁用（写入空串，与"未设置用默认"区分）
+export async function getAmapLocKey() {
+  return (await readAmapLocKey()) ?? AMAP_LOC_KEY_DEFAULT;
+}
+
+export async function getAmapLocSettings() {
+  const key = await readAmapLocKey();
+  return {
+    state: key === null ? 'default' : key === '' ? 'disabled' : 'set',
+    customKey: key || '',
+  };
+}
+
+// null 恢复默认值，空字符串显式禁用高德定位。
 export async function setAmapLocKey(key) {
-  const k = String(key || '').trim();
   try {
-    if (k) await AsyncStorage.setItem(AMAP_LOC_KEY_STORAGE, k);
-    else await AsyncStorage.setItem(AMAP_LOC_KEY_STORAGE, '');
+    if (key === null) await AsyncStorage.removeItem(AMAP_LOC_KEY_STORAGE);
+    else await AsyncStorage.setItem(AMAP_LOC_KEY_STORAGE, String(key || '').trim());
     return true;
   } catch (e) {
     return false;
   }
-}
-
-// 原始值：null=未设置(用默认)，''=已禁用，其他=自定义 key
-export async function getAmapLocKeyRaw() {
-  try { return await AsyncStorage.getItem(AMAP_LOC_KEY_STORAGE); } catch (e) { return null; }
 }

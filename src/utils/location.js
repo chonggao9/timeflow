@@ -2,7 +2,7 @@
 // 高德 SDK 定位同时返回逆地理地名（isNeedAddress=true），系统定位仅返回坐标。
 // 系统胜出或高德无地址时再走 reverseGeocodeWithTimeout 补地名。首页打卡与「我的 → 定位排查」共用。
 import * as Location from 'expo-location';
-import { getAmapKey, getAmapLocKeyRaw } from '../config';
+import { getAmapKey, getAmapLocSettings } from '../config';
 import { amapGetPosition } from './amapLocation';
 import { formatLocalTime } from './dateUtils';
 import { withTimeout, fetchWithTimeout } from './withTimeout';
@@ -289,13 +289,13 @@ export async function reverseGeocodeWithTimeout(lat, lng) {
 export async function diagnoseLocation(lang = 'zh') {
   const isEn = lang === 'en';
   const lines = [];
-  const amapLocKey = await getAmapLocKeyRaw(); // null=默认, ''=禁用, 其他=自定义
+  const { state: amapLocState } = await getAmapLocSettings();
   const amapWebKey = await getAmapKey();
 
   lines.push(isEn ? '• Strategy: Parallel race (Amap + System, first wins)' : '• 定位策略：并行竞速（高德 + 系统，谁先成功用谁）');
   lines.push(isEn
-    ? `• Amap Loc Key: ${amapLocKey === '' ? '❌ Disabled' : amapLocKey ? '✅ Custom' : 'Default'}`
-    : `• 高德定位key：${amapLocKey === '' ? '❌ 已禁用' : amapLocKey ? '✅ 已自定义' : '默认值（需绑包名+SHA1）'}`);
+    ? `• Amap Loc Key: ${amapLocState === 'disabled' ? '❌ Disabled' : amapLocState === 'set' ? '✅ Custom' : 'Default'}`
+    : `• 高德定位key：${amapLocState === 'disabled' ? '❌ 已禁用' : amapLocState === 'set' ? '✅ 已自定义' : '默认值（需绑包名+SHA1）'}`);
   lines.push(isEn
     ? `• Amap Web Key: ${amapWebKey ? '✅ Configured' : 'Not configured'}`
     : `• 高德Web key：${amapWebKey ? '✅ 已配置' : '未配置（仅兜底反查需要）'}`);
