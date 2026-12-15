@@ -485,3 +485,26 @@ test('并发即时打卡共用当前行程，历史补记按记录日期归属',
   assert.equal((await store.getRecordById('backfill')).tripId, historicalTripId);
   assert.deepEqual({ ...await store.getDataCounts() }, { records: 3, focus: 0, trips: 2 });
 });
+
+test('单条专注写入等待同一运行时的打卡事务退出', options, async (t) => {
+  const travelStarted = Promise.withResolvers();
+  const release = Promise.withResolvers();
+  const { store } = openFixture(t, '', {
+    async afterWrite(statement) {
+      if (statement.startsWith('INSERT INTO trips')) {
+        travelStarted.resolve();
+        await release.promise;
+        throw new Error('injected travel write failure');
+      }
+    },
+  });
+  const now = Date.now();
+  const travel = assert.rejects(store.saveRecord({ id: 'travel', timestamp: now }), /injected travel write failure/);
+  await travelStarted.promise;
+  const focus = store.saveFocusSession({ id: 'focus', timestamp: now, duration: 60 });
+  const result = Promise.allSettled([travel, focus]);
+  await new Promise(setImmediate);
+  release.resolve();
+  assert.deepEqual((await result).map((operation) => operation.status), ['fulfilled', 'fulfilled']);
+  assert.deepEqual({ ...await store.getDataCounts() }, { records: 0, focus: 1, trips: 0 });
+});

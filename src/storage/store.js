@@ -139,12 +139,28 @@ let pendingWrite = Promise.resolve();
 
 /**
  * @template T
+ * @param {() => Promise<T>} operation
+ */
+function enqueueWrite(operation) {
+  const result = pendingWrite.then(operation);
+  pendingWrite = result.then(() => {}, () => {});
+  return result;
+}
+
+/**
+ * @param {string} statement
+ * @param {...SQLite.SQLiteBindValue} params
+ */
+function runWrite(statement, ...params) {
+  return enqueueWrite(async () => (await getDb()).runAsync(statement, ...params));
+}
+
+/**
+ * @template T
  * @param {(db: SQLite.SQLiteDatabase) => Promise<T>} operation
  */
 function withWriteTransaction(operation) {
-  const result = pendingWrite.then(() => withIsolatedTransaction('write', operation));
-  pendingWrite = result.then(() => {}, () => {});
-  return result;
+  return enqueueWrite(() => withIsolatedTransaction('write', operation));
 }
 
 // 初始化 sync_meta：仅当不存在 'local' 行时插入 device_id。
@@ -347,9 +363,8 @@ export async function getTripById(id) {
 
 export async function updateTripName(id, name) {
   if (!id) return;
-  const db = await getDb();
   const val = name ? name.trim() : null;
-  await db.runAsync('UPDATE trips SET name = ? WHERE id = ?', val, id);
+  await runWrite('UPDATE trips SET name = ? WHERE id = ?', val, id);
 }
 
 /**
@@ -538,13 +553,12 @@ export async function saveRecord(record, { attachToCurrentTrip = false } = {}) {
 }
 
 export async function updateRecord(id, patch) {
-  const db = await getDb();
   const colMap = { locationName: 'location_name', lat: 'lat', lng: 'lng', mode: 'mode', tripId: 'trip_id' };
   const validKeys = Object.keys(patch || {}).filter(k => k in colMap);
   if (!validKeys.length) return;
   const sets = validKeys.map(k => `${colMap[k]} = ?`).join(', ');
   const values = validKeys.map(k => patch[k] ?? null);
-  await db.runAsync(`UPDATE records SET ${sets} WHERE id = ?`, ...values, id);
+  await runWrite(`UPDATE records SET ${sets} WHERE id = ?`, ...values, id);
   await syncWidgetSnapshot().catch(() => {});
 }
 
@@ -666,8 +680,7 @@ async function publishWidgetSnapshot(now) {
  * @returns {Promise<void>}
  */
 export async function saveFocusSession(record) {
-  const db = await getDb();
-  await db.runAsync(
+  await runWrite(
     'INSERT INTO focus_sessions (id, timestamp, goal_name, duration, category, note, partial) VALUES (?, ?, ?, ?, ?, ?, ?)',
     record.id, record.timestamp, record.goalName ?? record.locationName ?? null, record.duration ?? 0, record.category ?? null, record.note ?? null, record.partial ? 1 : 0
   );
@@ -675,7 +688,6 @@ export async function saveFocusSession(record) {
 }
 
 export async function updateFocusSession(id, patch) {
-  const db = await getDb();
   const normalized = { ...patch };
   if ('locationName' in normalized) {
     normalized.goalName = normalized.locationName;
@@ -686,13 +698,12 @@ export async function updateFocusSession(id, patch) {
   if (!keys.length) return;
   const sets = keys.map(k => `${colMap[k]} = ?`).join(', ');
   const values = keys.map(k => normalized[k] ?? null);
-  await db.runAsync(`UPDATE focus_sessions SET ${sets} WHERE id = ?`, ...values, id);
+  await runWrite(`UPDATE focus_sessions SET ${sets} WHERE id = ?`, ...values, id);
   await syncWidgetSnapshot().catch(() => {});
 }
 
 export async function deleteFocusSession(id) {
-  const db = await getDb();
-  await db.runAsync('DELETE FROM focus_sessions WHERE id = ?', id);
+  await runWrite('DELETE FROM focus_sessions WHERE id = ?', id);
   await syncWidgetSnapshot().catch(() => {});
 }
 
@@ -706,16 +717,13 @@ export async function getSyncMeta() {
 }
 
 export async function setSyncMeta(patch) {
-  const db = await getDb();
-  const existing = await getSyncMeta();
-  if (!existing) return;
   const updates = [];
   const values = [];
   if ('lastSyncAt' in patch) { updates.push('last_sync_at = ?'); values.push(patch.lastSyncAt); }
   if ('syncToken' in patch) { updates.push('sync_token = ?'); values.push(patch.syncToken); }
   if ('schemaVersion' in patch) { updates.push('schema_version = ?'); values.push(patch.schemaVersion); }
   if (!updates.length) return;
-  await db.runAsync(`UPDATE sync_meta SET ${updates.join(', ')} WHERE user_id = 'local'`, ...values);
+  await runWrite(`UPDATE sync_meta SET ${updates.join(', ')} WHERE user_id = 'local'`, ...values);
 }
 
 // ---------------- 全局工具 ----------------
