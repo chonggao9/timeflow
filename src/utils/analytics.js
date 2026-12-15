@@ -1,4 +1,5 @@
 // @ts-check
+import { buildTrendBuckets } from './trendBuckets.js';
 import { normalizeCategory } from './focusCategories.js';
 import { startOfDay, startOfWeek, startOfMonth } from './dateUtils.js';
 
@@ -427,147 +428,10 @@ export function computeMonthHeatmap(records = [], nowInput = new Date(), valueEx
  * - all: 跨度 <= 12 周按周，> 12 周按自然月聚合
  */
 export function computeTrendBars(records = [], range = 'week', nowInput = new Date(), lang = 'zh') {
-  const list = Array.isArray(records) ? records : [];
-  const getTs = (r) => (r ? Number(r.timestamp || r.startTime) || 0 : 0);
-  const now = new Date(nowInput);
-  const todayZero = startOfDay(now).getTime();
-
-  if (range === 'today') {
-    const currentHour = now.getHours();
-    const bars = [];
-    for (let h = 0; h < 24; h += 3) {
-      const slotStart = new Date(now);
-      slotStart.setHours(h, 0, 0, 0);
-      const start = slotStart.getTime();
-
-      const slotEnd = new Date(now);
-      slotEnd.setHours(h + 3, 0, 0, 0);
-      const end = slotEnd.getTime();
-
-      const slotRecords = list.filter(r => {
-        const t = getTs(r);
-        return t >= start && t < end;
-      });
-      const sec = slotRecords.reduce((s, r) => s + (Number(r.duration) || 0), 0);
-      bars.push({
-        label: `${h}h`,
-        mins: Math.round(sec / 60),
-        isToday: currentHour >= h && currentHour < h + 3,
-        isPast: currentHour >= h,
-        startTs: start,
-        endTs: end,
-        records: slotRecords,
-      });
-    }
-    return bars;
-  }
-
-  if (range === 'week') {
-    const curWeekMon = startOfWeek(now);
-    const dayMapZh = ['', '周一', '周二', '周三', '周四', '周五', '周六', '周日'];
-    const dayMapEn = ['', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
-    const curDayOfWeek = now.getDay() || 7;
-
-    const bars = [];
-    for (let d = 0; d < 7; d++) {
-      const targetDate = new Date(curWeekMon);
-      targetDate.setDate(targetDate.getDate() + d);
-      const start = targetDate.getTime();
-
-      const nextDate = new Date(targetDate);
-      nextDate.setDate(nextDate.getDate() + 1);
-      const end = nextDate.getTime();
-
-      const dayIndex = d + 1; // 1 .. 7
-      const dayRecs = list.filter(r => {
-        const t = getTs(r);
-        return t >= start && t < end;
-      });
-      const sec = dayRecs.reduce((s, r) => s + (Number(r.duration) || 0), 0);
-      const isToday = dayIndex === curDayOfWeek;
-      const isPast = dayIndex <= curDayOfWeek;
-
-      bars.push({
-        label: isToday ? (lang === 'zh' ? '今天' : 'Today') : (lang === 'zh' ? dayMapZh[dayIndex] : dayMapEn[dayIndex]),
-        mins: Math.round(sec / 60),
-        isToday,
-        isPast,
-        startTs: start,
-        endTs: end,
-        records: dayRecs,
-      });
-    }
-    return bars;
-  }
-
-  // 'all' 分支：按周或按月聚合
-  const sorted = list.slice().sort((a, b) => getTs(a) - getTs(b));
-  const firstTs = sorted.length > 0 ? getTs(sorted[0]) : todayZero;
-  const totalWeeks = Math.max(1, Math.ceil((now.getTime() - firstTs) / (7 * 24 * 3600 * 1000)));
-
-  if (totalWeeks <= 12) {
-    // 按周聚合 (最多 12 根柱)
-    const curWeekMon = startOfWeek(now);
-    const bars = [];
-    const numWeeks = Math.min(12, Math.max(4, totalWeeks));
-    for (let w = numWeeks - 1; w >= 0; w--) {
-      const wStart = new Date(curWeekMon);
-      wStart.setDate(wStart.getDate() - w * 7);
-      const start = wStart.getTime();
-
-      const wEnd = new Date(wStart);
-      wEnd.setDate(wEnd.getDate() + 7);
-      const end = wEnd.getTime();
-
-      const weekRecs = list.filter(r => {
-        const t = getTs(r);
-        return t >= start && t < end;
-      });
-      const sec = weekRecs.reduce((s, r) => s + (Number(r.duration) || 0), 0);
-      const isThisWeek = w === 0;
-
-      bars.push({
-        label: isThisWeek ? (lang === 'zh' ? '本周' : 'This week') : (lang === 'zh' ? `${w}周前` : `${w}w ago`),
-        mins: Math.round(sec / 60),
-        isToday: isThisWeek,
-        isPast: true,
-        startTs: start,
-        endTs: end,
-        records: weekRecs,
-      });
-    }
-    return bars;
-  } else {
-    // 跨度超过 12 周：按自然月聚合 (显示最近 8 个月)
-    const bars = [];
-    for (let m = 7; m >= 0; m--) {
-      const mStart = new Date(now.getFullYear(), now.getMonth() - m, 1);
-      const mEnd = new Date(now.getFullYear(), now.getMonth() - m + 1, 1);
-      const start = mStart.getTime();
-      const end = mEnd.getTime();
-
-      const monthRecs = list.filter(r => {
-        const t = getTs(r);
-        return t >= start && t < end;
-      });
-      const sec = monthRecs.reduce((s, r) => s + (Number(r.duration) || 0), 0);
-      const isCurrentMonth = m === 0;
-
-      const monthNum = mStart.getMonth() + 1;
-      const monthLabel = lang === 'zh' ? `${monthNum}月` : mStart.toLocaleString('en', { month: 'short' });
-
-      bars.push({
-        label: monthLabel,
-        mins: Math.round(sec / 60),
-        isToday: isCurrentMonth,
-        isPast: true,
-        startTs: start,
-        endTs: end,
-        records: monthRecs,
-      });
-    }
-    return bars;
-  }
+  return buildTrendBuckets(records, range, nowInput, lang, true).map((bar) => ({
+    ...bar,
+    mins: Math.round(bar.records.reduce((sum, row) => sum + (Number(row.duration) || 0), 0) / 60),
+  }));
 }
 
 /**

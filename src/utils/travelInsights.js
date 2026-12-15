@@ -1,6 +1,7 @@
 // @ts-check
 import { placeKey, median, UNNAMED, isPlaceholderName } from './stats.js';
 import { LEGACY_TRIP_ID, TRIP_TIMEOUT_MS } from './travelRules.js';
+import { buildTrendBuckets } from './trendBuckets.js';
 import { DAY_MS, dayStart, startOfWeek } from './dateUtils.js';
 
 // 地点清单：placeKey → { key, name, count }（按次数降序），供 A→B 选择器用
@@ -260,103 +261,9 @@ export function groupTripsByDate(trips) {
  * 泛化行程趋势图分桶：使行程页趋势能够响应 today/week/month/all 变化
  */
 export function computeTravelTrendBars(records = [], range = 'week', nowInput = new Date(), lang = 'zh') {
-  const list = Array.isArray(records) ? records : [];
-  const getTs = (r) => (r ? Number(r.timestamp || r.startTime) || 0 : 0);
-  const now = new Date(nowInput);
-
-  if (range === 'today') {
-    const currentHour = now.getHours();
-    const bars = [];
-    for (let h = 0; h < 24; h += 3) {
-      const slotStart = new Date(now);
-      slotStart.setHours(h, 0, 0, 0);
-      const start = slotStart.getTime();
-
-      const slotEnd = new Date(now);
-      slotEnd.setHours(h + 3, 0, 0, 0);
-      const end = slotEnd.getTime();
-
-      const slotRecords = list.filter(r => {
-        const t = getTs(r);
-        return t >= start && t < end;
-      });
-      bars.push({
-        label: `${h}h`,
-        count: slotRecords.length,
-        mins: slotRecords.length,
-        isToday: currentHour >= h && currentHour < h + 3,
-        isPast: currentHour >= h,
-        startTs: start,
-        endTs: end,
-        records: slotRecords,
-      });
-    }
-    return bars;
-  }
-
-  if (range === 'week') {
-    const curWeekMon = startOfWeek(now);
-    const dayMapZh = ['', '周一', '周二', '周三', '周四', '周五', '周六', '周日'];
-    const dayMapEn = ['', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
-    const curDayOfWeek = now.getDay() || 7;
-
-    const bars = [];
-    for (let d = 0; d < 7; d++) {
-      const targetDate = new Date(curWeekMon);
-      targetDate.setDate(targetDate.getDate() + d);
-      const start = targetDate.getTime();
-
-      const nextDate = new Date(targetDate);
-      nextDate.setDate(nextDate.getDate() + 1);
-      const end = nextDate.getTime();
-
-      const dayIndex = d + 1;
-      const dayRecs = list.filter(r => {
-        const t = getTs(r);
-        return t >= start && t < end;
-      });
-      const isToday = dayIndex === curDayOfWeek;
-
-      bars.push({
-        label: isToday ? (lang === 'zh' ? '今天' : 'Today') : (lang === 'zh' ? dayMapZh[dayIndex] : dayMapEn[dayIndex]),
-        count: dayRecs.length,
-        mins: dayRecs.length,
-        isToday,
-        isPast: dayIndex <= curDayOfWeek,
-        startTs: start,
-        endTs: end,
-        records: dayRecs,
-      });
-    }
-    return bars;
-  }
-
-  // 'all' 分支：按月聚合 (最近 8 个月)
-  const bars = [];
-  for (let m = 7; m >= 0; m--) {
-    const mStart = new Date(now.getFullYear(), now.getMonth() - m, 1);
-    const mEnd = new Date(now.getFullYear(), now.getMonth() - m + 1, 1);
-    const start = mStart.getTime();
-    const end = mEnd.getTime();
-
-    const monthRecs = list.filter(r => {
-      const t = getTs(r);
-      return t >= start && t < end;
-    });
-    const isCurrentMonth = m === 0;
-    const monthNum = mStart.getMonth() + 1;
-    const monthLabel = lang === 'zh' ? `${monthNum}月` : mStart.toLocaleString('en', { month: 'short' });
-
-    bars.push({
-      label: monthLabel,
-      count: monthRecs.length,
-      mins: monthRecs.length,
-      isToday: isCurrentMonth,
-      isPast: true,
-      startTs: start,
-      endTs: end,
-      records: monthRecs,
-    });
-  }
-  return bars;
+  return buildTrendBuckets(records, range, nowInput, lang).map((bar) => ({
+    ...bar,
+    count: bar.records.length,
+    mins: bar.records.length,
+  }));
 }
