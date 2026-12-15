@@ -135,6 +135,18 @@ async function withIsolatedTransaction(mode, operation) {
   }
 }
 
+let pendingWrite = Promise.resolve();
+
+/**
+ * @template T
+ * @param {(db: SQLite.SQLiteDatabase) => Promise<T>} operation
+ */
+function withWriteTransaction(operation) {
+  const result = pendingWrite.then(() => withIsolatedTransaction('write', operation));
+  pendingWrite = result.then(() => {}, () => {});
+  return result;
+}
+
 // 初始化 sync_meta：仅当不存在 'local' 行时插入 device_id。
 async function initSyncMeta(db) {
   const existing = await db.getFirstAsync('SELECT user_id FROM sync_meta WHERE user_id = ?', 'local');
@@ -340,62 +352,66 @@ export async function updateTripName(id, name) {
   await db.runAsync('UPDATE trips SET name = ? WHERE id = ?', val, id);
 }
 
-export async function getActiveTrip() {
-  const db = await getDb();
-  const row = await db.getFirstAsync('SELECT id, start_ts AS startTs, end_ts AS endTs, name, is_active AS isActive, created_at AS createdAt FROM trips WHERE is_active = 1 LIMIT 1');
-  if (!row) return null;
-  return { ...row, isActive: !!row.isActive };
+/**
+ * @param {SQLite.SQLiteDatabase} db
+ * @returns {Promise<{id: string, startTs: number, lastRecordTs: number | null} | null>}
+ */
+function readActiveTrip(db) {
+  return db.getFirstAsync(`
+    SELECT id, start_ts AS startTs,
+           (SELECT MAX(timestamp) FROM records WHERE trip_id = trips.id) AS lastRecordTs
+    FROM trips WHERE is_active = 1
+  `);
+}
+
+function isTripExpired(trip, now) {
+  const lastActiveTs = trip.lastRecordTs || trip.startTs || 0;
+  return now - lastActiveTs > TRIP_TIMEOUT_MS || dayStart(now) !== dayStart(lastActiveTs);
+}
+
+/** @param {SQLite.SQLiteDatabase} db */
+async function closeActiveTrip(db, now) {
+  await db.runAsync(`
+    UPDATE trips SET is_active = 0,
+      end_ts = COALESCE((SELECT MAX(timestamp) FROM records WHERE trip_id = trips.id), ?)
+    WHERE is_active = 1
+  `, now);
+}
+
+/** @param {SQLite.SQLiteDatabase} db */
+async function resolveCurrentTrip(db, now) {
+  const active = await readActiveTrip(db);
+  if (!active) return null;
+  if (!isTripExpired(active, now)) return active.id;
+  await closeActiveTrip(db, now);
+  return null;
 }
 
 export async function getCurrentTripId() {
-  const trip = await getActiveTrip();
-  if (!trip) return null;
-  const db = await getDb();
-  const lastRecord = await db.getFirstAsync(
-    'SELECT timestamp FROM records WHERE trip_id = ? ORDER BY timestamp DESC LIMIT 1',
-    trip.id
+  const active = await readActiveTrip(await getDb());
+  if (!active) return null;
+  if (!isTripExpired(active, Date.now())) return active.id;
+  return withWriteTransaction((db) => resolveCurrentTrip(db, Date.now()));
+}
+
+/** @param {SQLite.SQLiteDatabase} db */
+async function ensureTrip(db, now) {
+  const currentId = await resolveCurrentTrip(db, now);
+  if (currentId) return currentId;
+  const id = makeTripId();
+  await db.runAsync(
+    'INSERT INTO trips (id, start_ts, end_ts, name, is_active, created_at) VALUES (?, ?, ?, ?, ?, ?)',
+    id, now, null, null, 1, now
   );
-  const lastActiveTs = lastRecord?.timestamp || trip.startTs || 0;
-  const now = Date.now();
-  if (now - lastActiveTs > TRIP_TIMEOUT_MS || dayStart(now) !== dayStart(lastActiveTs)) {
-    await endTrip();
-    return null;
-  }
-  return trip.id;
+  return id;
 }
 
-export async function ensureTrip() {
-  const db = await getDb();
-  let id = await getCurrentTripId();
-  if (id) return id;
-  id = makeTripId();
-  const now = Date.now();
-  try {
-    await db.runAsync(
-      'INSERT INTO trips (id, start_ts, end_ts, name, is_active, created_at) VALUES (?, ?, ?, ?, ?, ?)',
-      id, now, null, null, 1, now
-    );
-    return id;
-  } catch (e) {
-    // 捕获并发打卡时可能触发的 idx_trips_one_active 唯一约束冲突，重新读取胜出的 active trip
-    const activeId = await getCurrentTripId();
-    if (activeId) return activeId;
-    throw e;
-  }
-}
-
-export async function endTrip() {
-  const db = await getDb();
-  const active = await db.getFirstAsync('SELECT id FROM trips WHERE is_active = 1 LIMIT 1');
-  if (!active) return;
-  // end_ts 设为该行程最后一条记录时间戳
-  const lastRecord = await db.getFirstAsync('SELECT timestamp FROM records WHERE trip_id = ? ORDER BY timestamp DESC LIMIT 1', active.id);
-  const endTs = lastRecord ? lastRecord.timestamp : Date.now();
-  await db.runAsync('UPDATE trips SET is_active = 0, end_ts = ? WHERE id = ?', endTs, active.id);
+export function endTrip() {
+  return withWriteTransaction((db) => closeActiveTrip(db, Date.now()));
 }
 
 export async function setCurrentTripId(id) {
-  await withIsolatedTransaction('write', async (db) => {
+  await withWriteTransaction(async (db) => {
     await db.runAsync('UPDATE trips SET is_active = 0');
     if (id) {
       await db.runAsync('UPDATE trips SET is_active = 1 WHERE id = ?', id);
@@ -500,26 +516,25 @@ export async function getRecordById(id) {
 
 /**
  * @param {import('../types').TravelRecord} record
- * @returns {Promise<void>}
+ * @param {{ attachToCurrentTrip?: boolean }} [options]
+ * @returns {Promise<string>} 已提交打卡点的所属行程
  */
-export async function saveRecord(record) {
-  const db = await getDb();
-  let tripId = record.tripId;
-  // 当前时间附近且未显式传 tripId 时，自动关联/创建当前行程
-  const now = Date.now();
-  const isRecent = record.timestamp && (now - record.timestamp <= TRIP_TIMEOUT_MS) && dayStart(now) === dayStart(record.timestamp);
-  if (!tripId) {
-    if (isRecent) {
-      tripId = await ensureTrip();
-    } else {
-      tripId = await findOrCreateTripForTimestamp(record.timestamp, db);
-    }
-  }
-  await db.runAsync(
-    'INSERT INTO records (id, timestamp, location_name, lat, lng, mode, trip_id) VALUES (?, ?, ?, ?, ?, ?, ?)',
-    record.id, record.timestamp, record.locationName ?? null, record.lat ?? null, record.lng ?? null, record.mode ?? 'walk', tripId
-  );
+export async function saveRecord(record, { attachToCurrentTrip = false } = {}) {
+  const tripId = await withWriteTransaction(async (db) => {
+    const now = Date.now();
+    const isRecent = record.timestamp && (now - record.timestamp <= TRIP_TIMEOUT_MS) &&
+      dayStart(now) === dayStart(record.timestamp);
+    const id = record.tripId || (attachToCurrentTrip || isRecent
+      ? await ensureTrip(db, now)
+      : await findOrCreateTripForTimestamp(record.timestamp, db));
+    await db.runAsync(
+      'INSERT INTO records (id, timestamp, location_name, lat, lng, mode, trip_id) VALUES (?, ?, ?, ?, ?, ?, ?)',
+      record.id, record.timestamp, record.locationName ?? null, record.lat ?? null, record.lng ?? null, record.mode ?? 'walk', id
+    );
+    return id;
+  });
   await syncWidgetSnapshot().catch(() => {});
+  return tripId;
 }
 
 export async function updateRecord(id, patch) {
@@ -534,16 +549,15 @@ export async function updateRecord(id, patch) {
 }
 
 export async function deleteRecord(id) {
-  const db = await getDb();
-  const record = await db.getFirstAsync('SELECT trip_id FROM records WHERE id = ?', id);
-  await db.runAsync('DELETE FROM records WHERE id = ?', id);
-  if (record) {
-    // 如果 trip 下已无记录，删除空 trip
-    const countRow = await db.getFirstAsync('SELECT COUNT(*) AS c FROM records WHERE trip_id = ?', record.trip_id);
-    if (countRow && countRow.c === 0) {
-      await db.runAsync('DELETE FROM trips WHERE id = ?', record.trip_id);
-    }
-  }
+  await withWriteTransaction(async (db) => {
+    const record = await db.getFirstAsync('SELECT trip_id FROM records WHERE id = ?', id);
+    if (!record) return;
+    await db.runAsync('DELETE FROM records WHERE id = ?', id);
+    await db.runAsync(
+      'DELETE FROM trips WHERE id = ? AND NOT EXISTS (SELECT 1 FROM records WHERE trip_id = ?)',
+      record.trip_id, record.trip_id
+    );
+  });
   await syncWidgetSnapshot().catch(() => {});
 }
 
@@ -774,7 +788,7 @@ export function readHomeSnapshot(previousRevision, now = Date.now()) {
 }
 
 export async function clearAll() {
-  await withIsolatedTransaction('write', async (db) => {
+  await withWriteTransaction(async (db) => {
     await db.runAsync('DELETE FROM trips');
     await db.runAsync('DELETE FROM records');
     await db.runAsync('DELETE FROM focus_sessions');
@@ -855,7 +869,7 @@ async function insertPayloadRows(db, payload) {
 // 原子替换全部业务数据（备份「回到这个时间点」恢复与撤销恢复用）：
 // 清空 + 插入在同一事务内完成，中途失败时当前数据保持原样。
 export async function replaceAllData(payload) {
-  await withIsolatedTransaction('write', async (db) => {
+  await withWriteTransaction(async (db) => {
     await db.runAsync('DELETE FROM records');
     await db.runAsync('DELETE FROM focus_sessions');
     await db.runAsync('DELETE FROM trips');
@@ -866,7 +880,7 @@ export async function replaceAllData(payload) {
 }
 
 export async function importRecords(payload) {
-  await withIsolatedTransaction('write', async (db) => {
+  await withWriteTransaction(async (db) => {
     await insertPayloadRows(db, payload);
   });
   await syncWidgetSnapshot().catch(() => {});

@@ -415,3 +415,73 @@ test('首页今日数据和历史来自同一版本，跨日时继续刷新今�
   assert.deepEqual(nextDay.today.map((row) => row.id), ['tomorrow']);
   assert.deepEqual(nextDay.focus, []);
 });
+
+test('打卡插入失败时不留下新建行程，删除中途失败保留原记录与行程', options, async (t) => {
+  const now = Date.now();
+  const yesterday = new Date(now);
+  yesterday.setDate(yesterday.getDate() - 1);
+  const oldTimestamp = yesterday.getTime();
+  let failTripDelete = false;
+  const { store } = openFixture(t, '', {
+    afterWrite(statement) {
+      if (failTripDelete && statement.startsWith('DELETE FROM trips')) {
+        throw new Error('injected trip delete failure');
+      }
+    },
+  });
+  await store.importRecords({
+    trips: [{ id: 'old-trip', startTs: oldTimestamp }],
+    records: [{ id: 'duplicate', timestamp: oldTimestamp, tripId: 'old-trip' }],
+  });
+  const before = await store.getDataRevision();
+  await assert.rejects(store.saveRecord({ id: 'duplicate', timestamp: now }), /UNIQUE constraint failed/);
+  assert.deepEqual((await store.getTrips()).map((trip) => trip.id), ['old-trip']);
+  assert.equal(await store.getDataRevision(), before);
+
+  failTripDelete = true;
+  await assert.rejects(store.deleteRecord('duplicate'), /injected trip delete failure/);
+  assert.deepEqual({ ...await store.getDataCounts() }, { records: 1, focus: 0, trips: 1 });
+  assert.equal(await store.getDataRevision(), before);
+  failTripDelete = false;
+  await store.deleteRecord('duplicate');
+  assert.deepEqual({ ...await store.getDataCounts() }, { records: 0, focus: 0, trips: 0 });
+});
+
+test('并发即时打卡共用当前行程，历史补记按记录日期归属', options, async (t) => {
+  const firstTripInserted = Promise.withResolvers();
+  const release = Promise.withResolvers();
+  let pauseFirstTrip = true;
+  const { store } = openFixture(t, '', {
+    async afterWrite(statement) {
+      if (pauseFirstTrip && statement.startsWith('INSERT INTO trips')) {
+        pauseFirstTrip = false;
+        firstTripInserted.resolve();
+        await release.promise;
+      }
+    },
+  });
+  const now = Date.now();
+  const yesterday = new Date(now);
+  yesterday.setDate(yesterday.getDate() - 1);
+  const { quickCheckIn } = loadWithAdapters('src/services/quickCheckIn.js', {
+    'expo-location': {},
+    '../storage/store': store,
+    '../utils/stats': { UNNAMED: '未命名' },
+    '../utils/location': {},
+  });
+
+  const first = quickCheckIn({ mode: 'walk', timestamp: now });
+  await firstTripInserted.promise;
+  const second = quickCheckIn({ mode: 'walk', timestamp: yesterday.getTime() });
+  await new Promise(setImmediate);
+  release.resolve();
+  const [current, queued] = await Promise.all([first, second]);
+  assert.equal(current.tripId, queued.tripId);
+  assert.equal(queued.record.tripId, current.tripId);
+  assert.equal(await store.getCurrentTripId(), current.tripId);
+
+  const historicalTripId = await store.saveRecord({ id: 'backfill', timestamp: yesterday.getTime() });
+  assert.notEqual(historicalTripId, current.tripId);
+  assert.equal((await store.getRecordById('backfill')).tripId, historicalTripId);
+  assert.deepEqual({ ...await store.getDataCounts() }, { records: 3, focus: 0, trips: 2 });
+});

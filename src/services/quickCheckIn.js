@@ -5,7 +5,7 @@
 // headless 安全：仅依赖 store（SQLite）/expo-location/utils，均有生产先例。
 import * as Location from 'expo-location';
 
-import { ensureTrip, saveRecord, updateRecord, getRecordById, getLastMode } from '../storage/store';
+import { saveRecord, updateRecord, getRecordById, getLastMode } from '../storage/store';
 import { UNNAMED, isPlaceholderName } from '../utils/stats';
 import { reverseGeocodeWithTimeout, wgs84ToGcj02 } from '../utils/location';
 
@@ -21,11 +21,10 @@ const MAX_AGE_MS = 5 * 60 * 1000; // 缓存坐标时效 5 分钟，避免绑定�
  */
 export async function quickCheckIn({ mode, timestamp = Date.now() } = {}) {
   const chosenMode = /** @type {import('../types').TransportMode} */ (mode || (await getLastMode().catch(() => 'walk')) || 'walk');
-  const tripId = await ensureTrip();
   const id = makeRecordId();
-  const record = { id, timestamp, locationName: UNNAMED, lat: null, lng: null, mode: chosenMode, tripId };
-  await saveRecord(record);
-  return { id, tripId, record };
+  const record = { id, timestamp, locationName: UNNAMED, lat: null, lng: null, mode: chosenMode, tripId: null };
+  const tripId = await saveRecord(record, { attachToCurrentTrip: true });
+  return { id, tripId, record: { ...record, tripId } };
 }
 
 // 后台补位：最近已知坐标（转为 GCJ-02 统一坐标系）+ 逆地理编码。静默失败——
