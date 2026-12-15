@@ -1,36 +1,47 @@
 // @ts-check
-// 番茄状态持久化层：AsyncStorage IO + 旧 key 一次性迁移 + CAS 乐观锁。
-// App（PomodoroTimer）与 widget headless 任务共用；engine.js 的纯函数不碰 IO。
-// AsyncStorage 惰性 require：让 scripts/test_pomodoro.js 能在纯 node 下注入假 storage
-// （与 src/backup「纯函数 core + node assert 测试」约定一致）。
+// 持有番茄钟的 AsyncStorage 状态与旧键迁移。状态机保持纯函数。
 import { createState, normalizeState, LEGACY_ACTIVE_KEY } from './engine.js';
+
+/** @typedef {import('../types').PomodoroState} PomodoroState */
 
 export const STATE_KEY = 'timeflow_pomodoro_state';
 
 let storageImpl = null;
+let pendingIo = Promise.resolve();
+
 function storage() {
   if (!storageImpl) {
     storageImpl = require('@react-native-async-storage/async-storage').default;
   }
   return storageImpl;
 }
-// 仅测试用：注入假 AsyncStorage（{getItem,setItem,removeItem}）
+
+// 纯 Node 测试注入 AsyncStorage 适配器。
 export function __useStorage(mock) {
   storageImpl = mock;
 }
 
+/**
+ * 一个 JS 运行时内的读取、迁移和写入共用队列。
+ * @template T
+ * @param {() => Promise<T>} operation
+ */
+function withStateIo(operation) {
+  const result = pendingIo.then(operation);
+  pendingIo = result.then(() => {}, () => {});
+  return result;
+}
+
 async function readJson(key) {
+  const raw = await storage().getItem(key);
   try {
-    const raw = await storage().getItem(key);
     return raw ? JSON.parse(raw) : null;
   } catch (e) {
     return null;
   }
 }
 
-// v1(timeflow_active_focus) → v2 一次性迁移。completedToday 用今日 focus_sessions 条数初始化
-// （只影响长休节奏展示，历史统计始终以 DB 为准）；查询失败回退 0。
-// 旧 key 复制不删除（保阶段回滚：旧版代码仍能读到原结构恢复会话），阶段 2 再清理。
+// 保留旧键供旧版本回退；今日专注条数用于初始化长休节奏。
 async function migrateLegacy(now) {
   const legacy = await readJson(LEGACY_ACTIVE_KEY);
   if (!legacy) return null;
@@ -39,55 +50,75 @@ async function migrateLegacy(now) {
     const { getTodayFocusSessions } = require('../storage/store');
     const sessions = await getTodayFocusSessions();
     completedToday = Array.isArray(sessions) ? sessions.length : 0;
-  } catch (e) {
-    /* 回退 0 */
-  }
+  } catch (e) {}
   return normalizeState(legacy, now, { completedToday });
 }
 
-/**
- * 读状态。永不 throw：STATE_KEY miss → 尝试旧 key 迁移（成功即落盘）→ 兜底 createState。
- * @param {number} [now]
- * @returns {Promise<import('../types').PomodoroState>}
- */
-export async function loadState(now = Date.now()) {
-  const saved = await readJson(STATE_KEY);
-  if (saved) return normalizeState(saved, now);
-  const migrated = await migrateLegacy(now);
-  if (migrated) {
-    await saveState(migrated);
-    return migrated;
-  }
-  return createState({ now });
+/** @param {unknown} value */
+function stateVersion(value) {
+  return typeof value === 'number' && Number.isSafeInteger(value) && value >= 0 && value < Number.MAX_SAFE_INTEGER
+    ? value : 0;
 }
 
 /**
- * 写状态：自动刷新 updatedAt（乐观锁版本号）。
- * @param {import('../types').PomodoroState} state
- * @returns {Promise<import('../types').PomodoroState>}
+ * @param {PomodoroState} state
+ * @param {number} previousVersion
  */
-export async function saveState(state) {
-  const next = { ...state, updatedAt: Date.now() };
+async function persistState(state, previousVersion) {
+  const next = { ...state, updatedAt: Math.max(Date.now(), previousVersion + 1) };
   try {
     await storage().setItem(STATE_KEY, JSON.stringify(next));
+    return { ok: true, state: next };
   } catch (e) {
-    /* 写失败不抛：调用方按现状继续（下次触点自愈） */
+    return { ok: false, state: next };
   }
-  return next;
+}
+
+/** @param {number} now */
+function emptyState(now) {
+  return { ...createState({ now }), updatedAt: 0 };
+}
+
+/** @param {number} now */
+async function readState(now) {
+  const saved = await readJson(STATE_KEY);
+  if (saved) return { ...normalizeState(saved, now), updatedAt: stateVersion(saved.updatedAt) };
+
+  const migrated = await migrateLegacy(now);
+  if (!migrated) return emptyState(now);
+  const result = await persistState(migrated, 0);
+  return result.ok ? result.state : { ...migrated, updatedAt: 0 };
+}
+
+/** @returns {Promise<PomodoroState>} */
+export function loadState(now = Date.now()) {
+  return withStateIo(() => readState(now).catch(() => emptyState(now)));
+}
+
+/** 显式保存仍返回计算后的状态，供前台在存储暂不可用时继续显示。
+ * @param {PomodoroState} state
+ */
+export function saveState(state) {
+  return withStateIo(async () => {
+    const saved = await readJson(STATE_KEY).catch(() => null);
+    const previous = Math.max(stateVersion(saved?.updatedAt), stateVersion(state.updatedAt));
+    return (await persistState(state, previous)).state;
+  });
 }
 
 /**
- * CAS 保存：重读 → updatedAt 与期望一致才应用变换并写入。
- * 不一致（App 与 headless 并发操作）返回 ok:false，调用方须重读重推导。
+ * 按版本比较并保存。仅在同一 JS 运行时提供原子性。
  * @param {number} expectedUpdatedAt
- * @param {(cur: import('../types').PomodoroState) => import('../types').PomodoroState} fn
- * @returns {Promise<{ ok: true, state: import('../types').PomodoroState } | { ok: false, state: import('../types').PomodoroState }>}
+ * @param {(cur: PomodoroState) => PomodoroState} fn
+ * @returns {Promise<{ ok: true, state: PomodoroState } | { ok: false, state: PomodoroState }>}
  */
-export async function saveStateCAS(expectedUpdatedAt, fn) {
-  const current = await loadState();
-  if (current.updatedAt !== expectedUpdatedAt) {
-    return { ok: false, state: current };
-  }
-  const next = await saveState(fn(current));
-  return { ok: true, state: next };
+export function saveStateCAS(expectedUpdatedAt, fn) {
+  return withStateIo(async () => {
+    const now = Date.now();
+    const current = await readState(now).catch(() => null);
+    if (!current) return { ok: false, state: emptyState(now) };
+    if (current.updatedAt !== expectedUpdatedAt) return { ok: false, state: current };
+    const result = await persistState(fn(current), current.updatedAt);
+    return result.ok ? { ok: true, state: result.state } : { ok: false, state: current };
+  });
 }

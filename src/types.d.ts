@@ -107,7 +107,7 @@ export interface PomodoroState {
   remainingMs: number;
   /** 今日已完成番茄数 (跨天惰性归零) */
   completedToday: number;
-  /** 状态最后更新时间戳 (毫秒) */
+  /** 持久化版本，基于毫秒时间单调递增，未持久化为 0。 */
   updatedAt: number;
   /** 预设专注时长 (分钟，范围 2~120) */
   focusMin: number;

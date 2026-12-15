@@ -6,10 +6,10 @@ import { isEnded, settle, deriveDisplay } from './engine.js';
 import { loadState, saveState, saveStateCAS } from './stateStore.js';
 import { syncNotifications, cancelEndNotification } from './notifications.js';
 
-// 惰性结算：已结束则迁移状态并落盘（CAS 防 App/headless 并发双结算）。
+// 惰性结算：已结束则迁移状态并按版本落盘。
 // 返回 {state, harvested}；harvested 非空 = 本次调用完成了 focus 结算，
 // App 侧据此补显收获页（headless 侧忽略，仅状态推进）。
-// CAS 失败说明另一进程抢先结算——重读后原样返回（harvested:null），
+// 冲突或存取失败时返回可读状态（harvested:null），
 // 未保存会话仍在 pendingHarvests 队列里，App 前台补显逻辑会消费。
 export async function settleAndPersist(now = Date.now()) {
   const state = await loadState(now);

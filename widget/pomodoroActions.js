@@ -1,6 +1,6 @@
 // 番茄组件 headless 点击流水线：
 // load → settle（若已结束先惰性结算）→ engine 纯函数变换 → 通知对账 → saveStateCAS 一次落盘。
-// CAS 失败 = App 抢先改了状态 → 放弃本次变换，用重读态渲染（组件显示以 App 内为准）。
+// 版本冲突或存取失败时放弃本次变换，用可读状态渲染。
 // 结算/变换都不写 focus_sessions（手动保存决策）；不弹收获页（App 前台经 pendingHarvests 补显）。
 import { start, pause, reset, switchMode } from '../src/pomodoro/engine';
 import { saveStateCAS } from '../src/pomodoro/stateStore';
@@ -37,7 +37,7 @@ export async function handlePomodoroAction(action) {
   const strings = makeStrings(await getWidgetLang());
   next = await syncNotifications(next, makeNotifTexts(strings, next.mode), base);
 
-  // 4) CAS 一次落盘；失败说明 App 并发改写 → 撤销刚排的孤儿通知，返回重读态（App 为准）
+  // 4) 按版本尝试落盘。失败则撤销本次新排期，返回可读状态。
   const result = await saveStateCAS(base.updatedAt, () => next);
   if (!result.ok) {
     if (next.notifId && next.notifId !== base.notifId) await cancelEndNotification(next);
