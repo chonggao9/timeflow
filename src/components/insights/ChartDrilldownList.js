@@ -3,7 +3,8 @@ import { View, Text, StyleSheet, TouchableOpacity } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { useTheme } from '../../theme/ThemeContext';
 import { useI18n } from '../../i18n/LanguageContext';
-import { formatDuration, formatTime, isPlaceholderName } from '../../utils/stats';
+import { formatDuration, isPlaceholderName } from '../../utils/stats';
+import { formatLocalTime } from '../../utils/dateUtils';
 import { getCategoryMeta } from '../../utils/focusCategories';
 import ModeIcon from '../ModeIcon';
 import { radius, shadow } from '../../theme';
@@ -54,7 +55,7 @@ export default function ChartDrilldownList({
         {items.map((item, idx) => {
           if (type === 'focus') {
             const cat = getCategoryMeta(item.category);
-            const timeStr = item.startTime ? formatTime(item.startTime) : '';
+            const timeStr = item.startTime ? formatLocalTime(item.startTime) : '';
             const durationMin = Math.round((item.duration || 0) / 60);
             const isPartial = Boolean(item.partial);
 
@@ -98,9 +99,9 @@ export default function ChartDrilldownList({
           // travel
           const isTrip = Array.isArray(item.records);
           const timeStr = item.timestamp
-            ? formatTime(item.timestamp)
+            ? formatLocalTime(item.timestamp)
             : isTrip && item.startTime
-            ? formatTime(item.startTime)
+            ? formatLocalTime(item.startTime)
             : '';
           const name = isTrip
             ? `${item.fromName || t('common.unnamed')} → ${item.toName || t('common.unnamed')}`

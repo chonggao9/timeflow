@@ -6,7 +6,8 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useTheme } from '../../theme/ThemeContext';
 import { useI18n } from '../../i18n/LanguageContext';
 import { groupTrips, groupTripsByDate } from '../../utils/travelInsights';
-import { formatDuration, formatTime, isPlaceholderName } from '../../utils/stats';
+import { formatDuration, isPlaceholderName } from '../../utils/stats';
+import { formatLocalTime } from '../../utils/dateUtils';
 import { radius, shadow } from '../../theme';
 import ModeIcon from '../ModeIcon';
 import { TRANSPORT_MODES } from '../../utils/travelRules';
@@ -113,7 +114,7 @@ export default function TravelHistoryModal({
 
         <View style={styles.tripMeta}>
           <Text style={[styles.tripMetaText, { color: colors.ink3 }]}>
-            {formatTime(trip.startTs)} · {t('history.stops', { n: trip.route.length })}
+            {formatLocalTime(trip.startTs)} · {t('history.stops', { n: trip.route.length })}
           </Text>
           <View style={styles.metaActions}>
             {onShowReceipt && (

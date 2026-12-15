@@ -1,5 +1,5 @@
 import { STALE_MS } from '../../backup/state';
-import { DAY_MS } from '../../utils/dateUtils';
+import { DAY_MS, formatLocalTime } from '../../utils/dateUtils';
 
 export function formatSize(bytes) {
   if (!bytes || bytes <= 0) return '0 KB';
@@ -11,20 +11,19 @@ export function formatSize(bytes) {
 export function formatTime(ts, lang) {
   if (!ts) return '';
   const d = new Date(ts);
-  const hh = String(d.getHours()).padStart(2, '0');
-  const mm = String(d.getMinutes()).padStart(2, '0');
+  const time = formatLocalTime(d);
   const now = new Date();
   const startOf = (x) => new Date(x.getFullYear(), x.getMonth(), x.getDate()).getTime();
   const dayDiff = Math.round((startOf(now) - startOf(d)) / DAY_MS);
   const EN_MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
   if (lang === 'en') {
-    if (dayDiff === 0) return `Today ${hh}:${mm}`;
-    if (dayDiff === 1) return `Yesterday ${hh}:${mm}`;
-    return `${EN_MONTHS[d.getMonth()]} ${d.getDate()}, ${hh}:${mm}`;
+    if (dayDiff === 0) return `Today ${time}`;
+    if (dayDiff === 1) return `Yesterday ${time}`;
+    return `${EN_MONTHS[d.getMonth()]} ${d.getDate()}, ${time}`;
   }
-  if (dayDiff === 0) return `今天 ${hh}:${mm}`;
-  if (dayDiff === 1) return `昨天 ${hh}:${mm}`;
-  return `${d.getMonth() + 1}月${d.getDate()}日 ${hh}:${mm}`;
+  if (dayDiff === 0) return `今天 ${time}`;
+  if (dayDiff === 1) return `昨天 ${time}`;
+  return `${d.getMonth() + 1}月${d.getDate()}日 ${time}`;
 }
 
 export function staleDays(lastSuccessAt) {

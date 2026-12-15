@@ -1,9 +1,10 @@
 // @ts-check
+import { formatLocalTime } from '../src/utils/dateUtils';
 import { loadWidgetSnapshot } from './snapshotStorage';
 import { isPlaceholderName } from '../src/utils/stats';
 import { settleAndPersist } from '../src/pomodoro/settle';
 import { deriveDisplay } from '../src/pomodoro/engine';
-import { getWidgetLang, getWidgetTheme, makeStrings, fmtTime, fmtWeekday } from './widgetStrings';
+import { getWidgetLang, getWidgetTheme, makeStrings, fmtWeekday } from './widgetStrings';
 import { modePalette, tripPalette, basePalette } from './widgetTheme';
 
 // 4×2 时间轴最多 4 行（行高 26 × 4 ≈ 设计稿 tl 高 104）
@@ -16,7 +17,7 @@ function deriveTimeline(records, strings, now = Date.now()) {
   const nameOf = (r) => {
     const n = r && r.locationName;
     if (!n || isPlaceholderName(n)) {
-      const timeStr = r && r.timestamp ? fmtTime(r.timestamp) : '';
+      const timeStr = r && r.timestamp ? formatLocalTime(r.timestamp) : '';
       return timeStr ? strings.justChecked.replace('{t}', timeStr) : strings.unnamed;
     }
     return n;
@@ -24,7 +25,7 @@ function deriveTimeline(records, strings, now = Date.now()) {
   const recent = list.slice(-TIMELINE_MAX_ROWS);
   const rows = recent.map((r, i) => ({
     name: nameOf(r),
-    time: fmtTime(r.timestamp),
+    time: formatLocalTime(r.timestamp),
     cur: i === recent.length - 1,
   }));
   const latest = count ? list[count - 1] : null;
@@ -32,7 +33,7 @@ function deriveTimeline(records, strings, now = Date.now()) {
     rows,
     empty: count === 0,
     latestName: latest ? nameOf(latest) : null,
-    latestTime: latest ? fmtTime(latest.timestamp) : null,
+    latestTime: latest ? formatLocalTime(latest.timestamp) : null,
     weekday: fmtWeekday(strings, now),
     countText: strings.timesCount.replace('{n}', String(count)),
   };

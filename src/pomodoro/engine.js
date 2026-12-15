@@ -1,5 +1,9 @@
 // @ts-check
-// 番茄专注状态机（纯函数，零 import）。
+import { formatLocalTime } from '../utils/dateUtils.js';
+
+export { formatLocalTime as fmtHHMM } from '../utils/dateUtils.js';
+
+// 番茄专注状态机（纯函数）。
 // App（PomodoroTimer）与桌面小组件 headless 任务共用同一份状态：
 // 持久化于 AsyncStorage（见 stateStore.js），以 endAt 时间戳为准，杀进程可恢复。
 // 结算（settle）只推进状态机，不写 focus_sessions——落库仍由 App 收获页手动保存
@@ -286,17 +290,12 @@ export function deriveDisplay(state, now) {
     progress,
     mode: s.mode,
     status,
-    endsAtHHMM: running && s.endAt ? fmtHHMM(s.endAt) : null,
+    endsAtHHMM: running && s.endAt ? formatLocalTime(s.endAt) : null,
     endAt: running ? s.endAt : null,
     completedToday: s.completedToday,
     focusMin: s.focusMin,
     pendingHarvests: s.pendingHarvests || [],
   };
-}
-
-export function fmtHHMM(ts) {
-  const d = new Date(ts);
-  return `${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`;
 }
 
 // v1（timeflow_active_focus）→ v2 迁移映射；也兜底一切坏数据。

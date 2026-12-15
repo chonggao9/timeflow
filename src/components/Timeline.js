@@ -1,7 +1,8 @@
 import React, { useMemo, useState } from 'react';
 import { View, Text, StyleSheet, TouchableOpacity, Alert } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
-import { formatTime, formatDuration, isPlaceholderName, UNNAMED } from '../utils/stats';
+import { formatDuration, isPlaceholderName, UNNAMED } from '../utils/stats';
+import { formatLocalTime } from '../utils/dateUtils';
 import { LEGACY_TRIP_ID } from '../utils/travelRules';
 import { useTheme } from '../theme/ThemeContext';
 import { useI18n } from '../i18n/LanguageContext';
@@ -245,7 +246,7 @@ export default function Timeline({
                   <View style={styles.nodeRow}>
                     {/* 时间列 */}
                     <Text style={[styles.nodeTime, isCurrent && styles.nodeTimeCurrent]}>
-                      {formatTime(r.timestamp)}
+                      {formatLocalTime(r.timestamp)}
                     </Text>
 
                     {/* 轴线与节点图标 */}

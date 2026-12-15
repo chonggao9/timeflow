@@ -5,7 +5,8 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import Svg, { Rect, Path, Circle, Text as SvgText } from 'react-native-svg';
 import { useTheme } from '../theme/ThemeContext';
 import { useI18n } from '../i18n/LanguageContext';
-import { formatTime, formatDuration, isPlaceholderName, placeKey } from '../utils/stats';
+import { formatDuration, isPlaceholderName, placeKey } from '../utils/stats';
+import { formatLocalTime } from '../utils/dateUtils';
 import { shadow, radius } from '../theme';
 
 export default function TripDetailView({
@@ -214,7 +215,7 @@ export default function TripDetailView({
                         {stopName}
                       </Text>
                       <Text style={styles.stopTime}>
-                        {formatTime(r.timestamp)}{' '}
+                        {formatLocalTime(r.timestamp)}{' '}
                         {isFirst ? t('insights.departureWord') : isLast ? t('insights.arrivalWord') : ''}
                       </Text>
                     </View>

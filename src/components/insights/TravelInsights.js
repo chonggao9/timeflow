@@ -5,7 +5,8 @@ import { useTheme } from '../../theme/ThemeContext';
 import { useI18n } from '../../i18n/LanguageContext';
 import { computeMonthHeatmap, formatShortDuration } from '../../utils/analytics';
 import { computeTravelTrendBars, groupTrips, queryJourney } from '../../utils/travelInsights';
-import { formatDuration, formatTime, isPlaceholderName, placeKey } from '../../utils/stats';
+import { formatDuration, isPlaceholderName, placeKey } from '../../utils/stats';
+import { formatLocalTime } from '../../utils/dateUtils';
 import CalendarHeatmap from './CalendarHeatmap';
 import ChartDrilldownList from './ChartDrilldownList';
 import ModeIcon from '../ModeIcon';
@@ -439,7 +440,7 @@ export default function TravelInsights({
                           {title}
                         </Text>
                         <Text style={[styles.recentSub, { color: colors.ink3 }]}>
-                          {formatTime(trip.startTs)} · {dur}
+                          {formatLocalTime(trip.startTs)} · {dur}
                         </Text>
                       </View>
                     </View>

@@ -21,7 +21,8 @@ import * as MediaLibrary from 'expo-media-library';
 import * as Clipboard from 'expo-clipboard';
 import { useTheme } from '../theme/ThemeContext';
 import { useI18n } from '../i18n/LanguageContext';
-import { formatTime, formatDuration, isPlaceholderName, UNNAMED } from '../utils/stats';
+import { formatDuration, isPlaceholderName, UNNAMED } from '../utils/stats';
+import { formatLocalTime } from '../utils/dateUtils';
 import ModeIcon from './ModeIcon';
 import { radius, shadow } from '../theme';
 
@@ -64,7 +65,7 @@ function buildShareText(trip, t, lang, formatDate) {
   for (let i = 0; i < recs.length; i++) {
     const r = recs[i];
     const name = isPlaceholderName(r.locationName) ? t('common.unnamed') : r.locationName;
-    lines.push(`${formatTime(r.timestamp)}  ${name}`);
+    lines.push(`${formatLocalTime(r.timestamp)}  ${name}`);
     if (i < recs.length - 1) {
       const nextR = recs[i + 1];
       const legSec = Math.max(0, Math.round((nextR.timestamp - r.timestamp) / 1000));
@@ -314,7 +315,7 @@ export default function TripReceiptModal({ visible, trip, onClose }) {
                     <View key={r.id || i} style={styles.stopBlock}>
                       <View style={styles.stopRow}>
                         <View style={[styles.stopDot, (isFirst || isLast) && styles.stopDotAccent]} />
-                        <Text style={styles.stopTime}>{formatTime(r.timestamp)}</Text>
+                        <Text style={styles.stopTime}>{formatLocalTime(r.timestamp)}</Text>
                         <Text style={[styles.stopName, (isFirst || isLast) && styles.stopNameAccent]} numberOfLines={1}>
                           {placeName}
                         </Text>

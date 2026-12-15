@@ -11,6 +11,7 @@ test('专注、打卡与过渡组件只读取各自需要的数据', async () =>
   const travel = { key: 'travel' };
   const legacy = { key: 'legacy' };
   const deps = {
+    '../src/utils/dateUtils': require('../src/utils/dateUtils.js'),
     './snapshotStorage': {
       async loadWidgetSnapshot(at) {
         events.push(['snapshot', at]);
@@ -29,7 +30,6 @@ test('专注、打卡与过渡组件只读取各自需要的数据', async () =>
       getWidgetLang: async () => 'zh',
       getWidgetTheme: async () => ({ isDark: true }),
       makeStrings: () => strings,
-      fmtTime: () => '09:00',
       fmtWeekday: () => '周二',
     },
     './widgetTheme': { modePalette: () => focus, tripPalette: () => travel, basePalette: () => legacy },

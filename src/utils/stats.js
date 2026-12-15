@@ -148,10 +148,3 @@ export function formatDuration(sec, lang = 'zh') {
   if (lang === 'en') return r ? `${h}h ${r}m` : `${h}h`;
   return r ? `${h}小时${r}分` : `${h}小时`;
 }
-
-export function formatTime(ts) {
-  const d = new Date(ts);
-  const h = String(d.getHours()).padStart(2, '0');
-  const m = String(d.getMinutes()).padStart(2, '0');
-  return `${h}:${m}`;
-}

@@ -160,13 +160,6 @@ export async function getWidgetTheme() {
   return { isDark: isDarkMode(mode, systemScheme) };
 }
 
-export function fmtTime(ts) {
-  const d = new Date(ts);
-  const hh = String(d.getHours()).padStart(2, '0');
-  const mm = String(d.getMinutes()).padStart(2, '0');
-  return `${hh}:${mm}`;
-}
-
 // 周几短标签：zh → 周三；en → Wed
 export function fmtWeekday(strings, ts) {
   const d = new Date(ts).getDay();

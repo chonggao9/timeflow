@@ -1,0 +1,23 @@
+const assert = require('node:assert/strict');
+const test = require('node:test');
+const { formatLocalTime } = require('../src/utils/dateUtils.js');
+const { fmtHHMM } = require('../src/pomodoro/engine.js');
+const { formatShortDuration } = require('../src/utils/analytics.js');
+const { formatDuration } = require('../src/utils/stats.js');
+
+test('本地时刻固定为 HH:mm，番茄旧导出指向同一实现', () => {
+  assert.equal(fmtHHMM, formatLocalTime);
+  assert.equal(formatLocalTime(new Date(2026, 0, 2, 0, 5)), '00:05');
+  assert.equal(formatLocalTime(new Date(2026, 0, 2, 9, 7).getTime()), '09:07');
+  assert.equal(formatLocalTime(new Date(2026, 0, 2, 23, 59).getTime()), '23:59');
+});
+
+test('图表时长与历史时长各自保留舍入和零值文案', () => {
+  assert.equal(formatShortDuration(0), '0m');
+  assert.equal(formatDuration(0, 'en'), '--');
+  assert.equal(formatShortDuration(59), '<1m');
+  assert.equal(formatDuration(59, 'en'), '1 min');
+  assert.equal(formatDuration(59, 'zh'), '1分钟');
+  assert.equal(formatShortDuration(3599), '59m');
+  assert.equal(formatDuration(3599, 'en'), '1h');
+});

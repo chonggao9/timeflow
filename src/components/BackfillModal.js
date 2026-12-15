@@ -13,6 +13,7 @@ import {
 import { Ionicons } from '@expo/vector-icons';
 import { useTheme } from '../theme/ThemeContext';
 import { useI18n } from '../i18n/LanguageContext';
+import { formatLocalTime } from '../utils/dateUtils';
 import ModeIcon from './ModeIcon';
 
 const OFFSETS = [
@@ -49,12 +50,7 @@ export default function BackfillModal({
   }, [visible, commonPlaces]);
 
   // 计算目标时间文案（HH:MM）
-  const targetTimeStr = useMemo(() => {
-    const d = new Date(Date.now() - offsetMin * 60 * 1000);
-    const h = String(d.getHours()).padStart(2, '0');
-    const m = String(d.getMinutes()).padStart(2, '0');
-    return `${h}:${m}`;
-  }, [offsetMin]);
+  const targetTimeStr = useMemo(() => formatLocalTime(Date.now() - offsetMin * 60 * 1000), [offsetMin]);
 
   const finalPlaceName = isCustomMode ? customInput.trim() : selectedPlace.trim();
 

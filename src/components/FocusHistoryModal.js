@@ -14,7 +14,8 @@ import {
 import { Ionicons } from '@expo/vector-icons';
 import { useTheme } from '../theme/ThemeContext';
 import { useI18n } from '../i18n/LanguageContext';
-import { formatDuration, formatTime, isPlaceholderName } from '../utils/stats';
+import { formatDuration, isPlaceholderName } from '../utils/stats';
+import { formatLocalTime } from '../utils/dateUtils';
 import {
   FOCUS_CATEGORIES,
   UNCATEGORIZED,
@@ -230,7 +231,7 @@ export default function FocusHistoryModal({
 
                     return (
                       <View key={r.id} style={styles.recordRow}>
-                        <Text style={styles.recordTime}>{formatTime(r.timestamp)}</Text>
+                        <Text style={styles.recordTime}>{formatLocalTime(r.timestamp)}</Text>
                         <TouchableOpacity
                           style={[
                             styles.recordCard,

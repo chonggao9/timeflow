@@ -12,7 +12,8 @@ import {
 import { Ionicons } from '@expo/vector-icons';
 import { useTheme } from '../../theme/ThemeContext';
 import { useI18n } from '../../i18n/LanguageContext';
-import { formatTime, UNNAMED } from '../../utils/stats';
+import { UNNAMED } from '../../utils/stats';
+import { formatLocalTime } from '../../utils/dateUtils';
 import { TRANSPORT_MODES } from '../../utils/travelRules';
 import ModeIcon from '../ModeIcon';
 
@@ -151,7 +152,7 @@ export default function PointEditSheet({
               <View style={styles.timeEditRow}>
                 <View style={styles.timeDisplayPill}>
                   <Ionicons name="time-outline" size={15} color={colors.primary} />
-                  <Text style={styles.timeDisplayText}>{formatTime(draftTimestamp)}</Text>
+                  <Text style={styles.timeDisplayText}>{formatLocalTime(draftTimestamp)}</Text>
                 </View>
                 <View style={styles.timeOffsetBtns}>
                   {[-10, -5, 5, 10].map((delta) => (

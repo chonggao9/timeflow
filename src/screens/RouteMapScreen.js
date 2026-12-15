@@ -24,7 +24,8 @@ import Svg, {
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useTheme } from '../theme/ThemeContext';
 import { useI18n } from '../i18n/LanguageContext';
-import { formatTime, formatDuration, isPlaceholderName } from '../utils/stats';
+import { formatDuration, isPlaceholderName } from '../utils/stats';
+import { formatLocalTime } from '../utils/dateUtils';
 import ModeIcon from '../components/ModeIcon';
 import { radius, shadow } from '../theme';
 
@@ -397,7 +398,7 @@ export default function RouteMapScreen({ visible, onClose, tripRecords }) {
                 const isLast = i === projected.length - 1;
                 const isSelected = activeStopIndex === i;
                 const label = isPlaceholderName(p.locationName) ? t('common.unnamed') : p.locationName;
-                const timeStr = formatTime(p.timestamp);
+                const timeStr = formatLocalTime(p.timestamp);
 
                 // 奇偶错落排列防遮挡
                 const isOdd = i % 2 === 1;
@@ -585,7 +586,7 @@ export default function RouteMapScreen({ visible, onClose, tripRecords }) {
 
                       {/* 右侧时刻戳 */}
                       <Text style={styles.stopMiniTime}>
-                        {formatTime(p.timestamp)}
+                        {formatLocalTime(p.timestamp)}
                       </Text>
                     </TouchableOpacity>
                   );
@@ -629,7 +630,7 @@ export default function RouteMapScreen({ visible, onClose, tripRecords }) {
                     coordinate={{ latitude: p.lat, longitude: p.lng }}
                     pinColor={pinColor}
                     title={label}
-                    description={formatTime(p.timestamp)}
+                    description={formatLocalTime(p.timestamp)}
                   />
                 );
               })}
@@ -638,8 +639,8 @@ export default function RouteMapScreen({ visible, onClose, tripRecords }) {
             {/* 原生地图模式的底部紧凑汇总 */}
             <View style={[styles.gmsSummary, { paddingBottom: insets.bottom + 8 }]}>
               <Text style={styles.gmsSummaryText}>
-                {t('map.start')} {first ? formatTime(first.timestamp) : '—'} · {t('map.end')}{' '}
-                {last ? formatTime(last.timestamp) : '—'} · {formatKm(totalKm)}
+                {t('map.start')} {first ? formatLocalTime(first.timestamp) : '—'} · {t('map.end')}{' '}
+                {last ? formatLocalTime(last.timestamp) : '—'} · {formatKm(totalKm)}
               </Text>
             </View>
           </View>

@@ -4,6 +4,7 @@
 import * as Location from 'expo-location';
 import { getAmapKey, getAmapLocKeyRaw } from '../config';
 import { amapGetPosition } from './amapLocation';
+import { formatLocalTime } from './dateUtils';
 import { withTimeout, fetchWithTimeout } from './withTimeout';
 
 // 失败原因权重：越具体/可操作越高，双失败时返回最有信息量的那个。
@@ -288,10 +289,6 @@ export async function reverseGeocodeWithTimeout(lat, lng) {
 export async function diagnoseLocation(lang = 'zh') {
   const isEn = lang === 'en';
   const lines = [];
-  const hhmm = (ts) => {
-    const d = new Date(ts);
-    return `${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`;
-  };
   const amapLocKey = await getAmapLocKeyRaw(); // null=默认, ''=禁用, 其他=自定义
   const amapWebKey = await getAmapKey();
 
@@ -324,9 +321,9 @@ export async function diagnoseLocation(lang = 'zh') {
   try {
     const c = await withTimeout(Location.getLastKnownPositionAsync({ maxAge: 5 * 60 * 1000 }), 3000);
     if (isEn) {
-      lines.push(c ? `• Recent (within 5m): ✅ ${hhmm(c.timestamp)} cached` : '• Recent (within 5m): ❌ No cache');
+      lines.push(c ? `• Recent (within 5m): ✅ ${formatLocalTime(c.timestamp)} cached` : '• Recent (within 5m): ❌ No cache');
     } else {
-      lines.push(c ? `• 最近位置(5分钟内)：✅ ${hhmm(c.timestamp)} 的坐标` : '• 最近位置(5分钟内)：❌ 无缓存');
+      lines.push(c ? `• 最近位置(5分钟内)：✅ ${formatLocalTime(c.timestamp)} 的坐标` : '• 最近位置(5分钟内)：❌ 无缓存');
     }
   } catch (e) {
     lines.push(isEn ? '• Recent Cache: ⚠️ Check failed' : '• 最近位置：⚠️ 检测失败');
