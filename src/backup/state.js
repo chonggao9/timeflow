@@ -24,6 +24,8 @@ export const DEFAULT_STATE = {
 };
 
 let cachedState = null;
+let loadingState = null;
+let pendingUpdate = Promise.resolve();
 const listeners = new Set();
 
 function notifyListeners() {
@@ -45,29 +47,38 @@ function withDerived(raw) {
 }
 
 export async function getBackupState() {
-  if (cachedState) return withDerived(cachedState);
-  try {
-    const rawStr = await AsyncStorage.getItem(STATE_STORAGE_KEY);
-    const parsed = rawStr ? JSON.parse(rawStr) : null;
-    // 旧格式（无 sv 或 sv 不符）一律重置为默认：旧状态语义（needConfirm/cloud 嵌套）不再兼容
-    cachedState = parsed && parsed.sv === STATE_SV ? { ...DEFAULT_STATE, ...parsed } : { ...DEFAULT_STATE };
-  } catch (e) {
-    cachedState = { ...DEFAULT_STATE };
+  if (!cachedState) {
+    loadingState ??= (async () => {
+      try {
+        const rawStr = await AsyncStorage.getItem(STATE_STORAGE_KEY);
+        const parsed = rawStr ? JSON.parse(rawStr) : null;
+        // 旧格式（无 sv 或 sv 不符）一律重置为默认。
+        cachedState = parsed?.sv === STATE_SV ? { ...DEFAULT_STATE, ...parsed } : { ...DEFAULT_STATE };
+      } catch (e) {
+        cachedState = { ...DEFAULT_STATE };
+      }
+    })();
+    await loadingState;
   }
   return withDerived(cachedState);
 }
 
-export async function updateBackupState(updater) {
-  const current = await getBackupState();
-  const next = typeof updater === 'function' ? updater(current) : { ...current, ...updater };
-  // uiStatus 为派生展示字段，不属于持久化契约：落盘前剥离，避免陈旧值写入 AsyncStorage
-  const { uiStatus, ...persisted } = next;
-  cachedState = { ...DEFAULT_STATE, ...persisted, sv: STATE_SV };
-  try {
-    await AsyncStorage.setItem(STATE_STORAGE_KEY, JSON.stringify(cachedState));
-  } catch (e) {}
-  notifyListeners();
-  return withDerived(cachedState);
+export function updateBackupState(updater) {
+  // 前台操作和调度器顺序读取前一次更新，避免并发覆盖彼此的字段。
+  const write = pendingUpdate.then(async () => {
+    const current = await getBackupState();
+    const next = typeof updater === 'function' ? updater(current) : { ...current, ...updater };
+    // uiStatus 为派生展示字段，不属于持久化契约。
+    const { uiStatus, ...persisted } = next;
+    cachedState = { ...DEFAULT_STATE, ...persisted, sv: STATE_SV };
+    try {
+      await AsyncStorage.setItem(STATE_STORAGE_KEY, JSON.stringify(cachedState));
+    } catch (e) {}
+    notifyListeners();
+    return withDerived(cachedState);
+  });
+  pendingUpdate = write.catch(() => {});
+  return write;
 }
 
 // 供组件使用的响应式 Hook
