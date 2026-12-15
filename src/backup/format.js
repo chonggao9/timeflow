@@ -58,6 +58,21 @@ export function extractCounts(data) {
 }
 
 /**
+ * 备份持久化数据的字段由这里定义，文件和去重哈希共用。
+ * @param {Partial<import('../types').BackupPackage['data']> | null} [data]
+ * @param {Record<string, any> | null} [prefs]
+ * @returns {import('../types').BackupPackage['data']}
+ */
+export function buildBackupData(data, prefs) {
+  return {
+    records: Array.isArray(data?.records) ? data.records : [],
+    trips: Array.isArray(data?.trips) ? data.trips : [],
+    focusSessions: Array.isArray(data?.focusSessions) ? data.focusSessions : [],
+    prefs: prefs && typeof prefs === 'object' ? prefs : {},
+  };
+}
+
+/**
  * 组装完整备份包（明文对象，调用方负责序列化）
  * @param {{ records?: import('../types').TravelRecord[], trips?: import('../types').Trip[], focusSessions?: import('../types').FocusSession[] }} [data]
  * @param {Record<string, any>} [prefs]
@@ -65,18 +80,14 @@ export function extractCounts(data) {
  * @returns {import('../types').BackupPackage}
  */
 export function buildPackage(data, prefs, meta = {}) {
-  const payload = {
-    records: Array.isArray(data?.records) ? data.records : [],
-    trips: Array.isArray(data?.trips) ? data.trips : [],
-    focusSessions: Array.isArray(data?.focusSessions) ? data.focusSessions : [],
-  };
+  const payload = buildBackupData(data, prefs);
   return {
     app: BACKUP_APP,
     v: BACKUP_V,
     createdAt: meta.createdAt || new Date().toISOString(),
     device: meta.device || '',
     counts: extractCounts(payload),
-    data: { ...payload, prefs: prefs && typeof prefs === 'object' ? prefs : {} },
+    data: payload,
   };
 }
 

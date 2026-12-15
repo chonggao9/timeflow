@@ -3,7 +3,7 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import Constants from 'expo-constants';
 import { getTrips, getRecords, getFocusSessions } from '../storage/store';
-import { PREF_KEYS, buildPackage, makeBackupFilename, extractCounts } from './format';
+import { PREF_KEYS, buildPackage, makeBackupFilename } from './format';
 import { computeBackupFingerprint, computeContentHash } from './hash';
 import { listVersions, writeBackupAtomic, removeBackup } from './files';
 import { planPrune } from './plan';
@@ -92,10 +92,10 @@ async function performBackup(kind, force) {
       return { status: 'skipped' };
     }
 
-    const counts = extractCounts(data);
     const device = await getDeviceName();
     const now = new Date();
     const pkg = buildPackage(data, data.prefs, { device, createdAt: now.toISOString() });
+    const counts = pkg.counts;
     const name = makeBackupFilename(kind, now, counts.records);
     const fingerprint = kind === 'safe' ? computeBackupFingerprint(pkg) : undefined;
 
