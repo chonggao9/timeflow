@@ -1,6 +1,5 @@
 // @ts-check
-import AsyncStorage from '@react-native-async-storage/async-storage';
-import { WIDGET_SNAPSHOT_KEY, WIDGET_FOCUS_WEEK_KEY } from '../src/storage/store';
+import { loadWidgetSnapshot, loadLegacyFocusPast6Days } from './snapshotStorage';
 import { isPlaceholderName } from '../src/utils/stats';
 import { loadState } from '../src/pomodoro/stateStore';
 import { settleAndPersist } from '../src/pomodoro/settle';
@@ -10,22 +9,6 @@ import { modePalette, tripPalette, basePalette } from './widgetTheme';
 
 // 4×2 时间轴最多 4 行（行高 26 × 4 ≈ 设计稿 tl 高 104）
 export const TIMELINE_MAX_ROWS = 4;
-
-import { normalizeSnapshotForDay } from './snapshotNormalize';
-export { normalizeSnapshotForDay };
-
-// 读取只读快照（纯 AsyncStorage，绝不直碰 SQLite；自动按天校正）
-export async function loadWidgetSnapshot(now = Date.now()) {
-  try {
-    const raw = await AsyncStorage.getItem(WIDGET_SNAPSHOT_KEY);
-    if (!raw) return null;
-    const parsed = JSON.parse(raw);
-    if (!parsed || parsed.v !== 1) return null;
-    return normalizeSnapshotForDay(parsed, now);
-  } catch (e) {
-    return null;
-  }
-}
 
 // 计算连续打卡天数（纯函数，同 ProfileScreen 算法）
 export function calculateStreak(records, now = Date.now()) {
@@ -170,20 +153,9 @@ export async function buildFocusData(now = Date.now()) {
   weekLabels.push(strings.todayWord || '今');
 
   // 周统计基准（前 6 天优先从快照读取真实历史，第 7 天使用今日实时值）
-  let past6Days = [0, 0, 0, 0, 0, 0];
-  if (snapshot && snapshot.focus && Array.isArray(snapshot.focus.past6DaysMinutes)) {
-    past6Days = snapshot.focus.past6DaysMinutes.slice(0, 6);
-  } else {
-    try {
-      const raw = await AsyncStorage.getItem(WIDGET_FOCUS_WEEK_KEY);
-      if (raw) {
-        const parsed = JSON.parse(raw);
-        if (Array.isArray(parsed?.values) && parsed.values.length === 7) {
-          past6Days = parsed.values.slice(0, 6);
-        }
-      }
-    } catch (e) {}
-  }
+  const past6Days = Array.isArray(snapshot?.focus?.past6DaysMinutes)
+    ? snapshot.focus.past6DaysMinutes.slice(0, 6)
+    : await loadLegacyFocusPast6Days();
 
   const weekValues = [...past6Days, todayMin];
 

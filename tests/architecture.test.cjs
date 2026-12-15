@@ -10,12 +10,15 @@ const SOURCE_EXTENSIONS = ['.js', '.jsx', '.ts', '.tsx'];
 function runtimeSources(directory) {
   return fs.readdirSync(directory, { withFileTypes: true }).flatMap((entry) => {
     const file = path.join(directory, entry.name);
-    if (entry.isDirectory()) return runtimeSources(file);
+    if (entry.isDirectory()) {
+      if (['android', 'ios', 'node_modules'].includes(entry.name)) return [];
+      return runtimeSources(file);
+    }
     return SOURCE_EXTENSIONS.includes(path.extname(file)) && !file.endsWith('.d.ts') ? [file] : [];
   });
 }
 
-function runtimeImports(file, files) {
+function runtimeImports(file, files, includeLazy = true) {
   const source = ts.createSourceFile(
     file, fs.readFileSync(file, 'utf8'), ts.ScriptTarget.Latest, false,
     file.endsWith('.js') ? ts.ScriptKind.JSX : undefined,
@@ -28,7 +31,7 @@ function runtimeImports(file, files) {
       specifier = node.moduleSpecifier;
     } else if (ts.isExportDeclaration(node) && !node.isTypeOnly) {
       specifier = node.moduleSpecifier;
-    } else if (ts.isCallExpression(node) && (
+    } else if (includeLazy && ts.isCallExpression(node) && (
       node.expression.kind === ts.SyntaxKind.ImportKeyword
       || (ts.isIdentifier(node.expression) && node.expression.text === 'require')
     )) {
@@ -73,4 +76,20 @@ test('App 和 Widget 的运行时模块依赖无循环', () => {
   }
 
   for (const file of files) visit(file);
+});
+
+test('Widget 展示的数据入口静态依赖图隔离 SQLite 仓储', () => {
+  const files = new Set(['src', 'widget', 'modules']
+    .flatMap((dir) => runtimeSources(path.join(ROOT, dir))));
+  const store = path.join(ROOT, 'src/storage/store.js');
+  const visited = new Set();
+
+  function visit(file) {
+    assert.notEqual(file, store, 'Widget 展示数据通过快照读取，旧番茄迁移保留按需访问');
+    if (visited.has(file)) return;
+    visited.add(file);
+    for (const dependency of runtimeImports(file, files, false)) visit(dependency);
+  }
+
+  visit(path.join(ROOT, 'widget/widgetData.js'));
 });

@@ -7,6 +7,7 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import * as SQLite from 'expo-sqlite';
 import { DAY_MS, dayStart } from '../utils/dateUtils';
+import { saveWidgetSnapshot, saveLegacyFocusWeek } from '../../widget/snapshotStorage';
 
 const RECORDS_KEY = 'timeflow_records';
 const RECORDS_REV_KEY = 'timeflow_data_rev';
@@ -604,9 +605,6 @@ export async function getFocusSessionById(id) {
   return db.getFirstAsync(`SELECT ${FOCUS_COLS} FROM focus_sessions WHERE id = ?`, id);
 }
 
-export const WIDGET_FOCUS_WEEK_KEY = 'timeflow_widget_focus_week';
-export const WIDGET_SNAPSHOT_KEY = 'timeflow_widget_snapshot_v1';
-
 // 方案 B：小组件只读快照同步器（版本化派生数据，App 写入时落盘，组件只读快照，绝不直接碰 SQLite）
 export async function syncWidgetSnapshot(now = Date.now()) {
   try {
@@ -660,12 +658,8 @@ export async function syncWidgetSnapshot(now = Date.now()) {
       },
     };
 
-    await AsyncStorage.setItem(WIDGET_SNAPSHOT_KEY, JSON.stringify(snapshot));
-    // 兼容原有的 WIDGET_FOCUS_WEEK_KEY
-    await AsyncStorage.setItem(
-      WIDGET_FOCUS_WEEK_KEY,
-      JSON.stringify({ date: today0, values: focusMinutes })
-    );
+    await saveWidgetSnapshot(snapshot);
+    await saveLegacyFocusWeek(today0, focusMinutes);
 
     return snapshot;
   } catch (e) {

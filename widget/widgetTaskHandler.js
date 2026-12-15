@@ -6,8 +6,9 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
 import { FlexWidget, TextWidget } from 'react-native-android-widget';
 
 import { widgetGroup, POMODORO_WIDGETS, TRAVEL_WIDGETS } from './widgetNames';
-import { buildFocusData, buildTravelData, buildLegacyData, loadWidgetSnapshot } from './widgetData';
-import { WIDGET_SNAPSHOT_KEY, getLastMode, syncWidgetSnapshot } from '../src/storage/store';
+import { buildFocusData, buildTravelData, buildLegacyData } from './widgetData';
+import { loadWidgetSnapshot, saveWidgetSnapshot } from './snapshotStorage';
+import { getLastMode, syncWidgetSnapshot } from '../src/storage/store';
 import { widgetJsx, refreshWidgets } from '../src/utils/widgetRefresh';
 import { handlePomodoroAction } from './pomodoroActions';
 import { checkInHeadless } from '../src/services/quickCheckIn';
@@ -167,7 +168,7 @@ export const widgetTaskHandler = async (props) => {
                 count: optList.length,
               },
             };
-            await AsyncStorage.setItem(WIDGET_SNAPSHOT_KEY, JSON.stringify(nextSnap));
+            await saveWidgetSnapshot(nextSnap);
             await renderSelf(props);
           }
         } catch (e) {
@@ -179,11 +180,9 @@ export const widgetTaskHandler = async (props) => {
         if (!checkInId) {
           // N9: 真实打卡失败，重新同步快照以回滚虚假的 opt- 记录
           await recordLastError(name, new Error('CheckIn failed'));
-          await syncWidgetSnapshot().catch(() => {});
-        } else {
-          // 真实打卡成功，刷新快照将 opt- 占位替换为真实入库记录
-          await syncWidgetSnapshot().catch(() => {});
         }
+        // 成功时用入库记录替换占位，失败时移除占位。
+        await syncWidgetSnapshot().catch(() => {});
         await renderSelf(props);
         await refreshSiblings(TRAVEL_WIDGETS, name);
       } else if (clickAction === 'refresh') {

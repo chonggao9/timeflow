@@ -25,7 +25,8 @@ flowchart LR
   Render --> Read["widgetData · 展示数据"]
   Read --> State["番茄状态 / 懒结算"]
   State -->|"旧状态迁移时读当日专注条数"| Repo
-  Read -->|"当前从仓储导入快照键"| Repo
+  Read --> Snapshot["snapshotStorage · 快照持久化"]
+  Repo --> Snapshot
   Backup --> Repo
   Backup --> Cloud["文件系统 / WebDAV"]
 ```
@@ -38,7 +39,7 @@ flowchart LR
 | 前台与桌面打卡 | `services/quickCheckIn.js` 的 `quickCheckIn` 和 `checkInHeadless` | 前台定位竞速与桌面最近已知坐标补位具有不同运行约束 |
 | 番茄当前轮次 | `pomodoro/engine.js` 定义状态转换，`stateStore.js` 管理持久化，`settle.js` 协调结算与通知 | 历史轮次状态继续经现有迁移读取。通知使用绝对结束时间 |
 | 偏好与外观 | `storage/profile.js`、`i18n/LanguageContext.js`、`theme/ThemeContext.js` 和 `config.js` | App 翻译和主题由 App Provider 注入。Widget 在无 Provider 情况下读本地偏好，独立渲染 |
-| 桌面快照 | `syncWidgetSnapshot` 从 SQLite 派生快照，`widgetData.js` 读取异步存储并经 `snapshotNormalize.js` 处理跨日 | 保留现有快照 JSON、旧周统计回退、Widget 注册名、点击动作、深链 |
+| 桌面快照 | `syncWidgetSnapshot` 从 SQLite 派生快照，`widgetData.js` 读取异步存储并经 `snapshotNormalize.js` 处理跨日 | 快照 I/O 由 `widget/snapshotStorage.js` 管理。保留现有快照 JSON、旧周统计回退、Widget 注册名、点击动作、深链 |
 | 备份、恢复和凭证 | `backup/format.js` 定义格式，`plan.js` 定义保留与合并策略，`restore.js` 管理安全副本和恢复，`state.js` 管理任务状态 | 文件与 WebDAV 是独立适配器。WebDAV 密码由 SecureStore 保存，备份偏好使用明确白名单 |
 | 洞察指标 | `utils/analytics.js`、`utils/stats.js` 和 `utils/dateUtils.js` | App 图表与 Widget 聚合存在部分同类指标，须先确认统计时间窗和口径 |
 
@@ -53,7 +54,7 @@ flowchart LR
 | 顺序 | 问题与证据 | 决策或验收 | 状态 |
 | --- | --- | --- | --- |
 | 1 | `store.clearAll` 懒加载刷新服务，导致 Widget 展示和番茄迁移各形成回到仓储的环 | 刷新归唯一调用方 `DataBackupScreen`。审计检查本地运行时导入、再导出、动态导入和字面量 `require` | 已实现 |
-| 2 | `widgetData` 为读取两个键而静态导入 SQLite 仓储；乐观更新也直接写快照键 | 归一快照 I/O 并保留主快照和旧周统计的存储形状 | 待处理 |
+| 2 | `widgetData` 为读取两个键而静态导入 SQLite 仓储；乐观更新也直接写快照键 | `snapshotStorage` 持有读写和存储键，守卫覆盖展示入口的静态依赖。保留主快照和旧周统计的存储形状 | 已实现 |
 | 3 | `widgetTaskHandler` 与 `widgetRefresh` 重复按名称分类，维护同一渲染选择 | 迁移两种渲染入口至同一分发实现，覆盖现存过渡小组件 | 待处理 |
 | 4 | 备份、语言、主题、Widget 和通知重复声明同一偏好键；部分专注键由 UI 组件导出 | 将跨消费者存储契约移到无运行时依赖的权威模块，保留所有键和白名单 | 待处理 |
 | 5 | `store.js` 与 `stats.js` 维护相同的 90 分钟阈值与 legacy 行程标记 | 保留历史数据标记，秒和毫秒从同一个规则派生 | 待处理 |
@@ -65,3 +66,7 @@ flowchart LR
 ## 决策 001 · 清空操作由页面发起 Widget 刷新
 
 仓储清空数据后继续生成持久化快照。唯一入口在安全备份和清空均成功后发起桌面刷新，保留原先的异步、不阻塞交互行为。让仓储接收刷新回调或引入全局事件总线都会给单一调用点增加间接层。删除仓储到渲染的边即可去掉两条环。自动门禁覆盖 App、Widget 和本地桥的运行时模块图。
+
+## 决策 002 · Widget 快照持久化归快照通道
+
+仓储负责投影业务数据，快照模块负责两个版本的存储形状和读写。前台写入、桌面乐观写入、跨天读取和旧周统计回退通过同一个快照模块。仅移动键名会使 AsyncStorage 格式继续散落在消费者中。旧番茄状态初始化仍按需读取历史记录，通过门禁约束 Widget 展示入口的静态依赖。
