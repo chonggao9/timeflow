@@ -1,14 +1,16 @@
 // @ts-check
-/** 一天的毫秒数：24 * 60 * 60 * 1000 */
+/** 固定 24 小时的毫秒数。 */
 export const DAY_MS = 86400000;
 
 /**
- * 获取本地指定时刻的当日零点时间戳 (epoch ms)
+ * 获取相对指定时间偏移若干自然日后的本地零点 (epoch ms)
  * @param {number | Date} [ts]
+ * @param {number} [offset]
  * @returns {number}
  */
-export function dayStart(ts = Date.now()) {
+export function dayStart(ts = Date.now(), offset = 0) {
   const d = new Date(ts);
+  if (offset) d.setDate(d.getDate() + offset);
   d.setHours(0, 0, 0, 0);
   return d.getTime();
 }

@@ -1,6 +1,6 @@
 // @ts-check
 // 纯函数：校正跨天快照数据（避免次日展示昨日打卡与分钟数）。
-// 零外部依赖，可在 Node 测试脚本直接 require。
+import { dayStart, DAY_MS } from '../src/utils/dateUtils.js';
 
 /**
  * @param {import('../src/types').WidgetSnapshot | null} snapshot
@@ -14,12 +14,13 @@ export function normalizeSnapshotForDay(snapshot, now = Date.now()) {
   if (snapshotDate === currentDate) {
     return snapshot;
   }
-  const startOfCurrent = new Date(now).setHours(0, 0, 0, 0);
-  const startOfSnapshot = new Date(snapshot.updatedAt || 0).setHours(0, 0, 0, 0);
-  const diffDays = Math.max(1, Math.round((startOfCurrent - startOfSnapshot) / 86400000));
+  const startOfCurrent = dayStart(now);
+  const startOfSnapshot = dayStart(snapshot.updatedAt || 0);
+  const endOfCurrent = dayStart(now, 1);
+  const diffDays = Math.max(1, Math.round((startOfCurrent - startOfSnapshot) / DAY_MS));
 
   const validTodayRecords = (snapshot.travel?.todayRecords || []).filter(
-    (r) => r.timestamp >= startOfCurrent && r.timestamp < startOfCurrent + 86400000
+    (r) => r.timestamp >= startOfCurrent && r.timestamp < endOfCurrent
   );
 
   let past6 = (snapshot.focus?.past6DaysMinutes || [0, 0, 0, 0, 0, 0]).slice(0, 6);

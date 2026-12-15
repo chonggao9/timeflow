@@ -6,7 +6,7 @@
 // 3. 任何修改业务表的写操作（插入/更新/删除/结程）必须调用 bumpRevision() 推进指纹，确保备份感知。
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import * as SQLite from 'expo-sqlite';
-import { DAY_MS, dayStart } from '../utils/dateUtils';
+import { dayStart } from '../utils/dateUtils';
 import { TRIP_TIMEOUT_MS } from '../utils/travelRules';
 import { TRANSPORT_MODE_KEY } from './preferenceKeys';
 import { saveWidgetSnapshot, saveLegacyFocusWeek } from '../../widget/snapshotStorage';
@@ -391,7 +391,7 @@ export async function setCurrentTripId(id) {
 // 策略：找同一天内时间相近（<= TRIP_TIMEOUT_MS）的现有 trip 进行聚合并扩展边界；否则新建已完结 trip。
 async function findOrCreateTripForTimestamp(ts, db) {
   const targetDay = dayStart(ts);
-  const nextDay = targetDay + DAY_MS;
+  const nextDay = dayStart(ts, 1);
   // 查找同一天的现有 trips
   const sameDayTrips = await db.getAllAsync(
     'SELECT id, start_ts, end_ts, is_active FROM trips WHERE start_ts >= ? AND start_ts < ?',
@@ -455,8 +455,9 @@ export async function getRecords() {
 
 export async function getTodayRecords() {
   const db = await getDb();
-  const start = dayStart(Date.now());
-  const end = start + DAY_MS;
+  const now = Date.now();
+  const start = dayStart(now);
+  const end = dayStart(now, 1);
   return db.getAllAsync(
     `SELECT ${RECORD_COLS} FROM records WHERE timestamp >= ? AND timestamp < ? ORDER BY timestamp ASC`,
     start, end
@@ -529,7 +530,7 @@ export async function countRecords() {
 
 export async function getRecentRecordsForWidget(days = 60, now = Date.now()) {
   const db = await getDb();
-  const start = dayStart(now) - days * DAY_MS;
+  const start = dayStart(now, -days);
   return db.getAllAsync('SELECT timestamp FROM records WHERE timestamp >= ? ORDER BY timestamp ASC', start);
 }
 
@@ -547,8 +548,9 @@ export async function getFocusSessions() {
 
 export async function getTodayFocusSessions() {
   const db = await getDb();
-  const start = dayStart(Date.now());
-  const end = start + DAY_MS;
+  const now = Date.now();
+  const start = dayStart(now);
+  const end = dayStart(now, 1);
   return db.getAllAsync(
     `SELECT ${FOCUS_COLS} FROM focus_sessions WHERE timestamp >= ? AND timestamp < ? ORDER BY timestamp ASC`,
     start, end
@@ -566,9 +568,10 @@ export async function syncWidgetSnapshot(now = Date.now()) {
   try {
     const db = await getDb();
     const today0 = dayStart(now);
-    const todayEnd = today0 + DAY_MS;
-    const sixtyDaysAgo = today0 - 60 * DAY_MS;
-    const sixDaysAgo = today0 - 6 * DAY_MS;
+    const todayEnd = dayStart(now, 1);
+    const sixtyDaysAgo = dayStart(now, -60);
+    const focusDays = Array.from({ length: 8 }, (_, i) => dayStart(now, i - 6));
+    const sixDaysAgo = focusDays[0];
 
     // 1. 查询今日行程打卡
     const todayRecords = await db.getAllAsync(
@@ -591,13 +594,9 @@ export async function syncWidgetSnapshot(now = Date.now()) {
     const focusMinutes = Array(7).fill(0);
     for (const r of focusRows || []) {
       if (!r || !r.timestamp) continue;
-      const diff = r.timestamp - sixDaysAgo;
-      if (diff >= 0 && diff < 7 * DAY_MS) {
-        const slot = Math.floor(diff / DAY_MS);
-        if (slot >= 0 && slot < 7) {
-          focusMinutes[slot] += Math.round((Number(r.duration) || 0) / 60);
-        }
-      }
+      const slot = focusDays.findIndex((start, i) =>
+        i < 7 && r.timestamp >= start && r.timestamp < focusDays[i + 1]);
+      if (slot >= 0) focusMinutes[slot] += Math.round((Number(r.duration) || 0) / 60);
     }
 
     const snapshot = {

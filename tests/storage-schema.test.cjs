@@ -41,7 +41,10 @@ function openFixture(t, sql = '') {
     '../utils/dateUtils': require(path.join(root, 'src/utils/dateUtils.js')),
     '../utils/travelRules': require(path.join(root, 'src/utils/travelRules.js')),
     './preferenceKeys': require(path.join(root, 'src/storage/preferenceKeys.js')),
-    '../../widget/snapshotStorage': {},
+    '../../widget/snapshotStorage': {
+      saveWidgetSnapshot: async () => {},
+      saveLegacyFocusWeek: async () => {},
+    },
   };
   const store = {};
   new Function('exports', 'require', storeModule)(store, (name) => {
@@ -96,4 +99,39 @@ test('SQLite V2 早期结构补齐 partial 并读取原有行', options, async (
   assert.equal(focus[0].goalName, '练习');
   assert.equal(focus[0].partial, 0);
   assert.equal(db.prepare('PRAGMA user_version').get().user_version, 2);
+});
+
+test('SQLite 今日查询与 Widget 投影按本地午夜处理 23 小时和 25 小时的日期', options, async (t) => {
+  const previous = process.env.TZ;
+  process.env.TZ = 'America/Los_Angeles';
+  t.after(() => {
+    if (previous === undefined) delete process.env.TZ;
+    else process.env.TZ = previous;
+  });
+
+  for (const [month, day, expectedHours] of [[2, 8, 23], [10, 1, 25]]) {
+    await t.test(String(expectedHours) + ' 小时的自然日', async (subtest) => {
+      const at = (d, hour, minute = 0) => new Date(2026, month, d, hour, minute).getTime();
+      assert.equal((at(day + 1, 0) - at(day, 0)) / 3_600_000, expectedHours);
+      subtest.mock.timers.enable({ apis: ['Date'], now: at(day, 12) });
+
+      const { db, store } = openFixture(subtest);
+      await store.getRecords();
+      db.prepare('INSERT INTO trips (id, start_ts, created_at) VALUES (?, ?, ?)').run('trip', at(day, 0), at(day, 0));
+      const addTravel = db.prepare('INSERT INTO records (id, timestamp, mode, trip_id) VALUES (?, ?, ?, ?)');
+      const addFocus = db.prepare('INSERT INTO focus_sessions (id, timestamp, duration) VALUES (?, ?, ?)');
+      addTravel.run('today', at(day, 23, 30), 'walk', 'trip');
+      addTravel.run('tomorrow', at(day + 1, 0, 30), 'walk', 'trip');
+      addFocus.run('today', at(day, 23, 30), 600);
+      addFocus.run('tomorrow', at(day + 1, 0, 30), 1200);
+      addFocus.run('yesterday', at(day - 1, 23, 45), 180);
+
+      assert.deepEqual((await store.getTodayRecords()).map((r) => r.id), ['today']);
+      assert.deepEqual((await store.getTodayFocusSessions()).map((r) => r.id), ['today']);
+      const snapshot = await store.syncWidgetSnapshot();
+      assert.deepEqual(snapshot.travel.todayRecords.map((r) => r.id), ['today']);
+      assert.equal(snapshot.focus.todayCompletedMinutes, 10);
+      assert.deepEqual(snapshot.focus.past6DaysMinutes, [0, 0, 0, 0, 0, 3]);
+    });
+  }
 });
