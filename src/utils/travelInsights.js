@@ -1,6 +1,6 @@
 // @ts-check
 import { placeKey, median, UNNAMED, isPlaceholderName } from './stats.js';
-import { LEGACY_TRIP_ID, TRIP_TIMEOUT_MS } from './travelRules.js';
+import { groupTripRecords, TRIP_TIMEOUT_MS } from './travelRules.js';
 import { buildTrendBuckets } from './trendBuckets.js';
 import { DAY_MS, dayStart, startOfWeek } from './dateUtils.js';
 
@@ -73,21 +73,13 @@ export function getTimeContextPlaceOptions(records, limit = 6, now = Date.now())
 
 // 端到端 A→B 行程查询：A→A1→A2→B 算一次 A→B（含中间停靠，door-to-door）。
 // 同行程多次往返 → 多次采样。没走过返回 null。
+/** @param {import('../types').TravelRecord[]} records */
 export function queryJourney(records, fromKey, toKey) {
   const travelRecords = records || []; // 专注记录已分离到 focus_sessions，此处只处理行程记录
   const nameMap = new Map(getPlaceOptions(travelRecords).map(o => [o.key, o.name]));
 
-  // 按行程分组、按时间排序
-  const byTrip = new Map();
-  for (const r of travelRecords) {
-    const t = r.tripId || LEGACY_TRIP_ID;
-    if (!byTrip.has(t)) byTrip.set(t, []);
-    byTrip.get(t).push(r);
-  }
-
   const spans = []; // { duration, startTs, hour, mode, keys, segs }
-  for (const trip of byTrip.values()) {
-    const sorted = [...trip].sort((a, b) => a.timestamp - b.timestamp);
+  for (const { records: sorted } of groupTripRecords(travelRecords)) {
     let aIdx = sorted.findIndex(r => placeKey(r) === fromKey);
     while (aIdx >= 0) {
       const bIdx = sorted.findIndex((r, i) => i > aIdx && placeKey(r) === toKey);
@@ -210,18 +202,10 @@ export function queryJourney(records, fromKey, toKey) {
 // 按 tripId 分组 → 行程摘要列表（按开始时间倒序）。
 // 每项：records(升序)、startTs、endTs、durationMs、route(去重相邻地名序列)、mode(主方式)、count。
 // 只统计行程记录：专注记录没有真实地点，混进来会渲染成空标题、时长为 — 的假行程。
+/** @param {import('../types').TravelRecord[]} records */
 export function groupTrips(records) {
-  const byTrip = new Map();
-  for (const r of (records || [])) {
-    // 无 tripId 的旧数据按自然日归组，避免坍缩成一个跨月的巨型行程
-    const t = r.tripId || `${LEGACY_TRIP_ID}:${dayStart(new Date(r.timestamp))}`;
-    if (!byTrip.has(t)) byTrip.set(t, []);
-    byTrip.get(t).push(r);
-  }
   const trips = [];
-  for (const [tripKey, recs] of byTrip.entries()) {
-    const sorted = [...recs].sort((a, b) => a.timestamp - b.timestamp);
-    const first = sorted[0], last = sorted[sorted.length - 1];
+  for (const { tripId, records: sorted, startTs, endTs } of groupTripRecords(records, { splitLegacyByDay: true })) {
     // 主方式：出现最多的 mode
     const modeCount = {};
     for (const r of sorted) modeCount[r.mode || 'walk'] = (modeCount[r.mode || 'walk'] || 0) + 1;
@@ -233,11 +217,11 @@ export function groupTrips(records) {
       if (route[route.length - 1] !== nm) route.push(nm);
     }
     trips.push({
-      tripId: tripKey,
+      tripId,
       records: sorted,
-      startTs: first.timestamp,
-      endTs: last.timestamp,
-      durationMs: last.timestamp - first.timestamp,
+      startTs,
+      endTs,
+      durationMs: endTs - startTs,
       route,
       mode,
       count: sorted.length,

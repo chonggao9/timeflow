@@ -5,7 +5,7 @@ const { buildTripReceipt, buildTripReceiptText } = require('../src/utils/tripRec
 test('行程小票图片数据和分享文本共用编号、地点、时间与分段', () => {
   const at = (minute) => new Date(2026, 0, 2, 9, minute).getTime();
   const receipt = buildTripReceipt({
-    tripId: 'old-ab12345', firstT: at(0), lastT: at(30), mode: 'drive',
+    tripId: 'old-ab12345', startTs: at(0), endTs: at(30), mode: 'drive',
     records: [
       { id: 'first', timestamp: at(5), locationName: '未知位置', mode: 'bike' },
       { id: 'last', timestamp: at(25), locationName: '车站' },

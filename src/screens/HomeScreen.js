@@ -27,7 +27,7 @@ import {
   syncWidgetSnapshot,
 } from '../storage/store';
 import { computePathStats, placeKey } from '../utils/stats';
-import { LEGACY_TRIP_ID } from '../utils/travelRules';
+import { groupTripRecords } from '../utils/travelRules';
 import { getTimeContextPlaceOptions } from '../utils/travelInsights';
 import { useTheme } from '../theme/ThemeContext';
 import { useI18n } from '../i18n/LanguageContext';
@@ -288,14 +288,12 @@ export default function HomeScreen() {
   const travelRecords = records;
   const travelCount = travelRecords.length;
 
-  const travelTripsCount = useMemo(() => {
-    if (!travelRecords.length) return 0;
-    const set = new Set();
-    for (const r of travelRecords) {
-      set.add(r.tripId || LEGACY_TRIP_ID);
-    }
-    return set.size;
-  }, [travelRecords]);
+  const tripGroups = useMemo(() => {
+    const names = new Map(trips.map((trip) => [trip.id, trip.name]));
+    return groupTripRecords(travelRecords)
+      .sort((a, b) => b.startTs - a.startTs)
+      .map((group) => ({ ...group, name: names.get(group.tripId) || null }));
+  }, [travelRecords, trips]);
 
   const travelDurationSec = useMemo(() => {
     if (travelRecords.length < 2) return 0;
@@ -412,11 +410,9 @@ export default function HomeScreen() {
       {/* 主视图内容 */}
       {scene === 'travel' ? (
         <TravelScene
-          records={travelRecords}
-          trips={trips}
+          tripGroups={tripGroups}
           estimate={estimate}
           travelCount={travelCount}
-          travelTripsCount={travelTripsCount}
           travelDurationSec={travelDurationSec}
           mode={mode}
           setMode={setMode}

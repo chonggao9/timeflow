@@ -16,7 +16,7 @@ const MODE_EMOJIS = {
 
 /**
  * @param {{
- *   tripId?: string, startTs?: number, endTs?: number, firstT?: number, lastT?: number, mode?: string,
+ *   tripId?: string, startTs?: number, endTs?: number, mode?: string,
  *   records?: Array<{id?: string, timestamp: number, locationName?: string | null, mode?: string}>
  * }} trip
  * @param {string} unnamed
@@ -26,8 +26,8 @@ export function buildTripReceipt(trip, unnamed, now = Date.now()) {
   const records = trip.records || [];
   const first = records[0];
   const last = records[records.length - 1];
-  const startTs = trip.startTs || trip.firstT || (first ? first.timestamp : now);
-  const endTs = trip.endTs || trip.lastT || (last ? last.timestamp : startTs);
+  const startTs = trip.startTs || (first ? first.timestamp : now);
+  const endTs = trip.endTs || (last ? last.timestamp : startTs);
   const secondsBetween = (start, end) => Math.max(0, Math.round((end - start) / 1000));
   const shortCode = String(trip.tripId || '').replace(/[^a-zA-Z0-9]/g, '').slice(-6).toUpperCase() || 'TRIP';
   const date = new Date(startTs);

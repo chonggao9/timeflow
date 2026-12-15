@@ -8,42 +8,12 @@ import { useTheme } from '../theme/ThemeContext';
 import { useI18n } from '../i18n/LanguageContext';
 import ModeIcon from './ModeIcon';
 
-// 按行程分组（按时间降序：最新行程在最上方）
-function groupByTrip(records, trips = []) {
-  const tripMetaMap = new Map();
-  for (const t of trips) {
-    if (t && t.id) {
-      tripMetaMap.set(t.id, t);
-    }
-  }
-
-  const map = new Map();
-  for (const r of records) {
-    const key = r.tripId || LEGACY_TRIP_ID;
-    if (!map.has(key)) map.set(key, []);
-    map.get(key).push(r);
-  }
-  const groups = [...map.entries()].map(([tripId, recs]) => {
-    const sorted = [...recs].sort((a, b) => a.timestamp - b.timestamp);
-    const meta = tripMetaMap.get(tripId);
-    return {
-      tripId,
-      name: meta?.name || null,
-      records: sorted,
-      firstT: sorted[0].timestamp,
-      lastT: sorted[sorted.length - 1].timestamp,
-    };
-  });
-  return groups.sort((a, b) => b.firstT - a.firstT);
-}
-
 // 检查有效坐标点数（≥2 才能连成地图轨迹）
 const countCoords = (records) =>
   (records || []).filter((r) => r.lat != null && r.lng != null).length;
 
 export default function Timeline({
-  records = [],
-  trips = [],
+  groups = [],
   estimate,
   onRename,
   onShowMap,
@@ -64,7 +34,7 @@ export default function Timeline({
   // 折叠状态记录：key 为 tripId，true 代表折叠，false 代表展开
   const [collapsedMap, setCollapsedMap] = useState({});
 
-  if (!records.length) {
+  if (!groups.length) {
     return (
       <View style={styles.empty}>
         <View style={styles.emptyRing}>
@@ -75,8 +45,6 @@ export default function Timeline({
       </View>
     );
   }
-
-  const groups = groupByTrip(records, trips);
 
   const toggleTripCollapse = (tripId) => {
     setCollapsedMap((prev) => ({
@@ -98,7 +66,7 @@ export default function Timeline({
     const isOngoing = isFirstGroup && hasActiveTrip;
     const isCollapsed = collapsedMap[g.tripId] ?? (!isOngoing && groups.length > 1);
 
-    const tripDurationSec = Math.max(0, Math.round((g.lastT - g.firstT) / 1000));
+    const tripDurationSec = Math.max(0, Math.round((g.endTs - g.startTs) / 1000));
     const tripNumber = groups.length - gi;
 
     // 起点与终点/当前点名称
@@ -112,7 +80,7 @@ export default function Timeline({
       : startName;
 
     const coordsCount = countCoords(g.records);
-    const ongoingMin = Math.max(1, Math.round((Date.now() - g.firstT) / 60000));
+    const ongoingMin = Math.max(1, Math.round((Date.now() - g.startTs) / 60000));
 
     return (
       <View key={g.tripId} style={styles.tripCard}>

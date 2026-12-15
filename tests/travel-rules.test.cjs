@@ -57,3 +57,29 @@ test('跨夏令时的路线趋势仍显示前一自然周的路线样本', (t) =
     assert.equal(result.medianSec, 600);
   }
 });
+
+test('行程分组共享时间边界并保留无 ID 历史按日拆分', () => {
+  const { groupTripRecords } = require('../src/utils/travelRules.js');
+  const { groupTrips } = require('../src/utils/travelInsights.js');
+  const at = (day, hour) => new Date(2026, 0, day, hour).getTime();
+  const records = [
+    { id: 'second', timestamp: at(3, 9), locationName: '站点' },
+    { id: 'explicit', timestamp: at(2, 13), tripId: 'legacy' },
+    { id: 'first', timestamp: at(2, 7), locationName: '家' },
+    { id: 'later', timestamp: at(3, 12), tripId: 'current', mode: 'bike' },
+    { id: 'earlier', timestamp: at(3, 10), tripId: 'current', mode: 'bike' },
+  ];
+  const groups = groupTripRecords(records);
+  assert.deepEqual(groups.map(({ tripId, records }) => [tripId, records.map(({ id }) => id)]), [
+    ['legacy', ['first', 'explicit', 'second']], ['current', ['earlier', 'later']],
+  ]);
+  assert.equal(groups[1].startTs, at(3, 10));
+  assert.equal(groups[1].endTs, at(3, 12));
+  const history = groupTrips(records);
+  assert.deepEqual(history.map(({ records }) => records.map(({ id }) => id)), [
+    ['earlier', 'later'], ['second'], ['explicit'], ['first'],
+  ]);
+  assert.equal(history[0].durationMs, 2 * 3600 * 1000);
+  assert.equal(history[0].mode, 'bike');
+  assert.deepEqual(records.map(({ id }) => id), ['second', 'explicit', 'first', 'later', 'earlier']);
+});

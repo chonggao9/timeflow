@@ -1,4 +1,6 @@
 // @ts-check
+import { dayStart } from './dateUtils.js';
+
 export const TRIP_TIMEOUT_MS = 90 * 60 * 1000;
 export const LEGACY_TRIP_ID = 'legacy';
 export const TRANSPORT_MODES = Object.freeze(/** @type {const} */ ([
@@ -31,4 +33,27 @@ export function calculateCheckInStreak(records, now = Date.now()) {
     day.setDate(day.getDate() - 1);
   }
   return streak;
+}
+
+/**
+ * 按记录出现顺序分组，每组内按时间升序。历史页会把无行程 ID 的旧记录按当地日期拆分。
+ * @template {{timestamp: number, tripId?: string | null}} T
+ * @param {T[]} records
+ * @param {{splitLegacyByDay?: boolean}} [options]
+ */
+export function groupTripRecords(records, { splitLegacyByDay = false } = {}) {
+  /** @type {Map<string, T[]>} */
+  const groups = new Map();
+  for (const record of records || []) {
+    const tripId = record.tripId || (splitLegacyByDay
+      ? `${LEGACY_TRIP_ID}:${dayStart(record.timestamp)}`
+      : LEGACY_TRIP_ID);
+    const group = groups.get(tripId);
+    if (group) group.push(record);
+    else groups.set(tripId, [record]);
+  }
+  return [...groups].map(([tripId, records]) => {
+    records.sort((a, b) => a.timestamp - b.timestamp);
+    return { tripId, records, startTs: records[0].timestamp, endTs: records[records.length - 1].timestamp };
+  });
 }

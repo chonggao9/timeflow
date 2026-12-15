@@ -28,11 +28,9 @@ const MODE_GAP = 6;
 
 /**
  * @param {Object} props
- * @param {any[]} props.records
- * @param {any[]} props.trips
+ * @param {any[]} props.tripGroups
  * @param {any} props.estimate
  * @param {number} props.travelCount
- * @param {number} props.travelTripsCount
  * @param {number} props.travelDurationSec
  * @param {string} props.mode
  * @param {(m: string) => void} props.setMode
@@ -58,11 +56,9 @@ const MODE_GAP = 6;
  * @param {(id: string) => void} props.onDeleteRecord
  */
 export default function TravelScene({
-  records,
-  trips,
+  tripGroups,
   estimate,
   travelCount,
-  travelTripsCount,
   travelDurationSec,
   mode,
   setMode,
@@ -125,7 +121,7 @@ export default function TravelScene({
           <Text style={styles.statsLabel}>{t('home.statCheckins')}</Text>
         </View>
         <View style={[styles.statsCol, styles.statsColBorder]}>
-          <Text style={styles.statsValue}>{travelTripsCount}</Text>
+          <Text style={styles.statsValue}>{tripGroups.length}</Text>
           <Text style={styles.statsLabel}>{t('home.statTrips')}</Text>
         </View>
         <View style={styles.statsCol}>
@@ -143,8 +139,7 @@ export default function TravelScene({
         showsVerticalScrollIndicator={false}
       >
         <Timeline
-          records={records}
-          trips={trips}
+          groups={tripGroups}
           estimate={estimate}
           onRename={onRenamePoint}
           onShowMap={onShowMap}
