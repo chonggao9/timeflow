@@ -1,7 +1,7 @@
 // @ts-check
 import { buildTrendBuckets } from './trendBuckets.js';
 import { normalizeCategory } from './focusCategories.js';
-import { startOfDay, startOfWeek, startOfMonth } from './dateUtils.js';
+import { dayStart, startOfDay, startOfWeek, startOfMonth } from './dateUtils.js';
 
 export { startOfDay, startOfWeek, startOfMonth } from './dateUtils.js';
 export { computeTravelTrendBars } from './travelInsights.js';
@@ -288,23 +288,23 @@ export function computeMonthHeatmap(records = [], nowInput = new Date(), valueEx
   const month = base.getMonth(); // 0-based
   const todayStart = startOfDay(base).getTime();
 
-  // 当月 1 号与最后一天
   const firstDay = new Date(year, month, 1);
-  const lastDay = new Date(year, month + 1, 0);
-  const totalDays = lastDay.getDate();
+  const totalDays = new Date(year, month + 1, 0).getDate();
+  const prevPads = (firstDay.getDay() + 6) % 7;
+  const tailPads = (7 - ((prevPads + totalDays) % 7)) % 7;
 
-  // 周对齐：1 号对应的星期几 1(一) .. 7(日)
-  const firstDayOfWeek = firstDay.getDay() || 7;
-  // 前置补齐天数
-  const prevPads = firstDayOfWeek - 1;
+  const toDateStr = (date) => {
+    const year = date.getFullYear();
+    const month = String(date.getMonth() + 1).padStart(2, '0');
+    const day = String(date.getDate()).padStart(2, '0');
+    return `${year}-${month}-${day}`;
+  };
 
-  // 按日期归档记录: YYYY-M-D -> records[]
   const dayRecordsMap = new Map();
   for (const r of (records || [])) {
     const ts = r.timestamp || r.startTime;
     if (!ts) continue;
-    const d = new Date(ts);
-    const key = `${d.getFullYear()}-${d.getMonth() + 1}-${d.getDate()}`;
+    const key = toDateStr(new Date(ts));
     if (!dayRecordsMap.has(key)) dayRecordsMap.set(key, []);
     dayRecordsMap.get(key).push(r);
   }
@@ -312,81 +312,24 @@ export function computeMonthHeatmap(records = [], nowInput = new Date(), valueEx
   /** @type {Array<{ date: Date, dateStr: string, dayOfMonth: number, isCurrentMonth: boolean, isToday: boolean, isFuture: boolean, value: number, records: any[], startTs: number, endTs: number, level?: number }>} */
   const cells = [];
   let maxVal = 0;
-
-  const toDateStr = (dateObj) => {
-    const y = dateObj.getFullYear();
-    const m = String(dateObj.getMonth() + 1).padStart(2, '0');
-    const day = String(dateObj.getDate()).padStart(2, '0');
-    return `${y}-${m}-${day}`;
-  };
-
-  // 1. 前置上月填充单元格
-  for (let i = prevPads; i > 0; i--) {
-    const padDate = new Date(year, month, 1 - i);
-    const padStart = startOfDay(padDate).getTime();
-    const padEnd = padStart + 24 * 3600 * 1000;
-    const key = `${padDate.getFullYear()}-${padDate.getMonth() + 1}-${padDate.getDate()}`;
-    const dayRecs = dayRecordsMap.get(key) || [];
-    const val = Math.round(valueExtractor(dayRecs) || 0);
-    if (val > maxVal) maxVal = val;
+  for (let day = 1 - prevPads; day <= totalDays + tailPads; day++) {
+    const date = new Date(year, month, day);
+    const startTs = dayStart(date);
+    const dateStr = toDateStr(date);
+    const dayRecs = dayRecordsMap.get(dateStr) || [];
+    const value = Math.round(valueExtractor(dayRecs) || 0);
+    if (value > maxVal) maxVal = value;
     cells.push({
-      date: padDate,
-      dateStr: toDateStr(padDate),
-      dayOfMonth: padDate.getDate(),
-      isCurrentMonth: false,
-      isToday: padStart === todayStart,
-      isFuture: padStart > todayStart,
-      value: val,
+      date,
+      dateStr,
+      dayOfMonth: date.getDate(),
+      isCurrentMonth: day >= 1 && day <= totalDays,
+      isToday: startTs === todayStart,
+      isFuture: startTs > todayStart,
+      value,
       records: dayRecs,
-      startTs: padStart,
-      endTs: padEnd,
-    });
-  }
-
-  // 2. 当月真实单元格
-  for (let d = 1; d <= totalDays; d++) {
-    const curDate = new Date(year, month, d);
-    const curStart = startOfDay(curDate).getTime();
-    const curEnd = curStart + 24 * 3600 * 1000;
-    const key = `${year}-${month + 1}-${d}`;
-    const dayRecs = dayRecordsMap.get(key) || [];
-    const val = Math.round(valueExtractor(dayRecs) || 0);
-    if (val > maxVal) maxVal = val;
-    cells.push({
-      date: curDate,
-      dateStr: toDateStr(curDate),
-      dayOfMonth: d,
-      isCurrentMonth: true,
-      isToday: curStart === todayStart,
-      isFuture: curStart > todayStart,
-      value: val,
-      records: dayRecs,
-      startTs: curStart,
-      endTs: curEnd,
-    });
-  }
-
-  // 3. 后置下月填充单元格，补齐至 7 的整数倍
-  const tailPads = (7 - (cells.length % 7)) % 7;
-  for (let i = 1; i <= tailPads; i++) {
-    const padDate = new Date(year, month + 1, i);
-    const padStart = startOfDay(padDate).getTime();
-    const padEnd = padStart + 24 * 3600 * 1000;
-    const key = `${padDate.getFullYear()}-${padDate.getMonth() + 1}-${padDate.getDate()}`;
-    const dayRecs = dayRecordsMap.get(key) || [];
-    const val = Math.round(valueExtractor(dayRecs) || 0);
-    if (val > maxVal) maxVal = val;
-    cells.push({
-      date: padDate,
-      dateStr: toDateStr(padDate),
-      dayOfMonth: padDate.getDate(),
-      isCurrentMonth: false,
-      isToday: padStart === todayStart,
-      isFuture: padStart > todayStart,
-      value: val,
-      records: dayRecs,
-      startTs: padStart,
-      endTs: padEnd,
+      startTs,
+      endTs: dayStart(date, 1),
     });
   }
 
