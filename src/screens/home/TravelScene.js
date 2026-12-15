@@ -34,7 +34,7 @@ const MODE_GAP = 6;
  * @param {number} props.travelDurationSec
  * @param {string} props.mode
  * @param {(m: string) => void} props.setMode
- * @param {boolean} props.hasActiveTrip
+ * @param {string | null} props.activeTripId
  * @param {string[]} props.commonPlaces
  * @param {boolean} props.loading
  * @param {boolean | 'ended'} props.success
@@ -62,7 +62,7 @@ export default function TravelScene({
   travelDurationSec,
   mode,
   setMode,
-  hasActiveTrip,
+  activeTripId,
   commonPlaces,
   loading,
   success,
@@ -83,6 +83,7 @@ export default function TravelScene({
   onQuickName,
   onDeleteRecord,
 }) {
+  const hasActiveTrip = activeTripId !== null;
   const { t, lang } = useI18n();
   const { colors, isDark } = useTheme();
   const styles = useMemo(() => makeStyles(colors, isDark), [colors, isDark]);
@@ -151,7 +152,7 @@ export default function TravelScene({
           onQuickName={onQuickName}
           onDeleteRecord={onDeleteRecord}
           commonPlaces={commonPlaces}
-          hasActiveTrip={hasActiveTrip}
+          activeTripId={activeTripId}
         />
       </ScrollView>
 

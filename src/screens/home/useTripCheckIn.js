@@ -202,16 +202,16 @@ export function useTripCheckIn({ mode, hasActiveTrip, loadToday, t }) {
       const { id, tripId } = await quickCheckIn({ mode: targetMode });
       await setLastMode(mode);
 
-      if (isEndTrip) {
-        await endTrip();
+      const didEndTrip = isEndTrip && await endTrip(tripId);
+      if (didEndTrip) {
         await cancelTripReminder();
-      } else {
+      } else if (!isEndTrip) {
         await scheduleTripReminder(t('notification.tripReminderTitle'), t('notification.tripReminderBody'));
       }
 
       setLoading(false);
-      setSuccess(isEndTrip ? 'ended' : true);
-      if (isEndTrip) {
+      setSuccess(didEndTrip ? 'ended' : true);
+      if (didEndTrip) {
         Vibration.vibrate(40);
       } else {
         Vibration.vibrate(15);
@@ -220,17 +220,17 @@ export function useTripCheckIn({ mode, hasActiveTrip, loadToday, t }) {
       await loadToday();
       refreshTravelWidgets();
       notifyDataChanged();
-      setTimeout(() => setSuccess(false), isEndTrip ? 1500 : 1200);
+      setTimeout(() => setSuccess(false), didEndTrip ? 1500 : 1200);
 
       fillLocation(id);
 
       // 5 秒内可撤销
       setUndoAction({
-        type: isEndTrip ? 'endTrip' : 'checkin',
+        type: didEndTrip ? 'endTrip' : 'checkin',
         recordId: id,
         tripId,
         hadActiveBefore,
-        message: isEndTrip ? t('trip.undoEnded') : t('trip.undoCheckIn'),
+        message: didEndTrip ? t('trip.undoEnded') : t('trip.undoCheckIn'),
       });
     } catch (e) {
       setLoading(false);
@@ -320,7 +320,10 @@ export function useTripCheckIn({ mode, hasActiveTrip, loadToday, t }) {
         text: t('trip.end', '结束行程'),
         style: 'destructive',
         onPress: async () => {
-          await endTrip();
+          if (!await endTrip(tripId)) {
+            await loadToday();
+            return;
+          }
           await cancelTripReminder();
           await loadToday();
           refreshTravelWidgets();

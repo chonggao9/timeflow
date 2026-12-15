@@ -386,12 +386,13 @@ function isTripExpired(trip, now) {
 }
 
 /** @param {SQLite.SQLiteDatabase} db */
-async function closeActiveTrip(db, now) {
-  await db.runAsync(`
+async function closeActiveTrip(db, tripId, now) {
+  const result = await db.runAsync(`
     UPDATE trips SET is_active = 0,
       end_ts = COALESCE((SELECT MAX(timestamp) FROM records WHERE trip_id = trips.id), ?)
-    WHERE is_active = 1
-  `, now);
+    WHERE is_active = 1 AND id = ?
+  `, now, tripId);
+  return result.changes > 0;
 }
 
 /** @param {SQLite.SQLiteDatabase} db */
@@ -399,7 +400,7 @@ async function resolveCurrentTrip(db, now) {
   const active = await readActiveTrip(db);
   if (!active) return null;
   if (!isTripExpired(active, now)) return active.id;
-  await closeActiveTrip(db, now);
+  await closeActiveTrip(db, active.id, now);
   return null;
 }
 
@@ -422,8 +423,9 @@ async function ensureTrip(db, now) {
   return id;
 }
 
-export function endTrip() {
-  return withWriteTransaction((db) => closeActiveTrip(db, Date.now()));
+/** @param {string} tripId */
+export function endTrip(tripId) {
+  return withWriteTransaction((db) => closeActiveTrip(db, tripId, Date.now()));
 }
 
 export async function setCurrentTripId(id) {

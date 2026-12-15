@@ -62,7 +62,8 @@ export default function HomeScreen() {
   });
   const { today: records, focus: focusSessions, trips, history, loadedAt } = homeData;
   const allFocusSessions = history.focusSessions;
-  const hasActiveTrip = trips.some((trip) => trip.isActive);
+  const activeTripId = trips.find((trip) => trip.isActive)?.id ?? null;
+  const hasActiveTrip = activeTripId !== null;
   const commonPlaces = useMemo(() => getTimeContextPlaceOptions(history.records, 6, loadedAt), [history.records, loadedAt]);
   const pathStats = useMemo(() => computePathStats(history.records), [history.records]);
   const estimate = useMemo(() => {
@@ -178,7 +179,11 @@ export default function HomeScreen() {
   };
 
   const handleModalEndTrip = async () => {
-    await endTrip();
+    if (!renameTarget?.tripId) return;
+    if (!await endTrip(renameTarget.tripId)) {
+      await loadToday();
+      return;
+    }
     await cancelTripReminder();
     setRenameTarget(null);
     await loadToday();
@@ -416,7 +421,7 @@ export default function HomeScreen() {
           travelDurationSec={travelDurationSec}
           mode={mode}
           setMode={setMode}
-          hasActiveTrip={hasActiveTrip}
+          activeTripId={activeTripId}
           commonPlaces={commonPlaces}
           loading={loading}
           success={success}
@@ -477,7 +482,7 @@ export default function HomeScreen() {
         visible={!!renameTarget}
         record={renameTarget}
         commonPlaces={commonPlaces}
-        hasActiveTrip={hasActiveTrip}
+        hasActiveTrip={activeTripId !== null && renameTarget?.tripId === activeTripId}
         onSave={handleSavePointEdit}
         onDelete={handleDeletePoint}
         onEndTrip={handleModalEndTrip}

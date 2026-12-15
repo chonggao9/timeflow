@@ -25,7 +25,7 @@ export default function Timeline({
   onQuickName,
   onDeleteRecord,
   commonPlaces = [],
-  hasActiveTrip = false,
+  activeTripId = null,
 }) {
   const { t, lang } = useI18n();
   const { colors } = useTheme();
@@ -61,9 +61,7 @@ export default function Timeline({
 
   const renderTrip = (g, gi) => {
     const rev = g.records.slice().reverse(); // 倒序：最新打卡点在前面
-    const isFirstGroup = gi === 0;
-    // 最新一组且 hasActiveTrip 为 true 时，处于进行中状态
-    const isOngoing = isFirstGroup && hasActiveTrip;
+    const isOngoing = g.tripId === activeTripId;
     const isCollapsed = collapsedMap[g.tripId] ?? (!isOngoing && groups.length > 1);
 
     const tripDurationSec = Math.max(0, Math.round((g.endTs - g.startTs) / 1000));

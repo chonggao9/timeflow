@@ -563,3 +563,33 @@ test('洞察任务重命名使用实际分组并在失败时回滚整组', optio
   const byId = Object.fromEntries(changed.focusSessions.map((session) => [session.id, session.goalName]));
   assert.deepEqual(byId, { first: '写作', second: '写作', other: '复习', unnamed: null });
 });
+
+test('结束行程只修改操作指向且仍活跃的记录', options, async (t) => {
+  const now = new Date(2026, 0, 2, 12).getTime();
+  t.mock.timers.enable({ apis: ['Date'], now });
+  const { store } = openFixture(t);
+  await store.importRecords({
+    trips: [
+      { id: 'active', startTs: now - 60_000, isActive: true },
+      { id: 'newer', startTs: now - 30_000, isActive: false },
+    ],
+    records: [
+      { id: 'first-stop', tripId: 'active', timestamp: now - 50_000 },
+      { id: 'last-stop', tripId: 'newer', timestamp: now - 10_000 },
+    ],
+  });
+  assert.equal(await store.getCurrentTripId(), 'active');
+  assert.equal(await store.endTrip('newer'), false);
+  assert.equal(await store.getCurrentTripId(), 'active');
+
+  await store.setCurrentTripId('newer');
+  const revision = await store.getDataRevision();
+  assert.equal(await store.endTrip('active'), false);
+  assert.equal(await store.getDataRevision(), revision);
+  assert.equal(await store.getCurrentTripId(), 'newer');
+
+  assert.equal(await store.endTrip('newer'), true);
+  assert.equal(await store.getCurrentTripId(), null);
+  assert.equal((await store.getTripById('newer')).endTs, now - 10_000);
+  assert.equal((await store.getTripById('active')).endTs, null);
+});
