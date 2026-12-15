@@ -6,7 +6,7 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
 import * as SecureStore from 'expo-secure-store';
 import * as FileSystem from 'expo-file-system';
 import CryptoJS from 'crypto-js';
-import { withTimeout } from '../utils/withTimeout';
+import { fetchWithTimeout } from '../utils/withTimeout';
 import { parseBackupFilename } from './format';
 import { planCloudPrune } from './plan';
 import { BACKUP_DIR } from './files';
@@ -58,12 +58,11 @@ async function request(targetUrl, cfg, method, body, extraHeaders = {}, timeoutM
     err.code = 'CONFIG';
     throw err;
   }
-  const res = await withTimeout(fetch(targetUrl, {
+  return fetchWithTimeout(targetUrl, {
     method,
     headers: { Authorization: authHeader(cfg.username, cfg.password), ...extraHeaders },
     body,
-  }), timeoutMs);
-  return res;
+  }, timeoutMs);
 }
 
 function classify(res) {

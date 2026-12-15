@@ -4,7 +4,7 @@
 import * as Location from 'expo-location';
 import { getAmapKey, getAmapLocKeyRaw } from '../config';
 import { amapGetPosition } from './amapLocation';
-import { withTimeout } from './withTimeout';
+import { withTimeout, fetchWithTimeout } from './withTimeout';
 
 // 失败原因权重：越具体/可操作越高，双失败时返回最有信息量的那个。
 const REASON_RANK = {
@@ -236,7 +236,7 @@ async function amapReverseGeocodeDetailed(lat, lng, timeout = 4000) {
   if (!key) return { name: null, error: 'not-configured', detail: 'Web key not configured' };
   try {
     const url = `https://restapi.amap.com/v3/geocode/regeo?key=${encodeURIComponent(key)}&location=${lng},${lat}&extensions=base&radius=1000`;
-    const res = await withTimeout(fetch(url), timeout);
+    const res = await fetchWithTimeout(url, undefined, timeout);
     const data = await res.json();
     if (data.status === '1' && data.regeocode) {
       const r = data.regeocode;
