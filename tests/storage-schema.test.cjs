@@ -28,7 +28,7 @@ function openFixture(t, sql = '', hooks = {}) {
     getFirstAsync: async (statement, ...args) => handle.prepare(statement).get(...args),
     runAsync: async (statement, ...args) => {
       const result = handle.prepare(statement).run(...args);
-      await hooks.afterWrite?.(statement, isolated);
+      await hooks.afterWrite?.(statement, isolated, handle);
       return result;
     },
     closeAsync: async () => handle.close(),
@@ -53,6 +53,7 @@ function openFixture(t, sql = '', hooks = {}) {
     '@react-native-async-storage/async-storage': {
       getItem: async () => null,
       setItem: async () => {},
+      multiRemove: async () => {},
     },
     '../utils/dateUtils': require('../src/utils/dateUtils.js'),
     '../utils/travelRules': require('../src/utils/travelRules.js'),
@@ -187,4 +188,56 @@ test('备份三表从同一个已提交的版本读出', options, async (t) => {
   const snapshot = await store.readBackupTables();
   assert.deepEqual(snapshot, { trips: [], records: [], focusSessions: [] });
   assert.deepEqual({ ...await store.getDataCounts() }, { records: 1, focus: 1, trips: 1 });
+});
+
+test('恢复写事务中途失败时，普通读取始终看到上一次提交', options, async (t) => {
+  let duringReplace;
+  let observed;
+  let foreignKeys;
+  const { store } = openFixture(t, '', {
+    async afterWrite(statement, _isolated, handle) {
+      if (duringReplace && statement === 'DELETE FROM focus_sessions') {
+        observed = { ...await store.getDataCounts() };
+        foreignKeys = handle.prepare('PRAGMA foreign_keys').get().foreign_keys;
+        throw new Error('injected restore failure');
+      }
+    },
+  });
+  const payload = {
+    trips: [{ id: 'trip', startTs: 10, isActive: true }],
+    records: [{ id: 'record', timestamp: 11, tripId: 'trip' }],
+    focusSessions: [{ id: 'focus', timestamp: 12, duration: 60 }],
+  };
+  const counts = { records: 1, focus: 1, trips: 1 };
+  await store.importRecords(payload);
+  duringReplace = true;
+  await assert.rejects(store.replaceAllData({}), /injected restore failure/);
+  duringReplace = false;
+  assert.deepEqual({ ...await store.getDataCounts() }, counts);
+  assert.deepEqual(observed, counts);
+  assert.equal(foreignKeys, 1);
+  await store.setCurrentTripId('trip');
+  assert.equal((await store.getTrips())[0].isActive, true);
+});
+
+test('清空数据和本地同步游标在同一个事务提交', options, async (t) => {
+  let failClear = false;
+  const { store } = openFixture(t, '', {
+    afterWrite(statement) {
+      if (failClear && statement.startsWith('UPDATE sync_meta')) {
+        throw new Error('injected cursor reset failure');
+      }
+    },
+  });
+  await store.importRecords({ trips: [{ id: 'trip', startTs: 10 }] });
+  await store.setSyncMeta({ lastSyncAt: 20, syncToken: 'cursor' });
+  const before = await store.getSyncMeta();
+  failClear = true;
+  await assert.rejects(store.clearAll(), /injected cursor reset failure/);
+  assert.equal((await store.getDataCounts()).trips, 1);
+  assert.deepEqual(await store.getSyncMeta(), before);
+  failClear = false;
+  await store.clearAll();
+  assert.equal((await store.getDataCounts()).trips, 0);
+  assert.deepEqual(await store.getSyncMeta(), { ...before, lastSyncAt: null, syncToken: null });
 });

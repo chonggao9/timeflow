@@ -121,14 +121,15 @@ function getDb() {
 /**
  * 独立连接将事务限制在本次操作内。
  * @template T
+ * @param {'read' | 'write'} mode
  * @param {(db: SQLite.SQLiteDatabase) => Promise<T>} operation
  */
-async function withIsolatedTransaction(operation) {
+async function withIsolatedTransaction(mode, operation) {
   await getDb();
   const db = await SQLite.openDatabaseAsync(DB_NAME, { useNewConnection: true });
   try {
     await db.execAsync('PRAGMA foreign_keys = ON;');
-    await db.execAsync('BEGIN;');
+    await db.execAsync(mode === 'write' ? 'BEGIN IMMEDIATE;' : 'BEGIN;');
     try {
       const result = await operation(db);
       await db.execAsync('COMMIT;');
@@ -405,8 +406,7 @@ export async function endTrip() {
 }
 
 export async function setCurrentTripId(id) {
-  const db = await getDb();
-  await db.withTransactionAsync(async () => {
+  await withIsolatedTransaction('write', async (db) => {
     await db.runAsync('UPDATE trips SET is_active = 0');
     if (id) {
       await db.runAsync('UPDATE trips SET is_active = 1 WHERE id = ?', id);
@@ -710,7 +710,7 @@ export async function setSyncMeta(patch) {
 
 // 备份、CSV 和恢复预览从同一个 SQLite 读快照取得三张业务表。
 export function readBackupTables() {
-  return withIsolatedTransaction(async (db) => ({
+  return withIsolatedTransaction('read', async (db) => ({
     trips: await readTrips(db),
     records: await readRecords(db),
     focusSessions: await readFocusSessions(db),
@@ -741,20 +741,12 @@ export async function getRecordsFingerprint() {
 }
 
 export async function clearAll() {
-  const db = await getDb();
-  await db.withTransactionAsync(async () => {
+  await withIsolatedTransaction('write', async (db) => {
     await db.runAsync('DELETE FROM trips');
     await db.runAsync('DELETE FROM records');
     await db.runAsync('DELETE FROM focus_sessions');
+    await db.runAsync("UPDATE sync_meta SET last_sync_at = NULL, sync_token = NULL WHERE user_id = 'local'");
   });
-  // 保留 sync_meta 中的 device_id，清空其余字段
-  const meta = await getSyncMeta();
-  if (meta) {
-    await db.runAsync(
-      'UPDATE sync_meta SET user_id = ?, last_sync_at = NULL, sync_token = NULL WHERE user_id = ?',
-      'local', 'local'
-    );
-  }
   await AsyncStorage.multiRemove([RECORDS_KEY, RECORDS_REV_KEY]);
   await bumpRevision();
   await syncWidgetSnapshot().catch(() => {});
@@ -831,8 +823,7 @@ async function insertPayloadRows(db, payload) {
 // 原子替换全部业务数据（备份「回到这个时间点」恢复与撤销恢复用）：
 // 清空 + 插入在同一事务内完成，中途失败时当前数据保持原样。
 export async function replaceAllData(payload) {
-  const db = await getDb();
-  await db.withTransactionAsync(async () => {
+  await withIsolatedTransaction('write', async (db) => {
     await db.runAsync('DELETE FROM records');
     await db.runAsync('DELETE FROM focus_sessions');
     await db.runAsync('DELETE FROM trips');
@@ -844,8 +835,7 @@ export async function replaceAllData(payload) {
 }
 
 export async function importRecords(payload) {
-  const db = await getDb();
-  await db.withTransactionAsync(async () => {
+  await withIsolatedTransaction('write', async (db) => {
     await insertPayloadRows(db, payload);
   });
   await bumpRevision();
