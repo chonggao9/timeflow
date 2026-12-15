@@ -21,11 +21,14 @@ async function collectPreferences() {
   return prefs;
 }
 
+export async function readBackupTables() {
+  const [trips, records, focusSessions] = await Promise.all([getTrips(), getRecords(), getFocusSessions()]);
+  return { trips, records, focusSessions };
+}
+
 export async function collectData() {
-  const [trips, records, focusSessions, prefs] = await Promise.all([
-    getTrips(), getRecords(), getFocusSessions(), collectPreferences(),
-  ]);
-  return { trips, records, focusSessions, prefs };
+  const [data, prefs] = await Promise.all([readBackupTables(), collectPreferences()]);
+  return { ...data, prefs };
 }
 
 export async function getDeviceName() {
@@ -124,6 +127,5 @@ export async function runBackup({ kind = 'manual', force = false } = {}) {
 
 // 供 UI 显示「我的数据」三格：实时条数
 export async function getCurrentCounts() {
-  const [records, focusSessions, trips] = await Promise.all([getRecords(), getFocusSessions(), getTrips()]);
-  return { records: records.length, focus: focusSessions.length, trips: trips.length };
+  return extractCounts(await readBackupTables());
 }

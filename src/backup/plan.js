@@ -66,7 +66,7 @@ export function planCloudPrune(entries) {
  * 恢复预览：给定当前库与备份包各自的 id 集合，算出两种方式的条数。
  * - replaceOverwritten：「回到这个时间点」会被替换掉的现有记录数（当前有而备份没有）
  * - mergeAdded / mergeIds：「只补回缺少的记录」将补入的条数与 id（备份有而当前没有）
- * currentIds/backupIds: 三表合并后的 id 数组（records+focus+trips 或仅数据表，由调用方统一口径）
+ * 两个 ID 列表必须属于同一个主键作用域。备份预览按表调用，再汇总结果。
  */
 export function planRestore(currentIds, backupIds) {
   const cur = new Set(currentIds || []);

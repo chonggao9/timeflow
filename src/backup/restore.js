@@ -1,14 +1,11 @@
 // 恢复：replace（回到这个时间点）/ merge（只补回缺少的记录），事务化执行，
 // 恢复前自动生成 safe 备份，完成后可一键撤销。
 import AsyncStorage from '@react-native-async-storage/async-storage';
-import {
-  getTrips, getRecords, getFocusSessions,
-  importRecords, replaceAllData,
-} from '../storage/store';
-import { PREF_KEYS } from './format';
+import { importRecords, replaceAllData } from '../storage/store';
+import { extractCounts, PREF_KEYS } from './format';
 import { planRestore } from './plan';
 import { readPackage, removeBackup } from './files';
-import { runBackup, getCurrentCounts } from './backup';
+import { runBackup, getCurrentCounts, readBackupTables } from './backup';
 
 // 偏好白名单回写：只写 PREF_KEYS，其余键一律忽略（防注入）
 export async function restorePreferences(prefs) {
@@ -22,25 +19,19 @@ export async function restorePreferences(prefs) {
   }
 }
 
-async function collectIds() {
-  const [trips, records, focus] = await Promise.all([getTrips(), getRecords(), getFocusSessions()]);
-  return [...trips, ...records, ...focus].map((r) => r.id);
-}
-
-function packageIds(pkg) {
-  const d = pkg?.data || {};
-  return [
-    ...(Array.isArray(d.trips) ? d.trips : []),
-    ...(Array.isArray(d.records) ? d.records : []),
-    ...(Array.isArray(d.focusSessions) ? d.focusSessions : []),
-  ].map((r) => r.id);
-}
-
-// 恢复预览：当前多出的条数（replace 会被替换）、可补回的条数（merge）
+// 恢复预览遵循 SQLite 的主键作用域：不同表里的相同 id 是不同的行。
 export async function previewRestore(pkg) {
-  const [curIds, counts] = await Promise.all([collectIds(), getCurrentCounts()]);
-  const plan = planRestore(curIds, packageIds(pkg));
-  return { ...plan, currentCounts: counts };
+  const current = await readBackupTables();
+  const incoming = pkg?.data || {};
+  let replaceOverwritten = 0;
+  let mergeIds = [];
+  for (const table of ['trips', 'records', 'focusSessions']) {
+    const rows = Array.isArray(incoming[table]) ? incoming[table] : [];
+    const plan = planRestore(current[table].map((row) => row.id), rows.map((row) => row.id));
+    replaceOverwritten += plan.replaceOverwritten;
+    mergeIds = mergeIds.concat(plan.mergeIds);
+  }
+  return { replaceOverwritten, mergeAdded: mergeIds.length, mergeIds, currentCounts: extractCounts(current) };
 }
 
 /**
