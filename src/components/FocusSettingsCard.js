@@ -15,6 +15,7 @@ import Svg, { Defs, LinearGradient, Stop, Rect } from 'react-native-svg';
 import { Audio } from 'expo-av';
 import * as Haptics from 'expo-haptics';
 import AsyncStorage from '@react-native-async-storage/async-storage';
+import { FOCUS_AMBIENT_KEY, FOCUS_HOLD_START_KEY, FOCUS_FEEDBACK_KEY } from '../storage/preferenceKeys';
 
 export const FOCUS_AMBIENT_OPTIONS = [
   { key: 'none', icon: 'volume-mute-outline', label: 'pomodoro.ambient_none', defaultLabel: '无声' },
@@ -26,10 +27,6 @@ export const FOCUS_AMBIENT_OPTIONS = [
   { key: 'train', icon: 'train-outline', label: 'pomodoro.ambient_train', defaultLabel: '列车' },
   { key: 'stream', icon: 'water-outline', label: 'pomodoro.ambient_stream', defaultLabel: '溪流' },
 ];
-
-export const STORAGE_KEY_LAST_AMBIENT = 'timeflow_last_focus_ambient';
-export const STORAGE_KEY_HOLD_START = 'timeflow_focus_hold_start';
-export const STORAGE_KEY_FOCUS_FEEDBACK = 'timeflow_focus_feedback_type';
 
 export const ITEM_WIDTH = 72;
 export const ITEM_GAP = 8;
@@ -107,11 +104,11 @@ export default function FocusSettingsCard({
   const [feedbackType, setFeedbackType] = useState('sound'); // 'sound' | 'vibrate' | 'silent'
 
   useEffect(() => {
-    AsyncStorage.getItem(STORAGE_KEY_HOLD_START).then((v) => {
+    AsyncStorage.getItem(FOCUS_HOLD_START_KEY).then((v) => {
       setHoldToStart(v === '1');
     }).catch(() => {});
 
-    AsyncStorage.getItem(STORAGE_KEY_FOCUS_FEEDBACK).then((v) => {
+    AsyncStorage.getItem(FOCUS_FEEDBACK_KEY).then((v) => {
       if (v === 'sound' || v === 'vibrate' || v === 'silent') {
         setFeedbackType(v);
       }
@@ -122,7 +119,7 @@ export default function FocusSettingsCard({
     setHoldToStart(value);
     hapticImpact(Haptics.ImpactFeedbackStyle.Light);
     try {
-      await AsyncStorage.setItem(STORAGE_KEY_HOLD_START, value ? '1' : '0');
+      await AsyncStorage.setItem(FOCUS_HOLD_START_KEY, value ? '1' : '0');
     } catch (e) {}
   }, []);
 
@@ -134,7 +131,7 @@ export default function FocusSettingsCard({
       } catch (e) {}
     }
     try {
-      await AsyncStorage.setItem(STORAGE_KEY_FOCUS_FEEDBACK, type);
+      await AsyncStorage.setItem(FOCUS_FEEDBACK_KEY, type);
     } catch (e) {}
   }, []);
 
@@ -245,7 +242,7 @@ export default function FocusSettingsCard({
   const handleItemPress = useCallback(
     (key, index) => {
       onSelectAmbient(key);
-      AsyncStorage.setItem(STORAGE_KEY_LAST_AMBIENT, key).catch(() => {});
+      AsyncStorage.setItem(FOCUS_AMBIENT_KEY, key).catch(() => {});
       hapticImpact(Haptics.ImpactFeedbackStyle.Light);
       const targetX = getTargetScrollX(index, containerWidth);
       scrollRef.current?.scrollTo?.({
@@ -261,7 +258,7 @@ export default function FocusSettingsCard({
   useEffect(() => {
     (async () => {
       try {
-        const saved = await AsyncStorage.getItem(STORAGE_KEY_LAST_AMBIENT);
+        const saved = await AsyncStorage.getItem(FOCUS_AMBIENT_KEY);
         if (saved && FOCUS_AMBIENT_OPTIONS.some((a) => a.key === saved)) {
           onSelectAmbient(saved);
           const idx = FOCUS_AMBIENT_OPTIONS.findIndex((a) => a.key === saved);
@@ -390,7 +387,7 @@ export default function FocusSettingsCard({
               const targetItem = FOCUS_AMBIENT_OPTIONS[index];
               if (targetItem) {
                 onSelectAmbient(targetItem.key);
-                AsyncStorage.setItem(STORAGE_KEY_LAST_AMBIENT, targetItem.key).catch(() => {});
+                AsyncStorage.setItem(FOCUS_AMBIENT_KEY, targetItem.key).catch(() => {});
                 triggerAmbientPreview(targetItem.key);
                 // 智能磁吸对齐焦点
                 const snapX = getTargetScrollX(index, containerWidth);
@@ -408,7 +405,7 @@ export default function FocusSettingsCard({
                 const targetItem = FOCUS_AMBIENT_OPTIONS[index];
                 if (targetItem) {
                   onSelectAmbient(targetItem.key);
-                  AsyncStorage.setItem(STORAGE_KEY_LAST_AMBIENT, targetItem.key).catch(() => {});
+                  AsyncStorage.setItem(FOCUS_AMBIENT_KEY, targetItem.key).catch(() => {});
                   triggerAmbientPreview(targetItem.key);
                   const snapX = getTargetScrollX(index, containerWidth);
                   if (Math.abs(snapX - offsetX) > 4) {

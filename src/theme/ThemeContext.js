@@ -6,12 +6,11 @@ import React, { createContext, useContext, useState, useEffect, useCallback, use
 import { useColorScheme } from 'react-native';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { createThemeColors } from '../theme';
+import { THEME_KEY, SKIN_KEY } from '../storage/preferenceKeys';
 import { SKINS, SKIN_LIST, DEFAULT_SKIN } from './skins';
 import { refreshAllWidgets } from '../utils/widgetRefresh';
 
 const ThemeContext = createContext(null);
-const STORAGE_KEY_MODE = 'timeflow_theme';
-const STORAGE_KEY_SKIN = 'timeflow_skin';
 
 export function ThemeProvider({ children }) {
   const systemScheme = useColorScheme(); // 'light' | 'dark' | null
@@ -25,8 +24,8 @@ export function ThemeProvider({ children }) {
     (async () => {
       try {
         const [savedMode, savedSkin] = await Promise.all([
-          AsyncStorage.getItem(STORAGE_KEY_MODE),
-          AsyncStorage.getItem(STORAGE_KEY_SKIN),
+          AsyncStorage.getItem(THEME_KEY),
+          AsyncStorage.getItem(SKIN_KEY),
         ]);
         if (cancelled) return;
         if (savedMode === 'light' || savedMode === 'dark') {
@@ -40,7 +39,7 @@ export function ThemeProvider({ children }) {
           setSkinState(DEFAULT_SKIN);
           if (savedSkin) {
             // 旧皮肤迁移为 coral 并写回存储
-            AsyncStorage.setItem(STORAGE_KEY_SKIN, DEFAULT_SKIN).catch(() => {});
+            AsyncStorage.setItem(SKIN_KEY, DEFAULT_SKIN).catch(() => {});
           }
         }
       } catch (e) {
@@ -71,10 +70,10 @@ export function ThemeProvider({ children }) {
   const setTheme = useCallback(async (value) => {
     if (value === 'light' || value === 'dark') {
       setMode(value);
-      try { await AsyncStorage.setItem(STORAGE_KEY_MODE, value); } catch (e) {}
+      try { await AsyncStorage.setItem(THEME_KEY, value); } catch (e) {}
     } else {
       setMode('system');
-      try { await AsyncStorage.removeItem(STORAGE_KEY_MODE); } catch (e) {}
+      try { await AsyncStorage.removeItem(THEME_KEY); } catch (e) {}
     }
     refreshAllWidgets().catch(() => {});
   }, []);
@@ -83,7 +82,7 @@ export function ThemeProvider({ children }) {
   const setSkin = useCallback(async (skinId) => {
     if (SKINS[skinId]) {
       setSkinState(skinId);
-      try { await AsyncStorage.setItem(STORAGE_KEY_SKIN, skinId); } catch (e) {}
+      try { await AsyncStorage.setItem(SKIN_KEY, skinId); } catch (e) {}
       refreshAllWidgets().catch(() => {});
     }
   }, []);

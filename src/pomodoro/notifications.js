@@ -5,13 +5,12 @@
 // 用 state.notifId 精确取消，不用 cancelAll（防止误删 headless 排期的通知）。
 import * as Notifications from 'expo-notifications';
 import AsyncStorage from '@react-native-async-storage/async-storage';
+import { LANG_KEY, FOCUS_FEEDBACK_KEY } from '../storage/preferenceKeys';
 
 export const CHANNEL_ID = 'pomodoro-end';
 export const CHANNEL_SOUND = 'pomodoro-end-sound';
 export const CHANNEL_VIBRATE = 'pomodoro-end-vibrate';
 export const CHANNEL_SILENT = 'pomodoro-end-silent';
-export const LANG_KEY = 'timeflow_lang';
-export const FEEDBACK_KEY = 'timeflow_focus_feedback_type';
 
 const NOTIF_STRINGS = {
   zh: {
@@ -120,7 +119,7 @@ function defaultTexts(state, lang = 'zh') {
 
 async function getFeedbackType() {
   try {
-    const feedback = await AsyncStorage.getItem(FEEDBACK_KEY);
+    const feedback = await AsyncStorage.getItem(FOCUS_FEEDBACK_KEY);
     return feedback === 'vibrate' || feedback === 'silent' ? feedback : 'sound';
   } catch (e) {
     return 'sound';

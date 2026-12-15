@@ -93,3 +93,29 @@ test('Widget 展示的数据入口静态依赖图隔离 SQLite 仓储', () => {
 
   visit(path.join(ROOT, 'widget/widgetData.js'));
 });
+
+test('共享偏好键有唯一来源且备份白名单兼容既有文件', () => {
+  const owner = path.join(ROOT, 'src/storage/preferenceKeys.js');
+  const sharedKeys = Object.values(require(owner));
+  const distinctKeys = new Set(sharedKeys);
+  assert.equal(distinctKeys.size, sharedKeys.length);
+  assert.deepEqual(require('../src/backup/format.js').PREF_KEYS, [
+    'timeflow_profile', 'timeflow_lang', 'timeflow_theme', 'timeflow_skin', 'timeflow_mode',
+  ]);
+
+  const files = ['src', 'widget'].flatMap((dir) => runtimeSources(path.join(ROOT, dir)));
+  for (const file of files) {
+    if (file === owner) continue;
+    const source = ts.createSourceFile(
+      file, fs.readFileSync(file, 'utf8'), ts.ScriptTarget.Latest, false,
+      file.endsWith('.js') ? ts.ScriptKind.JSX : undefined,
+    );
+    function visit(node) {
+      if (ts.isStringLiteralLike(node) && distinctKeys.has(node.text)) {
+        assert.fail(path.relative(ROOT, file) + ' 重复声明了偏好键 ' + node.text);
+      }
+      ts.forEachChild(node, visit);
+    }
+    visit(source);
+  }
+});

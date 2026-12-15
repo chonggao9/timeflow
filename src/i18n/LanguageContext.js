@@ -3,10 +3,10 @@ import { AppState } from 'react-native';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import * as Localization from 'expo-localization';
 import { translations } from './translations';
+import { LANG_KEY } from '../storage/preferenceKeys';
 import { refreshAllWidgets } from '../utils/widgetRefresh';
 
 const LangContext = createContext(null);
-const STORAGE_KEY = 'timeflow_lang';
 
 // 从系统语言推断：主要支持 zh / en，其它回退 en
 function systemLang() {
@@ -35,7 +35,7 @@ export function LanguageProvider({ children }) {
     let isMounted = true;
     (async () => {
       let saved = null;
-      try { saved = await AsyncStorage.getItem(STORAGE_KEY); } catch (e) {}
+      try { saved = await AsyncStorage.getItem(LANG_KEY); } catch (e) {}
       if (!isMounted) return;
       if (saved === 'zh' || saved === 'en') {
         setLangState(saved);
@@ -63,11 +63,11 @@ export function LanguageProvider({ children }) {
     if (value === 'system') {
       setIsSystem(true);
       setLangState(systemLang());
-      try { await AsyncStorage.removeItem(STORAGE_KEY); } catch (e) {}
+      try { await AsyncStorage.removeItem(LANG_KEY); } catch (e) {}
     } else {
       setIsSystem(false);
       setLangState(value);
-      try { await AsyncStorage.setItem(STORAGE_KEY, value); } catch (e) {}
+      try { await AsyncStorage.setItem(LANG_KEY, value); } catch (e) {}
     }
     refreshAllWidgets().catch(() => {});
   }, []);

@@ -9,17 +9,19 @@
 // 文件名：timeflow-YYYYMMDD-HHmm-{kind}-{records}.json
 // kind ∈ auto | manual | safe，条数直接写在文件名里 —— 列表页扫描目录即可渲染，无需索引文件。
 
+import { PROFILE_KEY, LANG_KEY, THEME_KEY, SKIN_KEY, TRANSPORT_MODE_KEY } from '../storage/preferenceKeys.js';
+
 export const BACKUP_APP = 'timeflow';
 export const BACKUP_V = 1;
 export const KINDS = ['auto', 'manual', 'safe'];
 
 // 需快照的偏好键白名单（原始 AsyncStorage 键名）。凭证（高德 Key、WebDAV 配置/密码）永不入包。
 export const PREF_KEYS = [
-  'timeflow_profile',
-  'timeflow_lang',
-  'timeflow_theme',
-  'timeflow_skin',
-  'timeflow_mode',
+  PROFILE_KEY,
+  LANG_KEY,
+  THEME_KEY,
+  SKIN_KEY,
+  TRANSPORT_MODE_KEY,
 ];
 
 const pad = (n) => String(n).padStart(2, '0');

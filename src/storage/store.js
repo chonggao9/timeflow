@@ -7,11 +7,11 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import * as SQLite from 'expo-sqlite';
 import { DAY_MS, dayStart } from '../utils/dateUtils';
+import { TRANSPORT_MODE_KEY } from './preferenceKeys';
 import { saveWidgetSnapshot, saveLegacyFocusWeek } from '../../widget/snapshotStorage';
 
 const RECORDS_KEY = 'timeflow_records';
 const RECORDS_REV_KEY = 'timeflow_data_rev';
-const MODE_KEY = 'timeflow_mode';
 
 const DB_NAME = 'timeflow.db';
 const DB_VERSION = 2;
@@ -329,10 +329,10 @@ async function migrateV1ToV2(db) {
 
 // 记住/读取上次出行方式
 export async function getLastMode() {
-  try { return await AsyncStorage.getItem(MODE_KEY) || 'walk'; } catch (e) { return 'walk'; }
+  try { return await AsyncStorage.getItem(TRANSPORT_MODE_KEY) || 'walk'; } catch (e) { return 'walk'; }
 }
 export async function setLastMode(mode) {
-  try { await AsyncStorage.setItem(MODE_KEY, mode); } catch (e) {}
+  try { await AsyncStorage.setItem(TRANSPORT_MODE_KEY, mode); } catch (e) {}
 }
 
 // ---------------- trips ----------------

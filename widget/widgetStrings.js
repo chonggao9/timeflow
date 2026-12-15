@@ -6,8 +6,7 @@
 // 本模块只负责判定 isDark。
 import AsyncStorage from '@react-native-async-storage/async-storage';
 
-export const LANG_KEY = 'timeflow_lang';
-export const THEME_KEY = 'timeflow_theme';
+import { LANG_KEY, THEME_KEY } from '../src/storage/preferenceKeys';
 
 // 最小字典：widget 用到的文案（与 src/i18n/translations.js 的 widget.* 保持语义对齐）。
 // 占位符统一 {n}/{t}，由组件侧 replace 填充。

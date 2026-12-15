@@ -1,6 +1,6 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
 
-const PROFILE_KEY = 'timeflow_profile';
+import { PROFILE_KEY } from './preferenceKeys';
 
 // 读取个人信息（昵称等）
 export async function getProfile() {

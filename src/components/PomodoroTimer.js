@@ -50,11 +50,7 @@ import FocusIdleView from './pomodoro/FocusIdleView';
 import FocusRunningView from './pomodoro/FocusRunningView';
 import FocusHarvestView from './pomodoro/FocusHarvestView';
 import FocusRestView from './pomodoro/FocusRestView';
-import {
-  STORAGE_KEY_LAST_AMBIENT,
-  STORAGE_KEY_HOLD_START,
-  STORAGE_KEY_FOCUS_FEEDBACK,
-} from './FocusSettingsCard';
+import { FOCUS_AMBIENT_KEY, FOCUS_HOLD_START_KEY, FOCUS_FEEDBACK_KEY } from '../storage/preferenceKeys';
 // 番茄引擎：App 与桌面小组件共用同一份状态（AsyncStorage timeflow_pomodoro_state）。
 // UI/动画不动，只把计时真值从组件内 refs 换成 engine 派生（deriveDisplay）。
 import {
@@ -534,7 +530,7 @@ export default function PomodoroTimer({
   useEffect(() => {
     (async () => {
       try {
-        const last = await AsyncStorage.getItem(STORAGE_KEY_LAST_AMBIENT);
+        const last = await AsyncStorage.getItem(FOCUS_AMBIENT_KEY);
         if (last && AMBIENT_OPTIONS.some((a) => a.key === last)) {
           setAmbient(last);
         }
@@ -614,11 +610,11 @@ export default function PomodoroTimer({
 
   // 加载按住开始防误触开关状态
   useEffect(() => {
-    AsyncStorage.getItem(STORAGE_KEY_HOLD_START).then((v) => {
+    AsyncStorage.getItem(FOCUS_HOLD_START_KEY).then((v) => {
       setHoldToStartEnabled(v === '1');
     }).catch(() => {});
 
-    AsyncStorage.getItem(STORAGE_KEY_FOCUS_FEEDBACK).then((v) => {
+    AsyncStorage.getItem(FOCUS_FEEDBACK_KEY).then((v) => {
       if (v === 'sound' || v === 'vibrate' || v === 'silent') {
         setFeedbackType(v);
         feedbackTypeRef.current = v;
@@ -1672,7 +1668,7 @@ export default function PomodoroTimer({
   const handleSelectAmbient = useCallback(async (key) => {
     hapticImpact(Haptics.ImpactFeedbackStyle.Light);
     setAmbient(key);
-    AsyncStorage.setItem(STORAGE_KEY_LAST_AMBIENT, key).catch(() => {});
+    AsyncStorage.setItem(FOCUS_AMBIENT_KEY, key).catch(() => {});
     scrollToAmbientCenter(key);
     if (key === 'none') {
       await stopAmbientSound();
