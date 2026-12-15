@@ -29,7 +29,7 @@ import {
   getTodayFocusSessions,
   updateFocusSession,
   deleteFocusSession,
-  syncWidgetFocusStats,
+  syncWidgetSnapshot,
 } from '../storage/store';
 import { computePathStats, placeKey } from '../utils/stats';
 import { LEGACY_TRIP_ID } from '../utils/travelRules';
@@ -121,7 +121,7 @@ export default function HomeScreen() {
         allFocusFpRef.current = { fp, list: sortedFocus };
         setAllFocusSessions(sortedFocus);
       }
-      syncWidgetFocusStats().catch(() => {});
+      syncWidgetSnapshot().catch(() => {});
     } catch (e) {}
     return { today: sorted, focus: todayFocus, trips: allTrips };
   }, []);

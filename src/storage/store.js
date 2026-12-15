@@ -623,9 +623,6 @@ export async function syncWidgetSnapshot(now = Date.now()) {
   }
 }
 
-// 兼容别名
-export const syncWidgetFocusStats = syncWidgetSnapshot;
-
 /**
  * @param {import('../types').FocusSession & { locationName?: string | null }} record
  * @returns {Promise<void>}
@@ -821,7 +818,7 @@ export async function importRecords(payload) {
     await insertPayloadRows(db, payload);
   });
   await bumpRevision();
-  await syncWidgetFocusStats().catch(() => {});
+  await syncWidgetSnapshot().catch(() => {});
   const totalImported = (records?.length || 0) + (focusSessions?.length || 0) + (trips?.length || 0);
   return { imported: totalImported, skipped: 0 };
 }
