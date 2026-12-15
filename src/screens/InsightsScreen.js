@@ -15,9 +15,7 @@ import { useFocusEffect } from '@react-navigation/native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import {
-  getRecords,
-  getFocusSessions,
-  getDataRevision,
+  readInsightsSnapshot,
   updateRecord,
   updateFocusSession,
   deleteFocusSession,
@@ -56,9 +54,8 @@ export default function InsightsScreen() {
 
   const [tab, setTab] = useState('focus'); // 'focus' | 'travel'
   const [range, setRange] = useState('week'); // 'today' | 'week' | 'month' | 'all'
-  const [records, setRecords] = useState([]);
-  const [focusSessions, setFocusSessions] = useState([]);
-  const [paths, setPaths] = useState([]);
+  const [{ records, focusSessions }, setHistory] = useState({ records: [], focusSessions: [] });
+  const paths = useMemo(() => computePathStats(records), [records]);
 
   // 弹窗状态
   const [showTravelHistory, setShowTravelHistory] = useState(false);
@@ -73,7 +70,8 @@ export default function InsightsScreen() {
   const [renameFocusTarget, setRenameFocusTarget] = useState(null);
   const [focusDraftName, setFocusDraftName] = useState('');
 
-  const lastFingerprintRef = useRef(null);
+  const loadedRevision = useRef(null);
+  const latestLoad = useRef(0);
 
   // 读取持久化的 Tab 和 Range
   useEffect(() => {
@@ -114,14 +112,11 @@ export default function InsightsScreen() {
   }, [detailTrip]);
 
   const loadData = useCallback(async () => {
-    const fp = await getDataRevision();
-    if (lastFingerprintRef.current === fp) return;
-    lastFingerprintRef.current = fp;
-
-    const [travel, focus] = await Promise.all([getRecords(), getFocusSessions()]);
-    setRecords(travel);
-    setFocusSessions(focus);
-    setPaths(computePathStats(travel));
+    const request = ++latestLoad.current;
+    const snapshot = await readInsightsSnapshot(loadedRevision.current);
+    if (!snapshot || request !== latestLoad.current) return;
+    loadedRevision.current = snapshot.revision;
+    setHistory(snapshot);
   }, []);
 
   useFocusEffect(
@@ -147,7 +142,6 @@ export default function InsightsScreen() {
     await updateRecord(namingRecord.id, { locationName: name });
     setNamingRecord(null);
     setPlaceDraftName('');
-    lastFingerprintRef.current = null;
     await loadData();
   }, [namingRecord, placeDraftName, t, loadData]);
 
@@ -173,7 +167,6 @@ export default function InsightsScreen() {
     }
     setRenameFocusTarget(null);
     setFocusDraftName('');
-    lastFingerprintRef.current = null;
     await loadData();
   }, [renameFocusTarget, focusDraftName, focusSessions, t, loadData]);
 
@@ -286,12 +279,10 @@ export default function InsightsScreen() {
         focusSessions={focusSessions}
         onUpdateFocusSession={async (id, patch) => {
           await updateFocusSession(id, patch);
-          lastFingerprintRef.current = null;
           await loadData();
         }}
         onDeleteFocusSession={async (id) => {
           await deleteFocusSession(id);
-          lastFingerprintRef.current = null;
           await loadData();
         }}
       />

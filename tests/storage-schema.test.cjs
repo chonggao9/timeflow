@@ -339,3 +339,37 @@ test('并发 Widget 刷新按次序发布，旧快照不会在最后落盘', opt
   await Promise.all([first, second]);
   assert.deepEqual(published, [0, 1]);
 });
+
+test('洞察历史和缓存版本来自同一快照，读取失败后可重试', options, async (t) => {
+  const now = 1700000000000;
+  let afterTravel;
+  const { db, store } = openFixture(t, '', {
+    afterRead(statement) {
+      if (afterTravel && statement.includes('FROM records ORDER BY')) {
+        const action = afterTravel;
+        afterTravel = null;
+        action();
+      }
+    },
+  });
+  const before = await store.getDataRevision();
+  assert.equal(await store.readInsightsSnapshot(before), null);
+  await store.importRecords({
+    trips: [{ id: 'trip', startTs: now }],
+    records: [{ id: 'record', timestamp: now, tripId: 'trip' }],
+    focusSessions: [{ id: 'focus', timestamp: now, duration: 60 }],
+  });
+  const committed = await store.getDataRevision();
+  afterTravel = () => { throw new Error('injected insights read failure'); };
+  await assert.rejects(store.readInsightsSnapshot(before), /injected insights read failure/);
+
+  afterTravel = () => db.prepare('UPDATE focus_sessions SET duration = ? WHERE id = ?').run(120, 'focus');
+  const first = await store.readInsightsSnapshot(before);
+  assert.equal(first.revision, committed);
+  assert.deepEqual(first.records.map((record) => record.id), ['record']);
+  assert.equal(first.focusSessions[0].duration, 60);
+  const second = await store.readInsightsSnapshot(first.revision);
+  assert.notEqual(second.revision, first.revision);
+  assert.equal(second.focusSessions[0].duration, 120);
+  assert.equal(await store.readInsightsSnapshot(second.revision), null);
+});

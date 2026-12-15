@@ -717,11 +717,30 @@ export async function getDataCounts() {
   `);
 }
 
-/** @returns {Promise<string>} */
-export async function getDataRevision() {
-  const db = await getDb();
-  const row = await db.getFirstAsync('SELECT CAST(version AS TEXT) AS version FROM data_revision WHERE id = 1');
+/**
+ * @param {SQLite.SQLiteDatabase} db
+ * @returns {Promise<string>}
+ */
+async function readDataRevision(db) {
+  const row = /** @type {{version: string}} */ (
+    await db.getFirstAsync('SELECT CAST(version AS TEXT) AS version FROM data_revision WHERE id = 1')
+  );
   return row.version;
+}
+
+export async function getDataRevision() {
+  return readDataRevision(await getDb());
+}
+
+/** @param {string | null} previousRevision */
+export async function readInsightsSnapshot(previousRevision) {
+  if (await getDataRevision() === previousRevision) return null;
+
+  return withIsolatedTransaction('read', async (db) => ({
+    revision: await readDataRevision(db),
+    records: await readRecords(db),
+    focusSessions: await readFocusSessions(db),
+  }));
 }
 
 export async function clearAll() {
