@@ -53,7 +53,8 @@ function openFixture(t, sql = '', hooks = {}) {
     '@react-native-async-storage/async-storage': {
       getItem: async () => null,
       setItem: async () => {},
-      multiRemove: async () => {},
+      removeItem: async () => hooks.removeLegacy?.(),
+      multiRemove: async () => hooks.removeLegacy?.(),
     },
     '../utils/dateUtils': require('../src/utils/dateUtils.js'),
     '../utils/travelRules': require('../src/utils/travelRules.js'),
@@ -269,4 +270,20 @@ test('Widget 打卡与专注统计来自同一个 SQLite 快照', options, async
   assert.equal(after.travel.count, 1);
   assert.deepEqual(after.travel.recentTimestamps, [now]);
   assert.equal(after.focus.todayCompletedMinutes, 1);
+});
+
+test('旧缓存清理失败时，已提交的替换和清空仍更新页面指纹', options, async (t) => {
+  const { store } = openFixture(t, '', {
+    async removeLegacy() {
+      throw new Error('injected legacy cleanup failure');
+    },
+  });
+  const payload = { trips: [{ id: 'trip', startTs: 10 }] };
+  await store.importRecords(payload);
+  const previous = await store.getRecordsFingerprint();
+  await store.replaceAllData(payload);
+  assert.equal((await store.getDataCounts()).trips, 1);
+  assert.notEqual(await store.getRecordsFingerprint(), previous);
+  await store.clearAll();
+  assert.equal((await store.getDataCounts()).trips, 0);
 });

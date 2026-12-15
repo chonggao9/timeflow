@@ -11,6 +11,7 @@ import { TRIP_TIMEOUT_MS } from '../utils/travelRules';
 import { TRANSPORT_MODE_KEY } from './preferenceKeys';
 import { saveWidgetSnapshot, saveLegacyFocusWeek } from '../../widget/snapshotStorage';
 
+// 旧缓存仅在提交后清理，业务记录以 SQLite 为准。
 const RECORDS_KEY = 'timeflow_records';
 const RECORDS_REV_KEY = 'timeflow_data_rev';
 
@@ -748,7 +749,7 @@ export async function clearAll() {
     await db.runAsync('DELETE FROM focus_sessions');
     await db.runAsync("UPDATE sync_meta SET last_sync_at = NULL, sync_token = NULL WHERE user_id = 'local'");
   });
-  await AsyncStorage.multiRemove([RECORDS_KEY, RECORDS_REV_KEY]);
+  await AsyncStorage.multiRemove([RECORDS_KEY, RECORDS_REV_KEY]).catch(() => {});
   await bumpRevision();
   await syncWidgetSnapshot().catch(() => {});
 }
@@ -830,7 +831,7 @@ export async function replaceAllData(payload) {
     await db.runAsync('DELETE FROM trips');
     await insertPayloadRows(db, payload);
   });
-  await AsyncStorage.removeItem(RECORDS_KEY);
+  await AsyncStorage.removeItem(RECORDS_KEY).catch(() => {});
   await bumpRevision();
   await syncWidgetSnapshot().catch(() => {});
 }
