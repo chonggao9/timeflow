@@ -45,12 +45,6 @@ function makeSampleData(isZh) {
       endsAtHHMM: '12:45',
       categoryName: isZh ? '深度工作' : 'Deep Work',
     },
-    weekBars: {
-      days: isZh ? ['四', '五', '六', '日', '一', '二', '今'] : ['Thu', 'Fri', 'Sat', 'Sun', 'Mon', 'Tue', 'Now'],
-      heights: [26, 15, 34, 20, 29, 34, 12],
-      values: [45, 30, 90, 40, 75, 90, 35],
-      active: [false, false, false, false, false, false, true],
-    },
     timeline: {
       empty: false,
       latestName: isZh ? '老街面馆午餐' : 'Noodle House',
@@ -66,20 +60,8 @@ function makeSampleData(isZh) {
         { done: false, cur: false, name: isZh ? '回家' : 'Return Home', time: '21:00' },
       ],
     },
-    weekDays: {
-      days: isZh ? ['一', '二', '三', '四', '五', '六', '日'] : ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'],
-      active: [true, true, true, true, false, false, false],
-      todayIdx: 4,
-    },
   };
 }
-
-const sampleHeatGrid = [
-  1, 0, 2, 2, 1, 0, 2,
-  2, 1, 2, 2, 1, 2, 2,
-  2, 1, 2, 2, 1, 2, 2,
-  1, 2, 2, 0, 2, 2, 2,
-];
 
 // 动态小组件配置表（多语言支持 - 精简为 4 款核心推荐组件）
 function getWidgetGroups(t, s) {
@@ -203,7 +185,6 @@ export default function WidgetGuideModal({ visible, onClose }) {
   // 调色板
   const pomoPal = modePalette('focus', isDark);
   const tripPal = tripPalette(isDark);
-  const darkPal = modePalette('focus', true);
 
   // 小组件多语言字典与 App 语言动态一致
   const widgetStrings = React.useMemo(() => makeStrings(lang), [lang]);
@@ -392,7 +373,6 @@ export default function WidgetGuideModal({ visible, onClose }) {
                         isDark,
                         strings: widgetStrings,
                         pal: group === 'pomo' ? pomoPal : tripPal,
-                        darkPal,
                       })
                     }
                     width={currentItem.w}

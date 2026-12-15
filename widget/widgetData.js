@@ -1,65 +1,16 @@
 // @ts-check
-import { loadWidgetSnapshot, loadLegacyFocusPast6Days } from './snapshotStorage';
+import { loadWidgetSnapshot } from './snapshotStorage';
 import { isPlaceholderName } from '../src/utils/stats';
-import { calculateCheckInStreak } from '../src/utils/travelRules';
-import { loadState } from '../src/pomodoro/stateStore';
 import { settleAndPersist } from '../src/pomodoro/settle';
 import { deriveDisplay } from '../src/pomodoro/engine';
 import { getWidgetLang, getWidgetTheme, makeStrings, fmtTime, fmtWeekday } from './widgetStrings';
 import { modePalette, tripPalette, basePalette } from './widgetTheme';
 
 // 4×2 时间轴最多 4 行（行高 26 × 4 ≈ 设计稿 tl 高 104）
-export const TIMELINE_MAX_ROWS = 4;
-
-// 计算本周（周一至周日）的打卡状态与今日索引
-export function deriveWeekStatus(records, now = Date.now()) {
-  const d = new Date(now);
-  const day = d.getDay(); // 0(周日) ~ 6(周六)
-  const todayIdx = day === 0 ? 6 : day - 1; // 转换为 0(周一) ~ 6(周日)
-
-  // 找本周一的 0 点时间戳
-  const monday = new Date(now);
-  monday.setDate(monday.getDate() - todayIdx);
-  monday.setHours(0, 0, 0, 0);
-  const mondayTs = monday.getTime();
-
-  const active = Array(7).fill(false);
-  const list = Array.isArray(records) ? records : [];
-  for (const r of list) {
-    if (r && r.timestamp) {
-      const diff = r.timestamp - mondayTs;
-      if (diff >= 0 && diff < 7 * 86400000) {
-        const slot = Math.floor(diff / 86400000);
-        if (slot >= 0 && slot < 7) active[slot] = true;
-      }
-    }
-  }
-  return { active, todayIdx };
-}
-
-// 计算近 4 周（28 天）的打卡热力等级（0/1/2）
-export function deriveHeatGrid(records, now = Date.now()) {
-  const list = Array.isArray(records) ? records : [];
-  const startDay = new Date(now);
-  startDay.setDate(startDay.getDate() - 27);
-  startDay.setHours(0, 0, 0, 0);
-  const startTs = startDay.getTime();
-
-  const counts = Array(28).fill(0);
-  for (const r of list) {
-    if (r && r.timestamp) {
-      const diff = r.timestamp - startTs;
-      if (diff >= 0 && diff < 28 * 86400000) {
-        const slot = Math.floor(diff / 86400000);
-        if (slot >= 0 && slot < 28) counts[slot]++;
-      }
-    }
-  }
-  return counts.map((c) => (c >= 3 ? 2 : c >= 1 ? 1 : 0));
-}
+const TIMELINE_MAX_ROWS = 4;
 
 // 纯函数：今日记录（升序或乱序皆可）→ 足迹模式时间轴数据。
-export function deriveTimeline(records, strings, now = Date.now()) {
+function deriveTimeline(records, strings, now = Date.now()) {
   const list = (Array.isArray(records) ? records : []).slice().sort((a, b) => a.timestamp - b.timestamp);
   const count = list.length;
   const nameOf = (r) => {
@@ -78,7 +29,6 @@ export function deriveTimeline(records, strings, now = Date.now()) {
   }));
   const latest = count ? list[count - 1] : null;
   return {
-    count,
     rows,
     empty: count === 0,
     latestName: latest ? nameOf(latest) : null,
@@ -90,100 +40,32 @@ export function deriveTimeline(records, strings, now = Date.now()) {
 
 async function langTheme() {
   const [lang, theme] = await Promise.all([getWidgetLang(), getWidgetTheme()]);
-  return { lang, strings: makeStrings(lang), isDark: theme.isDark };
+  return { strings: makeStrings(lang), isDark: theme.isDark };
 }
 
-// 番茄域：包含 Phase 3 的今日专注分钟与周柱状图（只读快照）
+// 番茄组件使用当前计时状态，结算仍由专注模块负责。
 export async function buildFocusData(now = Date.now()) {
-  const [{ state }, { strings, isDark }, snapshot] = await Promise.all([
+  const [{ state }, { strings, isDark }] = await Promise.all([
     settleAndPersist(now),
     langTheme(),
-    loadWidgetSnapshot(),
   ]);
   const d = deriveDisplay(state, Date.now());
-
-  // 今日已专注分钟数（已结番茄 + 当前正在专注消耗的分钟数，优先使用真实快照聚合）
-  const inProgressMin =
-    d.mode === 'focus' && d.totalMs > d.remainingMs ? Math.floor((d.totalMs - d.remainingMs) / 60000) : 0;
-  const focusMin = (state && state.focusMin) || 25;
-  const completedBaseMin =
-    snapshot && snapshot.focus && typeof snapshot.focus.todayCompletedMinutes === 'number'
-      ? snapshot.focus.todayCompletedMinutes
-      : (d.completedToday || 0) * focusMin;
-  const todayMin = completedBaseMin + inProgressMin;
-
-  // 过去 7 天标签：前 6 天按日期推断，第 7 天固定为「今」/「Today」
-  const weekLabels = [];
-  for (let i = 6; i >= 1; i--) {
-    const past = new Date(now - i * 86400000);
-    const dayNum = past.getDay();
-    weekLabels.push((strings.weekdays || [])[dayNum] || '');
-  }
-  weekLabels.push(strings.todayWord || '今');
-
-  // 周统计基准（前 6 天优先从快照读取真实历史，第 7 天使用今日实时值）
-  const past6Days = Array.isArray(snapshot?.focus?.past6DaysMinutes)
-    ? snapshot.focus.past6DaysMinutes.slice(0, 6)
-    : await loadLegacyFocusPast6Days();
-
-  const weekValues = [...past6Days, todayMin];
-
-  return {
-    d,
-    state,
-    strings,
-    pal: modePalette(d.mode, isDark),
-    darkPal: modePalette(d.mode, true), // 供强制深色组件使用
-    todayMin,
-    weekBars: { days: weekLabels, values: weekValues },
-    isDark,
-  };
+  return { d, strings, pal: modePalette(d.mode, isDark) };
 }
 
-// 行程域：只读快照派生（完全不访问 SQLite）
+// 只读今日行程快照，展示路径不访问 SQLite。
 export async function buildTravelData(now = Date.now()) {
   const [snapshot, { strings, isDark }] = await Promise.all([
-    loadWidgetSnapshot(),
+    loadWidgetSnapshot(now),
     langTheme(),
   ]);
-
-  let todayRecords = [];
-  let recentTimestamps = [];
-  if (snapshot && snapshot.travel) {
-    todayRecords = snapshot.travel.todayRecords || [];
-    recentTimestamps = snapshot.travel.recentTimestamps || [];
-  }
-
-  const recentObjList = recentTimestamps.map((ts) => (typeof ts === 'number' ? { timestamp: ts } : ts));
-
-  const timeline = deriveTimeline(todayRecords, strings, now);
-  const streakDays = calculateCheckInStreak(recentObjList, now);
-  const weekStatus = deriveWeekStatus(recentObjList, now);
-  const heatGrid = deriveHeatGrid(recentObjList, now);
-
-  const weekLabels = strings.weekdays
-    ? [strings.weekdays[1], strings.weekdays[2], strings.weekdays[3], strings.weekdays[4], strings.weekdays[5], strings.weekdays[6], strings.weekdays[0]]
-    : ['一', '二', '三', '四', '五', '六', '日'];
-
-  return {
-    timeline,
-    streakDays,
-    weekDays: {
-      days: weekLabels,
-      active: weekStatus.active,
-      todayIdx: weekStatus.todayIdx,
-    },
-    heatGrid,
-    strings,
-    pal: tripPalette(isDark),
-    darkPal: tripPalette(true), // 供强制深色组件使用
-    isDark,
-  };
+  const timeline = deriveTimeline(snapshot?.travel?.todayRecords, strings, now);
+  return { timeline, strings, pal: tripPalette(isDark) };
 }
 
 // 旧 TimeFlowWidget 过渡卡：静态文案，无数据读取。
 export async function buildLegacyData() {
-  const [{ strings, isDark }] = await Promise.all([langTheme()]);
-  return { strings, pal: basePalette(isDark), isDark };
+  const { strings, isDark } = await langTheme();
+  return { strings, pal: basePalette(isDark) };
 }
 

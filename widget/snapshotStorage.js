@@ -20,17 +20,6 @@ export async function saveWidgetSnapshot(snapshot) {
   await AsyncStorage.setItem(SNAPSHOT_KEY, JSON.stringify(snapshot));
 }
 
-export async function loadLegacyFocusPast6Days() {
-  try {
-    const raw = await AsyncStorage.getItem(LEGACY_FOCUS_WEEK_KEY);
-    const week = raw ? JSON.parse(raw) : null;
-    if (Array.isArray(week?.values) && week.values.length === 7) {
-      return week.values.slice(0, 6);
-    }
-  } catch (e) {}
-  return [0, 0, 0, 0, 0, 0];
-}
-
 /**
  * @param {number} date
  * @param {number[]} values
