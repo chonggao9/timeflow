@@ -22,7 +22,6 @@ import { getProfile, saveProfile } from '../storage/profile';
 import { getAmapKey, setAmapKey, getAmapLocKeyRaw, setAmapLocKey } from '../config';
 import { checkForUpdate, openUpdateUrl } from '../utils/updater';
 import { diagnoseLocation } from '../utils/location';
-import { refreshWidget } from '../utils/widgetRefresh';
 import { useI18n } from '../i18n/LanguageContext';
 import { radius } from '../theme';
 import { useTheme } from '../theme/ThemeContext';

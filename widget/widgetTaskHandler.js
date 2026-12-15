@@ -6,10 +6,9 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
 import { FlexWidget, TextWidget } from 'react-native-android-widget';
 
 import { widgetGroup, POMODORO_WIDGETS, TRAVEL_WIDGETS } from './widgetNames';
-import { buildFocusData, buildTravelData, buildLegacyData } from './widgetData';
 import { loadWidgetSnapshot, saveWidgetSnapshot } from './snapshotStorage';
 import { getLastMode, syncWidgetSnapshot } from '../src/storage/store';
-import { widgetJsx, refreshWidgets } from '../src/utils/widgetRefresh';
+import { buildWidgetView, refreshWidgets } from '../src/utils/widgetRefresh';
 import { handlePomodoroAction } from './pomodoroActions';
 import { checkInHeadless } from '../src/services/quickCheckIn';
 import { basePalette, RADIUS_WIDGET } from './widgetTheme';
@@ -90,20 +89,13 @@ async function errorCard(errCode = null) {
   );
 }
 
-function buildBundle(name) {
-  if (name === 'PomodoroWidget4x2' || name === 'PomodoroWidget2x2') return buildFocusData();
-  if (name === 'TravelWidget4x2' || name === 'TravelWidget2x2') return buildTravelData();
-  return buildLegacyData();
-}
-
 // 渲染自身：正常数据 → 对应组件；读取失败 → 记录错误码并渲染错误卡（点击重试）。
 async function renderSelf(props) {
   const name = props.widgetInfo && props.widgetInfo.widgetName;
   if (!name) return;
   let capturedErrCode = null;
   try {
-    const bundle = await buildBundle(name);
-    const jsx = bundle ? widgetJsx(name, bundle) : null;
+    const jsx = await buildWidgetView(name);
     if (jsx) {
       props.renderWidget(jsx);
       return;
