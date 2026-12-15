@@ -155,21 +155,22 @@ export async function uploadBackup(name) {
       err.code = classify(res);
       throw err;
     }
-
-    // 云端轮转：只列当前格式文件，删超出 3 份的最旧者；单个删除失败不影响本次上传成功
-    const listRes = await request(folderUrl, cfg, 'PROPFIND', undefined, { Depth: '1' });
-    if (listRes.ok) {
-      const entries = parsePropfind(await listRes.text());
-      for (const stale of planCloudPrune(entries)) {
-        try {
-          await request(`${folderUrl}/${encodeURIComponent(stale)}`, cfg, 'DELETE');
-        } catch (e) { /* 轮转失败容忍：下次备份再试 */ }
-      }
-    }
   } catch (e) {
     if (e && e.code) throw e;
     const err = new Error((e && e.message) || 'network error');
     err.code = e && e.message === 'timeout' ? 'NET' : 'SERVER';
     throw err;
   }
+
+  // PUT 已确认。轮转失败留给下一次上传重试。
+  try {
+    const list = await request(folderUrl, cfg, 'PROPFIND', undefined, { Depth: '1' });
+    if (!list.ok) return;
+    const entries = parsePropfind(await list.text());
+    for (const stale of planCloudPrune(entries)) {
+      try {
+        await request(`${folderUrl}/${encodeURIComponent(stale)}`, cfg, 'DELETE');
+      } catch (e) { /* 继续处理其他待清理文件 */ }
+    }
+  } catch (e) { /* 列表或响应体不可读时保留已上传副本 */ }
 }
