@@ -42,11 +42,9 @@ export async function writeBackupAtomic(name, jsonString) {
     const readBack = await FileSystem.readAsStringAsync(tmp, { encoding: FileSystem.EncodingType.UTF8 });
     const check = validatePackage(readBack);
     if (!check.ok) throw new Error('backup verify failed');
-    // 同名旧文件（同分钟重复备份）先删再改名，moveAsync 不覆盖
-    const existing = await FileSystem.getInfoAsync(final);
-    if (existing.exists) await FileSystem.deleteAsync(final, { idempotent: true });
+    const info = await FileSystem.getInfoAsync(tmp);
+    // Android 的本地 moveAsync 直接改名并替换目标，预删会破坏失败时的旧文件。
     await FileSystem.moveAsync({ from: tmp, to: final });
-    const info = await FileSystem.getInfoAsync(final);
     return { name, size: info.size || 0 };
   } catch (e) {
     try { await FileSystem.deleteAsync(tmp, { idempotent: true }); } catch (e2) {}
@@ -55,14 +53,8 @@ export async function writeBackupAtomic(name, jsonString) {
 }
 
 // 读取并校验一份备份；无效（损坏/旧格式/非本应用）返回 null
-export async function readPackage(name) {
-  try {
-    const raw = await FileSystem.readAsStringAsync(BACKUP_DIR + name, { encoding: FileSystem.EncodingType.UTF8 });
-    const check = validatePackage(raw);
-    return check.ok ? check.pkg : null;
-  } catch (e) {
-    return null;
-  }
+export function readPackage(name) {
+  return readPackageFromUri(BACKUP_DIR + name);
 }
 
 // 读取任意 uri 的文件并校验（供「从文件导入」使用）
