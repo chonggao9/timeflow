@@ -50,4 +50,7 @@ test('专注、打卡与过渡组件只读取各自需要的数据', async () =>
     pal: travel,
   });
   assert.deepEqual(events, [['settle', now], ['snapshot', now]]);
+  const preview = await api.buildTravelData(now, [{ timestamp: now, locationName: null }]);
+  assert.equal(preview.timeline.latestName, '09:00 打卡');
+  assert.deepEqual(events, [['settle', now], ['snapshot', now]]);
 });

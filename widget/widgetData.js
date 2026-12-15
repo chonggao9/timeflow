@@ -53,13 +53,16 @@ export async function buildFocusData(now = Date.now()) {
   return { d, strings, pal: modePalette(d.mode, isDark) };
 }
 
-// 只读今日行程快照，展示路径不访问 SQLite。
-export async function buildTravelData(now = Date.now()) {
-  const [snapshot, { strings, isDark }] = await Promise.all([
-    loadWidgetSnapshot(now),
+/**
+ * @param {number} [now]
+ * @param {Pick<import('../src/types').TravelRecord, 'timestamp' | 'locationName'>[]} [travelRecords]
+ */
+export async function buildTravelData(now = Date.now(), travelRecords) {
+  const [records, { strings, isDark }] = await Promise.all([
+    travelRecords ?? loadWidgetSnapshot(now).then((snapshot) => snapshot?.travel?.todayRecords),
     langTheme(),
   ]);
-  const timeline = deriveTimeline(snapshot?.travel?.todayRecords, strings, now);
+  const timeline = deriveTimeline(records, strings, now);
   return { timeline, strings, pal: tripPalette(isDark) };
 }
 

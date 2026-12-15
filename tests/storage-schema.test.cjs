@@ -59,7 +59,7 @@ function openFixture(t, sql = '', hooks = {}) {
     '../utils/travelRules': require('../src/utils/travelRules.js'),
     './preferenceKeys': require('../src/storage/preferenceKeys.js'),
     '../../widget/snapshotStorage': {
-      saveWidgetSnapshot: async () => {},
+      saveWidgetSnapshot: async (snapshot) => hooks.saveWidgetSnapshot?.(snapshot),
       saveLegacyFocusWeek: async () => {},
     },
   };
@@ -314,4 +314,28 @@ test('业务数据版本跨连接可见，未提交的编辑和回滚不会推�
   } finally {
     writer.close();
   }
+});
+
+test('并发 Widget 刷新按次序发布，旧快照不会在最后落盘', options, async (t) => {
+  const now = new Date(2026, 0, 2, 12).getTime();
+  const started = Promise.withResolvers();
+  const release = Promise.withResolvers();
+  const published = [];
+  const { db, store } = openFixture(t, '', {
+    async saveWidgetSnapshot(snapshot) {
+      if (snapshot.focus.todayCompletedMinutes === 0) {
+        started.resolve();
+        await release.promise;
+      }
+      published.push(snapshot.focus.todayCompletedMinutes);
+    },
+  });
+  const first = store.syncWidgetSnapshot(now);
+  await started.promise;
+  db.prepare('INSERT INTO focus_sessions (id, timestamp, duration) VALUES (?, ?, ?)').run('focus', now, 60);
+  const second = store.syncWidgetSnapshot(now);
+  await new Promise(setImmediate);
+  release.resolve();
+  await Promise.all([first, second]);
+  assert.deepEqual(published, [0, 1]);
 });

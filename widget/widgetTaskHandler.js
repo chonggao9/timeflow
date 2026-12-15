@@ -5,7 +5,7 @@
 import { FlexWidget, TextWidget } from 'react-native-android-widget';
 
 import { widgetGroup, POMODORO_WIDGETS, TRAVEL_WIDGETS } from './widgetNames';
-import { loadWidgetSnapshot, saveWidgetSnapshot } from './snapshotStorage';
+import { loadWidgetSnapshot } from './snapshotStorage';
 import { recordLastWidgetError } from './diagnostics';
 import { getLastMode, syncWidgetSnapshot } from '../src/storage/store';
 import { buildWidgetView, refreshWidgets } from '../src/utils/widgetRefresh';
@@ -64,12 +64,12 @@ async function errorCard(errCode = null) {
 }
 
 // 渲染自身：正常数据 → 对应组件；读取失败 → 记录错误码并渲染错误卡（点击重试）。
-async function renderSelf(props) {
+async function renderSelf(props, travelRecords) {
   const name = props.widgetInfo && props.widgetInfo.widgetName;
   if (!name) return;
   let capturedErrCode = null;
   try {
-    const jsx = await buildWidgetView(name);
+    const jsx = await buildWidgetView(name, travelRecords);
     if (jsx) {
       props.renderWidget(jsx);
       return;
@@ -116,26 +116,15 @@ export const widgetTaskHandler = async (props) => {
         if (now - lastCheckInTime < 2000) return; // 2s 防抖，避免重复打卡
         lastCheckInTime = now;
 
-        // 1) 点击即时反馈：乐观预更新快照并立即重绘自身（<50ms 响应，不卡顿）
+        // 1) 只在当前 Widget 的渲染中显示打卡占位。
         const mode = await getLastMode();
         try {
           const snap = await loadWidgetSnapshot();
           if (snap && snap.travel) {
-            const optList = [
+            await renderSelf(props, [
               ...(snap.travel.todayRecords || []),
               { id: `opt-${now}`, timestamp: now, locationName: null, mode },
-            ];
-            const nextSnap = {
-              ...snap,
-              updatedAt: now,
-              travel: {
-                ...snap.travel,
-                todayRecords: optList,
-                count: optList.length,
-              },
-            };
-            await saveWidgetSnapshot(nextSnap);
-            await renderSelf(props);
+            ]);
           }
         } catch (e) {
           /* 乐观反馈失败不阻塞后续落库 */
@@ -144,7 +133,6 @@ export const widgetTaskHandler = async (props) => {
         // 2) 真实后台落库与补位（复用 App 内部的 quickCheckIn）
         const checkInId = await checkInHeadless({ mode, timestamp: now });
         if (!checkInId) {
-          // N9: 真实打卡失败，重新同步快照以回滚虚假的 opt- 记录
           await recordLastWidgetError(name, new Error('CheckIn failed'));
         }
         // 成功时用入库记录替换占位，失败时移除占位。

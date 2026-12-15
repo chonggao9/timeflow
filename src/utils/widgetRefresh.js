@@ -12,7 +12,7 @@ const CORE_COMPONENTS = {
   TravelWidget2x2,
 };
 
-export async function buildWidgetView(name) {
+export async function buildWidgetView(name, travelRecords) {
   const group = widgetGroup(name);
   if (!group) return null;
   if (group === 'legacy') {
@@ -21,7 +21,7 @@ export async function buildWidgetView(name) {
   }
 
   const Component = CORE_COMPONENTS[name];
-  const bundle = await (group === 'pomodoro' ? buildFocusData() : buildTravelData());
+  const bundle = await (group === 'pomodoro' ? buildFocusData() : buildTravelData(Date.now(), travelRecords));
   return bundle ? <Component {...bundle} /> : null;
 }
 

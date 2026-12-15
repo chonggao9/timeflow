@@ -580,8 +580,15 @@ export async function getFocusSessionById(id) {
   return db.getFirstAsync(`SELECT ${FOCUS_COLS} FROM focus_sessions WHERE id = ?`, id);
 }
 
-// 小组件读取已持久化的派生快照。
-export async function syncWidgetSnapshot(now = Date.now()) {
+let pendingWidgetSnapshot = Promise.resolve();
+
+export function syncWidgetSnapshot(now = Date.now()) {
+  const result = pendingWidgetSnapshot.then(() => publishWidgetSnapshot(now));
+  pendingWidgetSnapshot = result.then(() => {});
+  return result;
+}
+
+async function publishWidgetSnapshot(now) {
   try {
     const today0 = dayStart(now);
     const todayEnd = dayStart(now, 1);
