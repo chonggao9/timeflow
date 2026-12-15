@@ -373,3 +373,45 @@ test('洞察历史和缓存版本来自同一快照，读取失败后可重试',
   assert.equal(second.focusSessions[0].duration, 120);
   assert.equal(await store.readInsightsSnapshot(second.revision), null);
 });
+
+test('首页今日数据和历史来自同一版本，跨日时继续刷新今日范围', options, async (t) => {
+  const now = new Date(2026, 0, 2, 12).getTime();
+  const tomorrow = new Date(2026, 0, 3, 12).getTime();
+  let interleave;
+  const { db, store } = openFixture(t, '', {
+    afterRead(statement) {
+      if (interleave && statement.includes('FROM records WHERE timestamp >= ? AND timestamp < ?')) {
+        const action = interleave;
+        interleave = null;
+        action();
+      }
+    },
+  });
+  await store.importRecords({
+    trips: [{ id: 'trip', startTs: now }],
+    records: [
+      { id: 'today', timestamp: now, tripId: 'trip' },
+      { id: 'tomorrow', timestamp: tomorrow, tripId: 'trip' },
+    ],
+    focusSessions: [{ id: 'focus', timestamp: now, duration: 60 }],
+  });
+  const previous = await store.getDataRevision();
+  interleave = () => db.prepare('UPDATE focus_sessions SET duration = ? WHERE id = ?').run(120, 'focus');
+  const first = await store.readHomeSnapshot(null, now);
+  assert.equal(first.revision, previous);
+  assert.deepEqual(first.today.map((row) => row.id), ['today']);
+  assert.deepEqual(first.history.records.map((row) => row.id), ['today', 'tomorrow']);
+  assert.equal(first.focus[0].duration, 60);
+  assert.equal(first.history.focusSessions[0].duration, 60);
+
+  const second = await store.readHomeSnapshot(first.revision, now);
+  assert.notEqual(second.revision, first.revision);
+  assert.equal(second.focus[0].duration, 120);
+  assert.equal(second.history.focusSessions[0].duration, 120);
+
+  const nextDay = await store.readHomeSnapshot(second.revision, tomorrow);
+  assert.equal(nextDay.revision, second.revision);
+  assert.equal(nextDay.history, null);
+  assert.deepEqual(nextDay.today.map((row) => row.id), ['tomorrow']);
+  assert.deepEqual(nextDay.focus, []);
+});

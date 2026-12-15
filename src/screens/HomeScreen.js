@@ -14,19 +14,14 @@ import { useFocusEffect, useNavigation, useRoute } from '@react-navigation/nativ
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import {
   saveRecord,
-  getRecords,
-  getTodayRecords,
+  readHomeSnapshot,
   updateRecord,
   deleteRecord,
   endTrip,
   getCurrentTripId,
-  getTrips,
   updateTripName,
   getLastMode,
-  getDataRevision,
   saveFocusSession,
-  getFocusSessions,
-  getTodayFocusSessions,
   updateFocusSession,
   deleteFocusSession,
   syncWidgetSnapshot,
@@ -62,16 +57,24 @@ export default function HomeScreen() {
   const { colors, isDark } = useTheme();
   const styles = useMemo(() => makeStyles(colors, isDark), [colors, isDark]);
 
-  const [records, setRecords] = useState(/** @type {any[]} */ ([]));
-  const [focusSessions, setFocusSessions] = useState(/** @type {any[]} */ ([]));
-  const [allFocusSessions, setAllFocusSessions] = useState(/** @type {any[]} */ ([]));
+  const [homeData, setHomeData] = useState({
+    today: [], focus: [], trips: [], history: { records: [], focusSessions: [] }, loadedAt: 0,
+  });
+  const { today: records, focus: focusSessions, trips, history, loadedAt } = homeData;
+  const allFocusSessions = history.focusSessions;
+  const hasActiveTrip = trips.some((trip) => trip.isActive);
+  const commonPlaces = useMemo(() => getTimeContextPlaceOptions(history.records, 6, loadedAt), [history.records, loadedAt]);
+  const pathStats = useMemo(() => computePathStats(history.records), [history.records]);
+  const estimate = useMemo(() => {
+    const last = records[records.length - 1];
+    if (!last) return null;
+    const key = placeKey(last);
+    const match = pathStats.find((path) => path.fromKey === key);
+    return match ? { locationName: match.toName, estimatedSec: match.medianSec } : null;
+  }, [records, pathStats]);
   const [scene, setScene] = useState(/** @type {'travel' | 'focus'} */ ('focus'));
   const [isFocusRunning, setIsFocusRunning] = useState(false);
   const [mode, setMode] = useState('walk');
-  const [estimate, setEstimate] = useState(/** @type {any} */ (null));
-  const [hasActiveTrip, setHasActiveTrip] = useState(false);
-  const [trips, setTrips] = useState(/** @type {any[]} */ ([]));
-  const [commonPlaces, setCommonPlaces] = useState(/** @type {string[]} */ ([]));
 
   // 弹窗与抽屉状态
   const [renameTripTarget, setRenameTripTarget] = useState(/** @type {any} */ (null));
@@ -81,9 +84,8 @@ export default function HomeScreen() {
   const [mapTrip, setMapTrip] = useState(/** @type {any} */ (null));
   const [receiptTrip, setReceiptTrip] = useState(/** @type {any} */ (null));
 
-  const pathStatsCacheRef = useRef(/** @type {{ fp: string | null, stats: any[] }} */ ({ fp: null, stats: [] }));
-  const topPlacesFpRef = useRef(/** @type {{ fp: string | null, places: string[] }} */ ({ fp: null, places: [] }));
-  const allFocusFpRef = useRef(/** @type {{ fp: string | null, list: any[] }} */ ({ fp: null, list: [] }));
+  const loadedRevision = useRef(/** @type {string | null} */ (null));
+  const latestLoad = useRef(0);
 
   useEffect(() => {
     navigation.setOptions({
@@ -95,35 +97,16 @@ export default function HomeScreen() {
   }, [isFocusRunning, navigation]);
 
   const loadToday = useCallback(async () => {
-    const [today, todayFocus, allTrips] = await Promise.all([
-      getTodayRecords(),
-      getTodayFocusSessions(),
-      getTrips(),
-    ]);
-    const sorted = [...today].sort((a, b) => a.timestamp - b.timestamp);
-    setRecords(sorted);
-    setFocusSessions([...todayFocus].sort((a, b) => a.timestamp - b.timestamp));
-    setTrips(allTrips);
-    const trip = await getCurrentTripId();
-    setHasActiveTrip(!!trip);
-
-    try {
-      const fp = await getDataRevision();
-      if (topPlacesFpRef.current.fp !== fp || !topPlacesFpRef.current.places.length) {
-        const all = await getRecords();
-        const topPlaces = getTimeContextPlaceOptions(all, 6);
-        topPlacesFpRef.current = { fp, places: topPlaces };
-        setCommonPlaces(topPlaces);
-      }
-      if (allFocusFpRef.current.fp !== fp || !allFocusFpRef.current.list.length) {
-        const allFocus = await getFocusSessions();
-        const sortedFocus = [...allFocus].sort((a, b) => a.timestamp - b.timestamp);
-        allFocusFpRef.current = { fp, list: sortedFocus };
-        setAllFocusSessions(sortedFocus);
-      }
+    const request = ++latestLoad.current;
+    await getCurrentTripId();
+    const loadedAt = Date.now();
+    const { revision, today, focus, trips, history } = await readHomeSnapshot(loadedRevision.current, loadedAt);
+    if (request === latestLoad.current) {
+      loadedRevision.current = revision;
+      setHomeData((current) => ({ today, focus, trips, history: history ?? current.history, loadedAt }));
       syncWidgetSnapshot().catch(() => {});
-    } catch (e) {}
-    return { today: sorted, focus: todayFocus, trips: allTrips };
+    }
+    return { today, focus, trips };
   }, []);
 
   // 出行打卡与定位 Hook
@@ -171,35 +154,6 @@ export default function HomeScreen() {
       navigation.setParams({ scene: undefined });
     }
   }, [route.params, navigation]);
-
-  // 预估到达计算
-  useEffect(() => {
-    if (records.length < 1) {
-      setEstimate(null);
-      return;
-    }
-    (async () => {
-      const fp = await getDataRevision();
-      let stats = pathStatsCacheRef.current.stats;
-      if (pathStatsCacheRef.current.fp !== fp || !stats.length) {
-        const all = await getRecords();
-        stats = computePathStats(all);
-        pathStatsCacheRef.current = { fp, stats };
-      }
-      if (!stats.length) {
-        setEstimate(null);
-        return;
-      }
-      const last = records[records.length - 1];
-      const key = placeKey(last);
-      const match = stats.find((s) => s.fromKey === key);
-      if (match) {
-        setEstimate({ locationName: match.toName, estimatedSec: match.medianSec });
-      } else {
-        setEstimate(null);
-      }
-    })();
-  }, [records]);
 
   // ---- 打卡点编辑抽屉 ----
   const handleSavePointEdit = async (data) => {

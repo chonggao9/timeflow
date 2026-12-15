@@ -563,15 +563,23 @@ export async function getFocusSessions() {
   return readFocusSessions(await getDb());
 }
 
-export async function getTodayFocusSessions() {
-  const db = await getDb();
-  const now = Date.now();
-  const start = dayStart(now);
-  const end = dayStart(now, 1);
+/**
+ * @param {SQLite.SQLiteDatabase} db
+ * @param {number} start
+ * @param {number} end
+ * @returns {Promise<import('../types').FocusSession[]>}
+ */
+function readFocusSessionsBetween(db, start, end) {
   return db.getAllAsync(
     `SELECT ${FOCUS_COLS} FROM focus_sessions WHERE timestamp >= ? AND timestamp < ? ORDER BY timestamp ASC`,
     start, end
   );
+}
+
+export async function getTodayFocusSessions() {
+  const db = await getDb();
+  const now = Date.now();
+  return readFocusSessionsBetween(db, dayStart(now), dayStart(now, 1));
 }
 
 export async function getFocusSessionById(id) {
@@ -698,12 +706,19 @@ export async function setSyncMeta(patch) {
 
 // ---------------- 全局工具 ----------------
 
+/** @param {SQLite.SQLiteDatabase} db */
+async function readHistory(db) {
+  return {
+    records: await readRecords(db),
+    focusSessions: await readFocusSessions(db),
+  };
+}
+
 // 备份、CSV 和恢复预览从同一个 SQLite 读快照取得三张业务表。
 export function readBackupTables() {
   return withIsolatedTransaction('read', async (db) => ({
     trips: await readTrips(db),
-    records: await readRecords(db),
-    focusSessions: await readFocusSessions(db),
+    ...await readHistory(db),
   }));
 }
 
@@ -738,9 +753,24 @@ export async function readInsightsSnapshot(previousRevision) {
 
   return withIsolatedTransaction('read', async (db) => ({
     revision: await readDataRevision(db),
-    records: await readRecords(db),
-    focusSessions: await readFocusSessions(db),
+    ...await readHistory(db),
   }));
+}
+
+/** @param {string | null} previousRevision */
+export function readHomeSnapshot(previousRevision, now = Date.now()) {
+  const start = dayStart(now);
+  const end = dayStart(now, 1);
+  return withIsolatedTransaction('read', async (db) => {
+    const revision = await readDataRevision(db);
+    return {
+      revision,
+      today: await readRecordsBetween(db, start, end),
+      focus: await readFocusSessionsBetween(db, start, end),
+      trips: await readTrips(db),
+      history: revision === previousRevision ? null : await readHistory(db),
+    };
+  });
 }
 
 export async function clearAll() {
