@@ -241,3 +241,32 @@ test('清空数据和本地同步游标在同一个事务提交', options, async
   assert.equal((await store.getDataCounts()).trips, 0);
   assert.deepEqual(await store.getSyncMeta(), { ...before, lastSyncAt: null, syncToken: null });
 });
+
+test('Widget 打卡与专注统计来自同一个 SQLite 快照', options, async (t) => {
+  const now = new Date(2026, 0, 2, 12).getTime();
+  let afterToday;
+  const { db, store } = openFixture(t, '', {
+    afterRead(statement) {
+      if (afterToday && statement.includes('FROM records WHERE timestamp >= ? AND timestamp < ?')) {
+        const write = afterToday;
+        afterToday = null;
+        write();
+      }
+    },
+  });
+  await store.getDataCounts();
+  afterToday = () => {
+    db.exec('BEGIN');
+    db.prepare('INSERT INTO trips (id, start_ts, created_at) VALUES (?, ?, ?)').run('trip', now, now);
+    db.prepare('INSERT INTO records (id, timestamp, mode, trip_id) VALUES (?, ?, ?, ?)').run('record', now, 'walk', 'trip');
+    db.prepare('INSERT INTO focus_sessions (id, timestamp, duration) VALUES (?, ?, ?)').run('focus', now, 60);
+    db.exec('COMMIT');
+  };
+  const before = await store.syncWidgetSnapshot(now);
+  assert.deepEqual(before.travel, { count: 0, todayRecords: [], recentTimestamps: [] });
+  assert.equal(before.focus.todayCompletedMinutes, 0);
+  const after = await store.syncWidgetSnapshot(now);
+  assert.equal(after.travel.count, 1);
+  assert.deepEqual(after.travel.recentTimestamps, [now]);
+  assert.equal(after.focus.todayCompletedMinutes, 1);
+});

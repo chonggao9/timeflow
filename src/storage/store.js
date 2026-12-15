@@ -485,15 +485,23 @@ export async function getRecords() {
   return readRecords(await getDb());
 }
 
-export async function getTodayRecords() {
-  const db = await getDb();
-  const now = Date.now();
-  const start = dayStart(now);
-  const end = dayStart(now, 1);
+/**
+ * @param {SQLite.SQLiteDatabase} db
+ * @param {number} start
+ * @param {number} end
+ * @returns {Promise<import('../types').TravelRecord[]>}
+ */
+function readRecordsBetween(db, start, end) {
   return db.getAllAsync(
     `SELECT ${RECORD_COLS} FROM records WHERE timestamp >= ? AND timestamp < ? ORDER BY timestamp ASC`,
     start, end
   );
+}
+
+export async function getTodayRecords() {
+  const db = await getDb();
+  const now = Date.now();
+  return readRecordsBetween(db, dayStart(now), dayStart(now, 1));
 }
 
 export async function getRecordById(id) {
@@ -587,34 +595,27 @@ export async function getFocusSessionById(id) {
   return db.getFirstAsync(`SELECT ${FOCUS_COLS} FROM focus_sessions WHERE id = ?`, id);
 }
 
-// 方案 B：小组件只读快照同步器（版本化派生数据，App 写入时落盘，组件只读快照，绝不直接碰 SQLite）
+// 小组件读取已持久化的派生快照。
 export async function syncWidgetSnapshot(now = Date.now()) {
   try {
-    const db = await getDb();
     const today0 = dayStart(now);
     const todayEnd = dayStart(now, 1);
     const sixtyDaysAgo = dayStart(now, -60);
     const focusDays = Array.from({ length: 8 }, (_, i) => dayStart(now, i - 6));
-    const sixDaysAgo = focusDays[0];
-
-    // 1. 查询今日行程打卡
-    const todayRecords = await db.getAllAsync(
-      `SELECT ${RECORD_COLS} FROM records WHERE timestamp >= ? AND timestamp < ? ORDER BY timestamp ASC`,
-      today0,
-      todayEnd
-    );
-
-    // 2. 查询近 60 天时间戳（用于连续天数、周状态与热力图）
-    const recentRows = await db.getAllAsync(
-      'SELECT timestamp FROM records WHERE timestamp >= ? ORDER BY timestamp ASC',
-      sixtyDaysAgo
-    );
-
-    // 3. 查询过去 7 天专注时长（用于柱状图与今日已完成专注时长）
-    const focusRows = await db.getAllAsync(
-      'SELECT timestamp, duration FROM focus_sessions WHERE timestamp >= ? ORDER BY timestamp ASC',
-      sixDaysAgo
-    );
+    const { todayRecords, recentRows, focusRows } = await withIsolatedTransaction('read', async (db) => {
+      const todayRecords = await readRecordsBetween(db, today0, todayEnd);
+      /** @type {{timestamp: number}[]} */
+      const recentRows = await db.getAllAsync(
+        'SELECT timestamp FROM records WHERE timestamp >= ? ORDER BY timestamp ASC',
+        sixtyDaysAgo
+      );
+      /** @type {{timestamp: number, duration: number}[]} */
+      const focusRows = await db.getAllAsync(
+        'SELECT timestamp, duration FROM focus_sessions WHERE timestamp >= ? ORDER BY timestamp ASC',
+        focusDays[0]
+      );
+      return { todayRecords, recentRows, focusRows };
+    });
     const focusMinutes = Array(7).fill(0);
     for (const r of focusRows || []) {
       if (!r || !r.timestamp) continue;
