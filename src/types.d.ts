@@ -157,6 +157,15 @@ export interface BackupPackage {
   };
 }
 
+/** 桌面小组件最近一次错误的本地诊断记录。 */
+export interface WidgetDiagnostic {
+  widgetName: string;
+  name: string;
+  code: string;
+  message: string;
+  ts: number;
+}
+
 /** 桌面小组件快照通道数据结构 (存放在 AsyncStorage: timeflow_widget_snapshot_v1) */
 export interface WidgetSnapshot {
   v: 1;

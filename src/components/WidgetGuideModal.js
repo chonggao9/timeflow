@@ -1,5 +1,4 @@
 import React, { useState, useRef, useEffect, useCallback } from 'react';
-import AsyncStorage from '@react-native-async-storage/async-storage';
 import {
   View,
   Text,
@@ -20,6 +19,7 @@ import { useI18n } from '../i18n/LanguageContext';
 import { useTheme } from '../theme/ThemeContext';
 import { modePalette, tripPalette } from '../../widget/widgetTheme';
 import { makeStrings } from '../../widget/widgetStrings';
+import { clearLastWidgetError, readLastWidgetError } from '../../widget/diagnostics';
 
 import {
   PomodoroWidget4x2,
@@ -140,28 +140,18 @@ export default function WidgetGuideModal({ visible, onClose }) {
   const [tipOpen, setTipOpen] = useState(false);
   const [lastError, setLastError] = useState(null);
 
-  const loadLastError = useCallback(async () => {
-    try {
-      const raw = await AsyncStorage.getItem('widget_last_error');
-      if (raw) {
-        setLastError(JSON.parse(raw));
-      } else {
-        setLastError(null);
-      }
-    } catch (e) {
-      setLastError(null);
-    }
-  }, []);
-
   useEffect(() => {
-    if (visible) {
-      loadLastError();
-    }
-  }, [visible, loadLastError]);
+    if (!visible) return;
+    let active = true;
+    readLastWidgetError().then((entry) => {
+      if (active) setLastError(entry);
+    });
+    return () => { active = false; };
+  }, [visible]);
 
   const handleClearError = async () => {
     try {
-      await AsyncStorage.removeItem('widget_last_error');
+      await clearLastWidgetError();
       setLastError(null);
     } catch (e) {}
   };

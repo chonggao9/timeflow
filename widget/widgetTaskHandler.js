@@ -2,43 +2,17 @@
 // 运行在 headless JS（可脱离 App UI），允许执行任意异步——读写 SQLite/AsyncStorage、
 // 补定位、排期通知，然后 renderWidget 渲染。与 App 靠 timeflow.db + pomodoroState 共享数据，
 // 组件不保存自己的数据。按 props.widgetInfo.widgetName 路由到三组组件（widget/widgetNames.js）。
-import AsyncStorage from '@react-native-async-storage/async-storage';
 import { FlexWidget, TextWidget } from 'react-native-android-widget';
 
 import { widgetGroup, POMODORO_WIDGETS, TRAVEL_WIDGETS } from './widgetNames';
 import { loadWidgetSnapshot, saveWidgetSnapshot } from './snapshotStorage';
+import { recordLastWidgetError } from './diagnostics';
 import { getLastMode, syncWidgetSnapshot } from '../src/storage/store';
 import { buildWidgetView, refreshWidgets } from '../src/utils/widgetRefresh';
 import { handlePomodoroAction } from './pomodoroActions';
 import { checkInHeadless } from '../src/services/quickCheckIn';
 import { basePalette, RADIUS_WIDGET } from './widgetTheme';
 import { getWidgetLang, makeStrings } from './widgetStrings';
-
-export const WIDGET_LAST_ERROR_KEY = 'widget_last_error';
-
-function extractErrorCode(e) {
-  if (!e) return 'ERR_UNKNOWN';
-  if (e.code) return String(e.code).slice(0, 16);
-  if (e.name) return String(e.name).slice(0, 16);
-  return 'ERR_RENDER';
-}
-
-async function recordLastError(widgetName, error) {
-  try {
-    const code = extractErrorCode(error);
-    const payload = {
-      widgetName: widgetName || 'unknown',
-      name: error?.name || 'Error',
-      message: error?.message ? String(error.message).slice(0, 150) : 'Render failed',
-      code,
-      ts: Date.now(),
-    };
-    await AsyncStorage.setItem(WIDGET_LAST_ERROR_KEY, JSON.stringify(payload));
-    return code;
-  } catch (e) {
-    return 'ERR_LOG';
-  }
-}
 
 // 数据读取失败时的兜底卡：保留提示 + 点击重试（不弹通知、不静默空白）。
 // 若连兜底都构建失败则不调 renderWidget——库保留上次渲染树。
@@ -100,9 +74,9 @@ async function renderSelf(props) {
       props.renderWidget(jsx);
       return;
     }
-    capturedErrCode = await recordLastError(name, new Error('Empty bundle or unknown widget'));
+    capturedErrCode = await recordLastWidgetError(name, new Error('Empty bundle or unknown widget'));
   } catch (e) {
-    capturedErrCode = await recordLastError(name, e);
+    capturedErrCode = await recordLastWidgetError(name, e);
   }
   try {
     props.renderWidget(await errorCard(capturedErrCode));
@@ -171,7 +145,7 @@ export const widgetTaskHandler = async (props) => {
         const checkInId = await checkInHeadless({ mode, timestamp: now });
         if (!checkInId) {
           // N9: 真实打卡失败，重新同步快照以回滚虚假的 opt- 记录
-          await recordLastError(name, new Error('CheckIn failed'));
+          await recordLastWidgetError(name, new Error('CheckIn failed'));
         }
         // 成功时用入库记录替换占位，失败时移除占位。
         await syncWidgetSnapshot().catch(() => {});
