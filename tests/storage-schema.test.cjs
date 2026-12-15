@@ -1,16 +1,9 @@
 const assert = require('node:assert/strict');
-const fs = require('node:fs');
-const path = require('node:path');
 const test = require('node:test');
-const ts = require('typescript');
+const { loadWithAdapters } = require('./fixtures/load-with-adapters.cjs');
 
-const root = process.cwd();
 const sqlite = process.getBuiltinModule?.('node:sqlite');
 const options = { skip: sqlite ? false : '当前 Node 不提供内置 SQLite' };
-const storeSource = fs.readFileSync(path.join(root, 'src/storage/store.js'), 'utf8');
-const storeModule = ts.transpileModule(storeSource, {
-  compilerOptions: { module: ts.ModuleKind.CommonJS, esModuleInterop: true, target: ts.ScriptTarget.ES2022 },
-}).outputText;
 
 function openFixture(t, sql = '') {
   const db = new sqlite.DatabaseSync(':memory:');
@@ -38,19 +31,15 @@ function openFixture(t, sql = '') {
       getItem: async () => null,
       setItem: async () => {},
     },
-    '../utils/dateUtils': require(path.join(root, 'src/utils/dateUtils.js')),
-    '../utils/travelRules': require(path.join(root, 'src/utils/travelRules.js')),
-    './preferenceKeys': require(path.join(root, 'src/storage/preferenceKeys.js')),
+    '../utils/dateUtils': require('../src/utils/dateUtils.js'),
+    '../utils/travelRules': require('../src/utils/travelRules.js'),
+    './preferenceKeys': require('../src/storage/preferenceKeys.js'),
     '../../widget/snapshotStorage': {
       saveWidgetSnapshot: async () => {},
       saveLegacyFocusWeek: async () => {},
     },
   };
-  const store = {};
-  new Function('exports', 'require', storeModule)(store, (name) => {
-    assert.ok(Object.hasOwn(adapters, name), '没有为仓储依赖提供测试适配器 ' + name);
-    return adapters[name];
-  });
+  const store = loadWithAdapters('src/storage/store.js', adapters);
   return { db, store };
 }
 

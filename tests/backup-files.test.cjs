@@ -1,13 +1,8 @@
 const assert = require('node:assert/strict');
-const fs = require('node:fs');
-const path = require('node:path');
 const test = require('node:test');
-const ts = require('typescript');
+const { loadWithAdapters } = require('./fixtures/load-with-adapters.cjs');
+const format = require('../src/backup/format.js');
 
-const format = require(path.resolve('src/backup/format.js'));
-const code = ts.transpileModule(fs.readFileSync(path.resolve('src/backup/files.js'), 'utf8'), {
-  compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022 },
-}).outputText;
 const DIR = 'file:///documents/backups/';
 const NAME = 'timeflow-20261215-1200-safe-0.json';
 
@@ -41,11 +36,9 @@ function backupFiles({ failMove = false, failTempInfo = false } = {}) {
       entries.delete(uri);
     },
   };
-  const api = {};
-  new Function('exports', 'require', code)(api, (id) => {
-    if (id === 'expo-file-system') return expo;
-    assert.equal(id, './format');
-    return format;
+  const api = loadWithAdapters('src/backup/files.js', {
+    'expo-file-system': expo,
+    './format': format,
   });
   return { api, entries, operations };
 }

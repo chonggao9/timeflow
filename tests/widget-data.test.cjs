@@ -1,13 +1,6 @@
 const assert = require('node:assert/strict');
-const fs = require('node:fs');
-const path = require('node:path');
 const test = require('node:test');
-const ts = require('typescript');
-
-const root = path.resolve(__dirname, '..');
-const code = ts.transpileModule(fs.readFileSync(path.join(root, 'widget/widgetData.js'), 'utf8'), {
-  compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022 },
-}).outputText;
+const { loadWithAdapters } = require('./fixtures/load-with-adapters.cjs');
 
 test('专注、打卡与过渡组件只读取各自需要的数据', async () => {
   const events = [];
@@ -24,7 +17,7 @@ test('专注、打卡与过渡组件只读取各自需要的数据', async () =>
         return { travel: { todayRecords: [{ timestamp: now, locationName: '车站' }] } };
       },
     },
-    '../src/utils/stats': require(path.join(root, 'src/utils/stats.js')),
+    '../src/utils/stats': require('../src/utils/stats.js'),
     '../src/pomodoro/settle': {
       async settleAndPersist(at) {
         events.push(['settle', at]);
@@ -41,11 +34,7 @@ test('专注、打卡与过渡组件只读取各自需要的数据', async () =>
     },
     './widgetTheme': { modePalette: () => focus, tripPalette: () => travel, basePalette: () => legacy },
   };
-  const api = {};
-  new Function('exports', 'require', code)(api, (name) => {
-    assert.ok(Object.hasOwn(deps, name), '渲染数据模块引入了额外依赖 ' + name);
-    return deps[name];
-  });
+  const api = loadWithAdapters('widget/widgetData.js', deps);
 
   assert.deepEqual(await api.buildFocusData(now), { d: display, strings, pal: focus });
   assert.deepEqual(await api.buildLegacyData(), { strings, pal: legacy });

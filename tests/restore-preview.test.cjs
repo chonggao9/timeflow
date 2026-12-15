@@ -1,24 +1,8 @@
 const assert = require('node:assert/strict');
-const fs = require('node:fs');
-const path = require('node:path');
 const test = require('node:test');
-const ts = require('typescript');
-
-const format = require(path.resolve('src/backup/format.js'));
-const plan = require(path.resolve('src/backup/plan.js'));
-
-function loadBackupModule(name, imports) {
-  const source = fs.readFileSync(path.resolve('src/backup/', name + '.js'), 'utf8');
-  const code = ts.transpileModule(source, {
-    compilerOptions: { module: ts.ModuleKind.CommonJS, esModuleInterop: true, target: ts.ScriptTarget.ES2022 },
-  }).outputText;
-  const api = {};
-  new Function('exports', 'require', code)(api, (id) => {
-    assert.ok(Object.hasOwn(imports, id), '缺少依赖夹具 ' + id);
-    return imports[id];
-  });
-  return api;
-}
+const { loadWithAdapters } = require('./fixtures/load-with-adapters.cjs');
+const format = require('../src/backup/format.js');
+const plan = require('../src/backup/plan.js');
 
 test('恢复预览在同一张表内按主键去重，每表只读取一次', async () => {
   const current = {
@@ -44,10 +28,10 @@ test('恢复预览在同一张表内按主键去重，每表只读取一次', as
     './files': {},
     './plan': plan,
   };
-  const backup = loadBackupModule('backup', {
+  const backup = loadWithAdapters('src/backup/backup.js', {
     ...common, 'expo-constants': {}, './hash': {}, './state': {}, './cloud': {},
   });
-  const restore = loadBackupModule('restore', { ...common, './backup': backup });
+  const restore = loadWithAdapters('src/backup/restore.js', { ...common, './backup': backup });
 
   assert.deepEqual(await restore.previewRestore({ data: incoming }), {
     replaceOverwritten: 3,

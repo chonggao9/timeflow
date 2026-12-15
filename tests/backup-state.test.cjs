@@ -1,19 +1,12 @@
 const assert = require('node:assert/strict');
-const fs = require('node:fs');
-const path = require('node:path');
 const test = require('node:test');
-const ts = require('typescript');
-
-const source = fs.readFileSync(path.resolve('src/backup/state.js'), 'utf8');
-const code = ts.transpileModule(source, {
-  compilerOptions: { module: ts.ModuleKind.CommonJS, esModuleInterop: true, target: ts.ScriptTarget.ES2022 },
-}).outputText;
+const { loadWithAdapters } = require('./fixtures/load-with-adapters.cjs');
 
 function backupState(storage) {
-  const state = {};
-  new Function('exports', 'require', code)(state, (id) =>
-    id === '@react-native-async-storage/async-storage' ? storage : require(id));
-  return state;
+  return loadWithAdapters('src/backup/state.js', {
+    '@react-native-async-storage/async-storage': storage,
+    react: require('react'),
+  });
 }
 
 test('备份状态冷启动并发读取一次，独立设置按顺序持久化', async () => {
