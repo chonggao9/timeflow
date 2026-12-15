@@ -11,6 +11,7 @@ function fixture() {
   let replacements = 0;
   let onReplace;
   const store = {
+    getDataCounts: async () => ({ records: 0, focus: goal ? 1 : 0, trips: 0 }),
     getTrips: async () => [],
     getRecords: async () => [],
     getFocusSessions: async () => goal ? [goal] : [],

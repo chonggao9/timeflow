@@ -134,8 +134,3 @@ async function performBackup(kind, force) {
     return { status: 'error', code: 'WRITE_FAIL' };
   }
 }
-
-// 供 UI 显示「我的数据」三格：实时条数
-export async function getCurrentCounts() {
-  return extractCounts(await readBackupTables());
-}

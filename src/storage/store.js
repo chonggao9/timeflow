@@ -522,18 +522,6 @@ export async function deleteRecord(id) {
   await syncWidgetSnapshot().catch(() => {});
 }
 
-export async function countRecords() {
-  const db = await getDb();
-  const row = await db.getFirstAsync('SELECT COUNT(*) AS c FROM records');
-  return row ? row.c : 0;
-}
-
-export async function getRecentRecordsForWidget(days = 60, now = Date.now()) {
-  const db = await getDb();
-  const start = dayStart(now, -days);
-  return db.getAllAsync('SELECT timestamp FROM records WHERE timestamp >= ? ORDER BY timestamp ASC', start);
-}
-
 // ---------------- focus_sessions ----------------
 
 const FOCUS_COLS = 'id, timestamp, goal_name AS goalName, duration, category, note, COALESCE(partial, 0) AS partial';
@@ -660,12 +648,6 @@ export async function deleteFocusSession(id) {
   await syncWidgetSnapshot().catch(() => {});
 }
 
-export async function countFocusSessions() {
-  const db = await getDb();
-  const row = await db.getFirstAsync('SELECT COUNT(*) AS c FROM focus_sessions');
-  return row ? row.c : 0;
-}
-
 // ---------------- sync_meta ----------------
 
 export async function getSyncMeta() {
@@ -689,6 +671,16 @@ export async function setSyncMeta(patch) {
 }
 
 // ---------------- 全局工具 ----------------
+
+/** @returns {Promise<import('../types').BackupPackage['counts']>} */
+export async function getDataCounts() {
+  const db = await getDb();
+  return db.getFirstAsync(`
+    SELECT (SELECT COUNT(*) FROM records) AS records,
+           (SELECT COUNT(*) FROM focus_sessions) AS focus,
+           (SELECT COUNT(*) FROM trips) AS trips
+  `);
+}
 
 export async function getRecordsFingerprint() {
   const db = await getDb();
@@ -807,53 +799,10 @@ export async function replaceAllData(payload) {
 }
 
 export async function importRecords(payload) {
-  // 兼容 v1 数组
-  if (Array.isArray(payload)) {
-    return importV1Records(payload);
-  }
-  const { trips = [], records = [], focusSessions = [] } = payload || {};
   const db = await getDb();
   await db.withTransactionAsync(async () => {
     await insertPayloadRows(db, payload);
   });
   await bumpRevision();
   await syncWidgetSnapshot().catch(() => {});
-  const totalImported = (records?.length || 0) + (focusSessions?.length || 0) + (trips?.length || 0);
-  return { imported: totalImported, skipped: 0 };
-}
-
-async function importV1Records(records) {
-  const input = Array.isArray(records) ? records : [];
-  const list = input.filter(r => r && typeof r.id === 'string' && r.id);
-  const skippedInvalid = input.length - list.length;
-  if (!list.length) return { imported: 0, skipped: skippedInvalid || input.length };
-
-  const db = await getDb();
-  const before = (await countRecords()) + (await countFocusSessions());
-  await db.withTransactionAsync(async () => {
-    for (const r of list) {
-      if (r.mode === 'focus') {
-        await db.runAsync(
-          'INSERT OR IGNORE INTO focus_sessions (id, timestamp, goal_name, duration, category, note) VALUES (?, ?, ?, ?, ?, ?)',
-          r.id, r.timestamp, r.goalName ?? r.locationName ?? null, r.duration ?? 0, r.category ?? null, r.note ?? null
-        );
-      } else {
-        let tripId = r.tripId || r.trip_id;
-        if (!tripId) {
-          tripId = await findOrCreateTripForTimestamp(r.timestamp, db);
-        }
-        await db.runAsync(
-          'INSERT OR IGNORE INTO records (id, timestamp, location_name, lat, lng, mode, trip_id) VALUES (?, ?, ?, ?, ?, ?, ?)',
-          r.id, r.timestamp, r.locationName ?? r.location_name ?? null, r.lat ?? null, r.lng ?? null, r.mode ?? 'walk', tripId
-        );
-      }
-    }
-  });
-  const after = (await countRecords()) + (await countFocusSessions());
-  const imported = after - before;
-  if (imported > 0) {
-    await bumpRevision();
-    await syncWidgetSnapshot().catch(() => {});
-  }
-  return { imported, skipped: list.length - imported + skippedInvalid };
 }

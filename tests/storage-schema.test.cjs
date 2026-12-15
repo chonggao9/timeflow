@@ -52,6 +52,23 @@ test('SQLite 空库使用当前结构并初始化本地设备行', options, asyn
   assert.equal(db.prepare("SELECT COUNT(*) AS count FROM sqlite_master WHERE name = 'idx_trips_one_active'").get().count, 1);
 });
 
+test('SQLite 在一条查询中返回三表计数，重复合并不会增加数量', options, async (t) => {
+  const { store } = openFixture(t);
+  assert.deepEqual({ ...await store.getDataCounts() }, { records: 0, focus: 0, trips: 0 });
+  const now = Date.now();
+  const data = {
+    trips: [{ id: 'trip', startTs: now }],
+    records: [
+      { id: 'first', timestamp: now, tripId: 'trip' },
+      { id: 'second', timestamp: now + 1, tripId: 'trip' },
+    ],
+    focusSessions: [{ id: 'focus', timestamp: now, duration: 60 }],
+  };
+  await store.importRecords(data);
+  await store.importRecords(data);
+  assert.deepEqual({ ...await store.getDataCounts() }, { records: 2, focus: 1, trips: 1 });
+});
+
 test('SQLite V1 混合记录迁移保留行程、专注目标与时长', options, async (t) => {
   const { db, store } = openFixture(t, `
     PRAGMA user_version = 1;

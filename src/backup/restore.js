@@ -1,12 +1,12 @@
 // 恢复：replace（回到这个时间点）/ merge（只补回缺少的记录），事务化执行，
 // 恢复前自动生成 safe 备份，完成后可一键撤销。
 import AsyncStorage from '@react-native-async-storage/async-storage';
-import { importRecords, replaceAllData } from '../storage/store';
+import { getDataCounts, importRecords, replaceAllData } from '../storage/store';
 import { extractCounts, PREF_KEYS } from './format';
 import { computeBackupFingerprint } from './hash';
 import { planRestore } from './plan';
 import { readPackage, removeBackup } from './files';
-import { runBackup, getCurrentCounts, readBackupTables, withBackupOperation } from './backup';
+import { runBackup, readBackupTables, withBackupOperation } from './backup';
 
 // 偏好白名单回写：只写 PREF_KEYS，其余键一律忽略（防注入）
 export async function restorePreferences(prefs) {
@@ -49,7 +49,7 @@ export async function restoreFromPackage(pkg, mode = 'replace') {
     return { ok: false, code: safe.status === 'error' ? safe.code : 'SAFE_FAIL' };
   }
 
-  const prevCounts = await getCurrentCounts();
+  const prevCounts = await getDataCounts();
   const data = {
     trips: pkg.data.trips,
     records: pkg.data.records,
@@ -69,7 +69,7 @@ export async function restoreFromPackage(pkg, mode = 'replace') {
     return { ok: false, code: 'RESTORE_FAIL' };
   }
 
-  const newCounts = await getCurrentCounts();
+  const newCounts = await getDataCounts();
   return { ok: true, safeName: safe.name, safeFingerprint: safe.fingerprint, prevCounts, newCounts };
 }
 
@@ -98,11 +98,4 @@ export function undoRestore(safeName, safeFingerprint) {
     await removeBackup(safeName);
     return { ok: true };
   }, { ok: false, code: 'BUSY' });
-}
-
-// 从本机备份文件恢复（列表页入口）：读文件 → 校验 → 恢复
-export async function restoreFromLocalFile(name, mode) {
-  const pkg = await readPackage(name);
-  if (!pkg) return { ok: false, code: 'INVALID' };
-  return restoreFromPackage(pkg, mode);
 }

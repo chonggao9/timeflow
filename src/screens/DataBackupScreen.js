@@ -15,10 +15,10 @@ import { radius, shadow } from '../theme';
 import { BACKUP_DIR, listVersions, readPackageFromUri, writeCacheFile } from '../backup/files';
 import { formatStamp } from '../backup/format';
 import { planPrune } from '../backup/plan';
-import { runBackup, getCurrentCounts, collectData } from '../backup/backup';
+import { runBackup, collectData } from '../backup/backup';
 import { buildCsv } from '../backup/csv';
 import { useBackupState, updateBackupState } from '../backup/state';
-import { clearAll } from '../storage/store';
+import { clearAll, getDataCounts } from '../storage/store';
 import { refreshAllWidgets } from '../utils/widgetRefresh';
 import HeroCard from '../components/backup/HeroCard';
 import VersionList from '../components/backup/VersionList';
@@ -64,7 +64,7 @@ export default function DataBackupScreen({ visible, initialAction, onClose }) {
   }, [running, progressAnim]);
 
   const refresh = useCallback(async () => {
-    const [vs, cs] = await Promise.all([listVersions(), getCurrentCounts()]);
+    const [vs, cs] = await Promise.all([listVersions(), getDataCounts()]);
     setVersions(vs);
     setCounts(cs);
   }, []);
