@@ -16,6 +16,51 @@ const RECORDS_REV_KEY = 'timeflow_data_rev';
 
 const DB_NAME = 'timeflow.db';
 const DB_VERSION = 2;
+const SCHEMA_SQL = `
+  CREATE TABLE IF NOT EXISTS trips (
+    id TEXT PRIMARY KEY,
+    start_ts INTEGER NOT NULL,
+    end_ts INTEGER,
+    name TEXT,
+    is_active INTEGER NOT NULL DEFAULT 0,
+    created_at INTEGER NOT NULL
+  );
+  CREATE INDEX IF NOT EXISTS idx_trips_start ON trips(start_ts);
+  CREATE UNIQUE INDEX IF NOT EXISTS idx_trips_one_active ON trips(is_active) WHERE is_active = 1;
+
+  CREATE TABLE IF NOT EXISTS records (
+    id TEXT PRIMARY KEY,
+    timestamp INTEGER NOT NULL,
+    location_name TEXT,
+    lat REAL,
+    lng REAL,
+    mode TEXT NOT NULL,
+    trip_id TEXT NOT NULL,
+    FOREIGN KEY (trip_id) REFERENCES trips(id) ON DELETE CASCADE
+  );
+  CREATE INDEX IF NOT EXISTS idx_records_ts ON records(timestamp);
+  CREATE INDEX IF NOT EXISTS idx_records_trip ON records(trip_id);
+
+  CREATE TABLE IF NOT EXISTS focus_sessions (
+    id TEXT PRIMARY KEY,
+    timestamp INTEGER NOT NULL,
+    goal_name TEXT,
+    duration INTEGER NOT NULL,
+    category TEXT,
+    note TEXT,
+    partial INTEGER DEFAULT 0
+  );
+  CREATE INDEX IF NOT EXISTS idx_focus_ts ON focus_sessions(timestamp);
+  CREATE INDEX IF NOT EXISTS idx_focus_cat ON focus_sessions(category);
+
+  CREATE TABLE IF NOT EXISTS sync_meta (
+    user_id TEXT PRIMARY KEY,
+    device_id TEXT NOT NULL,
+    last_sync_at INTEGER,
+    sync_token TEXT,
+    schema_version INTEGER NOT NULL DEFAULT 2
+  );
+`;
 
 // 内存修订版本号缓存：与 AsyncStorage 双写，保证每次修改产生不同指纹
 let currentRev = null;
@@ -57,53 +102,9 @@ function getDb() {
       const version = versionRow?.user_version || 0;
       if (version < DB_VERSION) {
         await migrateV1ToV2(db);
+      } else {
+        await db.execAsync(SCHEMA_SQL);
       }
-      // 建表（幂等）
-      await db.execAsync(`
-        CREATE TABLE IF NOT EXISTS trips (
-          id TEXT PRIMARY KEY,
-          start_ts INTEGER NOT NULL,
-          end_ts INTEGER,
-          name TEXT,
-          is_active INTEGER NOT NULL DEFAULT 0,
-          created_at INTEGER NOT NULL
-        );
-        CREATE INDEX IF NOT EXISTS idx_trips_start ON trips(start_ts);
-        CREATE UNIQUE INDEX IF NOT EXISTS idx_trips_one_active ON trips(is_active) WHERE is_active = 1;
-
-        CREATE TABLE IF NOT EXISTS records (
-          id TEXT PRIMARY KEY,
-          timestamp INTEGER NOT NULL,
-          location_name TEXT,
-          lat REAL,
-          lng REAL,
-          mode TEXT NOT NULL,
-          trip_id TEXT NOT NULL,
-          FOREIGN KEY (trip_id) REFERENCES trips(id) ON DELETE CASCADE
-        );
-        CREATE INDEX IF NOT EXISTS idx_records_ts ON records(timestamp);
-        CREATE INDEX IF NOT EXISTS idx_records_trip ON records(trip_id);
-
-        CREATE TABLE IF NOT EXISTS focus_sessions (
-          id TEXT PRIMARY KEY,
-          timestamp INTEGER NOT NULL,
-          goal_name TEXT,
-          duration INTEGER NOT NULL,
-          category TEXT,
-          note TEXT,
-          partial INTEGER DEFAULT 0
-        );
-        CREATE INDEX IF NOT EXISTS idx_focus_ts ON focus_sessions(timestamp);
-        CREATE INDEX IF NOT EXISTS idx_focus_cat ON focus_sessions(category);
-
-        CREATE TABLE IF NOT EXISTS sync_meta (
-          user_id TEXT PRIMARY KEY,
-          device_id TEXT NOT NULL,
-          last_sync_at INTEGER,
-          sync_token TEXT,
-          schema_version INTEGER NOT NULL DEFAULT 2
-        );
-      `);
       try {
         await db.execAsync('ALTER TABLE focus_sessions ADD COLUMN partial INTEGER DEFAULT 0;');
       } catch (e) {
@@ -151,51 +152,8 @@ async function migrateV1ToV2(db) {
     }
   }
 
-  // 2. 创建新表（包含 trips/records/focus_sessions/sync_meta）
-  await db.execAsync(`
-    CREATE TABLE IF NOT EXISTS trips (
-      id TEXT PRIMARY KEY,
-      start_ts INTEGER NOT NULL,
-      end_ts INTEGER,
-      name TEXT,
-      is_active INTEGER NOT NULL DEFAULT 0,
-      created_at INTEGER NOT NULL
-    );
-    CREATE INDEX IF NOT EXISTS idx_trips_start ON trips(start_ts);
-    CREATE UNIQUE INDEX IF NOT EXISTS idx_trips_one_active ON trips(is_active) WHERE is_active = 1;
-
-    CREATE TABLE IF NOT EXISTS records (
-      id TEXT PRIMARY KEY,
-      timestamp INTEGER NOT NULL,
-      location_name TEXT,
-      lat REAL,
-      lng REAL,
-      mode TEXT NOT NULL,
-      trip_id TEXT NOT NULL,
-      FOREIGN KEY (trip_id) REFERENCES trips(id) ON DELETE CASCADE
-    );
-    CREATE INDEX IF NOT EXISTS idx_records_ts ON records(timestamp);
-    CREATE INDEX IF NOT EXISTS idx_records_trip ON records(trip_id);
-
-    CREATE TABLE IF NOT EXISTS focus_sessions (
-      id TEXT PRIMARY KEY,
-      timestamp INTEGER NOT NULL,
-      goal_name TEXT,
-      duration INTEGER NOT NULL,
-      category TEXT,
-      note TEXT
-    );
-    CREATE INDEX IF NOT EXISTS idx_focus_ts ON focus_sessions(timestamp);
-    CREATE INDEX IF NOT EXISTS idx_focus_cat ON focus_sessions(category);
-
-    CREATE TABLE IF NOT EXISTS sync_meta (
-      user_id TEXT PRIMARY KEY,
-      device_id TEXT NOT NULL,
-      last_sync_at INTEGER,
-      sync_token TEXT,
-      schema_version INTEGER NOT NULL DEFAULT 2
-    );
-  `);
+  // 2. 创建当前版本的表
+  await db.execAsync(SCHEMA_SQL);
 
   await initSyncMeta(db);
 
