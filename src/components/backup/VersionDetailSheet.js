@@ -4,8 +4,8 @@ import { StyleSheet, Text, View } from 'react-native';
 import { useI18n } from '../../i18n/LanguageContext';
 import { useTheme } from '../../theme/ThemeContext';
 import { readPackage, removeBackup } from '../../backup/files';
-import Sheet from './Sheet';
-import { Btn, CountTiles, SheetTitle } from './Buttons';
+import { Btn, Dialog } from '../Controls';
+import { CountTiles, SheetTitle } from './Buttons';
 import { extractCounts } from '../../backup/format';
 import { formatSize, formatTime } from './util';
 
@@ -41,7 +41,7 @@ export default function VersionDetailSheet({ version, starName, visible, onClose
   };
 
   return (
-    <Sheet visible={visible} onClose={onClose}>
+    <Dialog sheet visible={visible} onClose={onClose}>
       <SheetTitle
         title={t('dataBackup.verTitle', { time: formatTime(version.at, lang) })}
         sub={`${t('dataBackup.verSub', { kind: kindLabel, size: formatSize(version.size) })}${isStar ? ` · ${t('dataBackup.verStarTag')}` : ''}`}
@@ -72,11 +72,12 @@ export default function VersionDetailSheet({ version, starName, visible, onClose
           onPress={handleDelete}
         />
       </View>
-    </Sheet>
+      <Btn variant="ghost" label={t('common_close')} onPress={onClose} />
+    </Dialog>
   );
 }
 
 const styles = StyleSheet.create({
-  btnStack: { gap: 10, marginTop: 16 },
+  btnStack: { gap: 10, marginTop: 16, marginBottom: 10 },
   errBox: { borderRadius: 14, padding: 14 },
 });

@@ -1,8 +1,8 @@
 // @ts-check
 import { placeKey, median, UNNAMED, isPlaceholderName } from './stats.js';
-import { groupTripRecords, TRIP_TIMEOUT_MS } from './travelRules.js';
+import { groupTripRecords, TRANSPORT_MODES, TRIP_TIMEOUT_MS } from './travelRules.js';
 import { buildTrendBuckets } from './trendBuckets.js';
-import { DAY_MS, dayStart, startOfWeek } from './dateUtils.js';
+import { DAY_MS, dayStart, startOfCalendarRange, startOfWeek } from './dateUtils.js';
 
 // 地点清单：placeKey → { key, name, count }（按次数降序），供 A→B 选择器用
 // 只统计行程记录：专注目标的名称不是地点，混进来会污染地点选择器。
@@ -241,13 +241,46 @@ export function groupTripsByDate(trips) {
   return [...map.entries()].map(([ts, list]) => ({ ts, list })).sort((a, b) => b.ts - a.ts);
 }
 
+// 先筛打卡点再分组，避免用范围外的点推算耗时。
+/** @param {import('../types').TravelRecord[]} records */
+export function filterTravelRecords(records, range, now) {
+  const start = startOfCalendarRange(now, range);
+  return records.filter(r => r.timestamp >= start && r.timestamp <= now);
+}
+
 /**
  * 泛化行程趋势图分桶：使行程页趋势能够响应 today/week/month/all 变化
  */
 export function computeTravelTrendBars(records = [], range = 'week', nowInput = new Date(), lang = 'zh') {
-  return buildTrendBuckets(records, range, nowInput, lang).map((bar) => ({
+  return buildTrendBuckets(records, range, nowInput, lang, range === 'all').map((bar) => ({
     ...bar,
     count: bar.records.length,
     mins: bar.records.length,
   }));
+}
+
+export function tripTitle(route, t) {
+  const place = name => isPlaceholderName(name) ? t('common.unnamed') : name;
+  const from = place(route[0]);
+  return route.length > 1 ? `${from} → ${place(route[route.length - 1])}` : from;
+}
+
+/** @param {ReturnType<typeof groupTrips>} trips */
+export function summarizeTrips(trips) {
+  let totalDurSec = 0;
+  let known = 0;
+  const counts = new Map();
+  for (const trip of trips) {
+    totalDurSec += Math.round(trip.durationMs / 1000);
+    for (const { mode } of trip.records) {
+      if (!TRANSPORT_MODES.some(key => key === mode)) continue;
+      counts.set(mode, (counts.get(mode) || 0) + 1);
+      known++;
+    }
+  }
+  const modeStats = TRANSPORT_MODES.filter(mode => counts.has(mode)).map(mode => ({
+    mode, count: counts.get(mode), percent: Math.round(counts.get(mode) * 100 / known),
+  })).sort((a, b) => b.count - a.count);
+  const topModes = modeStats.filter(item => item.count === modeStats[0].count).map(item => item.mode);
+  return { tripCount: trips.length, totalDurSec, modeStats, topModes };
 }

@@ -6,34 +6,51 @@ import { saveRecord, saveCheckInPosition, saveCheckInAddress, getRecordById, get
 import { UNNAMED, isPlaceholderName } from '../utils/stats';
 import { getPosition, resolveAddress } from '../utils/location';
 
-// 与 HomeScreen 相同格式的 id
+// 打卡与补记共用记录 ID。
 export const makeRecordId = () => `${Date.now()}-${Math.random().toString(36).slice(2, 7)}`;
 
 /**
  * 核心写入：新建/复用今日行程 + 落一条占位记录。失败抛错，由调用方决定 UI 反馈。
- * @param {{ mode?: import('../types').TransportMode, timestamp?: number }} [options]
+ * @param {{ mode?: import('../types').TransportMode, timestamp?: number, endTripId?: string | null }} [options]
  * @returns {Promise<{ id: string, tripId: string, record: import('../types').TravelRecord }>}
  */
-export async function quickCheckIn({ mode, timestamp = Date.now() } = {}) {
+export async function quickCheckIn({ mode, timestamp = Date.now(), endTripId = null } = {}) {
   const chosenMode = /** @type {import('../types').TransportMode} */ (mode || (await getLastMode().catch(() => 'walk')) || 'walk');
   const id = makeRecordId();
   const record = { id, timestamp, locationName: UNNAMED, lat: null, lng: null, mode: chosenMode, tripId: null };
-  const tripId = await saveRecord(record, { attachToCurrentTrip: true });
+  const tripId = await saveRecord(record, { attachToCurrentTrip: true, endTripId });
   return { id, tripId, record: { ...record, tripId } };
 }
 
 // 桌面与自动补位只读缓存，不请求授权或启动实时定位。
+async function fillAddress(id, lat, lng, name) {
+  if (!isPlaceholderName(name)) return null;
+  const address = await resolveAddress(lat, lng);
+  if (address) {
+    await saveCheckInAddress(id, lat, lng, name, address);
+    return null;
+  }
+  // 地址反查期间可能已经手动命名或删除。
+  const latest = await getRecordById(id);
+  return latest && isPlaceholderName(latest.locationName) ? 'no-address' : null;
+}
+
 export async function fillCheckInLocation(id, cacheOnly = false) {
-  const { fix, reason } = await getPosition({ cacheOnly, requestPermission: !cacheOnly });
+  const { fix, reason } = await getPosition({ cacheOnly, requestPermission: false });
   if (!fix) return reason;
   const { latitude: lat, longitude: lng, provider } = fix;
   if (!await saveCheckInPosition(id, lat, lng, provider)) return null;
   const current = await getRecordById(id);
-  if (current && isPlaceholderName(current.locationName)) {
-    const address = await resolveAddress(lat, lng);
-    if (address) await saveCheckInAddress(id, lat, lng, current.locationName, address);
-  }
-  return null;
+  return current ? fillAddress(id, lat, lng, current.locationName) : null;
+}
+
+export async function retryCheckInLocation(id) {
+  const record = await getRecordById(id);
+  if (!record?.tripId) return null;
+  if (record.lat == null || record.lng == null) return fillCheckInLocation(id);
+  // 历史坐标系不明确，不将其作为 WGS-84 发送给反查服务。
+  if (!['google-wgs84', 'android-wgs84'].includes(record.locationSource)) return null;
+  return fillAddress(id, record.lat, record.lng, record.locationName);
 }
 
 export async function checkInHeadless(options = {}) {

@@ -3,9 +3,9 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import Constants from 'expo-constants';
 import { readBackupTables } from '../storage/store';
-import { PREF_KEYS, buildPackage, makeBackupFilename } from './format';
+import { PREF_KEYS, buildPackage, makeBackupFilename, extractCounts } from './format';
 import { computeBackupFingerprint, computeContentHash } from './hash';
-import { listVersions, writeBackupAtomic, removeBackup } from './files';
+import { listVersions, readPackage, writeBackupAtomic, removeBackup } from './files';
 import { planPrune } from './plan';
 import { getBackupState, updateBackupState } from './state';
 import { uploadBackup } from './cloud';
@@ -33,6 +33,27 @@ async function collectPreferences() {
 export async function collectData() {
   const [data, prefs] = await Promise.all([readBackupTables(), collectPreferences()]);
   return { ...data, prefs };
+}
+
+// 文件可能已经被删除、轮转或被同名包替换。只信读回校验过的内容。
+async function verifiedHash(name) {
+  if (!name) return null;
+  const pkg = await readPackage(name);
+  return pkg ? computeContentHash(pkg.data) : null;
+}
+
+export async function readBackupOverview() {
+  const [state, versions, data] = await Promise.all([getBackupState(), listVersions(), collectData()]);
+  const current = computeContentHash(data);
+  const latest = versions.find(v => v.name === state.lastName) || versions[0];
+  const stored = await verifiedHash(latest?.name);
+  const local = !latest ? 'empty'
+    : !stored || stored !== state.lastHash ? 'unknown'
+    : stored === current ? 'current' : 'changed';
+  const cloud = !state.cloudEnabled ? 'off'
+    : state.lastCloudError ? 'failed'
+    : state.lastCloudAt && state.lastCloudHash === current ? 'current' : 'pending';
+  return { local, cloud, versions, counts: extractCounts(data) };
 }
 
 export async function getDeviceName() {
@@ -83,7 +104,9 @@ async function performBackup(kind, force) {
     const hash = computeContentHash(data);
 
     // 数据没有变化：不生成新文件（failed 态下的「重试」与 safe 备份除外）
-    if (!force && kind !== 'safe' && hash === state.lastHash && !state.lastError) {
+    const needsUpload = state.cloudEnabled && (state.lastCloudError || !state.lastCloudAt || state.lastCloudHash !== hash);
+    if (!force && kind !== 'safe' && state.uiStatus !== 'stale' && !needsUpload && hash === state.lastHash && !state.lastError
+        && await verifiedHash(state.lastName) === hash) {
       return { status: 'skipped' };
     }
 
@@ -115,22 +138,25 @@ async function performBackup(kind, force) {
       lastSuccessAt: Date.now(),
       lastCounts: counts,
       lastHash: hash,
+      lastName: written.name,
       lastError: null,
       lastAutoAt: kind === 'auto' ? Date.now() : s.lastAutoAt,
     }));
 
-    // 云端副本：开启时上传；失败记独立的 lastCloudError（不进 lastError，
-    // 本机备份仍是成功——四态推导与「无变化跳过」判定都不受云端故障影响）
+    // 配置变化后旧上传结果不能标记新目标已同步。
     let cloud = 'off';
     if (state.cloudEnabled) {
       try {
         await uploadBackup(written.name);
-        cloud = 'ok';
-        await updateBackupState((s) => ({ ...s, lastCloudError: null }));
+        await updateBackupState((s) => {
+          if (!s.cloudEnabled || s.cloudRevision !== state.cloudRevision) return s;
+          cloud = 'ok';
+          return { ...s, lastCloudError: null, lastCloudHash: hash, lastCloudAt: Date.now() };
+        });
       } catch (e) {
         cloud = 'fail';
         try {
-          await updateBackupState((s) => ({ ...s, lastCloudError: { code: (e && e.code) || 'CLOUD_FAIL', at: Date.now() } }));
+          await updateBackupState((s) => s.cloudRevision !== state.cloudRevision ? s : ({ ...s, lastCloudError: { code: (e && e.code) || 'CLOUD_FAIL', at: Date.now() } }));
         } catch (e2) {}
       }
     }

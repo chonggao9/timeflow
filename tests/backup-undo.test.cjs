@@ -8,6 +8,8 @@ const hash = require('../src/backup/hash.js');
 function fixture() {
   let goal = { id: 'focus', timestamp: 1, duration: 120, partial: false };
   const files = new Map();
+  let state = {};
+  let onUpload;
   let replacements = 0;
   let onReplace;
   let countsFail = false;
@@ -44,7 +46,7 @@ function fixture() {
         files.set(name, content);
         return { name, size: content.length };
       },
-      listVersions: async () => [],
+      listVersions: async () => [...files.keys()].map(format.parseBackupFilename),
       readPackage: async (name) => JSON.parse(files.get(name) || 'null'),
       removeBackup: async (name) => { files.delete(name); },
     },
@@ -52,12 +54,17 @@ function fixture() {
   const backup = loadWithAdapters('src/backup/backup.js', {
     ...common,
     'expo-constants': {},
-    './state': { getBackupState: async () => ({}), updateBackupState: async () => {} },
-    './cloud': {},
+    './state': {
+      getBackupState: async () => state,
+      updateBackupState: async fn => { state = fn(state); },
+    },
+    './cloud': { uploadBackup: async () => onUpload?.() },
   });
   const restore = loadWithAdapters('src/backup/restore.js', { ...common, './backup': backup });
   return {
     ...backup, ...restore, files,
+    configure(patch) { state = { ...state, ...patch }; },
+    interceptUpload(callback) { onUpload = callback; },
     setPartial(value) { goal = { ...goal, partial: value }; },
     replacements: () => replacements,
     clearCalls: () => clearCalls,
@@ -122,4 +129,52 @@ test('未能写入安全快照时，清空入口拒绝修改业务数据', async
   io.rejectBackupWrites();
   assert.deepEqual(await io.clearWithBackup(), { ok: false, code: 'WRITE_FAIL' });
   assert.equal(io.clearCalls(), 0);
+});
+
+test('备份状态验证实际文件和当前内容，等量编辑、删除、缺文件不能报最新', async () => {
+  const f = fixture();
+  assert.equal((await f.readBackupOverview()).local, 'empty');
+  await f.runBackup();
+  assert.equal((await f.readBackupOverview()).local, 'current');
+  f.setPartial(true);
+  assert.equal((await f.readBackupOverview()).local, 'changed');
+  f.setPartial(false);
+  f.configure({ savedToFileAt: Date.now(), lastName: null });
+  assert.equal((await f.readBackupOverview()).local, 'current');
+  f.files.clear();
+  assert.equal((await f.readBackupOverview()).local, 'empty');
+  assert.equal((await f.runBackup()).status, 'done');
+  await f.clearWithBackup();
+  assert.equal((await f.readBackupOverview()).local, 'changed');
+});
+
+test('上传失败允许原样重试，上传期间编辑不能被报为最新', async () => {
+  const f = fixture();
+  f.configure({ cloudEnabled: true });
+  f.interceptUpload(() => { throw new Error('offline'); });
+  assert.equal((await f.runBackup()).cloud, 'fail');
+  assert.equal((await f.readBackupOverview()).cloud, 'failed');
+  f.interceptUpload(() => f.setPartial(true));
+  assert.equal((await f.runBackup()).cloud, 'ok');
+  const result = await f.readBackupOverview();
+  assert.equal(result.local, 'changed');
+  assert.equal(result.cloud, 'pending');
+  f.setPartial(false);
+  assert.equal((await f.readBackupOverview()).cloud, 'current');
+  assert.equal((await f.runBackup()).status, 'skipped');
+});
+
+test('同名包内容更换、旧文件缺少证据或更改云端目标时不显示最新', async () => {
+  const f = fixture();
+  const first = await f.runBackup();
+  const pkg = JSON.parse(f.files.get(first.name));
+  pkg.data.focusSessions[0].duration++;
+  f.files.set(first.name, JSON.stringify(pkg));
+  assert.equal((await f.readBackupOverview()).local, 'unknown');
+  f.configure({ lastHash: null, savedToFileAt: Date.now() });
+  assert.equal((await f.readBackupOverview()).local, 'unknown');
+  f.configure({ cloudEnabled: true, cloudRevision: 1 });
+  f.interceptUpload(() => f.configure({ cloudRevision: 2 }));
+  await f.runBackup();
+  assert.equal((await f.readBackupOverview()).cloud, 'pending');
 });

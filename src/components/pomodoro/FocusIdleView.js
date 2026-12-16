@@ -6,20 +6,21 @@ import {
   TouchableOpacity,
   ScrollView,
   TextInput,
-  Modal,
-  Pressable,
+  useWindowDimensions,
 } from 'react-native';
 import Reanimated from 'react-native-reanimated';
 import { GestureDetector } from 'react-native-gesture-handler';
-import Svg, { Defs, LinearGradient, Stop, Rect } from 'react-native-svg';
+import { Btn, Dialog, Field } from '../Controls';
 import { Ionicons } from '@expo/vector-icons';
 import { FOCUS_CATEGORIES } from '../../utils/focusCategories';
+import { FOCUS_MIN_LIMIT, FOCUS_MAX_LIMIT } from '../../pomodoro/engine';
 import TomatoVisual from './TomatoVisual';
 
-const DURATION_PRESETS = [2, 5, 10, 15, 20, 25, 30, 45, 60, 90, 120];
+const QUICK_MINUTES = [5, 15, 25, 45];
+const MORE_MINUTES = [FOCUS_MIN_LIMIT, 10, 20, 30, 60, 90, FOCUS_MAX_LIMIT];
 
 export default function FocusIdleView({
-  isDark,
+  tip,
   colors,
   t,
   durationMin,
@@ -28,6 +29,7 @@ export default function FocusIdleView({
   animatedTomatoStyle,
   stageHintText,
   todayCount,
+  todayDuration,
   category,
   onSelectCategory,
   goalName,
@@ -38,6 +40,10 @@ export default function FocusIdleView({
   onOpenHistory,
 }) {
   // P1-1 折叠「这次做什么」，默认折叠
+  const { height, width } = useWindowDimensions();
+  const tomatoSize = Math.min(324, width - 48, Math.max(146, height * 0.36 - 62));
+  const [more, setMore] = useState(false);
+  const hint = t('pomodoro.customDurHint', { min: FOCUS_MIN_LIMIT, max: FOCUS_MAX_LIMIT });
   const [isTaskExpanded, setIsTaskExpanded] = useState(false);
 
   // 自定义时长弹窗
@@ -52,11 +58,9 @@ export default function FocusIdleView({
   };
 
   const handleConfirmCustom = () => {
-    const val = parseInt(customInput.trim(), 10);
-    if (isNaN(val) || val < 2 || val > 120) {
-      setCustomError(t('pomodoro.customDurHint', { min: 2, max: 120 })
-        .replace('{min}', '2')
-        .replace('{max}', '120'));
+    const val = Number(customInput.trim());
+    if (!/^\d+$/.test(customInput.trim()) || val < FOCUS_MIN_LIMIT || val > FOCUS_MAX_LIMIT) {
+      setCustomError(hint);
       return;
     }
     onSelectDuration(val);
@@ -65,414 +69,282 @@ export default function FocusIdleView({
 
   const currentGoalTrimmed = (goalName || '').trim();
 
+  function renderPreset(minutes) {
+    const selected = durationMin === minutes;
+    return (
+      <TouchableOpacity key={minutes} accessibilityRole="button" accessibilityState={{ selected }}
+        accessibilityLabel={minutes + ' ' + t('common.minutes')}
+        style={[styles.presetChip, { backgroundColor: selected ? colors.primary : colors.surface }]}
+        onPress={() => onSelectDuration(minutes)}>
+        <Text style={[styles.presetText, { color: selected ? colors.onPrimary : colors.ink }]}>{minutes}</Text>
+      </TouchableOpacity>
+    );
+  }
+
   return (
-    <View style={styles.idleContainer}>
-      {/* 顶部今日摘要（降级为单行小字，右侧保留历史入口） */}
-      <View style={styles.topSummaryRow}>
-        <Text style={[styles.todaySummaryText, { color: isDark ? '#A6988D' : '#6B5B4F' }]}>
-          {t('pomodoro.todayCount', '今日已完成')} <Text style={{ fontWeight: '700', color: colors.primary }}>{todayCount}</Text> {t('pomodoro.unitCount', '个番茄')}
-        </Text>
-        <TouchableOpacity
-          style={styles.historyBtn}
-          onPress={onOpenHistory}
-          activeOpacity={0.7}
-          hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
-        >
-          <Ionicons name="time-outline" size={15} color={isDark ? '#A6988D' : '#6B5B4F'} />
-          <Text style={[styles.historyBtnText, { color: isDark ? '#A6988D' : '#6B5B4F' }]}>
-            {t('pomodoro.historyTitle', '记录')}
-          </Text>
-        </TouchableOpacity>
-      </View>
-
-      {/* P1-1: 折叠式「这次做什么」摘要胶囊 */}
-      <View style={styles.taskSectionWrap}>
-        <TouchableOpacity
-          style={[
-            styles.foldedCapsule,
-            {
-              backgroundColor: isDark ? 'rgba(255,255,255,0.06)' : '#FFFFFF',
-              borderColor: isDark ? 'rgba(255,255,255,0.12)' : '#EFE5D8',
-            },
-          ]}
-          onPress={() => setIsTaskExpanded((prev) => !prev)}
-          activeOpacity={0.7}
-        >
-          <View style={[styles.catChipDot, { backgroundColor: selectedCategoryMeta?.color || colors.primary }]} />
-          <Text style={[styles.foldedCatName, { color: isDark ? '#F5EDE4' : '#2B211C' }]}>
-            {selectedCategoryMeta?.name}
-          </Text>
-          <Text style={{ color: isDark ? '#5A4A40' : '#D0C4B8', marginHorizontal: 6 }}>·</Text>
-          <Text
-            style={[
-              styles.foldedGoalText,
-              {
-                color: currentGoalTrimmed
-                  ? isDark ? '#D5C7BA' : '#5E4F44'
-                  : isDark ? '#7A6B60' : '#A6988D',
-              },
-            ]}
-            numberOfLines={1}
-          >
-            {currentGoalTrimmed || t('pomodoro.foldGoalSummaryEmpty', '点击设定专注目标')}
-          </Text>
-          <Ionicons
-            name={isTaskExpanded ? 'chevron-up' : 'chevron-down'}
-            size={14}
-            color={isDark ? '#A6988D' : '#6B5B4F'}
-            style={{ marginLeft: 6 }}
-          />
-        </TouchableOpacity>
-
-        {/* 展开的分类、历史任务与输入框卡片 */}
-        {isTaskExpanded && (
-          <View
-            style={[
-              styles.expandedCard,
-              {
-                backgroundColor: isDark ? '#231B18' : '#FFFFFF',
-                borderColor: isDark ? '#3D312A' : '#EFE8DE',
-              },
-            ]}
-          >
-            {/* 分类横滑 */}
-            <ScrollView
-              horizontal
-              showsHorizontalScrollIndicator={false}
-              contentContainerStyle={{ paddingHorizontal: 4, paddingVertical: 4 }}
-            >
-              {FOCUS_CATEGORIES.map((item) => {
-                const isSelected = category === item.key;
-                return (
-                  <TouchableOpacity
-                    key={`idle-cat-${item.key}`}
-                    style={[
-                      styles.catChip,
-                      {
-                        backgroundColor: isSelected
-                          ? isDark
-                            ? 'rgba(217, 58, 43, 0.22)'
-                            : '#FDECEB'
-                          : isDark
-                          ? '#1A1210'
-                          : '#FAF6F0',
-                        borderColor: isSelected
-                          ? '#D93A2B'
-                          : isDark
-                          ? '#332722'
-                          : '#EFE8DE',
-                      },
-                    ]}
-                    onPress={() => onSelectCategory(item.key)}
-                    activeOpacity={0.7}
-                  >
-                    <View style={[styles.catChipDot, { backgroundColor: item.color }]} />
-                    <Text
-                      style={[
-                        styles.catChipText,
-                        {
-                          color: isSelected
-                            ? isDark ? '#FF7A6E' : '#D93A2B'
-                            : isDark ? '#A6988D' : '#6B5B4F',
-                          fontWeight: isSelected ? '700' : '500',
-                        },
-                      ]}
-                    >
-                      {t(item.i18nKey).replace(/^[^\w一-龥]+\s*/, '')}
-                    </Text>
-                  </TouchableOpacity>
-                );
-              })}
-            </ScrollView>
-
-            {/* 目标输入框 */}
-            <View
-              style={[
-                styles.goalInputWrap,
-                {
-                  backgroundColor: isDark ? '#1A1210' : '#FAF6F0',
-                  borderColor: isDark ? '#332722' : '#EFE8DE',
-                },
-              ]}
-            >
-              <Ionicons
-                name="bookmark-outline"
-                size={15}
-                color={isDark ? '#7A6B60' : '#A6988D'}
-                style={{ marginRight: 8 }}
-              />
-              <TextInput
-                style={[styles.goalInput, { color: isDark ? '#F5EDE4' : '#2B211C' }]}
-                value={goalName}
-                onChangeText={onChangeGoal}
-                placeholder={t('pomodoro.notePlaceholder', '具体做什么？（选填）')}
-                placeholderTextColor={isDark ? '#6B5B4F' : '#A6988D'}
-                maxLength={40}
-                returnKeyType="done"
-              />
-              {goalName.length > 0 && (
-                <TouchableOpacity onPress={() => onChangeGoal('')} hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}>
-                  <Ionicons name="close-circle" size={16} color={isDark ? '#7A6B60' : '#A6988D'} />
-                </TouchableOpacity>
-              )}
-            </View>
-
-            {/* 最近任务 Chip */}
-            {recentGoals && recentGoals.length > 0 && (
-              <View style={styles.recentWrap}>
-                <Text style={[styles.recentLabel, { color: isDark ? '#7A6B60' : '#A6988D' }]}>
-                  {t('pomodoro.recentGoals', '最近：')}
-                </Text>
-                <ScrollView horizontal showsHorizontalScrollIndicator={false}>
-                  {recentGoals.map((rg, idx) => (
-                    <TouchableOpacity
-                      key={`recent-goal-${idx}`}
-                      style={[
-                        styles.recentChip,
-                        {
-                          backgroundColor: isDark ? '#2D221C' : '#F0EAE1',
-                          borderColor: isDark ? '#4A3B32' : '#E0D5C7',
-                        },
-                      ]}
-                      onPress={() => onChangeGoal(rg)}
-                      activeOpacity={0.7}
-                    >
-                      <Text
-                        style={[styles.recentChipText, { color: isDark ? '#D5C7BA' : '#5E4F44' }]}
-                        numberOfLines={1}
-                      >
-                        {rg}
-                      </Text>
-                    </TouchableOpacity>
-                  ))}
-                </ScrollView>
-              </View>
-            )}
+    <View style={{ flex: 1 }}>
+      <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={styles.idleContainer}>
+        {tip}
+        <View style={styles.topSummaryRow}>
+          <View style={{ flex: 1 }}>
+            <Text style={{ color: colors.ink2, fontSize: 14 }}>{t('focus_today')}</Text>
+            <Text style={[styles.todaySummaryText, { color: colors.ink }]}>{todayDuration}</Text>
+            <Text style={{ color: colors.ink2, fontSize: 13 }}>
+              {t('insights.rangeTotalPomodoros', { n: todayCount })}
+            </Text>
           </View>
-        )}
-      </View>
-
-      {/* 中部核心主角：大番茄 + 上下滑动调节手势 */}
-      <View style={styles.tomatoCenterWrap}>
-        <GestureDetector gesture={panGesture}>
-          <Reanimated.View style={[styles.tomatoBox, animatedTomatoStyle]}>
-            <TomatoVisual fillColor="#8DB255" showCheckmark={false} />
-          </Reanimated.View>
-        </GestureDetector>
-        {/* 常驻微弱滑动提示 */}
-        <View style={styles.slideHintRow}>
-          <Ionicons name="swap-vertical-outline" size={13} color={isDark ? '#7A6B60' : '#A6988D'} />
-          <Text style={[styles.slideHintText, { color: isDark ? '#7A6B60' : '#A6988D' }]}>
-            {durationMin} {t('common.minutes', '分钟')} · {stageHintText}
-          </Text>
-        </View>
-      </View>
-
-      {/* P1-2: 时长档位快捷选择栏 */}
-      <View style={styles.durationSection}>
-        <ScrollView
-          horizontal
-          showsHorizontalScrollIndicator={false}
-          contentContainerStyle={styles.durationScroll}
-        >
-          {DURATION_PRESETS.map((preset) => {
-            const isSelected = durationMin === preset;
-            return (
-              <TouchableOpacity
-                key={`preset-${preset}`}
-                style={[
-                  styles.presetChip,
-                  {
-                    backgroundColor: isSelected
-                      ? colors.primary
-                      : isDark
-                      ? '#231B18'
-                      : '#FFFFFF',
-                    borderColor: isSelected
-                      ? colors.primary
-                      : isDark
-                      ? '#3D312A'
-                      : '#EFE8DE',
-                  },
-                ]}
-                onPress={() => onSelectDuration(preset)}
-                activeOpacity={0.7}
-              >
-                <Text
-                  style={[
-                    styles.presetText,
-                    {
-                      color: isSelected
-                        ? colors.onPrimary || '#FFFFFF'
-                        : isDark
-                        ? '#F5EDE4'
-                        : '#2B211C',
-                      fontWeight: isSelected ? '700' : '500',
-                    },
-                  ]}
-                >
-                  {preset}
-                </Text>
-              </TouchableOpacity>
-            );
-          })}
-
-          {/* 自定义时长按钮 */}
           <TouchableOpacity
-            style={[
-              styles.presetChip,
-              {
-                backgroundColor: !DURATION_PRESETS.includes(durationMin)
-                  ? colors.primary
-                  : isDark
-                  ? '#231B18'
-                  : '#FFFFFF',
-                borderColor: !DURATION_PRESETS.includes(durationMin)
-                  ? colors.primary
-                  : isDark
-                  ? '#3D312A'
-                  : '#EFE8DE',
-              },
-            ]}
-            onPress={handleOpenCustom}
+            style={styles.historyBtn}
+            accessibilityRole="button"
+            accessibilityLabel={t('pomodoro.historyTitle')}
+            onPress={onOpenHistory}
             activeOpacity={0.7}
           >
+            <Ionicons name="time-outline" size={15} color={colors.ink2} />
+            <Text style={[styles.historyBtnText, { color: colors.ink2 }]}>
+              {t('pomodoro.historyTitle', '记录')}
+            </Text>
+          </TouchableOpacity>
+        </View>
+
+        {/* P1-1: 折叠式「这次做什么」摘要胶囊 */}
+        <View style={styles.taskSectionWrap}>
+          <TouchableOpacity
+            style={[
+              styles.foldedCapsule,
+              {
+                backgroundColor: colors.surface,
+                borderColor: colors.line,
+              },
+            ]}
+            accessibilityRole="button"
+            accessibilityState={{ expanded: isTaskExpanded }}
+            accessibilityLabel={[selectedCategoryMeta?.name, currentGoalTrimmed || t('pomodoro.foldGoalSummaryEmpty')].join(', ')}
+            onPress={() => setIsTaskExpanded((prev) => !prev)}
+            activeOpacity={0.7}
+          >
+            <View style={[styles.catChipDot, { backgroundColor: selectedCategoryMeta?.color || colors.primary }]} />
+            <Text style={[styles.foldedCatName, { color: colors.ink }]}>
+              {selectedCategoryMeta?.name}
+            </Text>
+            <Text style={{ color: colors.ink2, marginHorizontal: 6 }}>·</Text>
             <Text
               style={[
-                styles.presetText,
+                styles.foldedGoalText,
                 {
-                  color: !DURATION_PRESETS.includes(durationMin)
-                    ? colors.onPrimary || '#FFFFFF'
-                    : isDark
-                    ? '#F5EDE4'
-                    : '#2B211C',
-                  fontWeight: !DURATION_PRESETS.includes(durationMin) ? '700' : '500',
+                  color: currentGoalTrimmed
+                    ? colors.ink2
+                    : colors.ink3,
+                },
+              ]}
+              numberOfLines={1}
+            >
+              {currentGoalTrimmed || t('pomodoro.foldGoalSummaryEmpty', '点击设定专注目标')}
+            </Text>
+            <Ionicons
+              name={isTaskExpanded ? 'chevron-up' : 'chevron-down'}
+              size={14}
+              color={colors.ink2}
+              style={{ marginLeft: 6 }}
+            />
+          </TouchableOpacity>
+
+          {/* 展开的分类、历史任务与输入框卡片 */}
+          {isTaskExpanded && (
+            <View
+              style={[
+                styles.expandedCard,
+                {
+                  backgroundColor: colors.surface,
+                  borderColor: colors.line,
                 },
               ]}
             >
-              {!DURATION_PRESETS.includes(durationMin) ? `${durationMin}m` : t('pomodoro.custom', '自定义')}
-            </Text>
-          </TouchableOpacity>
-        </ScrollView>
-      </View>
+              {/* 分类横滑 */}
+              <ScrollView
+                horizontal
+                showsHorizontalScrollIndicator={false}
+                contentContainerStyle={{ paddingHorizontal: 4, paddingVertical: 4 }}
+              >
+                {FOCUS_CATEGORIES.map((item) => {
+                  const isSelected = category === item.key;
+                  return (
+                    <TouchableOpacity
+                      key={`idle-cat-${item.key}`}
+                      style={[
+                        styles.catChip,
+                        {
+                          backgroundColor: isSelected ? colors.primaryTint : colors.bg,
+                          borderColor: isSelected ? colors.primary : colors.line,
+                        },
+                      ]}
+                      accessibilityRole="button" accessibilityState={{ selected: isSelected }}
+                      onPress={() => onSelectCategory(item.key)}
+                      activeOpacity={0.7}
+                    >
+                      <View style={[styles.catChipDot, { backgroundColor: item.color }]} />
+                      <Text
+                        style={[
+                          styles.catChipText,
+                          {
+                            color: isSelected
+                              ? colors.primaryStrong
+                              : colors.ink2,
+                            fontWeight: isSelected ? '700' : '500',
+                          },
+                        ]}
+                      >
+                        {t(item.i18nKey).replace(/^[^\w一-龥]+\s*/, '')}
+                      </Text>
+                    </TouchableOpacity>
+                  );
+                })}
+              </ScrollView>
 
-      {/* 底部一键「开始专注」实心渐变大按钮 */}
-      <View style={styles.startBtnWrap}>
-        <TouchableOpacity
-          style={styles.startBtn}
-          onPress={onStartFocus}
-          activeOpacity={0.85}
-          accessibilityRole="button"
-          accessibilityLabel={t('pomodoro.startFocus', '开始专注')}
-        >
-          <Svg width="100%" height="100%" style={StyleSheet.absoluteFill}>
-            <Defs>
-              <LinearGradient id="startBtnGrad" x1="0%" y1="0%" x2="100%" y2="100%">
-                <Stop offset="0%" stopColor={colors.primary} />
-                <Stop offset="100%" stopColor={colors.primary2 || colors.primary} />
-              </LinearGradient>
-            </Defs>
-            <Rect width="100%" height="100%" rx={28} fill="url(#startBtnGrad)" />
-          </Svg>
-          <Text style={[styles.startBtnText, { color: colors.onPrimary || '#FFFFFF' }]}>
-            {t('pomodoro.startFocus', '开始专注')} · {durationMin}m
+              {/* 目标输入框 */}
+              <View
+                style={[
+                  styles.goalInputWrap,
+                  {
+                    backgroundColor: colors.bg,
+                    borderColor: colors.ink2,
+                  },
+                ]}
+              >
+                <Ionicons
+                  name="bookmark-outline"
+                  size={15}
+                  color={colors.ink3}
+                  style={{ marginRight: 8 }}
+                />
+                <TextInput
+                  style={[styles.goalInput, { color: colors.ink }]}
+                  accessibilityLabel={t('pomodoro.notePlaceholder')}
+                  value={goalName}
+                  onChangeText={onChangeGoal}
+                  placeholder={t('pomodoro.notePlaceholder', '具体做什么？（选填）')}
+                  placeholderTextColor={colors.ink2}
+                  maxLength={40}
+                  returnKeyType="done"
+                />
+                {goalName.length > 0 && (
+                  <TouchableOpacity accessibilityRole="button" accessibilityLabel={t('pomodoro_clearGoal')}
+                    onPress={() => onChangeGoal('')} style={{ width: 48, minHeight: 48, alignItems: 'center', justifyContent: 'center' }}>
+                    <Ionicons name="close-circle" size={16} color={colors.ink3} />
+                  </TouchableOpacity>
+                )}
+              </View>
+
+              {/* 最近任务 Chip */}
+              {recentGoals && recentGoals.length > 0 && (
+                <View style={styles.recentWrap}>
+                  <Text style={[styles.recentLabel, { color: colors.ink3 }]}>
+                    {t('pomodoro.recentGoals', '最近：')}
+                  </Text>
+                  <ScrollView horizontal showsHorizontalScrollIndicator={false}>
+                    {recentGoals.map((rg, idx) => (
+                      <TouchableOpacity
+                        key={`recent-goal-${idx}`}
+                        style={[
+                          styles.recentChip,
+                          {
+                            backgroundColor: colors.chip,
+                            borderColor: colors.line,
+                          },
+                        ]}
+                        accessibilityRole="button"
+                        onPress={() => onChangeGoal(rg)}
+                        activeOpacity={0.7}
+                      >
+                        <Text
+                          style={[styles.recentChipText, { color: colors.ink2 }]}
+                          numberOfLines={1}
+                        >
+                          {rg}
+                        </Text>
+                      </TouchableOpacity>
+                    ))}
+                  </ScrollView>
+                </View>
+              )}
+            </View>
+          )}
+        </View>
+
+        {/* 中部核心主角：大番茄 + 上下滑动调节手势 */}
+        <View style={styles.tomatoCenterWrap}>
+          <GestureDetector gesture={panGesture}>
+            <Reanimated.View style={[{ width: tomatoSize, height: tomatoSize }, animatedTomatoStyle]}>
+              <TomatoVisual fillColor="#8DB255" showCheckmark={false} />
+            </Reanimated.View>
+          </GestureDetector>
+          <Text style={[styles.time, { color: colors.ink }]} accessibilityLabel={durationMin + ' ' + t('common.minutes')}>
+            {String(durationMin).padStart(2, '0') + ':00'}
           </Text>
-        </TouchableOpacity>
+          <View style={styles.slideHintRow}>
+            <Ionicons name="swap-vertical-outline" size={14} color={colors.ink3} />
+            <Text style={[styles.slideHintText, { color: colors.ink3 }]}>{stageHintText}</Text>
+          </View>
+        </View>
+
+        <View style={styles.presets}>
+          {QUICK_MINUTES.map(renderPreset)}
+          <TouchableOpacity accessibilityRole="button" accessibilityState={{ expanded: more }}
+            style={[styles.presetChip, { backgroundColor: colors.chip }]} onPress={() => setMore(!more)}>
+            <Text style={[styles.presetText, { color: colors.primaryStrong }]}>{t(more ? 'focus_less' : 'focus_more')}</Text>
+          </TouchableOpacity>
+        </View>
+        {more && (
+          <View style={styles.presets}>
+            {MORE_MINUTES.map(renderPreset)}
+            <TouchableOpacity accessibilityRole="button" onPress={handleOpenCustom}
+              style={[styles.presetChip, { backgroundColor: colors.chip }]}>
+              <Text style={[styles.presetText, { color: colors.primaryStrong }]}>{t('pomodoro.custom')}</Text>
+            </TouchableOpacity>
+          </View>
+        )}
+      </ScrollView>
+
+      <View style={styles.startBtnWrap}>
+        <Btn label={t('pomodoro.startFocus') + ' · ' + durationMin + ' ' + t('common.minutes')} onPress={onStartFocus} />
       </View>
 
       {/* 自定义时长弹窗 */}
-      <Modal
-        visible={showCustomModal}
-        transparent
-        animationType="fade"
-        onRequestClose={() => setShowCustomModal(false)}
-      >
-        <Pressable
-          style={styles.modalBackdrop}
-          onPress={() => setShowCustomModal(false)}
-        >
-          <Pressable
-            style={[
-              styles.modalCard,
-              {
-                backgroundColor: isDark ? '#231B18' : '#FFFFFF',
-                borderColor: isDark ? '#3D312A' : '#EFE8DE',
-              },
-            ]}
-            onPress={(e) => e.stopPropagation()}
-          >
-            <Text style={[styles.modalTitle, { color: isDark ? '#F5EDE4' : '#2B211C' }]}>
-              {t('pomodoro.customDuration', '自定义专注时长')}
-            </Text>
-            <Text style={[styles.modalHint, { color: isDark ? '#A6988D' : '#6B5B4F' }]}>
-              {t('pomodoro.customDurHint', { min: 2, max: 120 })
-                .replace('{min}', '2')
-                .replace('{max}', '120')}
-            </Text>
+      <Dialog visible={showCustomModal} onClose={() => setShowCustomModal(false)}>
+        <Text style={[styles.modalTitle, { color: colors.ink }]}>
+          {t('pomodoro.customDuration', '自定义专注时长')}
+        </Text>
+        <Text style={[styles.modalHint, { color: colors.ink2 }]}>
+          {hint}
+        </Text>
 
-            <View
-              style={[
-                styles.modalInputWrap,
-                {
-                  backgroundColor: isDark ? '#1A1210' : '#FAF6F0',
-                  borderColor: customError ? '#D93A2B' : isDark ? '#332722' : '#EFE8DE',
-                },
-              ]}
-            >
-              <TextInput
-                style={[styles.modalInput, { color: isDark ? '#F5EDE4' : '#2B211C' }]}
-                value={customInput}
-                onChangeText={(val) => {
-                  setCustomInput(val);
-                  setCustomError('');
-                }}
-                keyboardType="number-pad"
-                maxLength={3}
-                autoFocus
-              />
-              <Text style={{ color: isDark ? '#A6988D' : '#6B5B4F', marginLeft: 8 }}>
-                {t('common.minutes', '分钟')}
-              </Text>
-            </View>
+        <Field label={t('pomodoro.customDuration') + ' · ' + t('common.minutes')}
+          value={customInput}
+          onChangeText={(val) => {
+            setCustomInput(val);
+            setCustomError('');
+          }}
+          keyboardType="number-pad"
+          maxLength={3}
+          autoFocus
+        />
 
-            {customError ? (
-              <Text style={styles.modalErrorText}>{customError}</Text>
-            ) : null}
+        {customError ? (
+          <Text accessibilityLiveRegion="polite" style={[styles.modalErrorText, { color: colors.err }]}>{customError}</Text>
+        ) : null}
 
-            <View style={styles.modalBtnRow}>
-              <TouchableOpacity
-                style={[
-                  styles.modalCancelBtn,
-                  {
-                    backgroundColor: isDark ? '#2D221C' : '#F6EFE8',
-                    borderColor: isDark ? '#4A3B32' : '#E2D5C7',
-                  },
-                ]}
-                onPress={() => setShowCustomModal(false)}
-              >
-                <Text style={{ color: isDark ? '#A6988D' : '#6B5B4F', fontWeight: '600' }}>
-                  {t('common.cancel', '取消')}
-                </Text>
-              </TouchableOpacity>
-              <TouchableOpacity
-                style={[styles.modalConfirmBtn, { backgroundColor: colors.primary }]}
-                onPress={handleConfirmCustom}
-              >
-                <Text style={{ color: colors.onPrimary || '#FFFFFF', fontWeight: '700' }}>
-                  {t('common.confirm', '确认')}
-                </Text>
-              </TouchableOpacity>
-            </View>
-          </Pressable>
-        </Pressable>
-      </Modal>
+        <View style={styles.modalBtnRow}>
+          <Btn variant="ghost" label={t('common.cancel')} onPress={() => setShowCustomModal(false)} />
+          <Btn label={t('common.confirm')} onPress={handleConfirmCustom} />
+        </View>
+      </Dialog>
     </View>
   );
 }
 
 const styles = StyleSheet.create({
   idleContainer: {
-    flex: 1,
+    flexGrow: 1,
     alignItems: 'center',
     paddingHorizontal: 20,
     paddingTop: 8,
@@ -485,10 +357,13 @@ const styles = StyleSheet.create({
     marginBottom: 8,
     paddingHorizontal: 4,
   },
+  time: { fontSize: 52, fontWeight: '800', fontVariant: ['tabular-nums'], textAlign: 'center' },
   todaySummaryText: {
-    fontSize: 13,
+    fontWeight: '800',
+    fontSize: 28,
   },
   historyBtn: {
+    minHeight: 48, minWidth: 48,
     flexDirection: 'row',
     alignItems: 'center',
     paddingHorizontal: 8,
@@ -505,6 +380,7 @@ const styles = StyleSheet.create({
     marginBottom: 12,
   },
   foldedCapsule: {
+    minHeight: 48, minWidth: 48,
     flexDirection: 'row',
     alignItems: 'center',
     paddingHorizontal: 14,
@@ -541,6 +417,7 @@ const styles = StyleSheet.create({
     elevation: 2,
   },
   catChip: {
+    minHeight: 48, minWidth: 48,
     flexDirection: 'row',
     alignItems: 'center',
     paddingHorizontal: 10,
@@ -550,9 +427,10 @@ const styles = StyleSheet.create({
     marginRight: 6,
   },
   catChipText: {
-    fontSize: 12,
+    fontSize: 13,
   },
   goalInputWrap: {
+    minHeight: 48, minWidth: 48,
     flexDirection: 'row',
     alignItems: 'center',
     paddingHorizontal: 12,
@@ -575,10 +453,11 @@ const styles = StyleSheet.create({
     borderTopColor: 'rgba(150,150,150,0.15)',
   },
   recentLabel: {
-    fontSize: 11,
+    fontSize: 13,
     marginRight: 6,
   },
   recentChip: {
+    minHeight: 48, minWidth: 48,
     paddingHorizontal: 8,
     paddingVertical: 3,
     borderRadius: 10,
@@ -587,18 +466,13 @@ const styles = StyleSheet.create({
     maxWidth: 100,
   },
   recentChipText: {
-    fontSize: 11,
+    fontSize: 13,
   },
   tomatoCenterWrap: {
+    flexGrow: 1,
     alignItems: 'center',
     justifyContent: 'center',
-    marginVertical: 16,
-  },
-  tomatoBox: {
-    width: 220,
-    height: 220,
-    alignItems: 'center',
-    justifyContent: 'center',
+    marginVertical: 4,
   },
   slideHintRow: {
     flexDirection: 'row',
@@ -606,72 +480,25 @@ const styles = StyleSheet.create({
     marginTop: 10,
   },
   slideHintText: {
-    fontSize: 12,
+    fontSize: 13,
     marginLeft: 4,
     fontWeight: '500',
   },
-  durationSection: {
-    width: '100%',
-    marginVertical: 12,
-  },
-  durationScroll: {
-    paddingHorizontal: 8,
-    alignItems: 'center',
+  presets: {
+    width: '100%', maxWidth: 390, flexDirection: 'row', flexWrap: 'wrap',
+    justifyContent: 'center', gap: 6, marginVertical: 5,
   },
   presetChip: {
-    minWidth: 44,
-    height: 38,
-    borderRadius: 19,
-    borderWidth: 1,
-    alignItems: 'center',
-    justifyContent: 'center',
-    paddingHorizontal: 12,
-    marginHorizontal: 4,
+    minWidth: 48, minHeight: 48, paddingHorizontal: 5, borderRadius: 16,
+    alignItems: 'center', justifyContent: 'center', flexGrow: 1,
   },
-  presetText: {
-    fontSize: 14,
-  },
+  presetText: { fontSize: 15, fontWeight: '600' },
   startBtnWrap: {
-    width: '100%',
+    alignSelf: 'center',
+    width: '90%',
     maxWidth: 320,
     marginTop: 8,
     marginBottom: 20,
-  },
-  startBtn: {
-    width: '100%',
-    height: 56,
-    borderRadius: 28,
-    alignItems: 'center',
-    justifyContent: 'center',
-    shadowColor: '#000',
-    shadowOffset: { width: 0, height: 4 },
-    shadowOpacity: 0.18,
-    shadowRadius: 8,
-    elevation: 4,
-  },
-  startBtnText: {
-    fontSize: 17,
-    fontWeight: '800',
-    letterSpacing: 0.4,
-  },
-  modalBackdrop: {
-    flex: 1,
-    backgroundColor: 'rgba(0,0,0,0.4)',
-    justifyContent: 'center',
-    alignItems: 'center',
-    paddingHorizontal: 24,
-  },
-  modalCard: {
-    width: '100%',
-    maxWidth: 320,
-    borderRadius: 20,
-    borderWidth: 1,
-    padding: 20,
-    shadowColor: '#000',
-    shadowOffset: { width: 0, height: 6 },
-    shadowOpacity: 0.2,
-    shadowRadius: 10,
-    elevation: 6,
   },
   modalTitle: {
     fontSize: 17,
@@ -679,44 +506,17 @@ const styles = StyleSheet.create({
     marginBottom: 4,
   },
   modalHint: {
-    fontSize: 12,
+    fontSize: 13,
     marginBottom: 16,
   },
-  modalInputWrap: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    paddingHorizontal: 12,
-    paddingVertical: 8,
-    borderRadius: 12,
-    borderWidth: 1,
-    marginBottom: 8,
-  },
-  modalInput: {
-    flex: 1,
-    fontSize: 16,
-    fontWeight: '700',
-    padding: 0,
-  },
   modalErrorText: {
-    color: '#D93A2B',
-    fontSize: 12,
+    fontSize: 13,
     marginBottom: 8,
   },
   modalBtnRow: {
+    gap: 10,
     flexDirection: 'row',
     justifyContent: 'flex-end',
     marginTop: 12,
-  },
-  modalCancelBtn: {
-    paddingHorizontal: 16,
-    paddingVertical: 8,
-    borderRadius: 14,
-    borderWidth: 1,
-    marginRight: 10,
-  },
-  modalConfirmBtn: {
-    paddingHorizontal: 20,
-    paddingVertical: 8,
-    borderRadius: 14,
   },
 });

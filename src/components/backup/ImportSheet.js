@@ -6,8 +6,8 @@ import { Ionicons } from '@expo/vector-icons';
 import { useI18n } from '../../i18n/LanguageContext';
 import { useTheme } from '../../theme/ThemeContext';
 import { extractCounts } from '../../backup/format';
-import Sheet from './Sheet';
-import { Btn, CountTiles, SheetTitle } from './Buttons';
+import { Btn, Dialog } from '../Controls';
+import { CountTiles, SheetTitle } from './Buttons';
 import { formatSize, formatTime } from './util';
 
 export default function ImportSheet({ visible, picked, invalid, onClose, onPickFile, onProceed }) {
@@ -15,7 +15,7 @@ export default function ImportSheet({ visible, picked, invalid, onClose, onPickF
   const { t, lang } = useI18n();
 
   return (
-    <Sheet visible={visible} onClose={onClose}>
+    <Dialog sheet visible={visible} onClose={onClose}>
       {!picked ? (
         <>
           <SheetTitle title={t('import.title')} sub={t('import.desc')} />
@@ -57,7 +57,7 @@ export default function ImportSheet({ visible, picked, invalid, onClose, onPickF
           </View>
         </>
       )}
-    </Sheet>
+    </Dialog>
   );
 }
 

@@ -6,19 +6,19 @@ import {
   Alert,
   Vibration,
   Linking,
+  Platform,
   AppState,
 } from 'react-native';
 import {
-  deleteRecord,
+  undoTripAction,
   endTrip,
-  setCurrentTripId,
   setLastMode,
   getCurrentTripId,
   getTodayRecords,
 } from '../../storage/store';
-import { hasPermission, servicesEnabled } from '../../utils/location';
+import { hasPermission, requestForegroundPermission, servicesEnabled } from '../../utils/location';
 import { refreshTravelWidgets } from '../../utils/widgetRefresh';
-import { quickCheckIn, fillCheckInLocation } from '../../services/quickCheckIn';
+import { quickCheckIn, fillCheckInLocation, retryCheckInLocation } from '../../services/quickCheckIn';
 import { notifyDataChanged } from '../../backup/schedule';
 import { scheduleTripReminder, cancelTripReminder, REMINDER_DELAY_SEC } from '../../services/tripNotifications';
 
@@ -30,11 +30,11 @@ import { scheduleTripReminder, cancelTripReminder, REMINDER_DELAY_SEC } from '..
 /**
  * @param {Object} params
  * @param {TransportMode | string} params.mode
- * @param {boolean} params.hasActiveTrip
+ * @param {string | null} params.activeTripId
  * @param {() => Promise<any>} params.loadToday
  * @param {(key: string, defaultVal?: any, opt?: any) => string} params.t
  */
-export function useTripCheckIn({ mode, hasActiveTrip, loadToday, t }) {
+export function useTripCheckIn({ mode, activeTripId, loadToday, t }) {
   const [loading, setLoading] = useState(false);
   const [success, setSuccess] = useState(/** @type {boolean | 'ended'} */ (false));
 
@@ -44,55 +44,37 @@ export function useTripCheckIn({ mode, hasActiveTrip, loadToday, t }) {
     );
 
   const [locStatus, setLocStatus] = useState(/** @type {string | null} */ (null));
-  const [activeLocStatus, setActiveLocStatus] = useState(/** @type {string | null} */ (null));
-  const locAnim = useRef(new Animated.Value(0)).current;
   const locTargetRef = useRef(/** @type {string | null} */ (null));
   const fillSeqRef = useRef(0);
   const checkingInRef = useRef(false);
+  const undoing = useRef(false);
 
   // 主打卡按钮物理下潜与环形蓄力充能进度
   const checkinScale = useRef(new Animated.Value(1)).current;
   const chargeProgress = useRef(new Animated.Value(0)).current;
   const isChargingLongRef = useRef(false);
 
-  // 定位状态胶囊动效
-  useEffect(() => {
-    if (locStatus) {
-      setActiveLocStatus(locStatus);
-      Animated.spring(locAnim, {
-        toValue: 1,
-        friction: 7,
-        tension: 110,
-        useNativeDriver: true,
-      }).start();
-    } else {
-      Animated.timing(locAnim, {
-        toValue: 0,
-        duration: 220,
-        useNativeDriver: true,
-      }).start(() => {
-        setActiveLocStatus(null);
-      });
-    }
-  }, [locStatus, locAnim]);
+  const clearLocation = useCallback((id) => {
+    if (id !== locTargetRef.current) return;
+    fillSeqRef.current++;
+    locTargetRef.current = null;
+    setLocStatus(null);
+  }, []);
 
-  // 后台补定位与逆地理编码
-  const fillLocation = useCallback(async (id) => {
+  const fillLocation = useCallback(async (id, retry = false) => {
     const seq = ++fillSeqRef.current;
     locTargetRef.current = id;
     setLocStatus('pending');
-    const isStale = () => seq !== fillSeqRef.current;
     try {
-      const reason = await fillCheckInLocation(id);
-      if (reason) {
-        if (!isStale()) setLocStatus(reason === 'permission' ? 'denied' : reason === 'services-off' ? 'services' : 'failed');
-        return;
+      const reason = await (retry ? retryCheckInLocation(id) : fillCheckInLocation(id));
+      if (seq !== fillSeqRef.current) return;
+      setLocStatus(reason || null);
+      if (!reason || reason === 'no-address') {
+        await loadToday();
+        refreshTravelWidgets();
       }
-      await loadToday();
-      refreshTravelWidgets();
-      if (!isStale()) setLocStatus(null);
-    } catch (e) {
-      if (!isStale()) setLocStatus('failed');
+    } catch {
+      if (seq === fillSeqRef.current) setLocStatus('unavailable');
     }
   }, [loadToday]);
 
@@ -145,7 +127,10 @@ export function useTripCheckIn({ mode, hasActiveTrip, loadToday, t }) {
             age >= 0 && age < 30_000
           ) {
             const result = await fillCheckInLocation(latest.id, true).catch(() => 'unavailable');
-            if (!result) await loadToday();
+            if (!result || result === 'no-address') {
+              if (latest.id === locTargetRef.current) setLocStatus(result || null);
+              await loadToday();
+            }
           }
         }
       }
@@ -155,19 +140,25 @@ export function useTripCheckIn({ mode, hasActiveTrip, loadToday, t }) {
 
   // 一键打卡（轻按打卡，长按结束行程）
   const handleCheckIn = useCallback(async (isEndTrip = false) => {
-    if (checkingInRef.current) return;
+    if (checkingInRef.current || undoing.current) return;
     checkingInRef.current = true;
     setLoading(true);
-    const hadActiveBefore = hasActiveTrip;
+    const endTripId = isEndTrip ? activeTripId : null;
+    setUndoAction(null);
+    let saved = false;
     try {
       const targetMode = /** @type {TransportMode} */ (mode);
-      const { id, tripId } = await quickCheckIn({ mode: targetMode });
-      await setLastMode(mode);
+      const { id, tripId } = await quickCheckIn({ mode: targetMode, endTripId });
+      saved = true;
+      fillSeqRef.current++;
+      locTargetRef.current = id;
+      setLocStatus('pending');
+      await setLastMode(mode).catch(() => {});
 
-      const didEndTrip = isEndTrip && await endTrip(tripId);
+      const didEndTrip = !!endTripId;
       if (didEndTrip) {
         await cancelTripReminder();
-      } else if (!isEndTrip) {
+      } else {
         await scheduleTripReminder(t('notification.tripReminderTitle'), t('notification.tripReminderBody'));
       }
 
@@ -179,50 +170,52 @@ export function useTripCheckIn({ mode, hasActiveTrip, loadToday, t }) {
         Vibration.vibrate(15);
       }
 
-      await loadToday();
       refreshTravelWidgets();
       notifyDataChanged();
       setTimeout(() => setSuccess(false), didEndTrip ? 1500 : 1200);
 
-      fillLocation(id);
+      await requestForegroundPermission().catch(() => false);
+      if (id === locTargetRef.current) fillLocation(id);
 
-      // 5 秒内可撤销
+      // 系统权限弹窗消失后才开始计时。
       setUndoAction({
         type: didEndTrip ? 'endTrip' : 'checkin',
         recordId: id,
         tripId,
-        hadActiveBefore,
+        expiresAt: Date.now() + 5000,
         message: didEndTrip ? t('trip.undoEnded') : t('trip.undoCheckIn'),
       });
+      await loadToday();
     } catch (e) {
       setLoading(false);
       Vibration.vibrate([0, 40, 30, 40]);
-      Alert.alert(t('home.failTitle'), t('home.failBody'));
+      if (saved) Alert.alert(t('checkin.done'), t('trip.refreshHint'));
+      else Alert.alert(t('home.failTitle'), t('home.failBody'));
     } finally {
       setTimeout(() => {
         checkingInRef.current = false;
       }, 1000);
     }
-  }, [hasActiveTrip, mode, loadToday, t, fillLocation]);
+  }, [activeTripId, mode, loadToday, t, fillLocation]);
 
+  const retrying = useRef(false);
   const handleLocBarPress = useCallback(async () => {
-    if (locStatus === 'denied') {
-      if (await hasPermission()) {
-        const id = locTargetRef.current;
-        if (id) fillLocation(id);
-      } else Linking.openSettings();
-    } else if (locStatus === 'services') {
-      Linking.openSettings();
-    } else if (locStatus === 'failed') {
-      let servicesOn = true;
-      try {
-        servicesOn = await servicesEnabled();
-      } catch (e) {}
-      if (!servicesOn) Linking.openSettings();
-      else {
-        const id = locTargetRef.current;
-        if (id) fillLocation(id);
+    const id = locTargetRef.current;
+    if (!id || !locStatus || locStatus === 'pending' || retrying.current) return;
+    retrying.current = true;
+    try {
+      if (locStatus === 'permission' && !await hasPermission()) {
+        await Linking.openSettings();
+      } else if (locStatus === 'services-off' && !await servicesEnabled()) {
+        if (Platform.OS === 'android') await Linking.sendIntent('android.settings.LOCATION_SOURCE_SETTINGS');
+        else await Linking.openSettings();
+      } else if (id === locTargetRef.current) {
+        await fillLocation(id, true);
       }
+    } catch {
+      if (id === locTargetRef.current) setLocStatus('unavailable');
+    } finally {
+      retrying.current = false;
     }
   }, [locStatus, fillLocation]);
 
@@ -238,13 +231,14 @@ export function useTripCheckIn({ mode, hasActiveTrip, loadToday, t }) {
     }).start();
 
     chargeProgress.setValue(0);
+    if (!activeTripId) return;
     Animated.timing(chargeProgress, {
       toValue: 1,
       duration: 650,
       easing: Easing.linear,
       useNativeDriver: false,
     }).start();
-  }, [loading, success, checkinScale, chargeProgress]);
+  }, [loading, success, checkinScale, chargeProgress, activeTripId]);
 
   const handleCheckinPressOut = useCallback(() => {
     Animated.spring(checkinScale, {
@@ -274,62 +268,77 @@ export function useTripCheckIn({ mode, hasActiveTrip, loadToday, t }) {
   }, [handleCheckIn]);
 
   // 显式结束当前行程
-  const handleDirectEndTrip = useCallback(async (tripId) => {
+  const handleDirectEndTrip = useCallback((tripId) => {
+    if (loading || success) return;
     Alert.alert(t('trip.endConfirmTitle', '结束当前行程？'), t('trip.endConfirmBody', '结束后，下次打卡将开启新的行程'), [
       { text: t('common.cancel'), style: 'cancel' },
       {
         text: t('trip.end', '结束行程'),
         style: 'destructive',
         onPress: async () => {
-          if (!await endTrip(tripId)) {
+          if (checkingInRef.current || undoing.current) return;
+          checkingInRef.current = true;
+          setLoading(true);
+          try {
+            if (!await endTrip(tripId)) {
+              await loadToday();
+              return;
+            }
+            await cancelTripReminder();
+            setUndoAction({
+              type: 'endTrip',
+              tripId,
+              expiresAt: Date.now() + 5000,
+              message: t('trip.undoEnded'),
+            });
             await loadToday();
-            return;
+            refreshTravelWidgets();
+            notifyDataChanged();
+          } catch {
+            Alert.alert(t('trip.end'), t('trip.refreshHint'));
+          } finally {
+            checkingInRef.current = false;
+            setLoading(false);
           }
-          await cancelTripReminder();
-          await loadToday();
-          refreshTravelWidgets();
-          notifyDataChanged();
-          setUndoAction({
-            type: 'endTrip',
-            tripId,
-            message: t('trip.undoEnded'),
-          });
         },
       },
     ]);
-  }, [loadToday, t]);
+  }, [loadToday, t, loading, success]);
 
-  // 撤销操作（打卡或结束行程）
+  const dismissUndo = useCallback(() => setUndoAction(null), []);
   const handleUndo = useCallback(async () => {
-    if (!undoAction) return;
-    const action = undoAction;
+    if (!undoAction || undoing.current || loading) return;
+    undoing.current = true;
     setUndoAction(null);
     try {
-      if (action.type === 'checkin' && action.recordId) {
-        await deleteRecord(action.recordId);
-      } else if (action.type === 'endTrip' && action.tripId) {
-        await setCurrentTripId(action.tripId);
-        await scheduleTripReminder(t('notification.tripReminderTitle'), t('notification.tripReminderBody'));
+      if (Date.now() >= undoAction.expiresAt || !await undoTripAction(undoAction)) {
+        Alert.alert(t('trip.undoUnavailable'), t('trip.refreshHint'));
+        await loadToday();
+        return;
       }
+      if (undoAction.recordId) clearLocation(undoAction.recordId);
+      setSuccess(false);
       Vibration.vibrate(20);
+      await reconcileTripReminder();
       await loadToday();
       refreshTravelWidgets();
       notifyDataChanged();
-    } catch (e) {}
-  }, [undoAction, loadToday, t]);
+    } catch {
+      Alert.alert(t('trip.undoUnavailable'), t('trip.refreshHint'));
+    } finally {
+      undoing.current = false;
+    }
+  }, [undoAction, loading, loadToday, t, reconcileTripReminder, clearLocation]);
 
   return {
     loading,
     success,
     locStatus,
-    setLocStatus,
-    activeLocStatus,
-    locAnim,
-    locTargetRef,
-    fillLocation,
+    clearLocation,
+    locationRecordId: locTargetRef.current,
     handleLocBarPress,
     undoAction,
-    setUndoAction,
+    dismissUndo,
     handleUndo,
     checkinScale,
     chargeProgress,

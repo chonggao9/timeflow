@@ -1,11 +1,12 @@
+import TrendBars from './TrendBars';
 import React, { useState, useMemo } from 'react';
 import { View, Text, StyleSheet, TouchableOpacity } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { useTheme } from '../../theme/ThemeContext';
 import { useI18n } from '../../i18n/LanguageContext';
 import { computeMonthHeatmap, formatShortDuration } from '../../utils/analytics';
-import { computeTravelTrendBars, groupTrips, queryJourney } from '../../utils/travelInsights';
-import { formatDuration, isPlaceholderName, placeKey } from '../../utils/stats';
+import { computeTravelTrendBars, tripTitle, summarizeTrips } from '../../utils/travelInsights';
+import { formatDuration, isPlaceholderName } from '../../utils/stats';
 import { formatLocalTime } from '../../utils/dateUtils';
 import CalendarHeatmap from './CalendarHeatmap';
 import ChartDrilldownList from './ChartDrilldownList';
@@ -16,19 +17,20 @@ export default function TravelInsights({
   travelRecords = [],
   paths = [],
   range = 'week',
+  now,
+  emptyState,
+  rangeLabel,
   onOpenAllHistory,
   onStartRenameRecord,
-  onSelectTripDetail,
+  allTrips,
+  onSelectRecord,
 }) {
   const { colors, isDark } = useTheme();
-  const { t, lang, formatDate } = useI18n();
+  const { t, lang } = useI18n();
 
   const [selectedBarIdx, setSelectedBarIdx] = useState(null);
-  const [selectedDay, setSelectedDay] = useState(null);
+  const [selectedDate, setSelectedDate] = useState(null);
   const [selectedRouteIdx, setSelectedRouteIdx] = useState(0);
-
-  // 所有行程
-  const allTrips = useMemo(() => groupTrips(travelRecords || []), [travelRecords]);
 
   // 最近 3 条行程
   const recent3Trips = useMemo(() => {
@@ -42,73 +44,46 @@ export default function TravelInsights({
 
   // 已发现路线
   const discoveredRoutes = useMemo(() => {
-    return (paths || []).filter(p => p.fromKey !== p.toKey);
+    return (paths || []).filter(p => p.fromKey !== p.toKey).sort((a, b) => b.sampleCount - a.sampleCount);
   }, [paths]);
 
-  // 交通方式统计（从最近记录中归纳）
-  const modeStats = useMemo(() => {
-    const counts = {};
-    let total = 0;
-    (travelRecords || []).forEach(r => {
-      const m = r.mode || 'walk';
-      counts[m] = (counts[m] || 0) + 1;
-      total++;
-    });
-    return Object.entries(counts)
-      .map(([mode, count]) => ({
-        mode,
-        count,
-        percent: total > 0 ? Math.round((count / total) * 100) : 0,
-      }))
-      .sort((a, b) => b.count - a.count);
-  }, [travelRecords]);
-
-  // 总指标计算
+  const { modeStats, topModes, totalDurSec } = useMemo(() => summarizeTrips(allTrips), [allTrips]);
   const travelMetrics = useMemo(() => {
-    let totalDurSec = 0;
-    allTrips.forEach(tr => {
-      if (tr.durationMs > 0) {
-        totalDurSec += Math.round(tr.durationMs / 1000);
-      }
-    });
-
+    const averageSec = allTrips.length ? totalDurSec / allTrips.length : 0;
     // 最常走路线
     const topRoute = discoveredRoutes[0];
     let topRouteStr = '—';
     if (topRoute) {
-      topRouteStr = `${topRoute.fromName} → ${topRoute.toName}`;
+      topRouteStr = tripTitle([topRoute.fromName, topRoute.toName], t);
     }
 
     return {
       tripCount: allTrips.length,
+      averageMin: averageSec > 0 && averageSec < 60 ? '<1' : Math.round(averageSec / 60),
       totalDurSec,
       topRouteStr,
-      topRouteCount: topRoute ? topRoute.count : 0,
-      topRouteAvgMin: topRoute ? Math.round(topRoute.avgDurationSec / 60) : 0,
+      topRouteCount: topRoute ? topRoute.sampleCount : 0,
+      topRouteMedianMin: topRoute ? Math.round(topRoute.medianSec / 60) : 0,
     };
-  }, [allTrips, discoveredRoutes]);
+  }, [allTrips, discoveredRoutes, totalDurSec, t]);
 
   // 趋势图数据
   const trendBars = useMemo(() => {
     if (range === 'month') return [];
-    return computeTravelTrendBars(travelRecords, range, Date.now());
-  }, [travelRecords, range]);
+    return computeTravelTrendBars(travelRecords, range, now, lang);
+  }, [travelRecords, range, now, lang]);
 
   // 月度日历热力图数据
   const monthHeatmapData = useMemo(() => {
     if (range !== 'month') return null;
-    return computeMonthHeatmap(travelRecords, Date.now(), 'travel');
-  }, [travelRecords, range]);
+    return computeMonthHeatmap(travelRecords, now, 'travel');
+  }, [travelRecords, range, now]);
 
   // 选中的路线信息
   const activeRoute = discoveredRoutes[selectedRouteIdx] || discoveredRoutes[0];
-  const journeyStats = useMemo(() => {
-    if (!activeRoute) return null;
-    return queryJourney(travelRecords, activeRoute.fromKey, activeRoute.toKey);
-  }, [travelRecords, activeRoute]);
-
   // 下钻记录
   const drilldownData = useMemo(() => {
+    const selectedDay = selectedDate && monthHeatmapData?.rows.flat().find(day => day.dateStr === selectedDate);
     if (range === 'month' && selectedDay) {
       return {
         title: t('insights.dayRecords', { date: selectedDay.dateStr }),
@@ -118,12 +93,12 @@ export default function TravelInsights({
     if (range !== 'month' && selectedBarIdx !== null && trendBars[selectedBarIdx]) {
       const b = trendBars[selectedBarIdx];
       return {
-        title: `${b.fullLabel || b.label} · ${b.count} ${t('insights.recordsCount', { n: b.count })}`,
+        title: b.fullLabel || b.label,
         items: b.records || [],
       };
     }
     return null;
-  }, [range, selectedDay, selectedBarIdx, trendBars, t]);
+  }, [range, selectedDate, monthHeatmapData, selectedBarIdx, trendBars, t]);
 
   const hasData = travelRecords.length > 0;
 
@@ -133,6 +108,7 @@ export default function TravelInsights({
       {unnamedRecords.length > 0 && (
         <TouchableOpacity
           style={[styles.unnamedBanner, { backgroundColor: colors.warnBg, borderColor: colors.warn }]}
+          accessibilityRole="button"
           onPress={() => onStartRenameRecord && onStartRenameRecord(unnamedRecords[0])}
           activeOpacity={0.7}
         >
@@ -143,9 +119,18 @@ export default function TravelInsights({
             </Text>
           </View>
           <View style={[styles.unnamedBtn, { backgroundColor: colors.warn }]}>
-            <Text style={styles.unnamedBtnText}>{t('insights.goName')}</Text>
+            <Text style={[styles.unnamedBtnText, { color: colors.surface }]}>{t('insights.goName')}</Text>
           </View>
         </TouchableOpacity>
+      )}
+
+      {hasData && (
+        <View style={{ padding: 14, borderRadius: 16, gap: 4, backgroundColor: colors.primarySoft }}>
+          <Text style={{ fontSize: 13, color: colors.primaryStrong }}>{t('insights_modes')}</Text>
+          <Text style={{ fontSize: 18, fontWeight: '700', color: colors.ink }}>
+            {topModes.map(mode => t('mode.' + mode)).join(lang === 'zh' ? '、' : ', ') || t('insights_noMode')}
+          </Text>
+        </View>
       )}
 
       {/* 3 核心指标卡 */}
@@ -171,7 +156,7 @@ export default function TravelInsights({
           </Text>
           <Text style={[styles.overviewSubLabel, { color: colors.ink3 }]}>
             {travelMetrics.tripCount > 0
-              ? `${Math.round(travelMetrics.totalDurSec / travelMetrics.tripCount / 60)}m/趟`
+              ? t('insights_perTrip', { min: travelMetrics.averageMin })
               : '—'}
           </Text>
         </View>
@@ -186,23 +171,13 @@ export default function TravelInsights({
           </Text>
           <Text style={[styles.overviewSubLabel, { color: colors.ink3 }]}>
             {travelMetrics.topRouteCount > 0
-              ? `${travelMetrics.topRouteCount}次 · 均${travelMetrics.topRouteAvgMin}m`
+              ? `${t('insights.placeTimes', { n: travelMetrics.topRouteCount })} · ${t('insights_median', { min: travelMetrics.topRouteMedianMin })}`
               : '—'}
           </Text>
         </View>
       </View>
 
-      {!hasData ? (
-        <View style={[styles.emptyCard, { backgroundColor: colors.surface, borderColor: colors.line }]}>
-          <Ionicons name="map-outline" size={44} color={colors.ink3} />
-          <Text style={[styles.emptyTitle, { color: colors.ink }]}>
-            {t('insights.empty.title')}
-          </Text>
-          <Text style={[styles.emptyDesc, { color: colors.ink3 }]}>
-            {t('insights.empty.hint')}
-          </Text>
-        </View>
-      ) : (
+      {!hasData ? emptyState : (
         <>
           {/* ② 趋势图表区 */}
           {range === 'month' ? (
@@ -218,9 +193,9 @@ export default function TravelInsights({
               </View>
               <CalendarHeatmap
                 data={monthHeatmapData}
-                selectedDateStr={selectedDay ? selectedDay.dateStr : null}
+                selectedDateStr={selectedDate}
                 onSelectDay={(day) => {
-                  setSelectedDay(prev => (prev && prev.dateStr === day.dateStr ? null : day));
+                  setSelectedDate(prev => prev === day.dateStr ? null : day.dateStr);
                 }}
                 type="travel"
               />
@@ -230,66 +205,14 @@ export default function TravelInsights({
             <View style={[styles.card, { backgroundColor: colors.surface, borderColor: colors.line }]}>
               <View style={styles.cardHeader}>
                 <Text style={[styles.sectionTitle, { color: colors.ink }]}>
-                  {t('insights.weeklyTrendTitle')}
+                  {t('insights.travelTrend', { range: rangeLabel })}
                 </Text>
                 <Text style={[styles.chartSub, { color: colors.ink3 }]}>
                   {t('insights.totalRecords')}
                 </Text>
               </View>
 
-              <View style={styles.trendChartWrap}>
-                {trendBars.map((bar, idx) => {
-                  const maxCount = Math.max(...trendBars.map(b => b.count), 5);
-                  const heightPercent = bar.count > 0 ? Math.max(15, (bar.count / maxCount) * 100) : 0;
-                  const isSelected = selectedBarIdx === idx;
-
-                  return (
-                    <TouchableOpacity
-                      key={idx}
-                      style={styles.trendCol}
-                      onPress={() => {
-                        setSelectedBarIdx(prev => (prev === idx ? null : idx));
-                      }}
-                      activeOpacity={0.7}
-                    >
-                      {bar.count > 0 && (
-                        <Text style={[styles.trendBarVal, { color: bar.isToday ? colors.primary : colors.ink3 }]}>
-                          {bar.count}
-                        </Text>
-                      )}
-
-                      <View style={[styles.trendBarTrack, { backgroundColor: isDark ? 'rgba(255,255,255,0.06)' : 'rgba(0,0,0,0.04)' }]}>
-                        {bar.count > 0 ? (
-                          <View
-                            style={[
-                              styles.trendBarFill,
-                              { height: `${heightPercent}%` },
-                              bar.isToday
-                                ? { backgroundColor: colors.primary }
-                                : isSelected
-                                ? { backgroundColor: colors.primaryStrong }
-                                : { backgroundColor: isDark ? 'rgba(52, 199, 89, 0.45)' : 'rgba(52, 199, 89, 0.50)' },
-                            ]}
-                          />
-                        ) : (
-                          <View style={[styles.trendDot, bar.isToday && { backgroundColor: colors.primary }]} />
-                        )}
-                      </View>
-
-                      <Text
-                        style={[
-                          styles.trendXLabel,
-                          { color: bar.isToday ? colors.primary : isSelected ? colors.ink : colors.ink3 },
-                          (bar.isToday || isSelected) && { fontWeight: '700' },
-                        ]}
-                        numberOfLines={1}
-                      >
-                        {bar.label}
-                      </Text>
-                    </TouchableOpacity>
-                  );
-                })}
-              </View>
+              <TrendBars bars={trendBars} metric="count" selected={selectedBarIdx} onSelect={setSelectedBarIdx} />
             </View>
           )}
 
@@ -301,23 +224,19 @@ export default function TravelInsights({
               type="travel"
               onClose={() => {
                 setSelectedBarIdx(null);
-                setSelectedDay(null);
+                setSelectedDate(null);
               }}
-              onPressItem={(item) => {
-                if (onSelectTripDetail) {
-                  onSelectTripDetail(item);
-                }
-              }}
+              onPressItem={item => onSelectRecord(item.id)}
             />
           )}
 
           {/* ③ 高频路线与规律分析 */}
-          {activeRoute && journeyStats && (
+          {activeRoute && (
             <View style={[styles.card, { backgroundColor: colors.surface, borderColor: colors.line }]}>
               <View style={styles.cardHeader}>
                 <View style={styles.routeHeaderLeft}>
                   <Text style={[styles.sectionTitle, { color: colors.ink }]}>
-                    {activeRoute.fromName} → {activeRoute.toName}
+                    {tripTitle([activeRoute.fromName, activeRoute.toName], t)}
                   </Text>
                   <Text style={[styles.routeBadge, { color: colors.primary, backgroundColor: isDark ? 'rgba(52, 199, 89, 0.15)' : 'rgba(52, 199, 89, 0.10)' }]}>
                     {t('insights.discoveredRouteBadge')}
@@ -325,6 +244,7 @@ export default function TravelInsights({
                 </View>
                 {discoveredRoutes.length > 1 && (
                   <TouchableOpacity
+                    accessibilityRole="button" accessibilityLabel={t('insights_nextRoute')}
                     onPress={() => setSelectedRouteIdx((selectedRouteIdx + 1) % discoveredRoutes.length)}
                     style={styles.switchRouteBtn}
                   >
@@ -336,8 +256,8 @@ export default function TravelInsights({
               <View style={styles.routeMetaGrid}>
                 <View style={styles.routeMetaCol}>
                   <Text style={[styles.routeMetaVal, { color: colors.ink }]}>
-                    {journeyStats.direct?.median
-                      ? `${Math.round(journeyStats.direct.median / 60)}m`
+                    {activeRoute.medianSec
+                      ? `${Math.round(activeRoute.medianSec / 60)}m`
                       : '—'}
                   </Text>
                   <Text style={[styles.routeMetaKey, { color: colors.ink3 }]}>
@@ -346,8 +266,8 @@ export default function TravelInsights({
                 </View>
                 <View style={styles.routeMetaCol}>
                   <Text style={[styles.routeMetaVal, { color: colors.ink }]}>
-                    {journeyStats.direct?.spread
-                      ? `±${Math.round(journeyStats.direct.spread / 60)}m`
+                    {activeRoute.sampleCount
+                      ? `${Math.round(activeRoute.p25Sec / 60)}–${Math.round(activeRoute.p75Sec / 60)}m`
                       : '—'}
                   </Text>
                   <Text style={[styles.routeMetaKey, { color: colors.ink3 }]}>
@@ -356,7 +276,7 @@ export default function TravelInsights({
                 </View>
                 <View style={styles.routeMetaCol}>
                   <Text style={[styles.routeMetaVal, { color: colors.ink }]}>
-                    {journeyStats.direct?.samples || 0}
+                    {activeRoute.sampleCount}
                   </Text>
                   <Text style={[styles.routeMetaKey, { color: colors.ink3 }]}>
                     {t('insights.samplesCount')}
@@ -393,7 +313,7 @@ export default function TravelInsights({
                       />
                     </View>
                     <Text style={[styles.modeCount, { color: colors.ink3 }]}>
-                      {item.count}次 ({item.percent}%)
+                      {t('insights.placeTimes', { n: item.count })} ({item.percent}%)
                     </Text>
                   </View>
                 ))}
@@ -407,7 +327,7 @@ export default function TravelInsights({
               <Text style={[styles.sectionTitle, { color: colors.ink }]}>
                 {t('insights.recentTrips')}
               </Text>
-              <TouchableOpacity onPress={onOpenAllHistory} style={styles.viewAllBtn}>
+              <TouchableOpacity accessibilityRole="button" onPress={onOpenAllHistory} style={styles.viewAllBtn}>
                 <Text style={[styles.viewAllText, { color: colors.primary }]}>
                   {t('insights.viewTravelHistory')} ›
                 </Text>
@@ -416,9 +336,7 @@ export default function TravelInsights({
 
             <View style={styles.recentList}>
               {recent3Trips.map((trip, idx) => {
-                const from = trip.route[0] || t('common.unnamed');
-                const to = trip.route[trip.route.length - 1] || t('common.unnamed');
-                const title = trip.route.length > 1 ? `${from} → ${to}` : from;
+                const title = tripTitle(trip.route, t);
                 const dur = trip.durationMs > 0 ? formatDuration(Math.round(trip.durationMs / 1000), lang) : '—';
 
                 return (
@@ -428,7 +346,9 @@ export default function TravelInsights({
                       styles.recentItem,
                       idx < recent3Trips.length - 1 && { borderBottomWidth: 1, borderBottomColor: colors.line },
                     ]}
-                    onPress={() => onSelectTripDetail && onSelectTripDetail(trip)}
+                    accessibilityRole="button"
+                    accessibilityLabel={[title, formatLocalTime(trip.startTs), dur].join(', ')}
+                    onPress={() => onSelectRecord(trip.records[0].id)}
                     activeOpacity={0.7}
                   >
                     <View style={styles.recentLeft}>
@@ -461,6 +381,7 @@ const styles = StyleSheet.create({
     gap: 12,
   },
   unnamedBanner: {
+    minHeight: 48,
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
@@ -476,6 +397,7 @@ const styles = StyleSheet.create({
     marginRight: 8,
   },
   unnamedText: {
+    flexShrink: 1,
     fontSize: 13,
     fontWeight: '600',
   },
@@ -485,16 +407,16 @@ const styles = StyleSheet.create({
     borderRadius: radius.sm,
   },
   unnamedBtnText: {
-    color: '#FFFFFF',
     fontSize: 12,
     fontWeight: '700',
   },
   overviewGrid: {
+    flexWrap: 'wrap',
     flexDirection: 'row',
     gap: 10,
   },
   overviewCard: {
-    flex: 1,
+    flexGrow: 1, flexBasis: 104,
     paddingVertical: 14,
     paddingHorizontal: 10,
     borderRadius: radius.md,
@@ -504,7 +426,8 @@ const styles = StyleSheet.create({
     ...shadow.card,
   },
   overviewNum: {
-    fontSize: 18,
+    textAlign: 'center',
+    fontSize: 26,
     fontWeight: '800',
   },
   overviewNumSmall: {
@@ -512,10 +435,11 @@ const styles = StyleSheet.create({
     fontWeight: '700',
   },
   overviewLabel: {
-    fontSize: 11,
+    textAlign: 'center',
+    fontSize: 13,
   },
   overviewSubLabel: {
-    fontSize: 10,
+    fontSize: 13,
     fontWeight: '600',
     textAlign: 'center',
   },
@@ -539,52 +463,12 @@ const styles = StyleSheet.create({
     marginTop: 4,
   },
   sectionTitle: {
-    fontSize: 15,
+    flexShrink: 1,
+    fontSize: 16,
     fontWeight: '700',
   },
   chartSub: {
-    fontSize: 11,
-  },
-  trendChartWrap: {
-    flexDirection: 'row',
-    height: 140,
-    alignItems: 'flex-end',
-    justifyContent: 'space-between',
-    paddingTop: 16,
-    paddingBottom: 4,
-  },
-  trendCol: {
-    flex: 1,
-    height: '100%',
-    alignItems: 'center',
-    justifyContent: 'flex-end',
-  },
-  trendBarVal: {
-    fontSize: 9,
-    marginBottom: 4,
-  },
-  trendBarTrack: {
-    width: 14,
-    height: 85,
-    borderRadius: 7,
-    justifyContent: 'flex-end',
-    alignItems: 'center',
-    overflow: 'hidden',
-  },
-  trendBarFill: {
-    width: '100%',
-    borderRadius: 7,
-  },
-  trendDot: {
-    width: 4,
-    height: 4,
-    borderRadius: 2,
-    backgroundColor: '#8E8E93',
-    marginBottom: 4,
-  },
-  trendXLabel: {
-    fontSize: 10,
-    marginTop: 6,
+    fontSize: 13,
   },
   routeHeaderLeft: {
     flexDirection: 'row',
@@ -600,7 +484,7 @@ const styles = StyleSheet.create({
     borderRadius: 4,
   },
   switchRouteBtn: {
-    padding: 4,
+    width: 48, height: 48, alignItems: 'center', justifyContent: 'center',
   },
   routeMetaGrid: {
     flexDirection: 'row',
@@ -653,6 +537,7 @@ const styles = StyleSheet.create({
     textAlign: 'right',
   },
   viewAllBtn: {
+    minHeight: 48, justifyContent: 'center', maxWidth: '60%',
     paddingVertical: 4,
   },
   viewAllText: {
@@ -663,6 +548,7 @@ const styles = StyleSheet.create({
     gap: 2,
   },
   recentItem: {
+    minHeight: 48,
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
@@ -691,23 +577,6 @@ const styles = StyleSheet.create({
     fontWeight: '600',
   },
   recentSub: {
-    fontSize: 11,
-  },
-  emptyCard: {
-    padding: 32,
-    borderRadius: radius.lg,
-    borderWidth: 1,
-    alignItems: 'center',
-    justifyContent: 'center',
-    gap: 10,
-    marginVertical: 12,
-  },
-  emptyTitle: {
-    fontSize: 15,
-    fontWeight: '700',
-  },
-  emptyDesc: {
-    fontSize: 12,
-    textAlign: 'center',
+    fontSize: 13,
   },
 });

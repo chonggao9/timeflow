@@ -7,8 +7,8 @@ import { useI18n } from '../../i18n/LanguageContext';
 import { useTheme } from '../../theme/ThemeContext';
 import { extractCounts } from '../../backup/format';
 import { previewRestore, restoreFromPackage, undoRestore } from '../../backup/restore';
-import Sheet from './Sheet';
-import { Btn, CountTiles, SafeNote, SheetTitle } from './Buttons';
+import { Btn, Dialog } from '../Controls';
+import { CountTiles, SafeNote, SheetTitle } from './Buttons';
 
 export default function RestoreSheet({ visible, source, onClose, onUndoToast, onFinished }) {
   const { colors } = useTheme();
@@ -76,6 +76,7 @@ export default function RestoreSheet({ visible, source, onClose, onUndoToast, on
     return (
       <TouchableOpacity
         style={[styles.option, { backgroundColor: active ? colors.primarySofter : colors.chip, borderColor: active ? colors.primary : 'transparent' }]}
+        accessibilityRole="radio" accessibilityState={{ checked: active }}
         onPress={() => setMode(value)}
         activeOpacity={0.8}
       >
@@ -91,7 +92,7 @@ export default function RestoreSheet({ visible, source, onClose, onUndoToast, on
   };
 
   return (
-    <Sheet visible={visible} onClose={step === 'running' ? () => {} : onClose}>
+    <Dialog sheet visible={visible} busy={step === 'running' || undoing} onClose={onClose}>
       {step === 'choose' && (
         <>
           <SheetTitle
@@ -134,7 +135,7 @@ export default function RestoreSheet({ visible, source, onClose, onUndoToast, on
           </View>
           <View style={styles.row}>
             <Btn variant="ghost" label={t('restore.undo')} onPress={handleUndo} loading={undoing} />
-            <Btn label={t('common.done')} onPress={onClose} />
+            <Btn label={t('common.done')} disabled={undoing} onPress={onClose} />
           </View>
         </View>
       )}
@@ -152,7 +153,7 @@ export default function RestoreSheet({ visible, source, onClose, onUndoToast, on
           </View>
         </View>
       )}
-    </Sheet>
+    </Dialog>
   );
 }
 
@@ -163,7 +164,7 @@ const styles = StyleSheet.create({
   radioDot: { width: 9, height: 9, borderRadius: 5 },
   optionText: { flex: 1, minWidth: 0 },
   optionTitle: { fontSize: 14, fontWeight: '700' },
-  optionBody: { fontSize: 12, lineHeight: 17, marginTop: 3 },
+  optionBody: { fontSize: 13, lineHeight: 17, marginTop: 3 },
   row: { flexDirection: 'row', gap: 10, marginTop: 16 },
   center: { alignItems: 'center', paddingVertical: 26, gap: 6 },
   centerTitle: { fontSize: 17, fontWeight: '800', marginTop: 6 },

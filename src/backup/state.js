@@ -17,7 +17,11 @@ export const DEFAULT_STATE = {
   lastCloudError: null,      // null | { code, at }（云端上传失败；本机备份仍是成功，不进四态推导）
   autoEnabled: true,         // 自动备份总开关，默认开
   cloudEnabled: false,       // 云端副本，默认关
-  savedToFileAt: null,       // 最近一次「保存备份文件」成功时间
+  lastShare: null,           // 仅记录打开分享面板和所选版本，无法确认目标是否保存
+  lastName: null,
+  lastCloudHash: null,
+  lastCloudAt: null,
+  cloudRevision: 0,
   // 内部运行字段（非 UI 语义）：
   lastHash: null,            // 上一份备份的内容哈希，用于跳过无变化备份
   lastAutoAt: null,          // 最近一次 auto 备份成功日，用于「每天最多一次」

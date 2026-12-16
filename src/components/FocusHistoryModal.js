@@ -5,16 +5,17 @@ import {
   StyleSheet,
   Modal,
   TouchableOpacity,
-  TouchableWithoutFeedback,
-  ScrollView,
-  Platform,
+  FlatList,
   Alert,
-  TextInput,
 } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { Btn, Dialog, Field } from './Controls';
+import { HistoryFilters, HistoryEmpty, useHistoryFilters } from './insights/HistoryFilters';
 import { useTheme } from '../theme/ThemeContext';
 import { useI18n } from '../i18n/LanguageContext';
-import { formatDuration, isPlaceholderName } from '../utils/stats';
+import { focusEditPatch, isUnnamedFocus } from '../utils/focusRules';
+import { formatDuration } from '../utils/stats';
 import { formatLocalTime } from '../utils/dateUtils';
 import {
   FOCUS_CATEGORIES,
@@ -32,21 +33,31 @@ export default function FocusHistoryModal({
   onDeleteFocusSession,
 }) {
   const { colors } = useTheme();
-  const { t, lang } = useI18n();
+  const { t, lang, formatDate } = useI18n();
   const styles = useMemo(() => makeStyles(colors), [colors]);
 
-  const [range, setRange] = useState('today'); // 'today' | 'week' | 'month' | 'all'
+  const insets = useSafeAreaInsets();
+  const state = useHistoryFilters();
+  const { range, query, kind } = state.filters;
   const [editItem, setEditItem] = useState(null);
   const [draftCat, setDraftCat] = useState(null);
   const [draftName, setDraftName] = useState('');
 
   // 1. 按时间范围筛选专注记录并倒序排序（focus_sessions 只含专注数据）
   const sortedRecords = useMemo(() => {
-    const start = startOfCalendarRange(Date.now(), range);
-    return (focusSessions || [])
-      .filter(r => (r.timestamp || 0) >= start)
-      .sort((a, b) => b.timestamp - a.timestamp);
-  }, [focusSessions, range]);
+    if (!visible) return [];
+    const now = Date.now();
+    const start = startOfCalendarRange(now, range);
+    const search = query.trim().toLowerCase();
+    return focusSessions.filter(r => {
+      if (!(r.timestamp >= start && r.timestamp <= now)) return false;
+      const category = getCategoryMeta(normalizeCategory(r.category), t);
+      if (kind && kind !== (category.key || 'uncategorized')) return false;
+      const name = r.goalName || r.locationName;
+      return !search || [isUnnamedFocus(name) ? t('home.unnamedFocus') : name, category.name]
+        .some(value => value?.toLowerCase().includes(search));
+    }).sort((a, b) => b.timestamp - a.timestamp);
+  }, [focusSessions, range, query, kind, visible, t]);
 
   // 2. 统计数据：总次数、总时长、最长一次
   const totalCount = sortedRecords.length;
@@ -82,7 +93,8 @@ export default function FocusHistoryModal({
   const openEdit = (record) => {
     setEditItem(record);
     setDraftCat(record.category || null);
-    setDraftName(isPlaceholderName(record.goalName || record.locationName) ? '' : (record.goalName || record.locationName || ''));
+    const name = record.goalName || record.locationName;
+    setDraftName(isUnnamedFocus(name) ? '' : name);
   };
 
   const closeEdit = () => {
@@ -93,15 +105,9 @@ export default function FocusHistoryModal({
 
   const handleSaveEdit = async () => {
     if (!editItem) return;
-    const catItem = FOCUS_CATEGORIES.find(c => c.key === draftCat);
-    const catName = catItem ? t(catItem.i18nKey) : null;
-    const fallbackName = draftName.trim() || catName || t('common.unnamed');
-
-    if (onUpdateFocusSession) {
-      await onUpdateFocusSession(editItem.id, {
-        category: draftCat || null,
-        goalName: fallbackName,
-      });
+    const patch = focusEditPatch(editItem, draftCat, draftName);
+    if (onUpdateFocusSession && Object.keys(patch).length) {
+      await onUpdateFocusSession(editItem.id, patch);
     }
     closeEdit();
   };
@@ -121,52 +127,22 @@ export default function FocusHistoryModal({
     ]);
   };
 
+  if (!visible) return null;
+  const close = () => {
+    state.reset();
+    onClose();
+  };
+
   return (
-    <Modal visible={visible} transparent animationType="fade" onRequestClose={onClose}>
-      <TouchableWithoutFeedback onPress={onClose}>
-        <View style={styles.overlay}>
-          <TouchableWithoutFeedback>
-            <View style={styles.sheet}>
-              {/* Handle */}
-              <View style={styles.handle} />
-
-              {/* Title & Close */}
-              <View style={styles.headerRow}>
-                <Text style={styles.title}>{t('focusHistory.title')}</Text>
-                <TouchableOpacity
-                  style={styles.closeBtn}
-                  onPress={onClose}
-                  activeOpacity={0.7}
-                  hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
-                >
-                  <Ionicons name="close" size={20} color={colors.ink2} />
-                </TouchableOpacity>
-              </View>
-
-              {/* 时间范围筛选 */}
-              <View style={styles.rangeRow}>
-                {[
-                  { key: 'today', label: t('insights.rangeToday', '今天') },
-                  { key: 'week', label: t('insights.rangeWeek', '本周') },
-                  { key: 'month', label: t('insights.rangeMonth', '本月') },
-                  { key: 'all', label: t('insights.rangeAll', '全部') },
-                ].map(opt => {
-                  const isCur = range === opt.key;
-                  return (
-                    <TouchableOpacity
-                      key={'range-' + opt.key}
-                      style={[styles.rangeChip, isCur && styles.rangeChipActive]}
-                      onPress={() => setRange(opt.key)}
-                      activeOpacity={0.7}
-                    >
-                      <Text style={[styles.rangeChipText, isCur && styles.rangeChipTextActive]}>
-                        {opt.label}
-                      </Text>
-                    </TouchableOpacity>
-                  );
-                })}
-              </View>
-
+    <Modal visible animationType="slide" onRequestClose={editItem ? closeEdit : close}>
+      <View style={{ flex: 1, backgroundColor: colors.bg, paddingTop: insets.top, paddingBottom: insets.bottom }}>
+        <HistoryFilters state={state} allKinds={t('history_allCategories')} title={t('focusHistory.title')} onClose={close}
+          placeholder={t('history_focusSearch')}
+          options={[...FOCUS_CATEGORIES, UNCATEGORIZED].map(c => ({ key: c.key || 'uncategorized', label: t(c.i18nKey) }))} />
+        <FlatList data={sortedRecords} keyExtractor={r => r.id} contentContainerStyle={{ paddingHorizontal: 16 }}
+          ListEmptyComponent={<HistoryEmpty hasRecords={!!focusSessions.length} label={t('focusHistory.empty')} />}
+          ListHeaderComponent={totalCount ? (
+            <>
               {/* 1. 汇总卡片 (3 列) */}
               <View style={styles.summaryCard}>
                 <View style={styles.sumCol}>
@@ -214,219 +190,127 @@ export default function FocusHistoryModal({
                 </View>
               )}
 
-              {/* 3. 记录倒序列表 */}
-              <ScrollView style={styles.listScroll} showsVerticalScrollIndicator={false}>
-                {sortedRecords.length === 0 ? (
-                  <View style={styles.emptyWrap}>
-                    <Text style={styles.emptyText}>{t('focusHistory.empty')}</Text>
-                  </View>
-                ) : (
-                  sortedRecords.map((r) => {
-                    const durSec = Number(r.duration) || 0;
-                    // 旧数据可能存的是 'pomodoro.helpWork' 这类旧 key，先归一化再取元数据
-                    const catMeta = getCategoryMeta(normalizeCategory(r.category), t);
-                    const isPending = !r.category;
-                    const barWidth = Math.max(4, Math.round((durSec / maxSec) * 100));
-                    const displayName = (r.goalName || r.locationName || '').trim() || catMeta.name;
+            </>
+          ) : null}
+          renderItem={({ item: r }) => {
+            const durSec = Number(r.duration) || 0;
+            // 旧数据可能存的是 'pomodoro.helpWork' 这类旧 key，先归一化再取元数据
+            const catMeta = getCategoryMeta(normalizeCategory(r.category), t);
+            const isPending = !r.category;
+            const barWidth = Math.max(4, Math.round((durSec / maxSec) * 100));
+            const name = r.goalName || r.locationName;
+            const displayName = isUnnamedFocus(name) ? t('home.unnamedFocus') : name.trim();
 
-                    return (
-                      <View key={r.id} style={styles.recordRow}>
-                        <Text style={styles.recordTime}>{formatLocalTime(r.timestamp)}</Text>
-                        <TouchableOpacity
-                          style={[
-                            styles.recordCard,
-                            isPending ? styles.recordCardPending : styles.recordCardNormal,
-                          ]}
-                          onPress={() => openEdit(r)}
-                          activeOpacity={0.7}
-                        >
-                          <View style={styles.recordHeader}>
-                            <View
-                              style={[
-                                styles.recordDot,
-                                { backgroundColor: catMeta.color },
-                              ]}
-                            />
-                            {!!catMeta.emoji && displayName !== catMeta.name && (
-                              <Text style={styles.recordEmoji}>{catMeta.emoji}</Text>
-                            )}
-                            <Text
-                              style={[
-                                styles.recordTitle,
-                                isPending && styles.recordTitlePending,
-                              ]}
-                              numberOfLines={1}
-                            >
-                              {displayName}
-                            </Text>
+            return (
+              <View>
+                <Text style={{ color: colors.ink2, marginVertical: 4 }}>{formatDate(new Date(r.timestamp))}</Text>
+                <View style={styles.recordRow}>
+                  <Text style={styles.recordTime}>{formatLocalTime(r.timestamp)}</Text>
+                  <TouchableOpacity
+                    style={[
+                      styles.recordCard,
+                      isPending ? styles.recordCardPending : styles.recordCardNormal,
+                    ]}
+                    accessibilityRole="button" onPress={() => openEdit(r)}
+                    activeOpacity={0.7}
+                  >
+                    <View style={styles.recordHeader}>
+                      <View
+                        style={[
+                          styles.recordDot,
+                          { backgroundColor: catMeta.color },
+                        ]}
+                      />
+                      {!!catMeta.emoji && displayName !== catMeta.name && (
+                        <Text style={styles.recordEmoji}>{catMeta.emoji}</Text>
+                      )}
+                      <Text
+                        style={[
+                          styles.recordTitle,
+                          isPending && styles.recordTitlePending,
+                        ]}
+                        numberOfLines={1}
+                      >
+                        {displayName}
+                      </Text>
 
-                            {isPending && (
-                              <View style={styles.pendingBadge}>
-                                <Text style={styles.pendingBadgeText}>
-                                  {t('focusHistory.needCategory')}
-                                </Text>
-                              </View>
-                            )}
+                      {isPending && (
+                        <View style={styles.pendingBadge}>
+                          <Text style={styles.pendingBadgeText}>
+                            {t('focusHistory.needCategory')}
+                          </Text>
+                        </View>
+                      )}
 
-                            <Text style={styles.recordDuration}>
-                              {formatDuration(durSec, lang)}
-                            </Text>
-                          </View>
-
-                          {/* 相对时长进度条 */}
-                          <View style={styles.progressBg}>
-                            <View
-                              style={[
-                                styles.progressBar,
-                                {
-                                  width: `${barWidth}%`,
-                                  backgroundColor: catMeta.color,
-                                },
-                              ]}
-                            />
-                          </View>
-                        </TouchableOpacity>
-                      </View>
-                    );
-                  })
-                )}
-              </ScrollView>
-
-              {/* 编辑/补充用途弹窗 */}
-              <Modal visible={!!editItem} transparent animationType="fade" onRequestClose={closeEdit}>
-                <View style={styles.editOverlay}>
-                  <View style={styles.editDialog}>
-                    <Text style={styles.editTitle}>{t('focusHistory.editTitle')}</Text>
-
-                    {/* 选择分类 */}
-                    <Text style={styles.editSectionLabel}>{t('pomodoro.postCatLabel')}</Text>
-                    <View style={styles.catGrid}>
-                      {FOCUS_CATEGORIES.map(c => {
-                        const isCur = draftCat === c.key;
-                        return (
-                          <TouchableOpacity
-                            key={'edit-cat-' + c.key}
-                            style={[
-                              styles.catBtn,
-                              isCur && { borderColor: c.color, backgroundColor: c.color + '15' },
-                            ]}
-                            onPress={() => setDraftCat(c.key)}
-                            activeOpacity={0.7}
-                          >
-                            <View style={[styles.catBtnDot, { backgroundColor: c.color }]} />
-                            <Text style={[styles.catBtnText, isCur && { fontWeight: '800', color: colors.ink }]}>
-                              {t(c.i18nKey)}
-                            </Text>
-                            {isCur && <Ionicons name="checkmark" size={14} color={c.color} />}
-                          </TouchableOpacity>
-                        );
-                      })}
+                      <Text style={styles.recordDuration}>
+                        {formatDuration(durSec, lang)}
+                      </Text>
                     </View>
 
-                    {/* 备注内容 */}
-                    <Text style={styles.editSectionLabel}>{t('focusHistory.taskName')}</Text>
-                    <TextInput
-                      style={styles.editInput}
-                      value={draftName}
-                      onChangeText={setDraftName}
-                      placeholder={t('pomodoro.taskPlaceholder')}
-                      placeholderTextColor={colors.ink3}
-                      returnKeyType="done"
-                    />
-
-                    {/* 按钮组 */}
-                    <View style={styles.editBtnRow}>
-                      <TouchableOpacity style={styles.deleteBtn} onPress={handleDelete}>
-                        <Ionicons name="trash-outline" size={16} color={colors.primary} />
-                        <Text style={styles.deleteBtnText}>{t('common.delete')}</Text>
-                      </TouchableOpacity>
-
-                      <View style={{ flex: 1 }} />
-
-                      <TouchableOpacity style={styles.cancelBtn} onPress={closeEdit}>
-                        <Text style={styles.cancelBtnText}>{t('common.cancel')}</Text>
-                      </TouchableOpacity>
-
-                      <TouchableOpacity style={styles.saveBtn} onPress={handleSaveEdit}>
-                        <Text style={styles.saveBtnText}>{t('common.save')}</Text>
-                      </TouchableOpacity>
+                    {/* 相对时长进度条 */}
+                    <View style={styles.progressBg}>
+                      <View
+                        style={[
+                          styles.progressBar,
+                          {
+                            width: `${barWidth}%`,
+                            backgroundColor: catMeta.color,
+                          },
+                        ]}
+                      />
                     </View>
-                  </View>
+                  </TouchableOpacity>
                 </View>
-              </Modal>
-            </View>
-          </TouchableWithoutFeedback>
-        </View>
-      </TouchableWithoutFeedback>
+              </View>
+            );
+          }}
+        />
+        <Dialog visible={!!editItem} onClose={closeEdit}>
+          <Text style={styles.editTitle}>{t('focusHistory.editTitle')}</Text>
+
+          {/* 选择分类 */}
+          <Text style={styles.editSectionLabel}>{t('pomodoro.postCatLabel')}</Text>
+          <View style={styles.catGrid}>
+            {FOCUS_CATEGORIES.map(c => {
+              const isCur = normalizeCategory(draftCat) === c.key;
+              return (
+                <TouchableOpacity
+                  key={'edit-cat-' + c.key}
+                  style={[
+                    styles.catBtn,
+                    isCur && { borderColor: c.color, backgroundColor: c.color + '15' },
+                  ]}
+                  accessibilityRole="radio" accessibilityState={{ selected: isCur }}
+                  onPress={() => setDraftCat(c.key)}
+                  activeOpacity={0.7}
+                >
+                  <View style={[styles.catBtnDot, { backgroundColor: c.color }]} />
+                  <Text style={[styles.catBtnText, isCur && { fontWeight: '800', color: colors.ink }]}>
+                    {t(c.i18nKey)}
+                  </Text>
+                  {isCur && <Ionicons name="checkmark" size={14} color={c.color} />}
+                </TouchableOpacity>
+              );
+            })}
+          </View>
+
+          {/* 备注内容 */}
+          <Text style={styles.editSectionLabel}>{t('focusHistory.taskName')}</Text>
+          <Field label={t('focusHistory.taskName')} value={draftName} onChangeText={setDraftName}
+            placeholder={t('pomodoro.taskPlaceholder')} returnKeyType="done" />
+          <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 10 }}>
+            <Btn variant="danger" label={t('common.delete')} onPress={handleDelete} />
+            <Btn variant="ghost" label={t('common.cancel')} onPress={closeEdit} />
+            <Btn label={t('common.save')} onPress={handleSaveEdit} />
+          </View>
+        </Dialog>
+      </View>
     </Modal>
   );
 }
 
 const makeStyles = (colors) =>
   StyleSheet.create({
-    overlay: {
-      flex: 1,
-      backgroundColor: colors.scrim,
-      justifyContent: 'flex-end',
-    },
-    sheet: {
-      backgroundColor: colors.bg,
-      borderTopLeftRadius: 28,
-      borderTopRightRadius: 28,
-      paddingHorizontal: 16,
-      paddingTop: 10,
-      paddingBottom: Platform.OS === 'ios' ? 34 : 20,
-      maxHeight: '85%',
-    },
-    handle: {
-      width: 40,
-      height: 4,
-      borderRadius: 2,
-      backgroundColor: colors.line2,
-      alignSelf: 'center',
-      marginBottom: 12,
-    },
-    headerRow: {
-      flexDirection: 'row',
-      alignItems: 'center',
-      justifyContent: 'space-between',
-      marginBottom: 10,
-    },
-    title: {
-      fontSize: 20,
-      fontWeight: '800',
-      color: colors.ink,
-    },
-    closeBtn: {
-      width: 44,
-      height: 44,
-      borderRadius: 22,
-      backgroundColor: colors.chip,
-      alignItems: 'center',
-      justifyContent: 'center',
-    },
-    rangeRow: {
-      flexDirection: 'row',
-      gap: 8,
-      marginBottom: 12,
-    },
-    rangeChip: {
-      paddingHorizontal: 14,
-      paddingVertical: 6,
-      borderRadius: 16,
-      backgroundColor: colors.chip,
-    },
-    rangeChipActive: {
-      backgroundColor: colors.primary,
-    },
-    rangeChipText: {
-      fontSize: 13,
-      fontWeight: '600',
-      color: colors.ink2,
-    },
-    rangeChipTextActive: {
-      color: colors.surface,
-    },
     summaryCard: {
       flexDirection: 'row',
       backgroundColor: colors.surface,
@@ -488,17 +372,6 @@ const makeStyles = (colors) =>
       color: colors.ink2,
       fontWeight: '500',
     },
-    listScroll: {
-      maxHeight: 380,
-    },
-    emptyWrap: {
-      paddingVertical: 36,
-      alignItems: 'center',
-    },
-    emptyText: {
-      fontSize: 14,
-      color: colors.ink3,
-    },
     recordRow: {
       flexDirection: 'row',
       alignItems: 'flex-start',
@@ -506,7 +379,7 @@ const makeStyles = (colors) =>
       marginBottom: 8,
     },
     recordTime: {
-      width: 40,
+      minWidth: 48,
       textAlign: 'right',
       paddingTop: 14,
       fontSize: 13,
@@ -534,7 +407,7 @@ const makeStyles = (colors) =>
       flexDirection: 'row',
       alignItems: 'center',
       gap: 8,
-      height: 24,
+      minHeight: 24,
     },
     recordDot: {
       width: 9,
@@ -582,19 +455,6 @@ const makeStyles = (colors) =>
       height: 5,
       borderRadius: 3,
     },
-    editOverlay: {
-      flex: 1,
-      backgroundColor: colors.scrim,
-      alignItems: 'center',
-      justifyContent: 'center',
-      padding: 20,
-    },
-    editDialog: {
-      width: '100%',
-      backgroundColor: colors.surface,
-      borderRadius: 20,
-      padding: 20,
-    },
     editTitle: {
       fontSize: 17,
       fontWeight: '800',
@@ -616,7 +476,7 @@ const makeStyles = (colors) =>
     },
     catBtn: {
       width: '48%',
-      height: 40,
+      minHeight: 48,
       borderRadius: 12,
       borderWidth: 1.5,
       borderColor: colors.line2,
@@ -636,54 +496,5 @@ const makeStyles = (colors) =>
       fontSize: 13,
       fontWeight: '600',
       color: colors.ink2,
-    },
-    editInput: {
-      height: 44,
-      borderWidth: 1.5,
-      borderColor: colors.line2,
-      borderRadius: 12,
-      paddingHorizontal: 12,
-      fontSize: 14,
-      color: colors.ink,
-      marginBottom: 18,
-    },
-    editBtnRow: {
-      flexDirection: 'row',
-      alignItems: 'center',
-      gap: 10,
-    },
-    deleteBtn: {
-      flexDirection: 'row',
-      alignItems: 'center',
-      gap: 4,
-      paddingVertical: 8,
-      paddingHorizontal: 8,
-    },
-    deleteBtnText: {
-      fontSize: 13,
-      color: colors.primary,
-      fontWeight: '700',
-    },
-    cancelBtn: {
-      paddingVertical: 10,
-      paddingHorizontal: 14,
-      borderRadius: 12,
-      backgroundColor: colors.chip,
-    },
-    cancelBtnText: {
-      fontSize: 14,
-      fontWeight: '600',
-      color: colors.ink2,
-    },
-    saveBtn: {
-      paddingVertical: 10,
-      paddingHorizontal: 18,
-      borderRadius: 12,
-      backgroundColor: colors.primary,
-    },
-    saveBtnText: {
-      fontSize: 14,
-      fontWeight: '700',
-      color: colors.surface,
     },
   });

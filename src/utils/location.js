@@ -14,22 +14,27 @@ export function servicesEnabled() {
   return native?.enabled() ?? false;
 }
 
+// 前台打卡在系统弹窗关闭后再展示限时操作，位置查询本身仍异步执行。
+export async function requestForegroundPermission() {
+  if (!native) return false;
+  if (await hasPermission()) return true;
+  const result = await PermissionsAndroid.requestMultiple([coarse, fine]);
+  return result[coarse] === 'granted' || result[fine] === 'granted';
+}
+
 export async function getPosition({ cacheOnly = false, requestPermission = false } = {}) {
   try {
     if (!native) return { reason: 'unavailable' };
-    if (!await hasPermission()) {
-      if (cacheOnly || !requestPermission) return { reason: 'permission' };
-      const result = await PermissionsAndroid.requestMultiple([coarse, fine]);
-      if (result[coarse] !== 'granted' && result[fine] !== 'granted') return { reason: 'permission' };
-    }
+    const allowed = !cacheOnly && requestPermission ? await requestForegroundPermission() : await hasPermission();
+    if (!allowed) return { reason: 'permission' };
     const fix = await withTimeout(native.position(cacheOnly), cacheOnly ? 1500 : 11000);
     if (fix?.reason) return { reason: fix.reason };
     if (!fix || !Number.isFinite(fix.latitude) || Math.abs(fix.latitude) > 90 ||
         !Number.isFinite(fix.longitude) || Math.abs(fix.longitude) > 180 ||
         !['google', 'android'].includes(fix.provider)) return { reason: 'unavailable' };
     return { fix };
-  } catch {
-    return { reason: 'unavailable' };
+  } catch (error) {
+    return { reason: error?.message === 'timeout' ? 'timeout' : 'unavailable' };
   }
 }
 
@@ -48,7 +53,7 @@ export async function diagnoseLocation(t) {
   if (!fix) {
     if (reason === 'permission') return t('home.locDenied');
     if (reason === 'services-off') return t('home.locServices');
-    return t('home.locFailed');
+    return t(reason === 'timeout' ? 'home.locFailed' : 'travel_unavailable');
   }
   const address = await resolveAddress(fix.latitude, fix.longitude);
   const source = fix.provider === 'google' ? 'Google' : 'Android';

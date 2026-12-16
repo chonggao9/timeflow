@@ -41,12 +41,15 @@ export function toneColors(colors, tone) {
 }
 
 const STATUS_ICON = {
+  checking: 'time-outline',
+  unknown: 'help-circle-outline',
+  changed: 'alert-circle-outline',
   ok: 'shield-checkmark',
   stale: 'time',
   failed: 'alert-circle',
   empty: 'shield-outline',
 };
-const STATUS_TONE = { ok: 'ok', stale: 'warn', failed: 'err', empty: 'idle' };
+const STATUS_TONE = { checking: 'idle', unknown: 'idle', changed: 'warn', ok: 'ok', stale: 'warn', failed: 'err', empty: 'idle' };
 
 /**
  * 四态状态卡取数（「我的」页状态卡与数据页 hero 共用）。
@@ -57,11 +60,21 @@ export function statusInfo(state, t, lang) {
   const ui = state?.uiStatus || 'empty';
   const icon = STATUS_ICON[ui];
   const tone = STATUS_TONE[ui];
-  if (ui === 'ok' || ui === 'stale') {
+  if (ui === 'checking' || ui === 'unknown') {
+    return {
+      tone, icon, title: t('dataBackup.statusOkTitle'),
+      sub: t(ui === 'checking' ? 'backup_checking' : 'backup_unknown'),
+      action: ui === 'unknown' ? 'quick' : null,
+    };
+  }
+  if (ui === 'ok' || ui === 'stale' || ui === 'changed') {
     const sub = t('dataBackup.lastSub', {
       time: formatTime(state.lastSuccessAt, lang),
       n: state.lastCounts?.records ?? 0,
     });
+    if (ui === 'changed') {
+      return { tone, icon, title: t('backup_changed'), sub, action: 'quick' };
+    }
     if (ui === 'ok') {
       return { tone, icon, title: t('dataBackup.statusOkTitle'), sub, action: null };
     }

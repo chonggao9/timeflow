@@ -148,6 +148,7 @@ export async function scheduleEndNotification(state, texts) {
     }
     return await Notifications.scheduleNotificationAsync({
       content: {
+        data: { destination: 'focus' },
         title: resolvedTexts.title,
         body: resolvedTexts.body,
         sound: playSound ? 'default' : false,
@@ -217,6 +218,7 @@ export async function schedulePauseReminder(minutes = 10, customTexts) {
     }
     return await Notifications.scheduleNotificationAsync({
       content: {
+        data: { destination: 'focus' },
         title: resolvedTexts.title,
         body: resolvedTexts.body,
         sound: playSound ? 'default' : false,
@@ -231,4 +233,3 @@ export async function schedulePauseReminder(minutes = 10, customTexts) {
 export async function cancelPauseReminder(notifId) {
   await cancelById(notifId);
 }
-

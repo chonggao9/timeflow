@@ -75,6 +75,29 @@ export function computeLikeForLikeProgress(records = [], range = 'week', nowInpu
   };
 }
 
+/** Aggregate already scoped sessions, including partial time but only complete Pomodoros. */
+export function summarizeFocus(filteredRecords) {
+  let totalDurationSec = 0;
+  let completedPomodoros = 0;
+  let partialCount = 0;
+  let maxSessionSec = 0;
+
+  for (const r of filteredRecords) {
+    const sec = Number(r.duration) || 0;
+    totalDurationSec += sec;
+    if (r.partial) {
+      partialCount++;
+    } else {
+      completedPomodoros++;
+    }
+    if (sec > maxSessionSec) {
+      maxSessionSec = sec;
+    }
+  }
+
+  return { totalDurationSec, completedPomodoros, partialCount, maxSessionSec };
+}
+
 /**
  * 决策 1 (收窄范围)：专注指标纯函数计算
  * - 番茄数只统计完整番茄 (partial === 0)
@@ -101,24 +124,7 @@ export function computeFocusMetrics(focusRecords = [], daysCountOrRange = 1, now
     daysCount = progress.daysCount;
   }
 
-  let totalDurationSec = 0;
-  let completedPomodoros = 0;
-  let partialCount = 0;
-  let maxSessionSec = 0;
-
-  for (const r of filteredRecords) {
-    const sec = Number(r.duration) || 0;
-    totalDurationSec += sec;
-    if (r.partial) {
-      partialCount++;
-    } else {
-      completedPomodoros++;
-    }
-    if (sec > maxSessionSec) {
-      maxSessionSec = sec;
-    }
-  }
-
+  const { totalDurationSec, completedPomodoros, partialCount, maxSessionSec } = summarizeFocus(filteredRecords);
   const dailyAvgSec = Math.round(totalDurationSec / Math.max(1, daysCount));
   const avgPomodoroMin = completedPomodoros > 0
     ? Math.round(
@@ -143,7 +149,8 @@ export function computeFocusMetrics(focusRecords = [], daysCountOrRange = 1, now
     else if (h >= 18 && h < 24) periods[2].sec += sec;
     else periods[3].sec += sec;
   }
-  const peakPeriod = [...periods].sort((a, b) => b.sec - a.sec)[0];
+  const peakSec = Math.max(...periods.map(p => p.sec));
+  const peakPeriods = periods.filter(p => p.sec > 0 && p.sec === peakSec);
 
   // 分类分布与 Top 5 任务
   const catMap = new Map();
@@ -227,7 +234,8 @@ export function computeFocusMetrics(focusRecords = [], daysCountOrRange = 1, now
     growthRate,
     canCompare,
     periods,
-    peakPeriod,
+    peakPeriods,
+    peakSec,
     categories,
     // 兼容别名
     totalSec: totalDurationSec,
@@ -366,5 +374,3 @@ export function formatShortDuration(sec) {
   if (h > 0) return m > 0 ? `${h}h ${m}m` : `${h}h`;
   return `${m}m`;
 }
-
-

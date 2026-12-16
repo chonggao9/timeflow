@@ -3,7 +3,7 @@
 // 应用密码只存 SecureStore，绝不写入备份。
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
-  KeyboardAvoidingView, Modal, Platform, ScrollView, StyleSheet, Text, TextInput, TouchableOpacity, View,
+  KeyboardAvoidingView, Modal, Platform, ScrollView, StyleSheet, Text, TouchableOpacity, View,
 } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -11,7 +11,7 @@ import { useI18n } from '../i18n/LanguageContext';
 import { useTheme } from '../theme/ThemeContext';
 import { useBackupState, updateBackupState } from '../backup/state';
 import { getCloudConfig, saveCloudConfig, testConnection } from '../backup/cloud';
-import { Btn } from '../components/backup/Buttons';
+import { Btn, Field } from '../components/Controls';
 
 export default function CloudCopyScreen({ visible, onClose, onChanged }) {
   const insets = useSafeAreaInsets();
@@ -65,7 +65,10 @@ export default function CloudCopyScreen({ visible, onClose, onChanged }) {
     setBusy(true);
     try {
       await saveCloudConfig({ url, username: user, password: pass });
-      await updateBackupState((s) => ({ ...s, cloudEnabled: true }));
+      await updateBackupState((s) => ({
+        ...s, cloudEnabled: true, cloudRevision: s.cloudRevision + 1,
+        lastCloudHash: null, lastCloudAt: null, lastCloudError: null,
+      }));
       if (onChanged) onChanged('enabled');
       onClose();
     } catch (e) {
@@ -94,7 +97,7 @@ export default function CloudCopyScreen({ visible, onClose, onChanged }) {
     <Modal visible={visible} animationType="slide" statusBarTranslucent onRequestClose={onClose}>
       <View style={styles.screen}>
         <View style={[styles.nav, { paddingTop: insets.top + 8 }]}>
-          <TouchableOpacity onPress={onClose} style={styles.backBtn} activeOpacity={0.6}>
+          <TouchableOpacity accessibilityRole="button" accessibilityLabel={t('common_back')} onPress={onClose} style={styles.backBtn} activeOpacity={0.6}>
             <Ionicons name="chevron-back" size={24} color={colors.ink} />
           </TouchableOpacity>
           <Text style={styles.navTitle}>{t('cloud.title')}</Text>
@@ -110,12 +113,10 @@ export default function CloudCopyScreen({ visible, onClose, onChanged }) {
             <Text style={styles.intro}>{t('cloud.intro')}</Text>
 
             <Text style={styles.label}>{t('cloud.url')}</Text>
-            <TextInput
-              style={styles.input}
+            <Field label={t('cloud.url')}
               value={url}
               onChangeText={(v) => { setUrl(v); setField('url', v); }}
               placeholder={t('cloud.urlPlaceholder')}
-              placeholderTextColor={colors.ink3}
               autoCapitalize="none"
               autoCorrect={false}
               keyboardType="url"
@@ -128,23 +129,19 @@ export default function CloudCopyScreen({ visible, onClose, onChanged }) {
             )}
 
             <Text style={styles.label}>{t('cloud.user')}</Text>
-            <TextInput
-              style={styles.input}
+            <Field label={t('cloud.user')}
               value={user}
               onChangeText={(v) => { setUser(v); setField('user', v); }}
               placeholder={t('cloud.userPlaceholder')}
-              placeholderTextColor={colors.ink3}
               autoCapitalize="none"
               autoCorrect={false}
             />
 
             <Text style={styles.label}>{t('cloud.pass')}</Text>
-            <TextInput
-              style={styles.input}
+            <Field label={t('cloud.pass')}
               value={pass}
               onChangeText={(v) => { setPass(v); setField('pass', v); }}
               placeholder={t('cloud.passPlaceholder')}
-              placeholderTextColor={colors.ink3}
               autoCapitalize="none"
               autoCorrect={false}
               secureTextEntry
@@ -194,16 +191,11 @@ export default function CloudCopyScreen({ visible, onClose, onChanged }) {
 const makeStyles = (colors) => StyleSheet.create({
   screen: { flex: 1, backgroundColor: colors.bg },
   nav: { flexDirection: 'row', alignItems: 'center', paddingHorizontal: 10, paddingBottom: 8 },
-  backBtn: { width: 40, height: 40, alignItems: 'center', justifyContent: 'center' },
+  backBtn: { width: 48, height: 48, alignItems: 'center', justifyContent: 'center' },
   navTitle: { flex: 1, textAlign: 'center', fontSize: 17, fontWeight: '800', color: colors.ink },
   content: { paddingHorizontal: 20, paddingTop: 6 },
   intro: { fontSize: 13, lineHeight: 20, color: colors.ink2, marginBottom: 14 },
   label: { fontSize: 12.5, fontWeight: '700', color: colors.ink2, marginTop: 12, marginBottom: 6 },
-  input: {
-    backgroundColor: colors.surface, borderWidth: 1, borderColor: colors.line,
-    borderRadius: 12, paddingHorizontal: 14, paddingVertical: 11,
-    fontSize: 14.5, color: colors.ink,
-  },
   testRow: { flexDirection: 'row', marginTop: 16 },
   testNote: { borderRadius: 12, padding: 11, marginTop: 10 },
   saveRow: { flexDirection: 'row', marginTop: 14 },

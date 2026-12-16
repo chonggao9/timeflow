@@ -618,3 +618,52 @@ test('旧坐标不换算，新增定位可备份恢复，迟到的地址不能�
   await restored.deleteRecord('new');
   assert.equal(await restored.saveCheckInPosition('new', 1, 2, 'google'), false);
 });
+
+test('终点与结束原子提交，撤销恢复行程并保留原记录，迟到定位无效', options, async t => {
+  const { store, db } = openFixture(t);
+  const now = Date.now();
+  const tripId = await store.saveRecord({ id: 'start', timestamp: now });
+  await assert.rejects(store.saveRecord({ id: 'stale', timestamp: now }, { endTripId: 'wrong' }));
+  db.exec("CREATE TRIGGER fail_end BEFORE UPDATE OF is_active ON trips BEGIN SELECT RAISE(ABORT, 'blocked'); END");
+  await assert.rejects(store.saveRecord({ id: 'finish', timestamp: now }, { endTripId: tripId }), /blocked/);
+  assert.ok(!await store.getRecordById('finish'));
+  db.exec('DROP TRIGGER fail_end');
+  await store.saveRecord({ id: 'finish', timestamp: now }, { endTripId: tripId });
+  assert.equal(await store.getCurrentTripId(), null);
+  const undo = { type: 'endTrip', tripId, recordId: 'finish' };
+  assert.equal(await store.undoTripAction(undo), true);
+  assert.equal(await store.getCurrentTripId(), tripId);
+  assert.equal((await store.getTripById(tripId)).endTs, null);
+  assert.equal(await store.saveCheckInPosition('finish', 1, 2, 'google'), false);
+  assert.equal(await store.undoTripAction(undo), false);
+  await store.endTrip(tripId);
+  assert.equal(await store.undoTripAction({ type: 'endTrip', tripId }), true);
+  assert.ok(await store.getRecordById('start'));
+  assert.equal(await store.undoTripAction({ type: 'checkin', tripId, recordId: 'start' }), true);
+  assert.equal(await store.getCurrentTripId(), null);
+});
+
+test('撤销不覆盖后来的打卡和新行程', options, async t => {
+  const { store } = openFixture(t);
+  const timestamp = Date.now();
+  const tripId = await store.saveRecord({ id: 'first', timestamp });
+  await store.saveRecord({ id: 'later', timestamp });
+  assert.equal(await store.undoTripAction({ type: 'checkin', tripId, recordId: 'first' }), false);
+  await store.endTrip(tripId);
+  const next = await store.saveRecord({ id: 'new', timestamp });
+  assert.equal(await store.undoTripAction({ type: 'endTrip', tripId }), false);
+  assert.equal(await store.getCurrentTripId(), next);
+  assert.ok(await store.getRecordById('later'));
+});
+
+test('同一专注的并发保存与恢复后重试只计一次，保留第一次确认的分类', options, async t => {
+  const { store } = openFixture(t);
+  const timestamp = Date.now();
+  const session = { id: 'focus-' + timestamp, timestamp, duration: 120, category: 'work' };
+  await Promise.all([store.saveFocusSession(session), store.saveFocusSession(session)]);
+  await store.saveFocusSession({ ...session, category: 'study' });
+  await store.saveFocusSession({ ...session, id: 'next' });
+  const rows = await store.getFocusSessions();
+  assert.equal(rows.length, 2);
+  assert.equal(rows.find(row => row.id === session.id).category, 'work');
+});

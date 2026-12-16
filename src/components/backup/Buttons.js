@@ -1,37 +1,9 @@
-// 备份弹层共享小组件：主/次/危险按钮、绿色 safe 提示条、三格条数摘要。
+// 备份弹层的提示与摘要。
 import React from 'react';
-import { ActivityIndicator, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
+import { StyleSheet, Text, View } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { useI18n } from '../../i18n/LanguageContext';
 import { useTheme } from '../../theme/ThemeContext';
-
-// variant: 'primary' | 'ghost' | 'danger'(红字 ghost) | 'dangerFill'(红底白字)
-export function Btn({ label, onPress, variant = 'primary', disabled, loading }) {
-  const { colors } = useTheme();
-  const bg = variant === 'primary' ? colors.primary
-    : variant === 'dangerFill' ? colors.err
-    : variant === 'danger' ? 'transparent'
-    : colors.chip;
-  const fg = variant === 'primary' || variant === 'dangerFill' ? '#FFFFFF'
-    : variant === 'danger' ? colors.err
-    : colors.ink2;
-  return (
-    <TouchableOpacity
-      style={[
-        base.btn,
-        { backgroundColor: bg, borderWidth: variant === 'danger' ? 1 : 0, borderColor: colors.line },
-        disabled && { opacity: 0.45 },
-      ]}
-      onPress={onPress}
-      disabled={disabled || loading}
-      activeOpacity={0.8}
-    >
-      {loading
-        ? <ActivityIndicator size="small" color={fg} />
-        : <Text style={[base.btnText, { color: fg }]}>{label}</Text>}
-    </TouchableOpacity>
-  );
-}
 
 // 绿色提示条：恢复/清空前的 safe 备份说明
 export function SafeNote({ text }) {
@@ -76,16 +48,14 @@ export function SheetTitle({ title, sub }) {
 }
 
 const base = StyleSheet.create({
-  btn: { height: 48, borderRadius: 15, alignItems: 'center', justifyContent: 'center', flex: 1 },
-  btnText: { fontSize: 15, fontWeight: '700' },
   safeNote: { flexDirection: 'row', alignItems: 'flex-start', gap: 7, borderRadius: 14, padding: 12 },
   safeIcon: { marginTop: 1 },
-  safeText: { flex: 1, fontSize: 12.5, lineHeight: 18, fontWeight: '500' },
+  safeText: { flex: 1, fontSize: 13, lineHeight: 18, fontWeight: '500' },
   tilesRow: { flexDirection: 'row', gap: 10 },
   tile: { flex: 1, borderRadius: 14, paddingVertical: 12, alignItems: 'center' },
   tileValue: { fontSize: 19, fontWeight: '800' },
-  tileLabel: { fontSize: 11.5, marginTop: 2, fontWeight: '500' },
+  tileLabel: { fontSize: 13, marginTop: 2, fontWeight: '500' },
   titleWrap: { marginBottom: 14 },
   title: { fontSize: 17.5, fontWeight: '800' },
-  sub: { fontSize: 12.5, marginTop: 3, lineHeight: 18 },
+  sub: { fontSize: 13, marginTop: 3, lineHeight: 18 },
 });

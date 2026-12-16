@@ -16,7 +16,7 @@ export default function ChartDrilldownList({
   onClose,
   onPressItem,
 }) {
-  const { colors, isDark } = useTheme();
+  const { colors } = useTheme();
   const { t, lang } = useI18n();
 
   if (!items || items.length === 0) {
@@ -25,7 +25,7 @@ export default function ChartDrilldownList({
         <View style={styles.header}>
           <Text style={[styles.title, { color: colors.ink }]}>{title || t('insights.drilldownTitle')}</Text>
           {onClose && (
-            <TouchableOpacity onPress={onClose} hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}>
+            <TouchableOpacity style={styles.close} accessibilityRole="button" accessibilityLabel={t('common_close')} onPress={onClose}>
               <Ionicons name="close" size={18} color={colors.ink3} />
             </TouchableOpacity>
           )}
@@ -40,12 +40,12 @@ export default function ChartDrilldownList({
       <View style={styles.header}>
         <View style={styles.titleArea}>
           <Text style={[styles.title, { color: colors.ink }]}>{title || t('insights.drilldownTitle')}</Text>
-          <Text style={[styles.countBadge, { color: colors.primary, backgroundColor: isDark ? 'rgba(52, 199, 89, 0.15)' : 'rgba(52, 199, 89, 0.10)' }]}>
+          <Text style={[styles.countBadge, { color: colors.primary, backgroundColor: colors.primaryTint }]}>
             {items.length}
           </Text>
         </View>
         {onClose && (
-          <TouchableOpacity onPress={onClose} hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}>
+          <TouchableOpacity style={styles.close} accessibilityRole="button" accessibilityLabel={t('common_close')} onPress={onClose}>
             <Ionicons name="close-circle" size={20} color={colors.ink3} />
           </TouchableOpacity>
         )}
@@ -55,7 +55,7 @@ export default function ChartDrilldownList({
         {items.map((item, idx) => {
           if (type === 'focus') {
             const cat = getCategoryMeta(item.category);
-            const timeStr = item.startTime ? formatLocalTime(item.startTime) : '';
+            const timeStr = formatLocalTime(item.timestamp ?? item.startTime);
             const durationMin = Math.round((item.duration || 0) / 60);
             const isPartial = Boolean(item.partial);
 
@@ -74,12 +74,12 @@ export default function ChartDrilldownList({
                   <View style={styles.itemMeta}>
                     <View style={styles.itemHeaderLine}>
                       <Text style={[styles.itemTitle, { color: colors.ink }]} numberOfLines={1}>
-                        {item.taskName || t(cat.labelKey) || t('home.unnamedFocus')}
+                        {item.goalName || item.taskName || t(cat.labelKey) || t('home.unnamedFocus')}
                       </Text>
                       {isPartial && (
-                        <View style={[styles.partialTag, { backgroundColor: isDark ? 'rgba(255, 159, 10, 0.22)' : 'rgba(255, 149, 0, 0.15)' }]}>
-                          <Text style={[styles.partialTagText, { color: isDark ? '#FF9F0A' : '#D97706' }]}>
-                            {lang === 'en' ? 'Partial' : '提前结束'}
+                        <View style={[styles.partialTag, { backgroundColor: colors.warnBg }]}>
+                          <Text style={[styles.partialTagText, { color: colors.warn }]}>
+                            {t('insights_partial')}
                           </Text>
                         </View>
                       )}
@@ -116,6 +116,7 @@ export default function ChartDrilldownList({
                 styles.itemRow,
                 idx < items.length - 1 && { borderBottomWidth: 1, borderBottomColor: colors.line },
               ]}
+              accessibilityRole={onPressItem ? 'button' : undefined}
               disabled={!onPressItem}
               onPress={() => onPressItem && onPressItem(item)}
               activeOpacity={0.7}
@@ -130,7 +131,7 @@ export default function ChartDrilldownList({
                   </Text>
                   <Text style={[styles.itemSub, { color: colors.ink3 }]}>
                     {timeStr}
-                    {isTrip && item.duration ? ` · ${formatDuration(item.duration)}` : ''}
+                    {isTrip && item.duration ? ` · ${formatDuration(item.duration, lang)}` : ''}
                   </Text>
                 </View>
               </View>
@@ -153,6 +154,7 @@ const styles = StyleSheet.create({
     marginVertical: 10,
     ...shadow.card,
   },
+  close: { width: 48, height: 48, alignItems: 'center', justifyContent: 'center' },
   header: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -160,12 +162,14 @@ const styles = StyleSheet.create({
     marginBottom: 10,
   },
   titleArea: {
+    flex: 1,
     flexDirection: 'row',
     alignItems: 'center',
     gap: 8,
   },
   title: {
-    fontSize: 14,
+    flexShrink: 1,
+    fontSize: 16,
     fontWeight: '700',
   },
   countBadge: {
@@ -184,6 +188,7 @@ const styles = StyleSheet.create({
     gap: 2,
   },
   itemRow: {
+    minHeight: 48,
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',

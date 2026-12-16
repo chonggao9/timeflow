@@ -5,3 +5,24 @@ export const UNNAMED_FOCUS_GOAL = '未命名专注';
 export function focusGoalGroup(goalName) {
   return (goalName || UNNAMED_FOCUS_GOAL).trim();
 }
+
+/** @param {string | null | undefined} name */
+export function isUnnamedFocus(name) {
+  const value = name?.trim();
+  return !value || value === UNNAMED_FOCUS_GOAL || value.toLowerCase() === 'unnamed focus';
+}
+
+/**
+ * 仅提交实际修改的字段，避免把本地化的分类或占位文案存成任务名。
+ * @param {Pick<import('../types').FocusSession, 'goalName' | 'category'>} original
+ * @param {string | null} category
+ * @param {string} draft
+ */
+export function focusEditPatch(original, category, draft) {
+  const name = draft.trim();
+  const previous = isUnnamedFocus(original.goalName) ? '' : original.goalName?.trim();
+  return {
+    ...(category !== original.category ? { category } : {}),
+    ...(name !== previous ? { goalName: name || null } : {}),
+  };
+}

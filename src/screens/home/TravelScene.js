@@ -12,6 +12,7 @@ import {
 } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import Svg, { Circle } from 'react-native-svg';
+import SegmentModeSheet from '../../components/travel/SegmentModeSheet';
 import Timeline from '../../components/Timeline';
 import ModeIcon from '../../components/ModeIcon';
 import { useTheme } from '../../theme/ThemeContext';
@@ -36,6 +37,8 @@ const MODE_GAP = 6;
  * @param {(m: string) => void} props.setMode
  * @param {string | null} props.activeTripId
  * @param {string[]} props.commonPlaces
+ * @param {React.ReactNode} props.tip
+ * @param {React.ReactNode} props.children
  * @param {boolean} props.loading
  * @param {boolean | 'ended'} props.success
  * @param {Animated.Value} props.checkinScale
@@ -51,11 +54,13 @@ const MODE_GAP = 6;
  * @param {(record: any) => void} props.onChangeSegmentMode
  * @param {(tripId: string) => void} props.onEndTrip
  * @param {(trip: any) => void} props.onRenameTrip
- * @param {(info: { mode: string }) => void} props.onAddStopBetween
+ * @param {(info: { mode: string, timestamp: number, tripId: string }) => void} props.onAddStopBetween
  * @param {(recordId: string, placeName: string) => void} props.onQuickName
  * @param {(id: string) => void} props.onDeleteRecord
  */
 export default function TravelScene({
+  children,
+  tip,
   tripGroups,
   estimate,
   travelCount,
@@ -88,10 +93,16 @@ export default function TravelScene({
   const { colors, isDark } = useTheme();
   const styles = useMemo(() => makeStyles(colors, isDark), [colors, isDark]);
 
+  const [showModes, setShowModes] = useState(false);
+  const selectMode = (value) => {
+    setMode(value);
+    setShowModes(false);
+    setLastMode(value).catch(() => {});
+  };
   const { width: winWidth } = useWindowDimensions();
   const modeGeo = useMemo(() => {
     const avail = winWidth - MODE_STRIP_PADDING * 2;
-    const slot = avail / MODE_PEEK_SLOTS;
+    const slot = Math.max(48 + MODE_GAP, avail / MODE_PEEK_SLOTS);
     return { slot, itemW: slot - MODE_GAP };
   }, [winWidth]);
 
@@ -115,30 +126,32 @@ export default function TravelScene({
 
   return (
     <>
-      {/* 行程统计 3 列卡片 */}
-      <View style={styles.statsCard}>
-        <View style={styles.statsCol}>
-          <Text style={styles.statsValue}>{travelCount}</Text>
-          <Text style={styles.statsLabel}>{t('home.statCheckins')}</Text>
-        </View>
-        <View style={[styles.statsCol, styles.statsColBorder]}>
-          <Text style={styles.statsValue}>{tripGroups.length}</Text>
-          <Text style={styles.statsLabel}>{t('home.statTrips')}</Text>
-        </View>
-        <View style={styles.statsCol}>
-          <Text style={styles.statsValue}>
-            {travelCount > 1 ? formatDuration(travelDurationSec, lang) : '--'}
-          </Text>
-          <Text style={styles.statsLabel}>{t('home.statElapsed')}</Text>
-        </View>
-      </View>
-
       {/* 时间轴滚动区 */}
       <ScrollView
         style={styles.scroll}
         contentContainerStyle={styles.scrollContent}
         showsVerticalScrollIndicator={false}
       >
+        {tip}
+        {/* 行程统计 3 列卡片 */}
+        <View style={styles.statsCard}>
+          <View style={styles.statsCol}>
+            <Text style={styles.statsValue}>{travelCount}</Text>
+            <Text style={styles.statsLabel}>{t('home.statCheckins')}</Text>
+          </View>
+          <View style={[styles.statsCol, styles.statsColBorder]}>
+            <Text style={styles.statsValue}>{tripGroups.length}</Text>
+            <Text style={styles.statsLabel}>{t('home.statTrips')}</Text>
+          </View>
+          <View style={styles.statsCol}>
+            <Text style={styles.statsValue}>
+              {travelCount > 1 ? formatDuration(travelDurationSec, lang) : '--'}
+            </Text>
+            <Text style={styles.statsLabel}>{t('home.statElapsed')}</Text>
+          </View>
+        </View>
+
+        <Text accessibilityRole="header" style={styles.timelineTitle}>{t('timeline.title')}</Text>
         <Timeline
           groups={tripGroups}
           estimate={estimate}
@@ -157,14 +170,15 @@ export default function TravelScene({
       </ScrollView>
 
       {/* 底部操作区：出行方式 + 补记 + 打卡 */}
+      {children}
       <View style={styles.bottomComposer}>
-        {/* 行程进行中：接下来的出行方式指示标签 */}
-        {hasActiveTrip && (
-          <View style={styles.nextModeRow}>
-            <Ionicons name="arrow-forward-circle-outline" size={13} color={colors.primaryStrong} />
-            <Text style={styles.nextModeTitle}>{t('home.nextModeLabel', '接下来的出行方式')}</Text>
-          </View>
-        )}
+        <TouchableOpacity style={styles.nextModeRow} onPress={() => setShowModes(true)}
+          accessibilityRole="button" accessibilityLabel={t('travel_moreModes')}>
+          <Text style={styles.nextModeTitle}>{t(hasActiveTrip ? 'home.nextModeLabel' : 'travel_mode')}</Text>
+          <Text style={styles.allModes}>{t('travel_moreModes')} ›</Text>
+        </TouchableOpacity>
+        <SegmentModeSheet visible={showModes} title={t('travel_mode')} currentMode={mode}
+          onSelectMode={selectMode} onClose={() => setShowModes(false)} />
 
         {/* 出行方式横滑条：9 种方式一行排开 */}
         <ScrollView
@@ -189,10 +203,9 @@ export default function TravelScene({
                   { width: modeGeo.itemW },
                   isSelected && styles.modeBtnActive,
                 ]}
-                onPress={async () => {
-                  setMode(m);
-                  await setLastMode(m);
-                }}
+                accessibilityRole="button" accessibilityState={{ selected: isSelected }}
+                accessibilityLabel={t('mode.' + m)}
+                onPress={() => selectMode(m)}
                 activeOpacity={0.7}
               >
                 <ModeIcon mode={m} size={20} color={isSelected ? colors.primaryStrong : colors.ink2} />
@@ -208,11 +221,12 @@ export default function TravelScene({
         <View style={styles.actionBtnRow}>
           {/* 独立补记按钮 */}
           <TouchableOpacity
+            accessibilityRole="button" accessibilityLabel={t('home.backfill')}
             style={styles.backfillSquareBtn}
             onPress={onOpenBackfill}
             activeOpacity={0.7}
           >
-            <Ionicons name="add" size={22} color="#B3302C" />
+            <Ionicons name="add" size={22} color={colors.primaryStrong} />
             <Text style={styles.backfillSquareText}>{t('home.backfill')}</Text>
           </TouchableOpacity>
 
@@ -229,6 +243,11 @@ export default function TravelScene({
               onPress={onCheckinPress}
               onLongPress={onCheckinLongPress}
               delayLongPress={650}
+              accessibilityRole="button"
+              accessibilityLabel={success ? t(success === 'ended' ? 'checkin.ended' : 'checkin.done')
+                : t(hasActiveTrip ? 'home.btnCheckIn' : 'home.btnStartTrip')}
+              accessibilityHint={hasActiveTrip ? t('checkin.hint') : undefined}
+              accessibilityState={{ disabled: loading || !!success, busy: !!loading }}
               disabled={loading || !!success}
             >
               {/* 长按充能内衬 */}
@@ -249,10 +268,10 @@ export default function TravelScene({
               />
 
               {loading ? (
-                <ActivityIndicator size="small" color="#fff" />
+                <ActivityIndicator size="small" color={colors.onPrimary} />
               ) : success ? (
                 <View style={styles.checkinInnerRow}>
-                  <Text style={{ fontSize: 22, color: '#fff' }}>
+                  <Text style={{ fontSize: 22, color: colors.onPrimary }}>
                     {success === 'ended' ? '🏁' : '✓'}
                   </Text>
                   <View style={styles.checkinTextGroup}>
@@ -278,7 +297,7 @@ export default function TravelScene({
                         cx={20}
                         cy={20}
                         r={17}
-                        stroke="#FFFFFF"
+                        stroke={colors.onPrimary}
                         strokeWidth={3}
                         strokeDasharray={106.8}
                         strokeDashoffset={chargeProgress.interpolate({
@@ -291,7 +310,7 @@ export default function TravelScene({
                       />
                     </Svg>
                     <View style={styles.fingerIconCenter}>
-                      <Ionicons name="finger-print-outline" size={24} color="#fff" />
+                      <Ionicons name="finger-print-outline" size={24} color={colors.onPrimary} />
                     </View>
                   </View>
 
@@ -346,7 +365,7 @@ const makeStyles = (colors, isDark) =>
       fontVariant: ['tabular-nums'],
     },
     statsLabel: {
-      fontSize: 11,
+      fontSize: 13,
       fontWeight: '600',
       color: colors.ink3,
       marginTop: 2,
@@ -360,8 +379,8 @@ const makeStyles = (colors, isDark) =>
     bottomComposer: {
       backgroundColor: colors.surface,
       paddingHorizontal: MODE_STRIP_PADDING,
-      paddingTop: 8,
-      paddingBottom: 12,
+      paddingTop: 0,
+      paddingBottom: 10,
       borderTopWidth: 1,
       borderTopColor: colors.line,
       shadowColor: colors.ink,
@@ -370,20 +389,18 @@ const makeStyles = (colors, isDark) =>
       shadowRadius: 6,
       elevation: 6,
     },
+    timelineTitle: {
+      marginHorizontal: 16, marginTop: 10, marginBottom: 12,
+      fontSize: 17, fontWeight: '700', color: colors.ink,
+    },
     nextModeRow: {
-      flexDirection: 'row',
-      alignItems: 'center',
-      gap: 5,
-      paddingHorizontal: 4,
-      marginBottom: 6,
+      minHeight: 48, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between',
+      gap: 8, paddingHorizontal: 4,
     },
-    nextModeTitle: {
-      fontSize: 11,
-      fontWeight: '700',
-      color: colors.primaryStrong,
-      letterSpacing: 0.2,
-    },
+    nextModeTitle: { flex: 1, fontSize: 15, fontWeight: '700', color: colors.ink },
+    allModes: { maxWidth: '46%', fontSize: 14, fontWeight: '600', color: colors.primaryStrong },
     modesStrip: {
+      flexGrow: 0,
       marginBottom: 8,
     },
     modesStripContent: {
@@ -393,6 +410,7 @@ const makeStyles = (colors, isDark) =>
       paddingRight: 4,
     },
     modeBtn: {
+      minHeight: 48,
       paddingVertical: 5,
       paddingHorizontal: 2,
       borderRadius: 10,
@@ -408,7 +426,8 @@ const makeStyles = (colors, isDark) =>
       borderColor: colors.primary,
     },
     modeBtnText: {
-      fontSize: 10,
+      textAlign: 'center',
+      fontSize: 12,
       fontWeight: '600',
       color: colors.ink2,
     },
@@ -422,24 +441,24 @@ const makeStyles = (colors, isDark) =>
       gap: 8,
     },
     backfillSquareBtn: {
-      width: 60,
-      height: 60,
+      minWidth: 72, maxWidth: '30%', paddingHorizontal: 6,
+      minHeight: 60, paddingVertical: 6,
       borderRadius: 18,
       backgroundColor: colors.primarySoft,
       borderWidth: 1.5,
-      borderColor: colors.primarySoftBorder,
+      borderColor: colors.primary,
       alignItems: 'center',
       justifyContent: 'center',
       gap: 1,
     },
     backfillSquareText: {
-      fontSize: 12,
+      textAlign: 'center', fontSize: 13,
       fontWeight: '800',
       color: colors.primaryStrong,
     },
     checkinMainBtn: {
       width: '100%',
-      height: 60,
+      minHeight: 60, paddingVertical: 6,
       borderRadius: 18,
       backgroundColor: colors.primary,
       alignItems: 'center',
@@ -457,7 +476,7 @@ const makeStyles = (colors, isDark) =>
       shadowColor: colors.ink2,
     },
     checkinBtnSuccess: {
-      backgroundColor: colors.success,
+      backgroundColor: colors.ok,
       shadowColor: colors.success,
     },
     chargeFill: {
@@ -492,20 +511,20 @@ const makeStyles = (colors, isDark) =>
       justifyContent: 'center',
     },
     checkinTextGroup: {
+      flexShrink: 1,
       justifyContent: 'center',
     },
     checkinBtnTitle: {
       fontSize: 20,
       fontWeight: '800',
-      color: colors.surface,
-      letterSpacing: 4,
+      color: colors.onPrimary,
+      letterSpacing: 0.5,
       lineHeight: 24,
     },
     checkinBtnSub: {
-      fontSize: 11,
+      fontSize: 13,
       fontWeight: '600',
-      color: colors.surface,
-      opacity: 0.95,
-      lineHeight: 14,
+      color: colors.onPrimary,
+      lineHeight: 18,
     },
   });

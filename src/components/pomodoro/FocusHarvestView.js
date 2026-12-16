@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React from 'react';
 import {
   View,
   Text,
@@ -8,7 +8,7 @@ import {
   Animated,
 } from 'react-native';
 import Reanimated from 'react-native-reanimated';
-import Svg, { Defs, LinearGradient, Stop, Rect } from 'react-native-svg';
+import { Btn } from '../Controls';
 import { FOCUS_CATEGORIES } from '../../utils/focusCategories';
 import TomatoVisual from './TomatoVisual';
 
@@ -48,10 +48,9 @@ export default function FocusHarvestView({
   onSaveAndAnother5Min,
   onSaveOnly,
 }) {
-  const [showMoreActions, setShowMoreActions] = useState(false);
 
-  const displayMin = isPartialHarvest
-    ? Math.max(1, Math.floor((harvestDurationSec || 60) / 60))
+  const displayMin = harvestDurationSec
+    ? Math.max(1, Math.floor(harvestDurationSec / 60))
     : durationMin;
 
   const restMin = isLongRest ? longRestMin : shortRestMin;
@@ -113,7 +112,7 @@ export default function FocusHarvestView({
           </Reanimated.View>
         </View>
 
-        <Text style={[styles.harvestTitle, { color: isDark ? '#F5EDE4' : '#2B211C' }]}>
+        <Text accessibilityRole="header" accessibilityLiveRegion="polite" style={[styles.harvestTitle, { color: isDark ? '#F5EDE4' : '#2B211C' }]}>
           {isPartialHarvest
             ? t('pomodoro.partialHarvestTitle', '提前完成专注')
             : t('pomodoro.harvestTitle', '收获一颗番茄')}
@@ -129,11 +128,11 @@ export default function FocusHarvestView({
             : t('pomodoro.harvestSub', {
                 n: todayCount + 1,
                 cat: selectedCategoryMeta?.name || '',
-                min: durationMin,
+                min: displayMin,
               })
                 .replace('{n}', String(todayCount + 1))
                 .replace('{cat}', selectedCategoryMeta?.name || '')
-                .replace('{min}', String(durationMin))}
+                .replace('{min}', String(displayMin))}
         </Text>
 
         {goalName ? (
@@ -143,7 +142,7 @@ export default function FocusHarvestView({
         ) : null}
 
         {/* 分类快捷微调 */}
-        <Text style={[styles.postCatHint, { color: isDark ? '#8A7B70' : '#8A7B70' }]}>
+        <Text style={[styles.postCatHint, { color: colors.ink2 }]}>
           {t('pomodoro.changeCatHint', '分类不对？现在点一下就能改')}
         </Text>
         <View style={styles.catGridDone}>
@@ -171,6 +170,7 @@ export default function FocusHarvestView({
                       : '#EFE8DE',
                   },
                 ]}
+                disabled={isSavingRecord}
                 onPress={() => onChangeCategory(item.key)}
                 activeOpacity={0.7}
                 accessibilityRole="radio"
@@ -201,86 +201,14 @@ export default function FocusHarvestView({
 
         {/* P3-1 按钮区域：单主按钮 + 次按钮 + 更多操作 */}
         <View style={styles.doneBtnGroup}>
-          {/* 1. 主按钮：记入并休息 N 分钟（135° 渐变，突出主角） */}
-          <TouchableOpacity
-            style={[styles.primaryGradientBtn, isSavingRecord && { opacity: 0.5 }]}
-            onPress={onSaveAndRest}
-            disabled={isSavingRecord}
-            activeOpacity={0.85}
-            accessibilityRole="button"
-            accessibilityLabel={t('pomodoro.saveAndRestBtn', { min: restMin }).replace('{min}', String(restMin))}
-          >
-            <Svg width="100%" height="100%" style={StyleSheet.absoluteFill}>
-              <Defs>
-                <LinearGradient id="harvestBtnGrad" x1="0%" y1="0%" x2="100%" y2="100%">
-                  <Stop offset="0%" stopColor={colors.primary} />
-                  <Stop offset="100%" stopColor={colors.primary2 || colors.primary} />
-                </LinearGradient>
-              </Defs>
-              <Rect width="100%" height="100%" rx={26} fill="url(#harvestBtnGrad)" />
-            </Svg>
-            <Text style={[styles.primaryBtnText, { color: colors.onPrimary || '#FFFFFF' }]}>
-              {t('pomodoro.saveAndRestBtn', { min: restMin }).replace('{min}', String(restMin))}
-            </Text>
-          </TouchableOpacity>
-
-          {/* 2. 次按钮：再来一个 (N 分钟) */}
-          <TouchableOpacity
-            style={[
-              styles.secondaryBtn,
-              {
-                backgroundColor: isDark ? '#261F1A' : '#FAF6F0',
-                borderColor: isDark ? '#3D332A' : '#E8DDD0',
-                opacity: isSavingRecord ? 0.5 : 1,
-              },
-            ]}
-            onPress={onSaveAndAnother}
-            disabled={isSavingRecord}
-            activeOpacity={0.7}
-            accessibilityRole="button"
-            accessibilityLabel={t('pomodoro.saveAndAnotherBtn', { min: durationMin }).replace('{min}', String(durationMin))}
-          >
-            <Text style={[styles.secondaryBtnText, { color: isDark ? '#F5EDE4' : '#2B211C' }]}>
-              {t('pomodoro.saveAndAnotherBtn', { min: durationMin }).replace('{min}', String(durationMin))}
-            </Text>
-          </TouchableOpacity>
-
-          {/* 3. 更多选项（轻量收纳，保持功能全部可达） */}
-          {!showMoreActions ? (
-            <TouchableOpacity
-              style={styles.moreActionToggle}
-              onPress={() => setShowMoreActions(true)}
-              hitSlop={{ top: 8, bottom: 8, left: 16, right: 16 }}
-            >
-              <Text style={[styles.moreActionToggleText, { color: isDark ? '#8A7B70' : '#8A7B70' }]}>
-                {t('common.more', '更多选项 ›')}
-              </Text>
-            </TouchableOpacity>
-          ) : (
-            <View style={styles.moreActionRow}>
-              <TouchableOpacity
-                style={[styles.moreLinkBtn, isSavingRecord && { opacity: 0.5 }]}
-                onPress={onSaveAndAnother5Min}
-                disabled={isSavingRecord}
-                activeOpacity={0.7}
-              >
-                <Text style={[styles.moreLinkText, { color: colors.primary }]}>
-                  {t('pomodoro.saveAnother5MinLink', '再来 5 分钟')}
-                </Text>
-              </TouchableOpacity>
-              <Text style={{ color: isDark ? '#4A3B32' : '#D5C7BA', marginHorizontal: 8 }}>·</Text>
-              <TouchableOpacity
-                style={[styles.moreLinkBtn, isSavingRecord && { opacity: 0.5 }]}
-                onPress={onSaveOnly}
-                disabled={isSavingRecord}
-                activeOpacity={0.7}
-              >
-                <Text style={[styles.moreLinkText, { color: isDark ? '#A6988D' : '#6B5B4F' }]}>
-                  {t('pomodoro.saveOnlyLink', '仅记入今日专注')}
-                </Text>
-              </TouchableOpacity>
-            </View>
-          )}
+          <Btn label={t('pomodoro.saveAndRestBtn', { min: restMin })}
+            onPress={onSaveAndRest} loading={isSavingRecord} />
+          <Btn variant="ghost" label={t('pomodoro.saveAndAnotherBtn', { min: durationMin })}
+            onPress={onSaveAndAnother} disabled={isSavingRecord} />
+          <Btn variant="ghost" label={t('pomodoro.saveOnlyLink')}
+            onPress={onSaveOnly} disabled={isSavingRecord} />
+          <Btn variant="ghost" label={t('pomodoro.saveAnother5MinLink')}
+            onPress={onSaveAndAnother5Min} disabled={isSavingRecord} />
         </View>
       </ScrollView>
     </Animated.View>
@@ -349,6 +277,7 @@ const styles = StyleSheet.create({
     marginBottom: 16,
   },
   catBtnDone: {
+    minHeight: 48,
     flexDirection: 'row',
     alignItems: 'center',
     paddingHorizontal: 12,
@@ -371,58 +300,6 @@ const styles = StyleSheet.create({
     width: '100%',
     maxWidth: 320,
     marginTop: 12,
-    alignItems: 'center',
-  },
-  primaryGradientBtn: {
-    width: '100%',
-    height: 52,
-    borderRadius: 26,
-    alignItems: 'center',
-    justifyContent: 'center',
-    marginBottom: 12,
-    shadowColor: '#000',
-    shadowOffset: { width: 0, height: 4 },
-    shadowOpacity: 0.15,
-    shadowRadius: 8,
-    elevation: 3,
-  },
-  primaryBtnText: {
-    fontSize: 16,
-    fontWeight: '700',
-    letterSpacing: 0.3,
-  },
-  secondaryBtn: {
-    width: '100%',
-    height: 48,
-    borderRadius: 24,
-    borderWidth: 1,
-    alignItems: 'center',
-    justifyContent: 'center',
-    marginBottom: 14,
-  },
-  secondaryBtnText: {
-    fontSize: 15,
-    fontWeight: '600',
-  },
-  moreActionToggle: {
-    paddingVertical: 8,
-    paddingHorizontal: 12,
-  },
-  moreActionToggleText: {
-    fontSize: 13,
-    fontWeight: '500',
-  },
-  moreActionRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    paddingVertical: 8,
-  },
-  moreLinkBtn: {
-    paddingVertical: 4,
-    paddingHorizontal: 8,
-  },
-  moreLinkText: {
-    fontSize: 13,
-    fontWeight: '600',
+    gap: 10,
   },
 });

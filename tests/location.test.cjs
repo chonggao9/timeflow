@@ -80,3 +80,53 @@ test('Android 只声明前台定位，依赖与插件不再注册旧定位提供
     assert.ok(!expo.plugins.some(item => (Array.isArray(item) ? item[0] : item) === name));
   }
 });
+
+test('定位超时与服务不可用使用不同原因', async () => {
+  for (const [message, reason] of [['timeout', 'timeout'], ['other', 'unavailable']]) {
+    const api = location({ position: async () => { throw new Error(message); } });
+    assert.deepEqual(await api.getPosition(), { reason });
+  }
+});
+
+test('重试只补缺失的位置或地址，不新增点，不覆盖手动命名', async () => {
+  let row = { id: 'stop', tripId: 'trip', locationName: null };
+  let positions = 0;
+  let lookups = 0;
+  const service = loadWithAdapters('src/services/quickCheckIn.js', {
+    '../storage/store': {
+      saveRecord: assert.fail,
+      getRecordById: async id => { assert.equal(id, 'stop'); return row; },
+      saveCheckInPosition: async (id, lat, lng, provider) => {
+        row = { ...row, lat, lng, locationSource: provider + '-wgs84' };
+        return true;
+      },
+      saveCheckInAddress: async (id, lat, lng, previous, address) => {
+        if (row.locationName === previous) row.locationName = address;
+      },
+    },
+    '../utils/stats': require('../src/utils/stats.js'),
+    '../utils/location': {
+      getPosition: async options => {
+        positions++;
+        assert.deepEqual(options, { cacheOnly: false, requestPermission: false });
+        return positions === 1 ? { reason: 'timeout' } : { fix };
+      },
+      resolveAddress: async (lat, lng) => {
+        assert.deepEqual([lat, lng], [fix.latitude, fix.longitude]);
+        if (++lookups === 1) return null;
+        row.locationName = '手动命名';
+        return '迟到地址';
+      },
+    },
+  });
+  assert.equal(await service.fillCheckInLocation('stop'), 'timeout');
+  assert.equal(await service.retryCheckInLocation('stop'), 'no-address');
+  assert.equal(await service.retryCheckInLocation('stop'), null);
+  assert.equal(row.locationName, '手动命名');
+  await service.retryCheckInLocation('stop');
+  row = { ...row, locationSource: null, locationName: null };
+  await service.retryCheckInLocation('stop');
+  row = null;
+  await service.retryCheckInLocation('stop');
+  assert.deepEqual([positions, lookups], [2, 2]);
+});

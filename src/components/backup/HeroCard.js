@@ -21,8 +21,8 @@ export default function HeroCard({ state }) {
         <Ionicons name={info.icon} size={26} color={tone.fg} />
       </View>
       <View style={styles.textWrap}>
-        <Text style={styles.title} numberOfLines={1}>{info.title}</Text>
-        <Text style={styles.sub} numberOfLines={2}>{info.sub}</Text>
+        <Text style={styles.title}>{info.title}</Text>
+        <Text style={styles.sub}>{info.sub}</Text>
       </View>
     </View>
   );
@@ -38,5 +38,5 @@ const makeStyles = (colors) => StyleSheet.create({
   iconHolder: { width: 50, height: 50, borderRadius: 16, alignItems: 'center', justifyContent: 'center' },
   textWrap: { flex: 1, minWidth: 0 },
   title: { fontSize: 16.5, fontWeight: '800', color: colors.ink },
-  sub: { fontSize: 12.5, color: colors.ink2, marginTop: 3, lineHeight: 18 },
+  sub: { fontSize: 13, color: colors.ink2, marginTop: 3, lineHeight: 18 },
 });

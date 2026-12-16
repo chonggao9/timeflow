@@ -1,13 +1,14 @@
-import React, { useState, useMemo, useEffect, useCallback } from 'react';
-import { View, Text, StyleSheet, Modal, TouchableOpacity, TextInput, BackHandler, ScrollView } from 'react-native';
+import React, { useState, useMemo, useCallback } from 'react';
+import { View, Text, StyleSheet, Modal, TouchableOpacity } from 'react-native';
+import { HistoryFilters, HistoryEmpty, useHistoryFilters } from './HistoryFilters';
 import { FlashList } from '@shopify/flash-list';
 import { Ionicons } from '@expo/vector-icons';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useTheme } from '../../theme/ThemeContext';
 import { useI18n } from '../../i18n/LanguageContext';
-import { groupTrips, groupTripsByDate } from '../../utils/travelInsights';
-import { formatDuration, isPlaceholderName } from '../../utils/stats';
-import { formatLocalTime } from '../../utils/dateUtils';
+import { groupTrips, groupTripsByDate, tripTitle } from '../../utils/travelInsights';
+import { formatDuration } from '../../utils/stats';
+import { formatLocalTime, startOfCalendarRange } from '../../utils/dateUtils';
 import { radius, shadow } from '../../theme';
 import ModeIcon from '../ModeIcon';
 import { TRANSPORT_MODES } from '../../utils/travelRules';
@@ -19,38 +20,27 @@ export default function TravelHistoryModal({
   visible,
   onClose,
   records = [],
-  allTrips = [],
   discoveredRoutes = [],
   onShowMap,
   onShowReceipt,
   onRenameStop,
 }) {
   const insets = useSafeAreaInsets();
-  const { colors, isDark } = useTheme();
+  const { colors } = useTheme();
   const { t, lang, formatDate } = useI18n();
 
-  const [query, setQuery] = useState('');
-  const [modeFilter, setModeFilter] = useState(null);
+  const state = useHistoryFilters();
+  const { query, kind: modeFilter, range } = state.filters;
   const [selectedTrip, setSelectedTrip] = useState(null);
-
-  // 物理返回键处理：详情页先返回列表，列表页关闭弹层
-  useEffect(() => {
-    if (!visible) return;
-    const onBackPress = () => {
-      if (selectedTrip) {
-        setSelectedTrip(null);
-        return true;
-      }
-      onClose && onClose();
-      return true;
-    };
-    const sub = BackHandler.addEventListener('hardwareBackPress', onBackPress);
-    return () => sub.remove();
-  }, [visible, selectedTrip, onClose]);
-
-  // 行程分组与过滤
+  const close = () => {
+    state.reset();
+    onClose();
+  };
+  const allTrips = useMemo(() => visible ? groupTrips(records) : [], [records, visible]);
   const flatItems = useMemo(() => {
-    let trips = groupTrips(records);
+    const now = Date.now();
+    const start = startOfCalendarRange(now, range);
+    let trips = allTrips.filter(tr => tr.records.some(r => r.timestamp >= start && r.timestamp <= now));
     const q = query.trim().toLowerCase();
     if (q) {
       trips = trips.filter(tr =>
@@ -59,7 +49,7 @@ export default function TravelHistoryModal({
     }
     if (modeFilter) {
       trips = trips.filter(tr =>
-        tr.records.some(r => (r.mode || 'walk') === modeFilter)
+        tr.records.some(r => r.mode === modeFilter)
       );
     }
     const grouped = groupTripsByDate(trips);
@@ -69,11 +59,11 @@ export default function TravelHistoryModal({
     grouped.forEach(g => {
       items.push({ type: 'header', key: `hdr-${g.ts}`, ts: g.ts, count: g.list.length });
       g.list.forEach(tr => {
-        items.push({ type: 'trip', key: `tr-${tr.tripId}`, trip: tr });
+        items.push({ type: 'trip', key: `tr-${tr.tripId}-${tr.startTs}`, trip: tr });
       });
     });
     return items;
-  }, [records, query, modeFilter]);
+  }, [allTrips, query, modeFilter, range]);
 
   const renderItem = useCallback(({ item }) => {
     if (item.type === 'header') {
@@ -90,16 +80,14 @@ export default function TravelHistoryModal({
     }
 
     const { trip } = item;
-    const from = trip.route[0] || t('common.unnamed');
-    const to = trip.route[trip.route.length - 1] || t('common.unnamed');
-    const title = trip.route.length > 1 ? `${from} → ${to}` : from;
+    const title = tripTitle(trip.route, t);
     const dur = trip.durationMs > 0 ? formatDuration(Math.round(trip.durationMs / 1000), lang) : '—';
     const canShowMap = onShowMap && hasCoords(trip.records);
 
     return (
       <TouchableOpacity
         style={[styles.tripCard, { backgroundColor: colors.surface, borderColor: colors.line }]}
-        onPress={() => setSelectedTrip(trip)}
+        accessibilityRole="button" onPress={() => setSelectedTrip(trip)}
         activeOpacity={0.7}
       >
         <View style={styles.tripHead}>
@@ -114,14 +102,14 @@ export default function TravelHistoryModal({
 
         <View style={styles.tripMeta}>
           <Text style={[styles.tripMetaText, { color: colors.ink3 }]}>
-            {formatLocalTime(trip.startTs)} · {t('history.stops', { n: trip.route.length })}
+            {formatLocalTime(trip.startTs)} · {t('history.stops', { n: trip.count })}
           </Text>
           <View style={styles.metaActions}>
             {onShowReceipt && (
               <TouchableOpacity
                 style={styles.actionIconBtn}
+                accessibilityRole="button" accessibilityLabel={t('receipt.btn')}
                 onPress={() => onShowReceipt(trip)}
-                hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
               >
                 <Ionicons name="receipt-outline" size={15} color={colors.ink2} />
               </TouchableOpacity>
@@ -129,8 +117,8 @@ export default function TravelHistoryModal({
             {canShowMap && (
               <TouchableOpacity
                 style={styles.actionIconBtn}
+                accessibilityRole="button" accessibilityLabel={t('timeline.mapBtn')}
                 onPress={() => onShowMap(trip)}
-                hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
               >
                 <Ionicons name="map-outline" size={15} color={colors.primary} />
               </TouchableOpacity>
@@ -145,8 +133,8 @@ export default function TravelHistoryModal({
   if (!visible) return null;
 
   return (
-    <Modal visible={visible} animationType="slide" onRequestClose={onClose}>
-      <View style={[styles.modalRoot, { backgroundColor: colors.bg, paddingTop: insets.top }]}>
+    <Modal visible={visible} animationType="slide" onRequestClose={selectedTrip ? () => setSelectedTrip(null) : close}>
+      <View style={[styles.modalRoot, { backgroundColor: colors.bg, paddingTop: insets.top, paddingBottom: insets.bottom }]}>
         {selectedTrip ? (
           // 详情视图：内联切换，不新建 Modal
           <TripDetailView
@@ -161,102 +149,13 @@ export default function TravelHistoryModal({
         ) : (
           // 列表视图
           <View style={styles.listContainer}>
-            {/* 顶栏 */}
-            <View style={[styles.topBar, { borderBottomColor: colors.line }]}>
-              <TouchableOpacity
-                style={styles.closeBtn}
-                onPress={onClose}
-                hitSlop={{ top: 12, bottom: 12, left: 12, right: 12 }}
-              >
-                <Ionicons name="chevron-down" size={24} color={colors.ink} />
-              </TouchableOpacity>
-              <Text style={[styles.topBarTitle, { color: colors.ink }]}>
-                {t('insights.tripHistoryTitle')}
-              </Text>
-              <View style={styles.closeBtnPlaceholder} />
-            </View>
-
-            {/* 搜索框 */}
-            <View style={styles.searchSection}>
-              <View style={[styles.searchBox, { backgroundColor: colors.surface, borderColor: colors.line }]}>
-                <Ionicons name="search" size={16} color={colors.ink3} />
-                <TextInput
-                  style={[styles.searchInput, { color: colors.ink }]}
-                  value={query}
-                  onChangeText={setQuery}
-                  placeholder={t('insights.tripHistorySearchPlaceholder')}
-                  placeholderTextColor={colors.ink3}
-                  returnKeyType="search"
-                />
-                {query ? (
-                  <TouchableOpacity onPress={() => setQuery('')} hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}>
-                    <Ionicons name="close-circle" size={16} color={colors.ink3} />
-                  </TouchableOpacity>
-                ) : null}
-              </View>
-
-              {/* 方式胶囊筛选 */}
-              <ScrollView
-                horizontal
-                showsHorizontalScrollIndicator={false}
-                contentContainerStyle={styles.chipsRow}
-              >
-                <TouchableOpacity
-                  style={[
-                    styles.chip,
-                    {
-                      backgroundColor: modeFilter === null ? colors.primaryStrong : colors.surface,
-                      borderColor: modeFilter === null ? colors.primaryStrong : colors.line,
-                    },
-                  ]}
-                  onPress={() => setModeFilter(null)}
-                >
-                  <Text
-                    style={[
-                      styles.chipText,
-                      { color: modeFilter === null ? '#FFFFFF' : colors.ink2, fontWeight: modeFilter === null ? '700' : '500' },
-                    ]}
-                  >
-                    {t('insights.tripHistoryAllModes')}
-                  </Text>
-                </TouchableOpacity>
-                {TRANSPORT_MODES.map((m) => {
-                  const active = modeFilter === m;
-                  return (
-                    <TouchableOpacity
-                      key={m}
-                      style={[
-                        styles.chip,
-                        {
-                          backgroundColor: active ? colors.primaryStrong : colors.surface,
-                          borderColor: active ? colors.primaryStrong : colors.line,
-                        },
-                      ]}
-                      onPress={() => setModeFilter(active ? null : m)}
-                    >
-                      <Text
-                        style={[
-                          styles.chipText,
-                          { color: active ? '#FFFFFF' : colors.ink2, fontWeight: active ? '700' : '500' },
-                        ]}
-                      >
-                        {t('mode.' + m)}
-                      </Text>
-                    </TouchableOpacity>
-                  );
-                })}
-              </ScrollView>
-            </View>
-
+            <HistoryFilters state={state} allKinds={t('insights.tripHistoryAllModes')} title={t('insights.tripHistoryTitle')} onClose={close}
+              placeholder={t('insights.tripHistorySearchPlaceholder')}
+              options={TRANSPORT_MODES.map(key => ({ key, label: t('mode.' + key) }))} />
             {/* FlashList 渲染 */}
             <View style={styles.listWrap}>
               {flatItems.length === 0 ? (
-                <View style={styles.emptyWrap}>
-                  <Ionicons name="trail-sign-outline" size={48} color={colors.ink3} />
-                  <Text style={[styles.emptyText, { color: colors.ink3 }]}>
-                    {records.length === 0 ? t('insights.tripHistoryEmpty') : t('history.noMatch')}
-                  </Text>
-                </View>
+                <HistoryEmpty hasRecords={!!records.length} label={t('insights.tripHistoryEmpty')} />
               ) : (
                 <FlashList
                   data={flatItems}
@@ -280,60 +179,6 @@ const styles = StyleSheet.create({
   },
   listContainer: {
     flex: 1,
-  },
-  topBar: {
-    height: 48,
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    paddingHorizontal: 16,
-    borderBottomWidth: StyleSheet.hairlineWidth,
-  },
-  topBarTitle: {
-    fontSize: 16,
-    fontWeight: '700',
-  },
-  closeBtn: {
-    width: 32,
-    height: 32,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  closeBtnPlaceholder: {
-    width: 32,
-  },
-  searchSection: {
-    paddingHorizontal: 16,
-    paddingTop: 12,
-    paddingBottom: 8,
-    gap: 10,
-  },
-  searchBox: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    borderWidth: 1,
-    borderRadius: radius.md,
-    paddingHorizontal: 10,
-    height: 38,
-    gap: 8,
-  },
-  searchInput: {
-    flex: 1,
-    fontSize: 13,
-    padding: 0,
-  },
-  chipsRow: {
-    gap: 8,
-    paddingVertical: 2,
-  },
-  chip: {
-    paddingHorizontal: 14,
-    paddingVertical: 6,
-    borderRadius: 16,
-    borderWidth: 1,
-  },
-  chipText: {
-    fontSize: 12,
   },
   listWrap: {
     flex: 1,
@@ -400,16 +245,6 @@ const styles = StyleSheet.create({
     gap: 10,
   },
   actionIconBtn: {
-    padding: 2,
-  },
-  emptyWrap: {
-    flex: 1,
-    alignItems: 'center',
-    justifyContent: 'center',
-    paddingVertical: 60,
-    gap: 12,
-  },
-  emptyText: {
-    fontSize: 13,
+    minWidth: 48, minHeight: 48, justifyContent: 'center', alignItems: 'center',
   },
 });

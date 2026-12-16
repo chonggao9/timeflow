@@ -46,13 +46,6 @@ export default function Timeline({
     );
   }
 
-  const toggleTripCollapse = (tripId) => {
-    setCollapsedMap((prev) => ({
-      ...prev,
-      [tripId]: !prev[tripId],
-    }));
-  };
-
   const handleMapPress = (g) => {
     const validCount = countCoords(g.records);
     if (validCount < 2) return; // 点数不足置灰且不烦扰弹窗
@@ -62,8 +55,9 @@ export default function Timeline({
   const renderTrip = (g, gi) => {
     const rev = g.records.slice().reverse(); // 倒序：最新打卡点在前面
     const isOngoing = g.tripId === activeTripId;
-    const isCollapsed = collapsedMap[g.tripId] ?? (!isOngoing && groups.length > 1);
+    const isCollapsed = collapsedMap[g.tripId] ?? (!isOngoing && gi > 0);
 
+    const toggle = () => setCollapsedMap(prev => ({ ...prev, [g.tripId]: !isCollapsed }));
     const tripDurationSec = Math.max(0, Math.round((g.endTs - g.startTs) / 1000));
     const tripNumber = groups.length - gi;
 
@@ -83,16 +77,12 @@ export default function Timeline({
     return (
       <View key={g.tripId} style={styles.tripCard}>
         {/* 行程卡片顶部 Header */}
-        <TouchableOpacity
-          style={styles.tripHeader}
-          onPress={() => toggleTripCollapse(g.tripId)}
-          activeOpacity={0.7}
-        >
+        <View style={styles.tripHeader}>
           <View style={styles.tripHeaderLeft}>
             <View style={styles.tripBadgeRow}>
               {/* 行程标题：点击可重命名 */}
               <TouchableOpacity
-                style={styles.tripTitleBtn}
+                accessibilityRole="button" style={styles.tripTitleBtn}
                 onPress={() => onRenameTrip && onRenameTrip(g)}
                 activeOpacity={0.7}
                 disabled={!onRenameTrip}
@@ -132,54 +122,51 @@ export default function Timeline({
             )}
           </View>
 
-          {/* 右侧动作按钮区 */}
-          {isCollapsed ? (
-            <View style={styles.expandTrigger}>
-              <Text style={styles.expandTriggerText}>{t('home.tripExpand', '展开')}</Text>
-              <Ionicons name="chevron-down" size={15} color={colors.primaryStrong} />
-            </View>
-          ) : (
-            <View style={styles.tripActionsRow}>
-              {/* 进行中显式结束行程按钮 */}
-              {isOngoing && onEndTrip && (
-                <TouchableOpacity
-                  style={styles.endTripBtn}
-                  onPress={() => onEndTrip(g.tripId)}
-                  activeOpacity={0.7}
-                  hitSlop={{ top: 6, bottom: 6, left: 6, right: 6 }}
-                >
-                  <Ionicons name="stop-circle-outline" size={13} color="#D63B3B" />
-                  <Text style={styles.endTripBtnText}>{t('trip.end', '结束行程')}</Text>
-                </TouchableOpacity>
-              )}
-
-              {onShowReceipt && g.records.length > 0 && (
-                <TouchableOpacity
-                  style={styles.ghostBtn}
-                  onPress={() => onShowReceipt(g)}
-                  activeOpacity={0.7}
-                  hitSlop={{ top: 6, bottom: 6, left: 6, right: 6 }}
-                >
-                  <Ionicons name="receipt-outline" size={13} color={colors.primaryStrong} />
-                  <Text style={styles.ghostBtnText}>{t('receipt.btn', '小票')}</Text>
-                </TouchableOpacity>
-              )}
-
+          <TouchableOpacity style={styles.expandTrigger} onPress={toggle}
+            accessibilityRole="button" accessibilityState={{ expanded: !isCollapsed }}>
+            <Text style={styles.expandTriggerText}>{t(isCollapsed ? 'home.tripExpand' : 'home.tripCollapse')}</Text>
+            <Ionicons name={isCollapsed ? 'chevron-down' : 'chevron-up'} size={15} color={colors.primaryStrong} />
+          </TouchableOpacity>
+        </View>
+        {!isCollapsed && (
+          <View style={styles.tripActionsRow}>
+            {/* 进行中显式结束行程按钮 */}
+            {isOngoing && onEndTrip && (
               <TouchableOpacity
-                style={[styles.ghostBtn, coordsCount < 2 && styles.ghostBtnDisabled]}
-                onPress={() => handleMapPress(g)}
-                activeOpacity={coordsCount < 2 ? 1 : 0.7}
-                disabled={coordsCount < 2}
-                hitSlop={{ top: 6, bottom: 6, left: 6, right: 6 }}
+                accessibilityRole="button" style={styles.endTripBtn}
+                onPress={() => onEndTrip(g.tripId)}
+                activeOpacity={0.7}
               >
-                <Ionicons name="map-outline" size={13} color={coordsCount < 2 ? colors.ink3 : colors.primaryStrong} />
-                <Text style={[styles.ghostBtnText, coordsCount < 2 && styles.ghostBtnTextDisabled]}>
-                  {t('timeline.mapBtn', '轨迹')}
-                </Text>
+                <Ionicons name="stop-circle-outline" size={13} color={colors.err} />
+                <Text style={styles.endTripBtnText}>{t('trip.end', '结束行程')}</Text>
               </TouchableOpacity>
-            </View>
-          )}
-        </TouchableOpacity>
+            )}
+
+            {onShowReceipt && g.records.length > 0 && (
+              <TouchableOpacity
+                accessibilityRole="button" style={styles.ghostBtn}
+                onPress={() => onShowReceipt(g)}
+                activeOpacity={0.7}
+              >
+                <Ionicons name="receipt-outline" size={13} color={colors.primaryStrong} />
+                <Text style={styles.ghostBtnText}>{t('receipt.btn', '小票')}</Text>
+              </TouchableOpacity>
+            )}
+
+            <TouchableOpacity
+              accessibilityRole="button" accessibilityState={{ disabled: coordsCount < 2 }}
+              style={[styles.ghostBtn, coordsCount < 2 && styles.ghostBtnDisabled]}
+              onPress={() => handleMapPress(g)}
+              activeOpacity={coordsCount < 2 ? 1 : 0.7}
+              disabled={coordsCount < 2}
+            >
+              <Ionicons name="map-outline" size={13} color={coordsCount < 2 ? colors.ink3 : colors.primaryStrong} />
+              <Text style={[styles.ghostBtnText, coordsCount < 2 && styles.ghostBtnTextDisabled]}>
+                {t('timeline.mapBtn', '轨迹')}
+              </Text>
+            </TouchableOpacity>
+          </View>
+        )}
 
         {/* 进行中行程规则提示条 */}
         {isOngoing && !isCollapsed && (
@@ -204,7 +191,7 @@ export default function Timeline({
               const durBelow = j < rev.length - 1 ? Math.max(0, Math.round((r.timestamp - rev[j + 1].timestamp) / 1000)) : null;
 
               const isUnnamed = isPlaceholderName(r.locationName);
-              const displayName = isUnnamed ? t('common.unnamed') : r.locationName;
+              const displayName = isUnnamed ? t('travel_nameStop') : r.locationName;
 
               return (
                 <View key={r.id}>
@@ -237,6 +224,8 @@ export default function Timeline({
                           isCurrent && styles.pointCardCurrent,
                           isStart && styles.pointCardStart,
                         ]}
+                        accessibilityRole="button"
+                        accessibilityLabel={formatLocalTime(r.timestamp) + ', ' + displayName}
                         onPress={() => onRename && onRename(r)}
                         activeOpacity={0.7}
                       >
@@ -310,7 +299,7 @@ export default function Timeline({
                       </View>
                       <View style={styles.segmentContent}>
                         <TouchableOpacity
-                          style={styles.segmentPill}
+                          accessibilityRole="button" style={styles.segmentPill}
                           onPress={() => onChangeSegmentMode && onChangeSegmentMode(r)}
                           activeOpacity={0.7}
                         >
@@ -324,13 +313,12 @@ export default function Timeline({
                         {/* 相邻打卡点之间提供「+ 补一站」 */}
                         {onAddStopBetween && (
                           <TouchableOpacity
-                            style={styles.addStopBtn}
+                            accessibilityRole="button" style={styles.addStopBtn}
                             onPress={() => {
                               const middleTs = Math.round((r.timestamp + rev[j + 1].timestamp) / 2);
-                              onAddStopBetween({ timestamp: middleTs, mode: r.mode || 'walk' });
+                              onAddStopBetween({ timestamp: middleTs, tripId: g.tripId, mode: r.mode || 'walk' });
                             }}
                             activeOpacity={0.7}
-                            hitSlop={{ top: 6, bottom: 6, left: 6, right: 6 }}
                           >
                             <Ionicons name="add" size={12} color={colors.primaryStrong} />
                             <Text style={styles.addStopBtnText}>{t('timeline.addStopBetween', '补一站')}</Text>
@@ -407,6 +395,7 @@ const makeStyles = (colors) =>
       gap: 8,
     },
     tripTitleBtn: {
+      minWidth: 48, minHeight: 48,
       flexDirection: 'row',
       alignItems: 'center',
       maxWidth: '65%',
@@ -463,6 +452,7 @@ const makeStyles = (colors) =>
       color: colors.ink2,
     },
     expandTrigger: {
+      minWidth: 48, minHeight: 48,
       flexDirection: 'row',
       alignItems: 'center',
       gap: 4,
@@ -473,15 +463,16 @@ const makeStyles = (colors) =>
       color: colors.primaryStrong,
     },
     tripActionsRow: {
+      paddingHorizontal: 12, paddingVertical: 6, flexWrap: 'wrap',
       flexDirection: 'row',
       alignItems: 'center',
       gap: 6,
     },
     endTripBtn: {
-      height: 32,
+      minWidth: 48, minHeight: 48,
       paddingHorizontal: 9,
       borderRadius: 9,
-      backgroundColor: 'rgba(214, 59, 59, 0.1)',
+      backgroundColor: colors.errBg,
       flexDirection: 'row',
       alignItems: 'center',
       gap: 4,
@@ -489,10 +480,10 @@ const makeStyles = (colors) =>
     endTripBtnText: {
       fontSize: 12,
       fontWeight: '700',
-      color: '#D63B3B',
+      color: colors.err,
     },
     ghostBtn: {
-      height: 32,
+      minWidth: 48, minHeight: 48,
       paddingHorizontal: 9,
       borderRadius: 9,
       backgroundColor: colors.primarySoft,
@@ -596,7 +587,7 @@ const makeStyles = (colors) =>
       minWidth: 0,
     },
     pointCard: {
-      minHeight: 46,
+      minHeight: 48,
       flexDirection: 'row',
       alignItems: 'center',
       paddingHorizontal: 12,
@@ -620,6 +611,7 @@ const makeStyles = (colors) =>
       minWidth: 0,
     },
     pointNameRow: {
+      flexWrap: 'wrap',
       flexDirection: 'row',
       alignItems: 'center',
       gap: 6,
@@ -715,14 +707,15 @@ const makeStyles = (colors) =>
       backgroundColor: colors.line2,
     },
     segmentContent: {
+      flexWrap: 'wrap',
       flex: 1,
       flexDirection: 'row',
       alignItems: 'center',
       gap: 8,
     },
     segmentPill: {
+      minWidth: 48, minHeight: 48,
       alignSelf: 'flex-start',
-      height: 28,
       paddingHorizontal: 9,
       borderRadius: 10,
       backgroundColor: colors.primarySoft,
@@ -736,6 +729,7 @@ const makeStyles = (colors) =>
       color: colors.primaryStrong,
     },
     addStopBtn: {
+      minWidth: 48, minHeight: 48,
       flexDirection: 'row',
       alignItems: 'center',
       gap: 2,

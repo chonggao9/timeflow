@@ -47,6 +47,7 @@ export async function scheduleTripReminder(title, body, delaySec = REMINDER_DELA
     // 4. 排期提醒通知
     const id = await Notifications.scheduleNotificationAsync({
       content: {
+        data: { destination: 'checkin' },
         title: title || '行程还在进行中',
         body: body || '如果已到达目的地，别忘了打卡或结束行程',
         sound: null,

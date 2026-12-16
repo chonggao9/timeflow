@@ -1,3 +1,4 @@
+import { UndoNotice } from '../Feedback';
 import React, { useState, useEffect, useRef } from 'react';
 import {
   View,
@@ -147,29 +148,7 @@ export default function FocusRunningView({
           {/* 5 秒可撤销开始条 */}
           {undoCountdown > 0 && (
             <View style={styles.undoBarWrap}>
-              <View
-                style={[
-                  styles.undoBar,
-                  {
-                    backgroundColor: isDark ? '#2D221C' : '#F6EFE8',
-                    borderColor: isDark ? '#4A3B32' : '#E2D5C7',
-                  },
-                ]}
-              >
-                <Ionicons name="time-outline" size={16} color="#D93A2B" style={{ marginRight: 6 }} />
-                <Text style={[styles.undoBarText, { color: isDark ? '#F5EDE4' : '#2B211C' }]}>
-                  {t('pomodoro.undoStart', { n: undoCountdown }).replace('{n}', String(undoCountdown))}
-                </Text>
-                <TouchableOpacity
-                  onPress={onUndoStart}
-                  style={styles.undoBtn}
-                  hitSlop={{ top: 8, bottom: 8, left: 12, right: 12 }}
-                  accessibilityRole="button"
-                  accessibilityLabel="撤销开始"
-                >
-                  <Text style={styles.undoBtnText}>{t('common.cancel', '撤销')}</Text>
-                </TouchableOpacity>
-              </View>
+              <UndoNotice countdown message={t('pomodoro.undoStart', { n: undoCountdown })} onUndo={onUndoStart} />
             </View>
           )}
 
@@ -370,7 +349,7 @@ export default function FocusRunningView({
                     : '#2B211C',
                 },
               ]}
-              onPress={onTogglePause}
+              accessibilityRole="button" onPress={onTogglePause}
               activeOpacity={0.8}
             >
               <Ionicons
@@ -493,28 +472,6 @@ const styles = StyleSheet.create({
     maxWidth: 360,
     marginBottom: 10,
     alignItems: 'center',
-  },
-  undoBar: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    paddingHorizontal: 14,
-    paddingVertical: 8,
-    borderRadius: 20,
-    borderWidth: 1,
-  },
-  undoBarText: {
-    fontSize: 13,
-    fontWeight: '500',
-    flex: 1,
-  },
-  undoBtn: {
-    paddingHorizontal: 8,
-    paddingVertical: 2,
-  },
-  undoBtnText: {
-    fontSize: 13,
-    fontWeight: '700',
-    color: '#D93A2B',
   },
   permBanner: {
     flexDirection: 'row',

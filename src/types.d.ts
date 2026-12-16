@@ -57,7 +57,7 @@ export interface Trip {
 
 /** 单次专注记录 (对应 store.js 的 FOCUS_COLS 映射后) */
 export interface FocusSession {
-  /** 专注记录唯一 ID，由 makeId() 生成的字符串 */
+  /** 专注记录唯一 ID，新记录沿用计时会话 ID，历史记录保留原值 */
   id: string;
   /** 专注完成时刻的时间戳 (毫秒) */
   timestamp: number;
@@ -231,7 +231,7 @@ export interface RawFocusRow {
 export interface UndoState {
   type: 'checkin' | 'endTrip';
   recordId?: string | null;
-  tripId?: string | null;
-  hadActiveBefore?: boolean;
+  tripId: string;
+  expiresAt: number;
   message?: string;
 }

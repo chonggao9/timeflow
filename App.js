@@ -5,11 +5,14 @@ import { SafeAreaProvider, useSafeAreaInsets } from 'react-native-safe-area-cont
 import { GestureHandlerRootView } from 'react-native-gesture-handler';
 import { Ionicons } from '@expo/vector-icons';
 import { StatusBar } from 'expo-status-bar';
-import { Alert, Linking, Platform, View, Text, Modal, TouchableOpacity, StyleSheet, BackHandler, ScrollView, AppState } from 'react-native';
+import { Alert, Platform, View, Text, Modal, TouchableOpacity, StyleSheet, BackHandler, ScrollView, AppState, useWindowDimensions } from 'react-native';
 import * as Clipboard from 'expo-clipboard';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import * as NavigationBar from 'expo-navigation-bar';
-import HomeScreen from './src/screens/HomeScreen';
+import FocusScreen from './src/screens/FocusScreen';
+import TravelScreen from './src/screens/TravelScreen';
+import { HomeDataProvider } from './src/screens/home/HomeData';
+import { linking } from './src/linking';
 import InsightsScreen from './src/screens/InsightsScreen';
 import ProfileScreen from './src/screens/ProfileScreen';
 import PrivacyAgreement from './src/screens/PrivacyAgreement';
@@ -26,22 +29,23 @@ import { syncWidgetSnapshot } from './src/storage/store';
 const Tab = createBottomTabNavigator();
 
 function TabNavigator() {
+  const { fontScale } = useWindowDimensions();
   const insets = useSafeAreaInsets();
   const { t } = useI18n();
   const { colors } = useTheme();
   return (
-    <Tab.Navigator
+    <Tab.Navigator backBehavior="history"
       screenOptions={{
         headerShown: false,
         tabBarShowLabel: true,
         tabBarActiveTintColor: colors.primaryStrong,
         tabBarInactiveTintColor: colors.ink2,
-        tabBarLabelStyle: { fontSize: 10.5, fontWeight: '600', marginTop: -3 },
+        tabBarLabelStyle: { fontSize: 12, fontWeight: '600', marginTop: -3 },
         tabBarStyle: {
           backgroundColor: colors.surface,
           borderTopColor: colors.line,
           borderTopWidth: 1,
-          height: 58 + insets.bottom,
+          height: 60 + Math.max(0, fontScale - 1) * 16 + insets.bottom,
           paddingTop: 0,
           paddingBottom: insets.bottom,
           elevation: 4,
@@ -60,12 +64,25 @@ function TabNavigator() {
     >
       <Tab.Screen
         name="Home"
-        component={HomeScreen}
+        component={FocusScreen}
         options={{
-          tabBarLabel: t('tab.checkin'),
-          tabBarAccessibilityLabel: t('tab.checkin'),
+          lazy: false,
+          tabBarLabel: t('tab_focus'),
+          tabBarAccessibilityLabel: t('tab_focus'),
           tabBarIcon: ({ focused }) => (
             <Ionicons name={focused ? 'time' : 'time-outline'} size={25} color={focused ? colors.primaryStrong : colors.ink2} />
+          ),
+        }}
+      />
+      <Tab.Screen
+        name="Travel"
+        component={TravelScreen}
+        options={{
+          lazy: false,
+          tabBarLabel: t('tab_travel'),
+          tabBarAccessibilityLabel: t('tab_travel'),
+          tabBarIcon: ({ focused, color }) => (
+            <Ionicons name={focused ? 'car' : 'car-outline'} size={25} color={color} />
           ),
         }}
       />
@@ -94,19 +111,6 @@ function TabNavigator() {
     </Tab.Navigator>
   );
 }
-
-// 小组件深链（app.json scheme:"timeflow"）：组件空白区/过渡卡点击跳转对应页面。
-// focus → 首页专注场景；checkin → 首页行程场景（不自动打卡，防误触写库）；widgets → 我的页（说明入口，阶段 2 接说明页）。
-const linking = {
-  prefixes: ['timeflow://'],
-  getStateFromPath(path) {
-    const p = String(path || '').replace(/^\/+/, '');
-    if (p === 'focus') return { routes: [{ name: 'Home', params: { scene: 'focus' } }] };
-    if (p === 'checkin') return { routes: [{ name: 'Home', params: { scene: 'travel' } }] };
-    if (p === 'widgets') return { routes: [{ name: 'Profile', params: { openWidgets: true } }] };
-    return { routes: [{ name: 'Home' }] };
-  },
-};
 
 const PRIVACY_KEY = 'timeflow_privacy_agreed';
 
@@ -323,7 +327,7 @@ function AppInner() {
 
   return (
     <NavigationContainer theme={navTheme} linking={linking}>
-      <TabNavigator />
+      <HomeDataProvider tipsEnabled={privacyAgreed === true}><TabNavigator /></HomeDataProvider>
       <PrivacyModal visible={privacyAgreed === false} onAgree={handleAgree} />
     </NavigationContainer>
   );

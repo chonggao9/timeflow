@@ -2,7 +2,7 @@ import React, { createContext, useContext, useState, useEffect, useCallback } fr
 import { AppState } from 'react-native';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import * as Localization from 'expo-localization';
-import { translations } from './translations';
+import { translate } from './translations';
 import { LANG_KEY } from '../storage/preferenceKeys';
 import { refreshAllWidgets } from '../utils/widgetRefresh';
 
@@ -72,13 +72,7 @@ export function LanguageProvider({ children }) {
     refreshAllWidgets().catch(() => {});
   }, []);
 
-  const t = useCallback((key, params) => {
-    let str = translations[lang]?.[key] ?? translations.zh[key] ?? key;
-    if (params) {
-      for (const k in params) str = str.replace(`{${k}}`, params[k]);
-    }
-    return str;
-  }, [lang]);
+  const t = useCallback((key, params) => translate(lang, key, params), [lang]);
 
   const formatDate = useCallback((d) => {
     const wdZh = ['周日','周一','周二','周三','周四','周五','周六'];

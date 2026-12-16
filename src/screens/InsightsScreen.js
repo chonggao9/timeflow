@@ -1,3 +1,4 @@
+import { Btn, Dialog, Field } from '../components/Controls';
 import React, { useState, useCallback, useMemo, useEffect, useRef } from 'react';
 import {
   View,
@@ -7,8 +8,8 @@ import {
   TouchableOpacity,
   Modal,
   Alert,
-  TextInput,
   BackHandler,
+  AppState,
 } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { useFocusEffect } from '@react-navigation/native';
@@ -21,7 +22,8 @@ import {
   updateFocusSession,
   deleteFocusSession,
 } from '../storage/store';
-import { UNNAMED_FOCUS_GOAL } from '../utils/focusRules';
+import { isUnnamedFocus } from '../utils/focusRules';
+import { filterTravelRecords, groupTrips } from '../utils/travelInsights';
 import { computePathStats, isPlaceholderName } from '../utils/stats';
 import { useTheme } from '../theme/ThemeContext';
 import { useI18n } from '../i18n/LanguageContext';
@@ -48,7 +50,7 @@ const FOCUS_PRESETS_KEYS = [
   'pomodoro.helpPlan',
 ];
 
-export default function InsightsScreen() {
+export default function InsightsScreen({ navigation }) {
   const insets = useSafeAreaInsets();
   const { colors, isDark } = useTheme();
   const { t, lang } = useI18n();
@@ -57,12 +59,17 @@ export default function InsightsScreen() {
   const [tab, setTab] = useState('focus'); // 'focus' | 'travel'
   const [range, setRange] = useState('week'); // 'today' | 'week' | 'month' | 'all'
   const [{ records, focusSessions }, setHistory] = useState({ records: [], focusSessions: [] });
-  const paths = useMemo(() => computePathStats(records), [records]);
+  const [now, setNow] = useState(Date.now);
+  const scopedRecords = useMemo(() => filterTravelRecords(records, range, now), [records, range, now]);
+  const paths = useMemo(() => computePathStats(scopedRecords), [scopedRecords]);
 
   // 弹窗状态
   const [showTravelHistory, setShowTravelHistory] = useState(false);
+  const historyPaths = useMemo(() => showTravelHistory ? computePathStats(records) : [], [records, showTravelHistory]);
   const [showFocusHistory, setShowFocusHistory] = useState(false);
-  const [detailTrip, setDetailTrip] = useState(null);
+  const [detailRecordId, setDetailRecordId] = useState(null);
+  const scopedTrips = useMemo(() => tab === 'travel' ? groupTrips(scopedRecords) : [], [tab, scopedRecords]);
+  const detailTrip = detailRecordId && scopedTrips.find(trip => trip.records.some(r => r.id === detailRecordId));
   const [mapTrip, setMapTrip] = useState(null);
   const [receiptTrip, setReceiptTrip] = useState(null);
 
@@ -99,6 +106,7 @@ export default function InsightsScreen() {
   }, []);
 
   const handleSwitchRange = useCallback((newRange) => {
+    setNow(Date.now());
     setRange(newRange);
     AsyncStorage.setItem(STORAGE_KEY_RANGE, newRange).catch(() => {});
   }, []);
@@ -107,7 +115,7 @@ export default function InsightsScreen() {
   useEffect(() => {
     if (!detailTrip) return;
     const sub = BackHandler.addEventListener('hardwareBackPress', () => {
-      setDetailTrip(null);
+      setDetailRecordId(null);
       return true;
     });
     return () => sub.remove();
@@ -116,7 +124,9 @@ export default function InsightsScreen() {
   const loadData = useCallback(async () => {
     const request = ++latestLoad.current;
     const snapshot = await readInsightsSnapshot(loadedRevision.current);
-    if (!snapshot || request !== latestLoad.current) return;
+    if (request !== latestLoad.current) return;
+    setNow(Date.now());
+    if (!snapshot) return;
     loadedRevision.current = snapshot.revision;
     setHistory(snapshot);
   }, []);
@@ -124,6 +134,10 @@ export default function InsightsScreen() {
   useFocusEffect(
     useCallback(() => {
       loadData();
+      const subscription = AppState.addEventListener('change', state => {
+        if (state === 'active') loadData();
+      });
+      return () => subscription.remove();
     }, [loadData])
   );
 
@@ -151,8 +165,8 @@ export default function InsightsScreen() {
   const handleStartRenameFocus = useCallback((taskName) => {
     if (!taskName) return;
     setRenameFocusTarget(taskName);
-    setFocusDraftName(taskName === UNNAMED_FOCUS_GOAL || taskName === t('home.unnamedFocus') ? '' : taskName);
-  }, [t]);
+    setFocusDraftName(isUnnamedFocus(taskName) ? '' : taskName);
+  }, []);
 
   const confirmRenameFocus = useCallback(async () => {
     if (!renameFocusTarget) return;
@@ -173,6 +187,26 @@ export default function InsightsScreen() {
     { key: 'month', label: t('insights.rangeMonth') },
     { key: 'all', label: t('insights.rangeAll') },
   ];
+  const hasHistory = (tab === 'focus' ? focusSessions : records).length > 0;
+  const canExpand = range !== 'all' && hasHistory;
+  const emptyTitle = tab === 'travel'
+    ? t(canExpand ? 'insights_noTrips' : 'insights_firstTrip')
+    : t(canExpand ? { today: 'insights.emptyToday', week: 'insights.emptyWeek', month: 'insights.emptyMonth' }[range] : 'insights.emptyAll');
+  const emptyState = (
+    <View style={styles.emptyCard}>
+      <Ionicons name={tab === 'focus' ? 'timer-outline' : 'map-outline'} size={44} color={colors.ink3} />
+      <Text style={{ color: colors.ink, fontSize: 16, fontWeight: '700' }}>{emptyTitle}</Text>
+      <TouchableOpacity
+        accessibilityRole="button"
+        style={{ minHeight: 48, justifyContent: 'center' }}
+        onPress={() => canExpand ? handleSwitchRange('all') : navigation.navigate(tab === 'travel' ? 'Travel' : 'Home')}
+      >
+        <Text style={{ color: colors.primaryStrong, fontWeight: '700' }}>
+          {canExpand ? t('insights_viewAll') : tab === 'focus' ? t('pomodoro.startFocus') : t('home.btnStartTrip')}
+        </Text>
+      </TouchableOpacity>
+    </View>
+  );
 
   return (
     <View style={[styles.screen, { paddingTop: insets.top }]}>
@@ -182,6 +216,8 @@ export default function InsightsScreen() {
         <View style={styles.segmentedControl}>
           <TouchableOpacity
             style={[styles.segmentBtn, tab === 'focus' && styles.segmentBtnActive]}
+            accessibilityRole="tab"
+            accessibilityState={{ selected: tab === 'focus' }}
             onPress={() => handleSwitchTab('focus')}
             activeOpacity={0.8}
           >
@@ -191,6 +227,8 @@ export default function InsightsScreen() {
           </TouchableOpacity>
           <TouchableOpacity
             style={[styles.segmentBtn, tab === 'travel' && styles.segmentBtnActive]}
+            accessibilityRole="tab"
+            accessibilityState={{ selected: tab === 'travel' }}
             onPress={() => handleSwitchTab('travel')}
             activeOpacity={0.8}
           >
@@ -202,12 +240,13 @@ export default function InsightsScreen() {
 
         {/* 右侧独立历史入口 */}
         <TouchableOpacity
+          accessibilityRole="button"
+          accessibilityLabel={t('insights.history')}
           style={styles.historyBtn}
           onPress={() => {
             if (tab === 'focus') setShowFocusHistory(true);
             else setShowTravelHistory(true);
           }}
-          hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
         >
           <Ionicons name="time-outline" size={20} color={colors.ink} />
           <Text style={styles.historyBtnText}>{t('insights.history')}</Text>
@@ -221,6 +260,8 @@ export default function InsightsScreen() {
           return (
             <TouchableOpacity
               key={opt.key}
+              accessibilityRole="button"
+              accessibilityState={{ selected: isActive }}
               style={[styles.rangeChip, isActive && styles.rangeChipActive]}
               onPress={() => handleSwitchRange(opt.key)}
               activeOpacity={0.7}
@@ -242,18 +283,26 @@ export default function InsightsScreen() {
         {tab === 'focus' ? (
           <FocusInsights
             focusSessions={focusSessions}
+            emptyState={emptyState}
+            key={range}
+            now={now}
             range={range}
             onRenameTask={handleStartRenameFocus}
             onOpenHistory={() => setShowFocusHistory(true)}
           />
         ) : (
           <TravelInsights
-            travelRecords={records}
+            rangeLabel={rangeOptions.find(option => option.key === range)?.label}
+            travelRecords={scopedRecords}
             paths={paths}
+            emptyState={emptyState}
+            key={range}
+            now={now}
             range={range}
             onOpenAllHistory={() => setShowTravelHistory(true)}
             onStartRenameRecord={handleStartRenamePlace}
-            onSelectTripDetail={(trip) => setDetailTrip(trip)}
+            allTrips={scopedTrips}
+            onSelectRecord={setDetailRecordId}
           />
         )}
       </ScrollView>
@@ -263,7 +312,7 @@ export default function InsightsScreen() {
         visible={showTravelHistory}
         onClose={() => setShowTravelHistory(false)}
         records={records}
-        discoveredRoutes={paths}
+        discoveredRoutes={historyPaths}
         onShowMap={(tr) => setMapTrip(tr)}
         onShowReceipt={(tr) => setReceiptTrip(tr)}
         onRenameStop={handleStartRenamePlace}
@@ -286,12 +335,13 @@ export default function InsightsScreen() {
 
       {/* 单条行程详情弹层（从最近 3 条行程预览点击打开） */}
       {detailTrip && (
-        <Modal visible={Boolean(detailTrip)} animationType="slide" onRequestClose={() => setDetailTrip(null)}>
+        <Modal visible={Boolean(detailTrip)} animationType="slide" onRequestClose={() => setDetailRecordId(null)}>
           <View style={[styles.screen, { paddingTop: insets.top }]}>
             <TripDetailView
               trip={detailTrip}
+              allTrips={scopedTrips}
               discoveredRoutes={paths}
-              onClose={() => setDetailTrip(null)}
+              onClose={() => setDetailRecordId(null)}
               onRenameStop={handleStartRenamePlace}
               onShowMap={(tr) => setMapTrip(tr)}
               onShowReceipt={(tr) => setReceiptTrip(tr)}
@@ -317,94 +367,79 @@ export default function InsightsScreen() {
       )}
 
       {/* 地点命名 Modal */}
-      <Modal visible={Boolean(namingRecord)} transparent animationType="fade" onRequestClose={() => setNamingRecord(null)}>
-        <View style={styles.modalMask}>
-          <View style={styles.dialogBox}>
-            <Text style={styles.dialogTitle}>{t('insights.renamePlaceTitle')}</Text>
-            <TextInput
-              style={styles.dialogInput}
-              value={placeDraftName}
-              onChangeText={setPlaceDraftName}
-              placeholder={t('insights.renamePlacePlaceholder')}
-              placeholderTextColor={colors.ink3}
-              autoFocus
-            />
-            <View style={styles.presetRow}>
-              {PLACE_PRESETS.map((key) => {
-                const label = t(`insights.${key}`);
-                return (
-                  <TouchableOpacity
-                    key={key}
-                    style={styles.presetChip}
-                    onPress={() => setPlaceDraftName(label)}
-                  >
-                    <Text style={styles.presetText}>{label}</Text>
-                  </TouchableOpacity>
-                );
-              })}
-            </View>
-            <View style={styles.dialogActions}>
-              <TouchableOpacity style={styles.dialogBtn} onPress={() => setNamingRecord(null)}>
-                <Text style={styles.dialogBtnText}>{t('common.cancel')}</Text>
+      <Dialog visible={Boolean(namingRecord)} onClose={() => setNamingRecord(null)}>
+        <Text style={styles.dialogTitle}>{t('insights.renamePlaceTitle')}</Text>
+        <Field label={t('insights.renamePlaceTitle')}
+          value={placeDraftName}
+          onChangeText={setPlaceDraftName}
+          placeholder={t('insights.renamePlacePlaceholder')}
+          autoFocus
+        />
+        <View style={styles.presetRow}>
+          {PLACE_PRESETS.map((key) => {
+            const label = t(`insights.${key}`);
+            return (
+              <TouchableOpacity
+                key={key}
+                accessibilityRole="button" style={styles.presetChip}
+                onPress={() => setPlaceDraftName(label)}
+              >
+                <Text style={styles.presetText}>{label}</Text>
               </TouchableOpacity>
-              <TouchableOpacity style={[styles.dialogBtn, styles.dialogBtnPrimary]} onPress={confirmRenamePlace}>
-                <Text style={[styles.dialogBtnText, styles.dialogBtnPrimaryText]}>{t('common.save')}</Text>
-              </TouchableOpacity>
-            </View>
-          </View>
+            );
+          })}
         </View>
-      </Modal>
+        <View style={styles.dialogActions}>
+          <Btn variant="ghost" label={t('common.cancel')} onPress={() => setNamingRecord(null)} />
+          <Btn label={t('common.save')} onPress={confirmRenamePlace} />
+        </View>
+      </Dialog>
 
       {/* 专注任务批量重命名 Modal */}
-      <Modal visible={Boolean(renameFocusTarget)} transparent animationType="fade" onRequestClose={() => setRenameFocusTarget(null)}>
-        <View style={styles.modalMask}>
-          <View style={styles.dialogBox}>
-            <Text style={styles.dialogTitle}>{t('home.renameFocusTitle')}</Text>
-            <Text style={styles.dialogSubTitle}>{t('insights.renameBatchDesc')}</Text>
-            <TextInput
-              style={styles.dialogInput}
-              value={focusDraftName}
-              onChangeText={setFocusDraftName}
-              placeholder={t('home.renameFocusPlaceholder')}
-              placeholderTextColor={colors.ink3}
-              autoFocus
-            />
-            <View style={styles.presetRow}>
-              {FOCUS_PRESETS_KEYS.map((k) => {
-                const label = t(k);
-                return (
-                  <TouchableOpacity
-                    key={k}
-                    style={styles.presetChip}
-                    onPress={() => setFocusDraftName(label)}
-                  >
-                    <Text style={styles.presetText}>{label}</Text>
-                  </TouchableOpacity>
-                );
-              })}
-            </View>
-            <View style={styles.dialogActions}>
-              <TouchableOpacity style={styles.dialogBtn} onPress={() => setRenameFocusTarget(null)}>
-                <Text style={styles.dialogBtnText}>{t('common.cancel')}</Text>
+      <Dialog visible={Boolean(renameFocusTarget)} onClose={() => setRenameFocusTarget(null)}>
+        <Text style={styles.dialogTitle}>{t('home.renameFocusTitle')}</Text>
+        <Text style={styles.dialogSubTitle}>{t('insights.renameBatchDesc')}</Text>
+        <Field label={t('home.renameFocusTitle')}
+          value={focusDraftName}
+          onChangeText={setFocusDraftName}
+          placeholder={t('home.renameFocusPlaceholder')}
+          autoFocus
+        />
+        <View style={styles.presetRow}>
+          {FOCUS_PRESETS_KEYS.map((k) => {
+            const label = t(k);
+            return (
+              <TouchableOpacity
+                key={k}
+                accessibilityRole="button" style={styles.presetChip}
+                onPress={() => setFocusDraftName(label)}
+              >
+                <Text style={styles.presetText}>{label}</Text>
               </TouchableOpacity>
-              <TouchableOpacity style={[styles.dialogBtn, styles.dialogBtnPrimary]} onPress={confirmRenameFocus}>
-                <Text style={[styles.dialogBtnText, styles.dialogBtnPrimaryText]}>{t('common.save')}</Text>
-              </TouchableOpacity>
-            </View>
-          </View>
+            );
+          })}
         </View>
-      </Modal>
+        <View style={styles.dialogActions}>
+          <Btn variant="ghost" label={t('common.cancel')} onPress={() => setRenameFocusTarget(null)} />
+          <Btn label={t('common.save')} onPress={confirmRenameFocus} />
+        </View>
+      </Dialog>
     </View>
   );
 }
 
 const makeStyles = (colors, isDark) =>
   StyleSheet.create({
+    emptyCard: {
+      backgroundColor: colors.surface, borderColor: colors.line, borderWidth: 1,
+      borderRadius: radius.lg, alignItems: 'center', padding: 24, gap: 10, marginVertical: 12,
+    },
     screen: {
       flex: 1,
       backgroundColor: colors.bg,
     },
     topBar: {
+      flexWrap: 'wrap',
       flexDirection: 'row',
       alignItems: 'center',
       justifyContent: 'space-between',
@@ -420,7 +455,10 @@ const makeStyles = (colors, isDark) =>
       borderColor: colors.line,
     },
     segmentBtn: {
-      paddingHorizontal: 18,
+      minWidth: 48,
+      minHeight: 48,
+      justifyContent: 'center',
+      paddingHorizontal: 10,
       paddingVertical: 7,
       borderRadius: 16,
     },
@@ -438,6 +476,9 @@ const makeStyles = (colors, isDark) =>
       fontWeight: '700',
     },
     historyBtn: {
+      minWidth: 48,
+      minHeight: 48,
+      justifyContent: 'center',
       flexDirection: 'row',
       alignItems: 'center',
       gap: 4,
@@ -461,6 +502,8 @@ const makeStyles = (colors, isDark) =>
       gap: 8,
     },
     rangeChip: {
+      minWidth: 48,
+      minHeight: 48,
       flex: 1,
       alignItems: 'center',
       justifyContent: 'center',
@@ -476,12 +519,13 @@ const makeStyles = (colors, isDark) =>
       borderColor: colors.primaryStrong,
     },
     rangeChipText: {
-      fontSize: 12,
+      textAlign: 'center',
+      fontSize: 13,
       fontWeight: '600',
       color: colors.ink2,
     },
     rangeChipTextActive: {
-      color: '#FFFFFF',
+      color: colors.onPrimary,
       fontWeight: '700',
     },
     scroll: {
@@ -492,42 +536,15 @@ const makeStyles = (colors, isDark) =>
       paddingBottom: 28,
       gap: 12,
     },
-    modalMask: {
-      flex: 1,
-      backgroundColor: 'rgba(0,0,0,0.5)',
-      alignItems: 'center',
-      justifyContent: 'center',
-      padding: 24,
-    },
-    dialogBox: {
-      width: '100%',
-      backgroundColor: colors.surface,
-      borderRadius: radius.lg,
-      padding: 20,
-      gap: 14,
-      borderWidth: 1,
-      borderColor: colors.line,
-      ...shadow.lg,
-    },
     dialogTitle: {
       fontSize: 16,
       fontWeight: '700',
       color: colors.ink,
     },
     dialogSubTitle: {
-      fontSize: 12,
+      fontSize: 13,
       color: colors.ink3,
       marginTop: -8,
-    },
-    dialogInput: {
-      borderWidth: 1,
-      borderColor: colors.line,
-      borderRadius: radius.md,
-      paddingHorizontal: 12,
-      paddingVertical: 10,
-      fontSize: 14,
-      color: colors.ink,
-      backgroundColor: colors.chip,
     },
     presetRow: {
       flexDirection: 'row',
@@ -535,6 +552,9 @@ const makeStyles = (colors, isDark) =>
       gap: 6,
     },
     presetChip: {
+      minWidth: 48,
+      minHeight: 48,
+      justifyContent: 'center',
       paddingHorizontal: 10,
       paddingVertical: 5,
       borderRadius: radius.sm,
@@ -543,7 +563,7 @@ const makeStyles = (colors, isDark) =>
       borderColor: colors.line,
     },
     presetText: {
-      fontSize: 12,
+      fontSize: 13,
       color: colors.ink2,
     },
     dialogActions: {
@@ -551,22 +571,5 @@ const makeStyles = (colors, isDark) =>
       justifyContent: 'flex-end',
       gap: 10,
       marginTop: 4,
-    },
-    dialogBtn: {
-      paddingHorizontal: 16,
-      paddingVertical: 8,
-      borderRadius: radius.md,
-      backgroundColor: colors.chip,
-    },
-    dialogBtnPrimary: {
-      backgroundColor: colors.primaryStrong,
-    },
-    dialogBtnText: {
-      fontSize: 13,
-      fontWeight: '600',
-      color: colors.ink2,
-    },
-    dialogBtnPrimaryText: {
-      color: '#FFFFFF',
     },
   });

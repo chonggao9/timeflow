@@ -1,5 +1,5 @@
 // TimeFlow 设计令牌 —— 统一语义 Token + 多皮肤适配
-import { getSkinTokens, DEFAULT_SKIN } from './theme/skins';
+import { getSkinTokens, DEFAULT_SKIN } from './theme/skins.js';
 
 function hexToRgb(hex) {
   const n = parseInt(hex.replace('#', ''), 16);
@@ -83,7 +83,6 @@ export function createThemeColors(skinId = DEFAULT_SKIN, isDark = false) {
   const t = getSkinTokens(skinId, isDark);
 
   // 基于当前皮肤派生次级/背景辅助色，彻底消除不同皮肤下的暖棕残留
-  const derivedInk3 = mix(t.textSecondary, t.card, 0.45);
   const derivedPast = mix(t.divider, t.textSecondary, 0.7);
   const derivedChip = mix(t.primaryTint, t.card, 0.4);
   const derivedIdleBg = mix(t.divider, t.card, 0.6);
@@ -109,7 +108,7 @@ export function createThemeColors(skinId = DEFAULT_SKIN, isDark = false) {
     primarySofter: t.primaryTint,
     ink: t.textPrimary,
     ink2: t.textSecondary,
-    ink3: derivedInk3,
+    ink3: t.textSecondary,
     line: t.divider,
     line2: t.divider,
     border: t.divider,
@@ -119,19 +118,23 @@ export function createThemeColors(skinId = DEFAULT_SKIN, isDark = false) {
     scrim: isDark ? 'rgba(0,0,0,0.7)' : 'rgba(15,20,25,0.36)',
 
     // 3. 业务状态语义色（保持固定，不随皮肤漂移）
-    success: isDark ? '#5CC08F' : '#4CAE7F',
-    danger: isDark ? '#F08A7A' : '#E08A7A',
-    ok: isDark ? '#5CC08F' : '#25915F',
+    feedback: isDark ? '#40332E' : '#322824',
+    onFeedback: '#FFFFFF',
+    feedbackAction: '#FFBEAB',
+    onError: isDark ? '#2A1210' : '#FFFFFF',
+    success: isDark ? '#5CC08F' : '#207148',
+    danger: isDark ? '#F08A7A' : '#B02D32',
+    ok: isDark ? '#5CC08F' : '#207148',
     okBg: isDark ? '#1E3227' : '#E5F4EA',
-    warn: isDark ? '#E0A94E' : '#A96A0B',
+    warn: isDark ? '#E0A94E' : '#895309',
     warnBg: isDark ? '#33291A' : '#FCF1D9',
-    err: isDark ? '#F27D72' : '#CF3B3B',
+    err: isDark ? '#F27D72' : '#B02D32',
     errBg: isDark ? '#3A2320' : '#FDE7E4',
     idle: t.textSecondary,
     idleBg: derivedIdleBg,
     ico: t.primary,
     icoBg: t.primaryTint,
-    info: isDark ? '#7FA8DC' : '#3B6DB5',
+    info: isDark ? '#7FA8DC' : '#315E99',
     infoBg: isDark ? '#22303F' : '#E7EFFB',
   };
 

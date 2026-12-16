@@ -1,3 +1,6 @@
+import { isUnnamedFocus } from '../utils/focusRules';
+import { summarizeFocus } from '../utils/analytics';
+import { useIsFocused } from '@react-navigation/native';
 import React, { useState, useEffect, useRef, useMemo, useCallback } from 'react';
 import {
   View,
@@ -14,7 +17,6 @@ import {
   BackHandler,
   Animated,
   Easing as RNEasing,
-  useWindowDimensions,
   Keyboard,
   KeyboardAvoidingView,
   Linking,
@@ -46,6 +48,7 @@ import {
 } from '../utils/focusCategories';
 import FocusHistoryModal from './FocusHistoryModal';
 import AbandonActionModal from './AbandonActionModal';
+import { useToast } from './Feedback';
 import FocusIdleView from './pomodoro/FocusIdleView';
 import FocusRunningView from './pomodoro/FocusRunningView';
 import FocusHarvestView from './pomodoro/FocusHarvestView';
@@ -54,6 +57,9 @@ import { FOCUS_AMBIENT_KEY, FOCUS_HOLD_START_KEY, FOCUS_FEEDBACK_KEY } from '../
 // 番茄引擎：App 与桌面小组件共用同一份状态（AsyncStorage timeflow_pomodoro_state）。
 // UI/动画不动，只把计时真值从组件内 refs 换成 engine 派生（deriveDisplay）。
 import {
+  FOCUS_DEFAULT_MIN as DEFAULT_DURATION_MIN,
+  FOCUS_MIN_LIMIT as MIN_MIN,
+  FOCUS_MAX_LIMIT as MAX_MIN,
   createState,
   start as engineStart,
   pause as enginePause,
@@ -80,9 +86,6 @@ import { schedulePomodoroEndRefresh } from '../pomodoro/scheduler';
 import { refreshPomodoroWidgets } from '../utils/widgetRefresh';
 
 // 时长与手势参数
-const DEFAULT_DURATION_MIN = 25;
-const MIN_MIN = 2;
-const MAX_MIN = 120; // 支持 2~120 分钟
 const STEP_MIN = 5;
 const STEP_PX = 10;
 const HOLD_MS = 1000; // 约 1 秒按住
@@ -103,9 +106,6 @@ const formatOrdinal = (num, currentLang) => {
   const v = num % 100;
   return num + (s[(v - 20) % 10] || s[v] || s[0]);
 };
-
-// 时长快捷档位：2 / 5 / 15 / 25 / 45 / 60，升序排列，统一不带单位
-const DURATION_PRESETS = [2, 5, 15, 25, 45, 60];
 
 // 收获态 8 个彩点散开参数（提取自 Interactive.dc.html）
 const BURST_PARTICLES = [
@@ -243,13 +243,11 @@ function CategoryChip({ item, isSelected, onSelect, onLayout, t }) {
 export default function PomodoroTimer({
   onStartFocus,
   onSaveFocus,
-  todayFocusCount = 0,
-  todayFocusSec = 0,
   todayFocusRecords = [],
-  allFocusRecords,
   onUpdateFocusSession,
   onDeleteFocusSession,
-  onGoInsights,
+  focusHistory,
+  tip,
   onRunningChange,
 }) {
   const { colors, isDark } = useTheme();
@@ -260,6 +258,8 @@ export default function PomodoroTimer({
   const [phase, setPhase] = useState('idle');
 
   // 基础计时状态
+  const currentMinShared = useSharedValue(DEFAULT_DURATION_MIN);
+  const durationChosen = useRef(false);
   const [durationMin, setDurationMin] = useState(DEFAULT_DURATION_MIN);
   const [timeLeftSec, setTimeLeftSec] = useState(DEFAULT_DURATION_MIN * 60);
   const [category, setCategory] = useState('study'); // 首次使用默认「学习」
@@ -281,7 +281,7 @@ export default function PomodoroTimer({
   const harvestedRef = useRef(null); // 收获页待手动保存的已结束 focus 会话
   const timerRef = useRef(null);
   const categoryRef = useRef('study');
-  const savedRef = useRef(false);
+  const categoryChosen = useRef(false);
   const savingRef = useRef(false);
   const startPersistPromiseRef = useRef(null);
   const phaseRef = useRef('idle');
@@ -305,9 +305,7 @@ export default function PomodoroTimer({
   const soundRef = useRef(null);
   const playReqIdRef = useRef(0);
 
-  // Toast
-  const [toast, setToast] = useState({ visible: false, message: '' });
-  const toastTimerRef = useRef(null);
+  const { show: showToast, node: toastNode } = useToast(34);
 
   // P1-1: 放弃弹层与部分收获状态
   const [showAbandonModal, setShowAbandonModal] = useState(false);
@@ -336,41 +334,13 @@ export default function PomodoroTimer({
   // 模态弹窗
   const [showHistoryModal, setShowHistoryModal] = useState(false);
   const [showHelp, setShowHelp] = useState(false);
-  const [showCustomModal, setShowCustomModal] = useState(false);
   const [showAmbientPicker, setShowAmbientPicker] = useState(false);
-  const [customMinutesInput, setCustomMinutesInput] = useState(String(DEFAULT_DURATION_MIN));
 
   // 减弱动效
   const [reduceMotion, setReduceMotion] = useState(false);
 
   // 拖动调时长手势状态（拖动时禁止外层滚动）
   const [isDragging, setIsDragging] = useState(false);
-
-  // 响应式番茄尺寸计算：放大约 1.4 倍（240 * 1.4 = 336），小屏自适应压缩，杜绝重叠
-  const { width: winWidth, height: winHeight } = useWindowDimensions();
-  const [dialAreaHeight, setDialAreaHeight] = useState(0);
-
-  const responsiveTomatoSize = useMemo(() => {
-    const maxByWidth = Math.max(160, winWidth - 32);
-    const maxByHeight = dialAreaHeight > 0
-      ? Math.max(160, dialAreaHeight - 36)
-      : Math.max(160, winHeight * 0.36);
-    return Math.round(Math.min(336, maxByWidth, maxByHeight));
-  }, [winWidth, winHeight, dialAreaHeight]);
-
-  const idleTomatoBoxStyle = useMemo(
-    () => ({
-      width: responsiveTomatoSize,
-      height: responsiveTomatoSize,
-      alignItems: 'center',
-      justifyContent: 'center',
-    }),
-    [responsiveTomatoSize]
-  );
-
-  const dialNumberFontSize = useMemo(() => {
-    return responsiveTomatoSize >= 300 ? 56 : Math.max(38, Math.round(responsiveTomatoSize * 0.17));
-  }, [responsiveTomatoSize]);
 
   // ==================== Reanimated 动画系统 ====================
   // 番茄缩放共享值：待开始态 0.85 + 0.15*(min/120)，专注中 0.55 + 0.45*p
@@ -384,25 +354,8 @@ export default function PomodoroTimer({
   const breatheAnim = useRef(new Animated.Value(1)).current;
   const restDoneHandlingRef = useRef(false);
 
-  // 今日统计派生
-  const totalFocusCountCalculated = todayFocusCount || 0;
-  const totalFocusSecCalculated = todayFocusSec || 0;
-  const todayFocusRecordsList = todayFocusRecords || [];
-  const focusHistoryRecords = allFocusRecords || todayFocusRecordsList;
-
-  // 今日专注统计摘要
-  const todaySummary = useMemo(() => {
-    const recs = todayFocusRecordsList;
-    const count = recs.length || totalFocusCountCalculated;
-    let totalSec = 0;
-    for (const r of recs) {
-      totalSec += Number(r.duration) || 0;
-    }
-    if (totalSec === 0 && totalFocusSecCalculated > 0) {
-      totalSec = totalFocusSecCalculated;
-    }
-    return { count, totalSec };
-  }, [todayFocusRecordsList, totalFocusCountCalculated, totalFocusSecCalculated]);
+  const focused = useIsFocused();
+  const todaySummary = useMemo(() => summarizeFocus(todayFocusRecords), [todayFocusRecords]);
 
   const currentAmbient = AMBIENT_OPTIONS.find((a) => a.key === ambient);
   const currentAmbientLabel = currentAmbient
@@ -417,7 +370,7 @@ export default function PomodoroTimer({
   // 番茄成熟进度 p (0 到 1)
   const fullDurationMs = engineRef.current ? durationMs(engineRef.current) : durationMin * 60 * 1000;
   const totalSecForCalc = Math.max(1, Math.round(fullDurationMs / 1000));
-  const tomatoProgress = totalSecForCalc > 0
+  const tomatoProgress = phase !== 'idle' && totalSecForCalc > 0
     ? 1 - Math.min(1, Math.max(0, timeLeftSec) / totalSecForCalc)
     : 0;
   const tomatoFillColor = phase === 'idle'
@@ -451,6 +404,8 @@ export default function PomodoroTimer({
   const handleSelectCategory = useCallback((catKey) => {
     setCategory(catKey);
     categoryRef.current = catKey;
+    categoryChosen.current = true;
+    AsyncStorage.setItem(STORAGE_KEY_LAST_CATEGORY, catKey).catch(() => {});
     hapticImpact(Haptics.ImpactFeedbackStyle.Light);
     scrollToCategoryCenter(catKey);
   }, [scrollToCategoryCenter]);
@@ -500,30 +455,18 @@ export default function PomodoroTimer({
     };
   }, []);
 
-  // 恢复上次分类（首次默认「学习」）并在布局完成后滚动居中
+  // 只有用户主动选择才写偏好，初始默认值不能覆盖恢复中的会话。
   useEffect(() => {
-    (async () => {
-      try {
-        const last = await AsyncStorage.getItem(STORAGE_KEY_LAST_CATEGORY);
-        const finalCat = (last && normalizeCategory(last)) || 'study';
-        setCategory(finalCat);
-        categoryRef.current = finalCat;
-        setTimeout(() => {
-          scrollToCategoryCenter(finalCat);
-        }, 300);
-      } catch (e) {
-        setCategory('study');
-        categoryRef.current = 'study';
-      }
-    })();
+    let active = true;
+    AsyncStorage.getItem(STORAGE_KEY_LAST_CATEGORY).then(last => {
+      if (!active || categoryChosen.current || phaseRef.current !== 'idle') return;
+      const key = normalizeCategory(last) || 'study';
+      setCategory(key);
+      categoryRef.current = key;
+      scrollToCategoryCenter(key);
+    }).catch(() => {});
+    return () => { active = false; };
   }, [scrollToCategoryCenter]);
-
-  useEffect(() => {
-    if (category) {
-      categoryRef.current = category;
-      AsyncStorage.setItem(STORAGE_KEY_LAST_CATEGORY, category).catch(() => {});
-    }
-  }, [category]);
 
   // 恢复上次使用的背景声音偏好（静默继承，无需在待开始卡片上重复选择）
   useEffect(() => {
@@ -534,7 +477,7 @@ export default function PomodoroTimer({
           setAmbient(last);
         }
         const lastDur = await AsyncStorage.getItem(STORAGE_KEY_LAST_DURATION);
-        if (lastDur) {
+        if (lastDur && !durationChosen.current && phaseRef.current === 'idle') {
           const val = parseInt(lastDur, 10);
           if (!isNaN(val) && val >= MIN_MIN && val <= MAX_MIN) {
             setDurationMin(val);
@@ -543,31 +486,12 @@ export default function PomodoroTimer({
           }
         }
         const lastGoal = await AsyncStorage.getItem(STORAGE_KEY_LAST_GOAL);
-        if (lastGoal && typeof lastGoal === 'string') {
+        if (lastGoal && typeof lastGoal === 'string' && phaseRef.current === 'idle') {
           setGoalName(lastGoal);
         }
       } catch (e) {}
     })();
   }, [currentMinShared]);
-
-  // 空闲态调时长 → 防抖写入 engine.focusMin（组件与 App 同源共享时长设置）
-  useEffect(() => {
-    if (phase !== 'idle') return undefined;
-    const id = setTimeout(async () => {
-      try {
-        const st = await ensureEngine();
-        if (!st.running && st.mode === 'focus' && st.focusMin !== durationMin) {
-          const next = engineSetFocusMin(st, durationMin, Date.now());
-          engineRef.current = next;
-          await saveState(next);
-          refreshPomodoroWidgets();
-        }
-      } catch (e) {}
-    }, 400);
-    return () => clearTimeout(id);
-  }, [durationMin, phase, ensureEngine]);
-
-
 
   // 恢复是否已滑动手势调节的持久化状态（调节过一次后永久隐藏）
   useEffect(() => {
@@ -601,8 +525,6 @@ export default function PomodoroTimer({
     check();
   }, []);
 
-
-
   useEffect(() => {
     phaseRef.current = phase;
   }, [phase]);
@@ -623,10 +545,8 @@ export default function PomodoroTimer({
 
   useEffect(() => {
     return () => {
-      if (toastTimerRef.current) clearTimeout(toastTimerRef.current);
       if (undoTimerRef.current) clearInterval(undoTimerRef.current);
       if (holdReleaseTimerRef.current) clearTimeout(holdReleaseTimerRef.current);
-      toastTimerRef.current = null;
       undoTimerRef.current = null;
       holdReleaseTimerRef.current = null;
     };
@@ -800,11 +720,7 @@ export default function PomodoroTimer({
   const addRecentGoal = useCallback(async (name) => {
     const trimmed = (name || '').trim();
     if (!trimmed) return;
-    const isUnnamed =
-      trimmed === t('home.unnamedFocus', '未命名专注') ||
-      trimmed === '未命名专注' ||
-      trimmed === 'Unnamed focus';
-    if (isUnnamed) return;
+    if (isUnnamedFocus(trimmed)) return;
 
     // 以 ref 为单一真值计算并落盘，不在 setState updater 内执行副作用
     const nextList = [trimmed, ...recentGoalsRef.current.filter((item) => item !== trimmed)].slice(
@@ -841,6 +757,23 @@ export default function PomodoroTimer({
     return engineRef.current;
   }, [durationMin]);
 
+  // 空闲态调时长 → 防抖写入 engine.focusMin（组件与 App 同源共享时长设置）
+  useEffect(() => {
+    if (!durationChosen.current || phase !== 'idle') return undefined;
+    const id = setTimeout(async () => {
+      try {
+        const st = await ensureEngine();
+        if (phaseRef.current === 'idle' && !st.running && st.mode === 'focus' && st.focusMin !== durationMin) {
+          const next = engineSetFocusMin(st, durationMin, Date.now());
+          engineRef.current = next;
+          await saveState(next);
+          refreshPomodoroWidgets();
+        }
+      } catch (e) {}
+    }, 400);
+    return () => clearTimeout(id);
+  }, [durationMin, phase, ensureEngine]);
+
   const endNotificationTexts = useCallback((mode) => (
     mode === 'focus'
       ? {
@@ -869,6 +802,18 @@ export default function PomodoroTimer({
     return saved;
   }, [endNotificationTexts, refreshEngineView]);
 
+  const showPendingHarvest = useCallback(harvest => {
+    harvestedRef.current = harvest;
+    const key = normalizeCategory(harvest.category) || categoryRef.current;
+    categoryRef.current = key;
+    setCategory(key);
+    setGoalName(isUnnamedFocus(harvest.goalName) ? '' : harvest.goalName);
+    isPartialHarvestRef.current = !!harvest.partial;
+    setIsPartialHarvest(!!harvest.partial);
+    setTimeLeftSec(0);
+    setPhaseAndRef('done');
+  }, [setPhaseAndRef]);
+
   // 统一同步（首次挂载 / AppState 回前台共用）：
   // 补结算（杀进程/小组件侧错过的结束迁移）→ 通知对账 → engine 真值恢复 UI 相位。
   const syncEngineToUi = useCallback(async () => {
@@ -886,37 +831,22 @@ export default function PomodoroTimer({
 
     // 有活动/暂停会话：恢复用户偏好上下文（idle 时不动，避免覆盖用户在页面上的选择）
     if (d.running || d.status === 'paused') {
+      durationChosen.current = false;
       if (state.focusMin && state.focusMin !== durationMin) {
         setDurationMin(state.focusMin);
         currentMinShared.value = state.focusMin;
       }
-      if (state.category) {
+      if (state.category && d.mode === 'focus') {
         categoryRef.current = state.category;
         setCategory(state.category);
       }
-      if (
-        state.goalName &&
-        state.goalName !== t('home.unnamedFocus', '未命名专注') &&
-        state.goalName !== '未命名专注' &&
-        state.goalName !== 'Unnamed focus'
-      ) {
-        setGoalName(state.goalName);
-      } else {
-        setGoalName('');
-      }
+      setGoalName(isUnnamedFocus(state.goalName) ? '' : state.goalName);
       if (state.ambient) setAmbient(state.ambient);
     }
 
     if (hasPending && phaseRef.current !== 'done') {
       // 补显收获页（含从组件发起、App 未打开时结束的会话）；手动保存才落库
-      const firstPending = state.pendingHarvests[0];
-      harvestedRef.current = firstPending;
-      savedRef.current = false;
-      const isPartial = !!firstPending?.partial;
-      isPartialHarvestRef.current = isPartial;
-      setIsPartialHarvest(isPartial);
-      setTimeLeftSec(0);
-      setPhaseAndRef('done');
+      showPendingHarvest(state.pendingHarvests[0]);
       if (onRunningChange) onRunningChange(false);
       return;
     }
@@ -933,7 +863,7 @@ export default function PomodoroTimer({
       // idle：不覆盖收获页（收获页由保存/关闭流程退出）
       setPhaseAndRef('idle');
     }
-  }, [ensureEngine, endNotificationTexts, refreshEngineView, durationMin, onRunningChange]);
+  }, [ensureEngine, endNotificationTexts, refreshEngineView, durationMin, onRunningChange, showPendingHarvest]);
 
   syncEngineToUiRef.current = syncEngineToUi;
 
@@ -1000,13 +930,6 @@ export default function PomodoroTimer({
     }
   }, [ambient, playAmbientSound]);
 
-  const showToast = useCallback((message) => {
-    if (toastTimerRef.current) clearTimeout(toastTimerRef.current);
-    setToast({ visible: true, message });
-    toastTimerRef.current = setTimeout(() => {
-      setToast({ visible: false, message: '' });
-    }, 1500);
-  }, []);
 
   const startUndoTimer = useCallback(() => {
     if (undoTimerRef.current) clearInterval(undoTimerRef.current);
@@ -1061,14 +984,7 @@ export default function PomodoroTimer({
     let st = await ensureEngine();
     if (st && (st.pendingHarvests || []).length >= MAX_PENDING_HARVESTS) {
       showToast(t('pomodoro.pendingLimitDesc', '您有较多待确认的专注记录，请先处理后再开始新番茄'));
-      const firstPending = st.pendingHarvests[0];
-      harvestedRef.current = firstPending;
-      savedRef.current = false;
-      const isPartial = !!firstPending?.partial;
-      isPartialHarvestRef.current = isPartial;
-      setIsPartialHarvest(isPartial);
-      setTimeLeftSec(0);
-      setPhaseAndRef('done');
+      showPendingHarvest(st.pendingHarvests[0]);
       return;
     }
 
@@ -1095,7 +1011,6 @@ export default function PomodoroTimer({
     st = engineStart(st, now);
     engineRef.current = st;
 
-    savedRef.current = false;
     isPartialHarvestRef.current = false;
     setIsPartialHarvest(false);
     setTimeLeftSec(totalSec);
@@ -1118,7 +1033,7 @@ export default function PomodoroTimer({
     if (ambient !== 'none') {
       await playAmbientSound(ambient);
     }
-  }, [durationMin, goalName, t, ambient, onStartFocus, ensureEngine, persistEngine, playAmbientSound, startUndoTimer, checkPermStatusOnRun]);
+  }, [durationMin, goalName, t, ambient, onStartFocus, ensureEngine, persistEngine, playAmbientSound, startUndoTimer, checkPermStatusOnRun, showPendingHarvest, showToast]);
 
   const handleStartPress = useCallback(async () => {
     if (Platform.OS === 'android' || Platform.OS === 'ios') {
@@ -1160,6 +1075,7 @@ export default function PomodoroTimer({
   const handleTimerDone = useCallback(async () => {
     if (phaseRef.current !== 'running') return;
     clearPauseReminder();
+    setIsSavingRecord(true);
     setPhaseAndRef('done'); // 先切相位防 interval 重入
     setTimeLeftSec(0);
     if (feedbackTypeRef.current !== 'silent') {
@@ -1177,7 +1093,7 @@ export default function PomodoroTimer({
     } catch (e) {}
     const pending = harvested || (state && state.pendingHarvests || [])[0] || null;
     harvestedRef.current = pending;
-    savedRef.current = false;
+    setIsSavingRecord(false);
     if (!pending) {
       // 异常兜底（结算失败/已被他处消费）：回待开始，不卡收获页
       setPhaseAndRef('idle');
@@ -1257,7 +1173,6 @@ export default function PomodoroTimer({
     const now = Date.now();
     let next = engineReset(prev || createState({ now, focusMin: durationMin }), now);
     next = { ...next, goalName: '' };
-    savedRef.current = false;
     harvestedRef.current = null;
     setGoalName('');
     setPhaseAndRef('idle');
@@ -1295,7 +1210,6 @@ export default function PomodoroTimer({
       partial: true,
     };
     harvestedRef.current = partialHarvest;
-    savedRef.current = false;
 
     // 状态机切回短休待开始模式，取消旧排期，但不增加 completedToday！
     // N1: partialHarvest 写入 pendingHarvests 并落盘，确保返回键或杀进程不丢记录
@@ -1330,7 +1244,6 @@ export default function PomodoroTimer({
     setPhaseAndRef('idle');
     setTimeLeftSec(next.focusMin * 60);
     setRestTimeLeftSec(REST_DURATION_SEC);
-    savedRef.current = false;
     isPartialHarvestRef.current = false;
     setIsPartialHarvest(false);
     engineRef.current = next;
@@ -1364,9 +1277,10 @@ export default function PomodoroTimer({
 
   const lastRestBackPressRef = useRef(0);
   useEffect(() => {
-    if (Platform.OS !== 'android') return undefined;
+    if (!focused || Platform.OS !== 'android') return undefined;
     const onBackPress = () => {
       if (phase === 'done') {
+        if (isSavingRecord || savingRef.current) return true;
         // 收获页返回：视为「稍后处理」，pendingHarvests 保持不动，回待开始，下次进入自动补显
         resetToIdle(false);
         return true;
@@ -1386,7 +1300,7 @@ export default function PomodoroTimer({
     };
     const sub = BackHandler.addEventListener('hardwareBackPress', onBackPress);
     return () => sub?.remove?.();
-  }, [phase, resetToIdle, showToast, t]);
+  }, [focused, phase, resetToIdle, showToast, t, isSavingRecord]);
 
   // 收获出队：用户确认（保存或计入）后即从 pendingHarvests 移除，防止重复补显。
   const ackCurrentHarvest = useCallback(async () => {
@@ -1407,45 +1321,32 @@ export default function PomodoroTimer({
 
   // 手动保存：focus_sessions 唯一写入口径不变（数据来自结算快照 harvested）
   const saveFocusRecord = useCallback(async () => {
-    if (savingRef.current) return false;
+    const h = harvestedRef.current;
+    if (savingRef.current || !h || !onSaveFocus || !(h.durationSec > 0)) return false;
     savingRef.current = true;
     setIsSavingRecord(true);
     try {
-      const h = harvestedRef.current;
-      const totalSec = h ? h.durationSec : durationMin * 60;
-      const currentGoal = (h && h.goalName) || goalName.trim();
-      if (onSaveFocus && totalSec > 0 && !savedRef.current) {
-        try {
-          const ok = await onSaveFocus({
-            timestamp: (h && (h.endAt || h.startTs)) || Date.now(),
-            duration: totalSec,
-            goalName: currentGoal || t('home.unnamedFocus', '未命名专注'),
-            category: (h && h.category) || categoryRef.current || 'study',
-            note: '',
-            partial: !!(h && h.partial),
-          });
-          if (ok !== false) {
-            savedRef.current = true;
-            if (currentGoal) {
-              addRecentGoal(currentGoal);
-            }
-            await ackCurrentHarvest();
-            return true;
-          }
-          return false;
-        } catch (e) {
-          return false;
-        }
-      } else if (savedRef.current) {
-        await ackCurrentHarvest();
-        return true;
-      }
+      const currentGoal = h.goalName || goalName.trim();
+      const ok = await onSaveFocus({
+        sessionId: h.sessionId || `focus-${h.startTs || h.endAt}`,
+        timestamp: h.endAt || h.startTs || Date.now(),
+        duration: h.durationSec,
+        goalName: currentGoal || t('home.unnamedFocus'),
+        category: h.category || categoryRef.current || 'study',
+        note: '',
+        partial: !!h.partial,
+      });
+      if (ok === false) return false;
+      if (currentGoal) addRecentGoal(currentGoal);
+      await ackCurrentHarvest();
       return true;
+    } catch {
+      return false;
     } finally {
       savingRef.current = false;
       setIsSavingRecord(false);
     }
-  }, [onSaveFocus, goalName, t, durationMin, ackCurrentHarvest, addRecentGoal]);
+  }, [onSaveFocus, goalName, t, ackCurrentHarvest, addRecentGoal]);
 
   const saveDoneFocus = useCallback(async () => {
     const ok = await saveFocusRecord();
@@ -1459,9 +1360,9 @@ export default function PomodoroTimer({
     hapticImpact(Haptics.ImpactFeedbackStyle.Heavy);
     const ok = await saveFocusRecord();
     if (ok) {
-      await startFocus();
+      await executeStartFocus();
     }
-  }, [saveFocusRecord, startFocus]);
+  }, [saveFocusRecord, executeStartFocus]);
 
   // 收获页「再来 5 分钟」：保存上一个番茄，以 5 分钟直接开启新番茄（沿用当前分类与任务名，不篡改默认时长）
   const startAnother5MinFocus = useCallback(async () => {
@@ -1537,7 +1438,7 @@ export default function PomodoroTimer({
 
   // 计入并开始休息：引擎周期决定长/短休（第 1~3 个短休，第 4/8/12... 个长休）
   const startRest = useCallback(async () => {
-    await saveFocusRecord(); // 幂等落库 + 出队
+    if (!await saveFocusRecord()) return;
     hapticImpact(Haptics.ImpactFeedbackStyle.Medium);
     const now = Date.now();
     const prev = engineRef.current || createState({ now });
@@ -1608,9 +1509,9 @@ export default function PomodoroTimer({
 
   // ==================== react-native-gesture-handler 转盘拖动 ====================
   const dragStartMinShared = useSharedValue(DEFAULT_DURATION_MIN);
-  const currentMinShared = useSharedValue(DEFAULT_DURATION_MIN);
 
   const handleMinuteChangeWorklet = useCallback((nextMin) => {
+    durationChosen.current = true;
     setDurationMin(nextMin);
     setTimeLeftSec(nextMin * 60);
     setHasSlidAdjust((prev) => {
@@ -1620,6 +1521,10 @@ export default function PomodoroTimer({
       return true;
     });
     hapticImpact(Haptics.ImpactFeedbackStyle.Light);
+  }, []);
+
+  const rememberDuration = useCallback((mins) => {
+    AsyncStorage.setItem(STORAGE_KEY_LAST_DURATION, String(mins)).catch(() => {});
   }, []);
 
   const panGesture = useMemo(() => {
@@ -1648,27 +1553,19 @@ export default function PomodoroTimer({
       })
       .onFinalize(() => {
         'worklet';
+        if (dragStartMinShared.value !== currentMinShared.value) runOnJS(rememberDuration)(currentMinShared.value);
         runOnJS(setIsDragging)(false);
       });
-  }, [handleMinuteChangeWorklet]);
+  }, [handleMinuteChangeWorklet, rememberDuration]);
 
   const handleDurationPreset = (mins) => {
+    durationChosen.current = true;
     currentMinShared.value = mins;
     setDurationMin(mins);
     setTimeLeftSec(mins * 60);
     setHasSlidAdjust(true);
-    AsyncStorage.setItem(STORAGE_KEY_LAST_DURATION, String(mins)).catch(() => {});
+    rememberDuration(mins);
     hapticImpact(Haptics.ImpactFeedbackStyle.Light);
-  };
-
-  const handleCustomDurationConfirm = () => {
-    const mins = parseInt(customMinutesInput, 10);
-    if (!isNaN(mins) && mins >= MIN_MIN && mins <= MAX_MIN) {
-      handleDurationPreset(mins);
-      setShowCustomModal(false);
-    } else {
-      showToast(t('pomodoro.customDurHint', '请输入 5~120 之间的分钟数'));
-    }
   };
 
   const handleSelectAmbient = useCallback(async (key) => {
@@ -1742,7 +1639,7 @@ export default function PomodoroTimer({
   // 背景白噪音选择弹窗
   const renderAmbientModal = () => (
     <Modal
-      visible={showAmbientPicker}
+      visible={focused && showAmbientPicker}
       transparent
       animationType="fade"
       onRequestClose={() => setShowAmbientPicker(false)}
@@ -1799,9 +1696,12 @@ export default function PomodoroTimer({
         isPartialHarvest={isPartialHarvest}
         durationMin={durationMin}
         category={category}
-        onChangeCategory={handleSelectCategory}
-        goalName={(harvestedRef.current && harvestedRef.current.goalName) || goalName.trim()}
-        todayCount={todaySummary.count}
+        onChangeCategory={key => {
+          if (harvestedRef.current) harvestedRef.current = { ...harvestedRef.current, category: key };
+          handleSelectCategory(key);
+        }}
+        goalName={isUnnamedFocus(harvestedRef.current?.goalName) ? '' : harvestedRef.current.goalName}
+        todayCount={todaySummary.completedPomodoros}
         harvestDurationSec={harvestedRef.current && harvestedRef.current.durationSec}
         isLongRest={isLongRest}
         longRestMin={LONG_REST_MIN}
@@ -1866,7 +1766,7 @@ export default function PomodoroTimer({
           undoCountdown={undoCountdown}
           onUndoStart={handleUndoStart}
           permDeniedBanner={permDeniedBanner}
-          todayCountOrdinal={formatOrdinal(todaySummary.count + 1, lang)}
+          todayCountOrdinal={formatOrdinal(todaySummary.completedPomodoros + 1, lang)}
           selectedCategoryMeta={selectedCategoryMeta}
           goalName={goalName}
           onEditGoal={openEditGoalInRun}
@@ -1881,7 +1781,7 @@ export default function PomodoroTimer({
 
         {/* 运行中编辑专注目标 Modal */}
         <Modal
-          visible={isEditingGoalInRun}
+          visible={focused && isEditingGoalInRun}
           transparent
           animationType="fade"
           onRequestClose={() => setIsEditingGoalInRun(false)}
@@ -1965,7 +1865,7 @@ export default function PomodoroTimer({
 
         {/* 放弃专注三选项底部弹层 */}
         <AbandonActionModal
-          visible={showAbandonModal}
+          visible={focused && showAbandonModal}
           onClose={handleModalContinue}
           onContinue={handleModalContinue}
           onEarlyFinish={handleModalEarlyFinish}
@@ -1980,7 +1880,7 @@ export default function PomodoroTimer({
   return (
     <View style={{ flex: 1, alignSelf: "stretch" }}>
       <FocusIdleView
-        isDark={isDark}
+        tip={tip}
         colors={colors}
         t={t}
         durationMin={durationMin}
@@ -1988,7 +1888,10 @@ export default function PomodoroTimer({
         panGesture={panGesture}
         animatedTomatoStyle={animatedTomatoStyle}
         stageHintText={stageHintText}
-        todayCount={todaySummary.count}
+        todayCount={todaySummary.completedPomodoros}
+        todayDuration={todaySummary.totalDurationSec
+          ? formatDuration(todaySummary.totalDurationSec, lang)
+          : '0 ' + t('common.minutes')}
         category={category}
         onSelectCategory={handleSelectCategory}
         goalName={goalName}
@@ -2001,17 +1904,16 @@ export default function PomodoroTimer({
 
       {/* 历史专注记录弹层 */}
       <FocusHistoryModal
-        visible={showHistoryModal}
+        visible={focused && showHistoryModal}
         onClose={() => setShowHistoryModal(false)}
-        focusSessions={todayFocusRecords}
+        focusSessions={focusHistory}
         onUpdateFocusSession={onUpdateFocusSession}
         onDeleteFocusSession={onDeleteFocusSession}
-        onGoInsights={onGoInsights}
       />
 
       {/* 通知权限铺垫对话框 */}
       <Modal
-        visible={showPermDialog}
+        visible={focused && showPermDialog}
         transparent
         animationType="fade"
         onRequestClose={handleDismissPermAndStart}
@@ -2057,14 +1959,7 @@ export default function PomodoroTimer({
         </View>
       </Modal>
 
-      {/* Toast 提示 */}
-      {toast.visible && (
-        <View style={styles.toastWrap} pointerEvents="none">
-          <View style={styles.toastCard}>
-            <Text style={styles.toastText}>{toast.message}</Text>
-          </View>
-        </View>
-      )}
+      {toastNode}
     </View>
   );
 }
@@ -2079,31 +1974,6 @@ const styles = StyleSheet.create({
     paddingTop: 8,
     paddingBottom: 16,
     justifyContent: 'space-between',
-  },
-  toastWrap: {
-    position: 'absolute',
-    left: 0,
-    right: 0,
-    bottom: 34,
-    alignItems: 'center',
-    justifyContent: 'center',
-    paddingHorizontal: 24,
-    zIndex: 100,
-  },
-  toastCard: {
-    minWidth: 220,
-    paddingVertical: 10,
-    paddingHorizontal: 16,
-    borderRadius: 999,
-    backgroundColor: 'rgba(43, 31, 26, 0.88)',
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  toastText: {
-    fontSize: 13,
-    fontWeight: '600',
-    color: '#fff',
-    textAlign: 'center',
   },
 
   // 2. 今日摘要行

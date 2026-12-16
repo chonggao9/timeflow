@@ -49,11 +49,16 @@ export function buildTrendBuckets(records, range, nowInput, lang, adaptiveHistor
     });
   }
 
+  let monthsPerBar = 1;
   if (adaptiveHistory) {
     const firstTs = list.length
       ? list.reduce((earliest, row) => Math.min(earliest, getTimestamp(row)), Infinity)
       : startOfDay(now).getTime();
-    const weeks = Math.max(1, Math.ceil((now.getTime() - firstTs) / (7 * DAY_MS)));
+    // 按自然周计数，跨夏令时仍包含首尾两周。
+    const first = new Date(firstTs);
+    const weeks = 1 + Math.round((+startOfWeek(now) - +startOfWeek(first)) / (7 * DAY_MS));
+    const months = (now.getFullYear() - first.getFullYear()) * 12 + now.getMonth() - first.getMonth() + 1;
+    monthsPerBar = Math.max(1, Math.ceil(months / 8));
     if (weeks <= 12) {
       const weekStart = startOfWeek(now);
       const count = Math.max(4, weeks);
@@ -71,9 +76,14 @@ export function buildTrendBuckets(records, range, nowInput, lang, adaptiveHistor
   return Array.from({ length: 8 }, (_, index) => {
     const offset = 7 - index;
     const year = now.getFullYear();
-    const month = now.getMonth() - offset;
-    const start = new Date(year, month, 1);
+    const month = now.getMonth() - offset * monthsPerBar;
+    const start = new Date(year, month + 1 - monthsPerBar, 1);
     const end = new Date(year, month + 1, 1);
+    if (monthsPerBar > 1) {
+      const stamp = (d) => `${d.getFullYear()}/${d.getMonth() + 1}`;
+      const last = new Date(year, month, 1);
+      return { ...bucket(stamp(last), +start, +end, offset === 0), fullLabel: `${stamp(start)} – ${stamp(last)}` };
+    }
     const label = zh ? `${start.getMonth() + 1}月` : start.toLocaleString('en', { month: 'short' });
     return bucket(label, Number(start), Number(end), offset === 0);
   });

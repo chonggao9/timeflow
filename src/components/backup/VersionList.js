@@ -54,7 +54,7 @@ export default function VersionList({ versions, onPress, starName, overManualSaf
           return (
             <View key={v.name}>
               {i > 0 && <View style={styles.divider} />}
-              <TouchableOpacity style={styles.row} onPress={() => onPress(v)} activeOpacity={0.6}>
+              <TouchableOpacity accessibilityRole="button" style={styles.row} onPress={() => onPress(v)} activeOpacity={0.6}>
                 <View style={[styles.iconHolder, { backgroundColor: colors.icoBg }]}>
                   <Ionicons
                     name={v.kind === 'safe' ? 'arrow-undo' : 'document-text-outline'}
@@ -92,15 +92,15 @@ const baseStyles = StyleSheet.create({
   iconHolder: { width: 34, height: 34, borderRadius: 11, alignItems: 'center', justifyContent: 'center' },
   rowText: { flex: 1, minWidth: 0 },
   rowTitle: { fontSize: 14, fontWeight: '700' },
-  rowSub: { fontSize: 12, marginTop: 2 },
-  tagCol: { alignItems: 'flex-end', gap: 4 },
+  rowSub: { fontSize: 13, marginTop: 2 },
+  tagCol: { maxWidth: '38%', alignItems: 'flex-end', gap: 4 },
   tag: { borderRadius: 8, paddingHorizontal: 7, paddingVertical: 2.5 },
-  tagText: { fontSize: 10.5, fontWeight: '600' },
+  tagText: { fontSize: 12, fontWeight: '600' },
   divider: { height: 1, marginHorizontal: 14 },
   empty: { alignItems: 'center', paddingVertical: 28, gap: 4 },
   emptyTitle: { fontSize: 14, fontWeight: '700', marginTop: 6 },
-  emptyBody: { fontSize: 12, textAlign: 'center' },
-  note: { fontSize: 11.5, lineHeight: 17, marginTop: 8, marginHorizontal: 4 },
+  emptyBody: { fontSize: 13, textAlign: 'center' },
+  note: { fontSize: 13, lineHeight: 17, marginTop: 8, marginHorizontal: 4 },
 });
 
 // 依赖 colors 的部分在 makeStyles 中

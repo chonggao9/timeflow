@@ -1,7 +1,7 @@
 // 「数据与备份」页（全屏 Modal，沿用项目惯例不占路由）。
 // 结构（自上而下，对照设计稿 data()）：hero 状态卡 + chips → 条件横幅 → 主按钮 →
 // 我的数据 tiles → 备份记录 → 保存与导入 → 设置 → 危险操作。
-import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
   Animated, Modal, ScrollView, StyleSheet, Switch, Text, TouchableOpacity, View,
 } from 'react-native';
@@ -12,13 +12,12 @@ import * as DocumentPicker from 'expo-document-picker';
 import { useI18n } from '../i18n/LanguageContext';
 import { useTheme } from '../theme/ThemeContext';
 import { radius, shadow } from '../theme';
-import { BACKUP_DIR, listVersions, readPackageFromUri, writeCacheFile } from '../backup/files';
+import { BACKUP_DIR, readPackageFromUri, writeCacheFile } from '../backup/files';
 import { formatStamp } from '../backup/format';
 import { planPrune } from '../backup/plan';
 import { runBackup, collectData } from '../backup/backup';
 import { buildCsv } from '../backup/csv';
-import { useBackupState, updateBackupState } from '../backup/state';
-import { getDataCounts } from '../storage/store';
+import { updateBackupState } from '../backup/state';
 import { clearWithBackup } from '../backup/restore';
 import { refreshAllWidgets } from '../utils/widgetRefresh';
 import HeroCard from '../components/backup/HeroCard';
@@ -28,20 +27,18 @@ import RestoreSheet from '../components/backup/RestoreSheet';
 import SaveFileSheet from '../components/backup/SaveFileSheet';
 import ImportSheet from '../components/backup/ImportSheet';
 import ClearConfirmModal from '../components/backup/ClearConfirmModal';
-import { useToast } from '../components/backup/Toast';
-import { toneColors } from '../components/backup/util';
+import { useToast } from '../components/Feedback';
+import { formatTime, toneColors } from '../components/backup/util';
 import CloudCopyScreen from './CloudCopyScreen';
 
-export default function DataBackupScreen({ visible, initialAction, onClose }) {
+export default function DataBackupScreen({ overview, visible, initialAction, onClose }) {
   const insets = useSafeAreaInsets();
   const { colors } = useTheme();
   const { t, lang } = useI18n();
   const styles = useMemo(() => makeStyles(colors), [colors]);
-  const state = useBackupState();
+  const { state, versions, counts, refresh, cloud } = overview;
   const { show, node: toastNode } = useToast();
 
-  const [versions, setVersions] = useState([]);
-  const [counts, setCounts] = useState({ records: 0, focus: 0, trips: 0 });
   const [running, setRunning] = useState(false);
   const [detailVer, setDetailVer] = useState(null);
   const [restoreSrc, setRestoreSrc] = useState(null);
@@ -64,16 +61,9 @@ export default function DataBackupScreen({ visible, initialAction, onClose }) {
     return () => loop.stop();
   }, [running, progressAnim]);
 
-  const refresh = useCallback(async () => {
-    const [vs, cs] = await Promise.all([listVersions(), getDataCounts()]);
-    setVersions(vs);
-    setCounts(cs);
-  }, []);
-
   const quickTimer = useRef(null);
   useEffect(() => {
     if (!visible) return undefined;
-    refresh().catch(() => {});
     if (initialAction === 'quick') {
       quickTimer.current = setTimeout(() => { handleManualBackup(); }, 250);
     }
@@ -127,16 +117,17 @@ export default function DataBackupScreen({ visible, initialAction, onClose }) {
   };
 
   // 保存备份文件：三个去向都走系统分享面板（微信/QQ、文件、网盘由用户在面板里选）；
-  // 先收起弹层再动作，避免 toast 被嵌套 Modal 挡住。完成后记 savedToFileAt（chips/横幅联动）。
-  const handleSaveDest = async (dest, version) => {
+  // 分享面板返回不表示用户已保存，不作为文件备份凭据。
+  const handleSaveDest = async (_dest, version) => {
     setSaveVer(null);
     try {
+      const at = Date.now();
       await Sharing.shareAsync(BACKUP_DIR + version.name, {
         mimeType: 'application/json',
         dialogTitle: t('save.title'),
       });
-      await updateBackupState((s) => ({ ...s, savedToFileAt: Date.now() }));
-      show(t('save.toast', { dest: t(dest.labelKey) }));
+      await updateBackupState({ lastShare: { at, versionAt: version.at } });
+      show(t('save.toast'));
     } catch (e) {
       show(t('dataBackup.shareFail'));
     }
@@ -186,7 +177,7 @@ export default function DataBackupScreen({ visible, initialAction, onClose }) {
 
   // 横幅（互斥：failed > stale > ok-仅本机）
   const ui = state.uiStatus;
-  const showLocalBanner = ui === 'ok' && !state.cloudEnabled && !state.savedToFileAt;
+  const showLocalBanner = ui === 'ok' && !state.cloudEnabled;
   let banner = null;
   if (ui === 'failed') {
     const noSpace = state.lastError?.code === 'NO_SPACE';
@@ -217,7 +208,7 @@ export default function DataBackupScreen({ visible, initialAction, onClose }) {
       <View style={styles.screen}>
         {/* 导航行 */}
         <View style={[styles.nav, { paddingTop: insets.top + 8 }]}>
-          <TouchableOpacity onPress={onClose} style={styles.backBtn} activeOpacity={0.6}>
+          <TouchableOpacity accessibilityRole="button" accessibilityLabel={t('common_back')} onPress={onClose} style={styles.backBtn} activeOpacity={0.6}>
             <Ionicons name="chevron-back" size={24} color={colors.ink} />
           </TouchableOpacity>
           <Text style={styles.navTitle}>{t('dataBackup.navTitle')}</Text>
@@ -231,24 +222,32 @@ export default function DataBackupScreen({ visible, initialAction, onClose }) {
           {/* hero 状态卡 + chips */}
           <HeroCard state={state} />
           <View style={styles.chipsRow}>
-            <Chip
-              label={versions.length ? t('dataBackup.chipLocalOk') : t('dataBackup.chipLocalNone')}
-              tone={versions.length ? 'ok' : 'idle'}
-              icon={versions.length ? 'checkmark-circle' : 'remove-circle'}
-            />
-            {state.cloudEnabled ? (
-              state.lastCloudError ? (
-                <Chip label={t('dataBackup.chipCloudFail')} tone="warn" icon="cloud-offline" />
-              ) : (
-                <Chip label={t('dataBackup.chipCloudOk')} tone="ok" icon="cloud-done" />
-              )
-            ) : (
+            {ui === 'ok' ? (
+              <Chip label={t('dataBackup.chipLocalOk')} tone="ok" icon="checkmark-circle" />
+            ) : ui === 'empty' ? (
+              <Chip label={t('dataBackup.chipLocalNone')} tone="idle" icon="remove-circle" />
+            ) : null}
+            {!state.cloudEnabled ? (
               <Chip label={t('dataBackup.chipCloudOff')} tone="idle" icon="cloud-outline" />
-            )}
-            {!!state.savedToFileAt && (
-              <Chip label={t('dataBackup.chipSaved')} tone="ok" icon="folder-open" />
+            ) : cloud === 'failed' ? (
+              <Chip label={t('dataBackup.chipCloudFail')} tone="warn" icon="cloud-offline" />
+            ) : cloud === 'current' ? (
+              <Chip label={t('dataBackup.chipCloudOk')} tone="ok" icon="cloud-done" />
+            ) : (
+              <Chip label={t('backup_cloudPending')} tone="idle" icon="cloud-outline" />
             )}
           </View>
+          {state.cloudEnabled && !!state.lastCloudAt && (
+            <Text style={styles.copyNote}>{t('backup_uploadedAt', { time: formatTime(state.lastCloudAt, lang) })}</Text>
+          )}
+          {!!state.lastShare && (
+            <Text style={styles.copyNote}>
+              {t('backup_shareOpened', {
+                time: formatTime(state.lastShare.at, lang),
+                version: formatTime(state.lastShare.versionAt, lang),
+              })}
+            </Text>
+          )}
 
           {/* 条件横幅 */}
           {banner && (
@@ -277,10 +276,11 @@ export default function DataBackupScreen({ visible, initialAction, onClose }) {
           ) : (
             <TouchableOpacity
               style={[styles.mainBtn, { backgroundColor: colors.primary }, shadow.primary]}
+              accessibilityRole="button" accessibilityLabel={mainLabel}
               onPress={() => handleManualBackup()}
               activeOpacity={0.85}
             >
-              <Ionicons name="cloud-upload-outline" size={18} color="#FFFFFF" style={{ marginRight: 7 }} />
+              <Ionicons name="cloud-upload-outline" size={18} color={colors.onPrimary} style={{ marginRight: 7 }} />
               <Text style={styles.mainBtnText}>{mainLabel}</Text>
             </TouchableOpacity>
           )}
@@ -454,7 +454,7 @@ export default function DataBackupScreen({ visible, initialAction, onClose }) {
         <Text style={[styles.bannerBody, { color: c.fg }]}>{body}</Text>
         {action && (
           <TouchableOpacity
-            style={[styles.bannerBtn, { backgroundColor: tone === 'err' ? colors.err : colors.ink }]}
+            style={[styles.bannerBtn, { backgroundColor: colors.ink }]}
             onPress={action.fn}
             activeOpacity={0.8}
           >
@@ -468,7 +468,7 @@ export default function DataBackupScreen({ visible, initialAction, onClose }) {
   function GroupRow({ icon, label, note, onPress, danger, last }) {
     return (
       <View>
-        <TouchableOpacity style={styles.groupRow} onPress={onPress} activeOpacity={0.6}>
+        <TouchableOpacity accessibilityRole="button" style={styles.groupRow} onPress={onPress} activeOpacity={0.6}>
           <View style={[styles.iconHolder, { backgroundColor: danger ? colors.errBg : colors.icoBg }]}>
             <Ionicons name={icon} size={17} color={danger ? colors.err : colors.ico} />
           </View>
@@ -487,41 +487,42 @@ export default function DataBackupScreen({ visible, initialAction, onClose }) {
 const makeStyles = (colors) => StyleSheet.create({
   screen: { flex: 1, backgroundColor: colors.bg },
   nav: { flexDirection: 'row', alignItems: 'center', paddingHorizontal: 10, paddingBottom: 8 },
-  backBtn: { width: 40, height: 40, alignItems: 'center', justifyContent: 'center' },
+  backBtn: { width: 48, height: 48, alignItems: 'center', justifyContent: 'center' },
   navTitle: { flex: 1, textAlign: 'center', fontSize: 17, fontWeight: '800', color: colors.ink },
   content: { paddingHorizontal: 16, paddingTop: 4 },
 
+  copyNote: { fontSize: 13, color: colors.ink2, marginBottom: 12 },
   chipsRow: { flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginBottom: 12 },
   chip: { flexDirection: 'row', alignItems: 'center', gap: 5, borderRadius: 10, paddingHorizontal: 10, paddingVertical: 5 },
-  chipText: { fontSize: 11.5, fontWeight: '600' },
+  chipText: { fontSize: 13, fontWeight: '600' },
 
   banner: { borderRadius: 14, padding: 14, marginBottom: 12 },
   bannerHead: { flexDirection: 'row', alignItems: 'center', gap: 6 },
   bannerTitle: { fontSize: 13.5, fontWeight: '800' },
   bannerBody: { fontSize: 12, lineHeight: 17.5, marginTop: 5, opacity: 0.9 },
-  bannerBtn: { alignSelf: 'flex-start', borderRadius: 11, paddingHorizontal: 14, paddingVertical: 8, marginTop: 10 },
-  bannerBtnText: { color: '#FFFFFF', fontSize: 12.5, fontWeight: '700' },
+  bannerBtn: { minHeight: 48, justifyContent: 'center', alignSelf: 'flex-start', borderRadius: 11, paddingHorizontal: 14, paddingVertical: 8, marginTop: 10 },
+  bannerBtnText: { color: colors.surface, fontSize: 13, fontWeight: '700' },
 
-  mainBtn: { height: 52, borderRadius: 15, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', marginBottom: 18, overflow: 'hidden' },
+  mainBtn: { minHeight: 56, paddingVertical: 10, borderRadius: 15, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', marginBottom: 18, overflow: 'hidden' },
   mainBtnText: { color: colors.onPrimary || '#FFFFFF', fontSize: 15.5, fontWeight: '800' },
   progressTrack: { position: 'absolute', left: 0, right: 0, top: 0, bottom: 0, opacity: 0.25 },
   progressFill: { width: 90, height: '100%', backgroundColor: '#FFFFFF', borderRadius: 26 },
 
-  sectionHeader: { fontSize: 12.5, color: colors.ink2, fontWeight: '700', marginTop: 6, marginBottom: 8, marginLeft: 4 },
+  sectionHeader: { fontSize: 13, color: colors.ink2, fontWeight: '700', marginTop: 6, marginBottom: 8, marginLeft: 4 },
   tilesRow: { flexDirection: 'row', gap: 10, marginBottom: 14 },
   tile: { flex: 1, borderRadius: 16, borderWidth: 1, paddingVertical: 14, alignItems: 'center' },
   tileValue: { fontSize: 20, fontWeight: '800' },
-  tileLabel: { fontSize: 11.5, marginTop: 2, fontWeight: '500' },
+  tileLabel: { fontSize: 13, marginTop: 2, fontWeight: '500' },
 
   versionsHeader: { flexDirection: 'row', alignItems: 'baseline', justifyContent: 'space-between' },
-  versionsHint: { fontSize: 11, color: colors.ink3, marginBottom: 8, marginRight: 4 },
+  versionsHint: { fontSize: 13, color: colors.ink3, marginBottom: 8, marginRight: 4 },
 
   group: { borderRadius: radius.lg, borderWidth: 1, paddingHorizontal: 14, marginBottom: 14, overflow: 'hidden' },
   groupRow: { flexDirection: 'row', alignItems: 'center', gap: 12, paddingVertical: 12 },
   switchRow: { flexDirection: 'row', alignItems: 'center', gap: 12, paddingVertical: 10 },
   iconHolder: { width: 34, height: 34, borderRadius: 11, alignItems: 'center', justifyContent: 'center' },
   rowTextWrap: { flex: 1, minWidth: 0 },
-  rowLabel: { fontSize: 14, fontWeight: '600', color: colors.ink },
-  rowSub: { fontSize: 11.5, color: colors.ink3, marginTop: 2, lineHeight: 16 },
+  rowLabel: { fontSize: 15, fontWeight: '600', color: colors.ink },
+  rowSub: { fontSize: 13, color: colors.ink3, marginTop: 2, lineHeight: 16 },
   divider: { height: 1, marginLeft: 46 },
 });

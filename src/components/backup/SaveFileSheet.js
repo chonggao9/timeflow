@@ -5,7 +5,7 @@ import { StyleSheet, Text, TouchableOpacity, View } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { useI18n } from '../../i18n/LanguageContext';
 import { useTheme } from '../../theme/ThemeContext';
-import Sheet from './Sheet';
+import { Btn, Dialog } from '../Controls';
 import { SheetTitle } from './Buttons';
 import { formatSize, formatTime } from './util';
 
@@ -21,7 +21,7 @@ export default function SaveFileSheet({ visible, version, onClose, onPickDest })
   if (!version) return null;
 
   return (
-    <Sheet visible={visible} onClose={onClose}>
+    <Dialog sheet visible={visible} onClose={onClose}>
       <SheetTitle title={t('save.title')} />
       <View style={[styles.fileCard, { backgroundColor: colors.chip }]}>
         <View style={[styles.fileIcon, { backgroundColor: colors.icoBg }]}>
@@ -40,7 +40,7 @@ export default function SaveFileSheet({ visible, version, onClose, onPickDest })
         {DESTS.map((d, i) => (
           <View key={d.key}>
             {i > 0 && <View style={[styles.divider, { backgroundColor: colors.line }]} />}
-            <TouchableOpacity style={styles.destRow} onPress={() => onPickDest(d, version)} activeOpacity={0.6}>
+            <TouchableOpacity accessibilityRole="button" style={styles.destRow} onPress={() => onPickDest(d, version)} activeOpacity={0.6}>
               <Ionicons name={d.icon} size={19} color={colors.ico} />
               <Text style={[styles.destLabel, { color: colors.ink }]}>{t(d.labelKey)}</Text>
               <Ionicons name="chevron-forward" size={16} color={colors.ink3} />
@@ -50,7 +50,8 @@ export default function SaveFileSheet({ visible, version, onClose, onPickDest })
       </View>
 
       <Text style={[styles.note, { color: colors.ink3 }]}>{t('save.note')}</Text>
-    </Sheet>
+      <Btn variant="ghost" label={t('common_close')} onPress={onClose} />
+    </Dialog>
   );
 }
 
@@ -59,10 +60,10 @@ const styles = StyleSheet.create({
   fileIcon: { width: 40, height: 40, borderRadius: 12, alignItems: 'center', justifyContent: 'center' },
   fileText: { flex: 1, minWidth: 0 },
   fileName: { fontSize: 13.5, fontWeight: '700' },
-  fileSub: { fontSize: 11.5, marginTop: 2 },
+  fileSub: { fontSize: 13, marginTop: 2 },
   destList: { marginTop: 14, borderRadius: 16, overflow: 'hidden' },
-  destRow: { flexDirection: 'row', alignItems: 'center', gap: 12, paddingVertical: 13, paddingHorizontal: 4 },
+  destRow: { minHeight: 48, flexDirection: 'row', alignItems: 'center', gap: 12, paddingVertical: 13, paddingHorizontal: 4 },
   destLabel: { flex: 1, fontSize: 14, fontWeight: '600' },
   divider: { height: 1, marginHorizontal: 4 },
-  note: { fontSize: 11.5, lineHeight: 17, marginTop: 12, marginHorizontal: 2 },
+  note: { marginBottom: 10, fontSize: 13, lineHeight: 17, marginTop: 12, marginHorizontal: 2 },
 });

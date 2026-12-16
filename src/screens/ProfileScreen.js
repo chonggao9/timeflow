@@ -7,12 +7,12 @@ import {
   TouchableOpacity,
   Alert,
   Modal,
-  TextInput,
   Linking,
   Platform,
   Animated,
   Easing,
 } from 'react-native';
+import { Btn, Dialog, Field } from '../components/Controls';
 import Svg, { Defs, LinearGradient as SvgGradient, Stop, Rect } from 'react-native-svg';
 import Constants from 'expo-constants';
 import { Ionicons } from '@expo/vector-icons';
@@ -25,6 +25,7 @@ import { useI18n } from '../i18n/LanguageContext';
 import { radius } from '../theme';
 import { useTheme } from '../theme/ThemeContext';
 import PrivacyAgreement from './PrivacyAgreement';
+import { useBackupOverview } from '../backup/useBackupOverview';
 import BackupStatusCard from '../components/backup/BackupStatusCard';
 import DataBackupScreen from './DataBackupScreen';
 import WidgetGuideModal from '../components/WidgetGuideModal';
@@ -38,7 +39,7 @@ function Row({ icon, label, value, onPress, danger, iconColor, iconBg }) {
   const defaultIconBg = colors.icoBg;
 
   return (
-    <TouchableOpacity style={styles.row} onPress={onPress} activeOpacity={0.6}>
+    <TouchableOpacity accessibilityRole="button" accessibilityLabel={[label, value].filter(Boolean).join(", ")} style={styles.row} onPress={onPress} activeOpacity={0.6}>
       <View
         style={[
           styles.iconHolder,
@@ -111,6 +112,7 @@ export default function ProfileScreen({ route }) {
   const [nicknameDraft, setNicknameDraft] = useState('');
 
   const [showDataBackup, setShowDataBackup] = useState(false);
+  const overview = useBackupOverview(showDataBackup, nickname, lang, theme, skin);
   const [backupInitialAction, setBackupInitialAction] = useState(null);
 
   const loadProfile = useCallback(async () => {
@@ -187,6 +189,8 @@ export default function ProfileScreen({ route }) {
           </View>
 
           <TouchableOpacity
+            accessibilityRole="button"
+            accessibilityLabel={t('profile.nickname')}
             style={styles.editProfileBtn}
             onPress={() => {
               setNicknameDraft(nickname);
@@ -200,6 +204,7 @@ export default function ProfileScreen({ route }) {
 
         {/* 2. 备份状态卡：整卡进「数据与备份」；pill = 进页并立即备份 */}
         <BackupStatusCard
+          state={overview.state}
           onPress={() => { setBackupInitialAction(null); setShowDataBackup(true); }}
           onQuick={() => { setBackupInitialAction('quick'); setShowDataBackup(true); }}
         />
@@ -269,196 +274,164 @@ export default function ProfileScreen({ route }) {
       </Modal>
 
       {/* 语言选择 Modal */}
-      <Modal visible={showLang} transparent animationType="fade" onRequestClose={() => setShowLang(false)}>
-        <TouchableOpacity style={styles.overlay} activeOpacity={1} onPress={() => setShowLang(false)}>
-          <View style={styles.dialog} onStartShouldSetResponder={() => true}>
-            <Text style={styles.dialogTitle}>{t('profile.languageTitle')}</Text>
-            {LANG_OPTIONS.map((opt) => {
-              const active = isSystem ? opt.key === 'system' : lang === opt.key;
-              return (
-                <TouchableOpacity
-                  key={opt.key}
-                  style={[styles.langOption, active && styles.langOptionActive]}
-                  onPress={async () => {
-                    await setLang(opt.key);
-                    setShowLang(false);
-                  }}
-                >
-                  <Text style={[styles.langOptionText, active && styles.langOptionTextActive]}>
-                    {t(opt.labelKey)}
-                  </Text>
-                  {active && <Ionicons name="checkmark" size={18} color={colors.primaryStrong} />}
-                </TouchableOpacity>
-              );
-            })}
-          </View>
-        </TouchableOpacity>
-      </Modal>
+      <Dialog visible={showLang} onClose={() => setShowLang(false)}>
+        <Text style={styles.dialogTitle}>{t('profile.languageTitle')}</Text>
+        {LANG_OPTIONS.map((opt) => {
+          const active = isSystem ? opt.key === 'system' : lang === opt.key;
+          return (
+            <TouchableOpacity
+              key={opt.key}
+              accessibilityRole="radio"
+              accessibilityState={{ checked: active }}
+              accessibilityLabel={t(opt.labelKey)}
+              style={[styles.langOption, active && styles.langOptionActive]}
+              onPress={async () => {
+                await setLang(opt.key);
+                setShowLang(false);
+              }}
+            >
+              <Text style={[styles.langOptionText, active && styles.langOptionTextActive]}>
+                {t(opt.labelKey)}
+              </Text>
+              {active && <Ionicons name="checkmark" size={18} color={colors.primaryStrong} />}
+            </TouchableOpacity>
+          );
+        })}
+        <Btn variant="ghost" label={t('common.cancel')} onPress={() => setShowLang(false)} />
+      </Dialog>
 
       {/* 主题与皮肤设置 Modal */}
-      <Modal visible={showTheme} transparent animationType="fade" onRequestClose={() => setShowTheme(false)}>
-        <TouchableOpacity style={styles.overlay} activeOpacity={1} onPress={() => setShowTheme(false)}>
-          <View style={styles.dialog} onStartShouldSetResponder={() => true}>
-            <Text style={styles.dialogTitle}>{t('profile.themeTitle')}</Text>
+      <Dialog visible={showTheme} onClose={() => setShowTheme(false)}>
+        <Text style={styles.dialogTitle}>{t('profile.themeTitle')}</Text>
 
-            {/* 1. 外观模式 */}
-            <Text style={styles.themeSectionTitle}>{t('theme.appearanceSection')}</Text>
-            <View style={styles.appearanceRow}>
-              {[
-                { key: 'system', icon: 'hardware-chip-outline', labelKey: 'theme.system' },
-                { key: 'light', icon: 'sunny-outline', labelKey: 'theme.light' },
-                { key: 'dark', icon: 'moon-outline', labelKey: 'theme.dark' },
-              ].map((opt) => {
-                const active = themeIsSystem ? opt.key === 'system' : (!themeIsSystem && theme === opt.key);
-                return (
-                  <TouchableOpacity
-                    key={opt.key}
-                    style={[styles.appearancePill, active && styles.appearancePillActive]}
-                    onPress={() => setTheme(opt.key)}
-                    activeOpacity={0.7}
-                  >
-                    <Ionicons
-                      name={opt.icon}
-                      size={15}
-                      color={active ? colors.primary : colors.textSecondary}
-                    />
-                    <Text style={[styles.appearanceText, active && styles.appearanceTextActive]}>
-                      {t(opt.labelKey)}
-                    </Text>
-                  </TouchableOpacity>
-                );
-              })}
-            </View>
+        {/* 1. 外观模式 */}
+        <Text style={styles.themeSectionTitle}>{t('theme.appearanceSection')}</Text>
+        <View style={styles.appearanceRow}>
+          {[
+            { key: 'system', icon: 'hardware-chip-outline', labelKey: 'theme.system' },
+            { key: 'light', icon: 'sunny-outline', labelKey: 'theme.light' },
+            { key: 'dark', icon: 'moon-outline', labelKey: 'theme.dark' },
+          ].map((opt) => {
+            const active = themeIsSystem ? opt.key === 'system' : (!themeIsSystem && theme === opt.key);
+            return (
+              <TouchableOpacity
+                key={opt.key}
+                accessibilityRole="radio"
+                accessibilityState={{ checked: active }}
+                accessibilityLabel={t(opt.labelKey)}
+                style={[styles.appearancePill, active && styles.appearancePillActive]}
+                onPress={() => setTheme(opt.key)}
+                activeOpacity={0.7}
+              >
+                <Ionicons
+                  name={opt.icon}
+                  size={15}
+                  color={active ? colors.primary : colors.textSecondary}
+                />
+                <Text style={[styles.appearanceText, active && styles.appearanceTextActive]}>
+                  {t(opt.labelKey)}
+                </Text>
+              </TouchableOpacity>
+            );
+          })}
+        </View>
 
-            {/* 2. 色彩皮肤（横向 3 张迷你首页预览卡） */}
-            <Text style={styles.themeSectionTitle}>{t('theme.skinSection')}</Text>
-            <Animated.View style={[styles.skinsRow, { opacity: skinFadeAnim }]}>
-              {(skins || []).map((s) => {
-                const active = skin === s.id;
-                const sTokens = isDark ? s.dark : s.light;
-                return (
-                  <TouchableOpacity
-                    key={s.id}
-                    style={[
-                      styles.skinCard,
-                      active && styles.skinCardActive,
-                    ]}
-                    onPress={() => handleSelectSkin(s.id)}
-                    activeOpacity={0.8}
-                  >
-                    {/* 迷你首页预览视口 */}
-                    <View style={[styles.miniScreen, { backgroundColor: sTokens.background, borderColor: sTokens.divider }]}>
-                      {/* 迷你卡片 */}
-                      <View style={[styles.miniCard, { backgroundColor: sTokens.card, borderColor: sTokens.divider }]}>
-                        <View style={[styles.miniAccentDot, { backgroundColor: sTokens.accent }]} />
-                        <View style={[styles.miniCardLine, { backgroundColor: sTokens.textSecondary, opacity: 0.35 }]} />
-                      </View>
-                      {/* 迷你打卡渐变按钮 */}
-                      <View style={[styles.miniButton, { backgroundColor: sTokens.primary }]}>
-                        <Svg width="100%" height="100%" style={StyleSheet.absoluteFill}>
-                          <Defs>
-                            <SvgGradient id={`miniGrad-${s.id}`} x1="0%" y1="0%" x2="100%" y2="100%">
-                              <Stop offset="0%" stopColor={sTokens.primary} />
-                              <Stop offset="100%" stopColor={sTokens.primary2 || sTokens.primary} />
-                            </SvgGradient>
-                          </Defs>
-                          <Rect x="0" y="0" width="100%" height="100%" rx={4} ry={4} fill={`url(#miniGrad-${s.id})`} />
-                        </Svg>
-                        <View style={[styles.miniBtnInnerDot, { backgroundColor: sTokens.onPrimary || '#FFF' }]} />
-                      </View>
-                    </View>
+        {/* 2. 色彩皮肤（横向 3 张迷你首页预览卡） */}
+        <Text style={styles.themeSectionTitle}>{t('theme.skinSection')}</Text>
+        <Animated.View style={[styles.skinsRow, { opacity: skinFadeAnim }]}>
+          {(skins || []).map((s) => {
+            const active = skin === s.id;
+            const sTokens = isDark ? s.dark : s.light;
+            return (
+              <TouchableOpacity
+                key={s.id}
+                accessibilityLabel={t(s.nameKey)}
+                accessibilityRole="radio"
+                accessibilityState={{ checked: active }}
+                style={[
+                  styles.skinCard,
+                  active && styles.skinCardActive,
+                ]}
+                onPress={() => handleSelectSkin(s.id)}
+                activeOpacity={0.8}
+              >
+                {/* 迷你首页预览视口 */}
+                <View style={[styles.miniScreen, { backgroundColor: sTokens.background, borderColor: sTokens.divider }]}>
+                  {/* 迷你卡片 */}
+                  <View style={[styles.miniCard, { backgroundColor: sTokens.card, borderColor: sTokens.divider }]}>
+                    <View style={[styles.miniAccentDot, { backgroundColor: sTokens.accent }]} />
+                    <View style={[styles.miniCardLine, { backgroundColor: sTokens.textSecondary, opacity: 0.35 }]} />
+                  </View>
+                  {/* 迷你打卡渐变按钮 */}
+                  <View style={[styles.miniButton, { backgroundColor: sTokens.primary }]}>
+                    <Svg width="100%" height="100%" style={StyleSheet.absoluteFill}>
+                      <Defs>
+                        <SvgGradient id={`miniGrad-${s.id}`} x1="0%" y1="0%" x2="100%" y2="100%">
+                          <Stop offset="0%" stopColor={sTokens.primary} />
+                          <Stop offset="100%" stopColor={sTokens.primary2 || sTokens.primary} />
+                        </SvgGradient>
+                      </Defs>
+                      <Rect x="0" y="0" width="100%" height="100%" rx={4} ry={4} fill={`url(#miniGrad-${s.id})`} />
+                    </Svg>
+                    <View style={[styles.miniBtnInnerDot, { backgroundColor: sTokens.onPrimary || '#FFF' }]} />
+                  </View>
+                </View>
 
-                    {/* 下方标题与选中状态 */}
-                    <View style={styles.skinBottomRow}>
-                      <Text style={[styles.skinName, active && styles.skinNameActive]} numberOfLines={1}>
-                        {t(s.nameKey)}
-                      </Text>
-                      {active && (
-                        <Ionicons name="checkmark-circle" size={14} color={colors.primary} />
-                      )}
-                    </View>
-                  </TouchableOpacity>
-                );
-              })}
-            </Animated.View>
+                {/* 下方标题与选中状态 */}
+                <View style={styles.skinBottomRow}>
+                  <Text style={[styles.skinName, active && styles.skinNameActive]}>
+                    {t(s.nameKey)}
+                  </Text>
+                  {active && (
+                    <Ionicons name="checkmark-circle" size={14} color={colors.primary} />
+                  )}
+                </View>
+              </TouchableOpacity>
+            );
+          })}
+        </Animated.View>
 
-            <TouchableOpacity
-              style={styles.dialogCloseBtn}
-              onPress={() => setShowTheme(false)}
-              activeOpacity={0.8}
-            >
-              <Text style={styles.dialogCloseText}>{t('common.done', '完成')}</Text>
-            </TouchableOpacity>
-          </View>
-        </TouchableOpacity>
-      </Modal>
+        <Btn label={t('common.done')} onPress={() => setShowTheme(false)} />
+      </Dialog>
 
       {/* 桌面小组件指南 Modal */}
       <WidgetGuideModal visible={showWidgetGuide} onClose={() => setShowWidgetGuide(false)} />
 
       {/* 昵称编辑 Modal */}
-      <Modal visible={showEditNickname} transparent animationType="fade" onRequestClose={() => setShowEditNickname(false)}>
-        <TouchableOpacity style={styles.overlay} activeOpacity={1} onPress={() => setShowEditNickname(false)}>
-          <View style={styles.dialog} onStartShouldSetResponder={() => true}>
-            <Text style={styles.dialogTitle}>{t('profile.nickname')}</Text>
-            <TextInput
-              style={styles.input}
-              value={nicknameDraft}
-              onChangeText={setNicknameDraft}
-              placeholder={t('profile.nicknamePlaceholder')}
-              placeholderTextColor={colors.ink3}
-              maxLength={20}
-              autoFocus
-            />
-            <View style={styles.dialogRow}>
-              <TouchableOpacity
-                style={[styles.dialogBtn, styles.dialogCancel]}
-                onPress={() => setShowEditNickname(false)}
-              >
-                <Text style={styles.dialogCancelText}>{t('common.cancel')}</Text>
-              </TouchableOpacity>
-              <TouchableOpacity
-                style={[styles.dialogBtn, styles.dialogOk]}
-                onPress={persistNickname}
-              >
-                <Text style={styles.dialogOkText}>{t('common.save')}</Text>
-              </TouchableOpacity>
-            </View>
-          </View>
-        </TouchableOpacity>
-      </Modal>
+      <Dialog visible={showEditNickname} onClose={() => setShowEditNickname(false)}>
+        <Text style={styles.dialogTitle}>{t('profile.nickname')}</Text>
+        <Field label={t('profile.nickname')}
+          value={nicknameDraft}
+          onChangeText={setNicknameDraft}
+          placeholder={t('profile.nicknamePlaceholder')}
+          maxLength={20}
+          autoFocus
+        />
+        <View style={styles.dialogRow}>
+          <Btn variant="ghost" label={t('common.cancel')} onPress={() => setShowEditNickname(false)} />
+          <Btn label={t('common.save')} onPress={persistNickname} />
+        </View>
+      </Dialog>
 
       {/* 位置排查诊断 Modal */}
-      <Modal visible={showLocationDebug} transparent animationType="fade" onRequestClose={() => setShowLocationDebug(false)}>
-        <TouchableOpacity style={styles.overlay} activeOpacity={1} onPress={() => setShowLocationDebug(false)}>
-          <View style={styles.dialog} onStartShouldSetResponder={() => true}>
-            <Text style={styles.dialogTitle}>{t('profile.locationDebug')}</Text>
-            <Text style={styles.dialogSub}>
-              {t('profile.locationDebugSub')}
-            </Text>
-            <View style={styles.dialogRow}>
-              <TouchableOpacity
-                style={[styles.dialogBtn, styles.dialogCancel]}
-                onPress={() => setShowLocationDebug(false)}
-              >
-                <Text style={styles.dialogCancelText}>{t('common.cancel')}</Text>
-              </TouchableOpacity>
-              <TouchableOpacity
-                style={[styles.dialogBtn, styles.dialogOk]}
-                onPress={async () => {
-                  setShowLocationDebug(false);
-                  await handleLocationDiag();
-                }}
-              >
-                <Text style={styles.dialogOkText}>{diagRunning ? t('profile.locationDiagRunning') : t('profile.locationDiag')}</Text>
-              </TouchableOpacity>
-            </View>
-          </View>
-        </TouchableOpacity>
-      </Modal>
+      <Dialog visible={showLocationDebug} onClose={() => setShowLocationDebug(false)}>
+        <Text style={styles.dialogTitle}>{t('profile.locationDebug')}</Text>
+        <Text style={styles.dialogSub}>
+          {t('profile.locationDebugSub')}
+        </Text>
+        <View style={styles.dialogRow}>
+          <Btn variant="ghost" label={t('common.cancel')} onPress={() => setShowLocationDebug(false)} />
+          <Btn label={diagRunning ? t('profile.locationDiagRunning') : t('profile.locationDiag')}
+            loading={diagRunning} onPress={() => {
+              setShowLocationDebug(false);
+              handleLocationDiag();
+            }} />
+        </View>
+      </Dialog>
 
       {/* 数据与备份（全屏 Modal，沿用项目挂载惯例） */}
       <DataBackupScreen
+        overview={overview}
         visible={showDataBackup}
         initialAction={backupInitialAction}
         onClose={() => {
@@ -474,7 +447,7 @@ export default function ProfileScreen({ route }) {
 const makeStyles = (colors) => StyleSheet.create({
   screen: { flex: 1, backgroundColor: colors.bg },
   header: { paddingHorizontal: 20, paddingBottom: 12 },
-  title: { fontSize: 24, fontWeight: '700', color: colors.ink },
+  title: { fontSize: 26, fontWeight: '700', color: colors.ink },
   subtitle: { fontSize: 13, color: colors.ink3, marginTop: 2, fontWeight: '500' },
   content: { paddingHorizontal: 16, paddingTop: 4 },
 
@@ -520,8 +493,9 @@ const makeStyles = (colors) => StyleSheet.create({
     paddingVertical: 2,
     borderRadius: 10,
   },
-  streakBadgeText: { fontSize: 11, fontWeight: '600', color: colors.primaryStrong },
+  streakBadgeText: { fontSize: 13, fontWeight: '600', color: colors.primaryStrong },
   editProfileBtn: {
+    minWidth: 48, minHeight: 48, justifyContent: 'center', alignItems: 'center',
     paddingHorizontal: 12,
     paddingVertical: 6,
     borderRadius: 14,
@@ -539,14 +513,14 @@ const makeStyles = (colors) => StyleSheet.create({
     borderColor: colors.line,
   },
   sectionHeader: {
-    fontSize: 12.5,
+    fontSize: 13,
     color: colors.ink2,
     fontWeight: '700',
     marginTop: 8,
     marginBottom: 8,
     marginLeft: 4,
   },
-  row: { flexDirection: 'row', alignItems: 'center', gap: 12, paddingVertical: 11, paddingHorizontal: 4 },
+  row: { minHeight: 56, flexDirection: 'row', alignItems: 'center', gap: 12, paddingVertical: 11, paddingHorizontal: 4 },
   iconHolder: {
     width: 32,
     height: 32,
@@ -554,39 +528,16 @@ const makeStyles = (colors) => StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
   },
-  rowLabel: { flex: 1, fontSize: 14, color: colors.ink, fontWeight: '600' },
-  rowValue: { fontSize: 12.5, color: colors.ink3, marginRight: 4, fontWeight: '500' },
+  rowLabel: { flex: 1, fontSize: 15, color: colors.ink, fontWeight: '600' },
+  rowValue: { maxWidth: '46%', fontSize: 13, color: colors.ink3, marginRight: 4, fontWeight: '500' },
   divider: { height: 1, backgroundColor: colors.line, marginHorizontal: 6 },
   footer: { textAlign: 'center', fontSize: 12, color: colors.ink3, marginTop: 12, fontWeight: '500' },
 
-  overlay: {
-    flex: 1,
-    backgroundColor: colors.scrim,
-    alignItems: 'center',
-    justifyContent: 'center',
-    padding: 28,
-  },
-  dialog: { width: '100%', backgroundColor: colors.surface, borderRadius: 20, padding: 18 },
   dialogTitle: { fontSize: 17, fontWeight: '700', color: colors.ink, textAlign: 'center', marginBottom: 8 },
-  dialogSub: { fontSize: 12.5, color: colors.ink3, marginTop: 2, marginBottom: 8, lineHeight: 18 },
-  input: {
-    marginTop: 8,
-    borderWidth: 1,
-    borderColor: colors.line,
-    borderRadius: 12,
-    paddingHorizontal: 14,
-    paddingVertical: 10,
-    fontSize: 15,
-    color: colors.ink,
-    backgroundColor: colors.chip,
-  },
+  dialogSub: { fontSize: 13, color: colors.ink3, marginTop: 2, marginBottom: 8, lineHeight: 18 },
   dialogRow: { flexDirection: 'row', gap: 10, marginTop: 16 },
-  dialogBtn: { flex: 1, height: 44, borderRadius: 12, alignItems: 'center', justifyContent: 'center' },
-  dialogCancel: { backgroundColor: colors.chip },
-  dialogCancelText: { fontSize: 14, color: colors.ink2, fontWeight: '600' },
-  dialogOk: { backgroundColor: colors.primary },
-  dialogOkText: { fontSize: 14, color: colors.onPrimary || '#fff', fontWeight: '700' },
   langOption: {
+    minHeight: 48,
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
@@ -599,7 +550,7 @@ const makeStyles = (colors) => StyleSheet.create({
   langOptionTextActive: { color: colors.primaryStrong, fontWeight: '700' },
 
   themeSectionTitle: {
-    fontSize: 12.5,
+    fontSize: 13,
     fontWeight: '700',
     color: colors.textSecondary,
     marginTop: 12,
@@ -613,7 +564,7 @@ const makeStyles = (colors) => StyleSheet.create({
   },
   appearancePill: {
     flex: 1,
-    height: 40,
+    minHeight: 48, flexWrap: 'wrap',
     borderRadius: 12,
     flexDirection: 'row',
     alignItems: 'center',
@@ -706,6 +657,7 @@ const makeStyles = (colors) => StyleSheet.create({
     gap: 3,
   },
   skinName: {
+    textAlign: 'center', flexShrink: 1,
     fontSize: 12,
     fontWeight: '600',
     color: colors.textPrimary,
@@ -713,18 +665,5 @@ const makeStyles = (colors) => StyleSheet.create({
   skinNameActive: {
     color: colors.primary,
     fontWeight: '700',
-  },
-  dialogCloseBtn: {
-    marginTop: 14,
-    height: 42,
-    borderRadius: 12,
-    backgroundColor: colors.primary,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  dialogCloseText: {
-    fontSize: 14,
-    fontWeight: '700',
-    color: colors.onPrimary || '#FFFFFF',
   },
 });

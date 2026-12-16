@@ -2,8 +2,6 @@ import React, { useState, useEffect } from 'react';
 import {
   View,
   Text,
-  Modal,
-  TextInput,
   TouchableOpacity,
   ScrollView,
   StyleSheet,
@@ -12,7 +10,8 @@ import {
 import { Ionicons } from '@expo/vector-icons';
 import { useTheme } from '../../theme/ThemeContext';
 import { useI18n } from '../../i18n/LanguageContext';
-import { UNNAMED } from '../../utils/stats';
+import { Btn, Dialog, Field } from '../Controls';
+import { isPlaceholderName } from '../../utils/stats';
 import { formatLocalTime } from '../../utils/dateUtils';
 import { TRANSPORT_MODES } from '../../utils/travelRules';
 import ModeIcon from '../ModeIcon';
@@ -37,7 +36,7 @@ export default function PointEditSheet({
 
   useEffect(() => {
     if (record) {
-      setDraftName(record.locationName && record.locationName !== UNNAMED ? record.locationName : '');
+      setDraftName(!isPlaceholderName(record.locationName) ? record.locationName : '');
       setDraftMode(record.mode || 'walk');
       setDraftTimestamp(record.timestamp || Date.now());
       setShowMore(false);
@@ -74,187 +73,139 @@ export default function PointEditSheet({
   const styles = makeStyles(colors, isDark);
 
   return (
-    <Modal visible={visible} transparent animationType="fade" onRequestClose={onClose}>
-      <View style={styles.overlay}>
-        <View style={styles.dialog}>
-          {/* Header */}
-          <View style={styles.headerRow}>
-            <View>
-              <Text style={styles.dialogTitle}>{t('home.renameTitle')}</Text>
-              <Text style={styles.dialogSub}>{t('home.renameSub')}</Text>
+    <Dialog visible={visible} onClose={onClose}>
+      <Text style={styles.dialogTitle}>{t('home.renameTitle')}</Text>
+      <Text style={styles.dialogSub}>{t('home.renameSub')}</Text>
+      <Field label={t('home.renameTitle')}
+        value={draftName}
+        onChangeText={setDraftName}
+        placeholder={t('home.renamePlaceholder')}
+        autoFocus={false}
+        returnKeyType="done"
+        onSubmitEditing={handleSave}
+      />
+
+      {/* 常用地点快选芯片 */}
+      {commonPlaces.length > 0 && (
+        <View style={styles.quickPlaceWrap}>
+          <View style={styles.chipRow}>
+            {commonPlaces.map((place, pIdx) => {
+              const isSelected = draftName === place;
+              return (
+                <TouchableOpacity
+                  key={'place-chip-' + pIdx}
+                  style={[styles.quickChip, isSelected && styles.quickChipActive]}
+                  onPress={() => setDraftName(place)}
+                  activeOpacity={0.7}
+                >
+                  <Ionicons
+                    name="location-outline"
+                    size={12}
+                    color={isSelected ? colors.primaryStrong : colors.ink2}
+                  />
+                  <Text style={[styles.quickChipText, isSelected && styles.quickChipTextActive]}>
+                    {place}
+                  </Text>
+                </TouchableOpacity>
+              );
+            })}
+          </View>
+        </View>
+      )}
+
+      {/* 更多选项折叠开关 */}
+      <TouchableOpacity
+        style={styles.toggleMoreBtn}
+        onPress={() => setShowMore((prev) => !prev)}
+        activeOpacity={0.7}
+      >
+        <Text style={styles.toggleMoreText}>
+          {showMore ? t('home.editLess', '收起选项') : t('home.editMore', '更多选项')}
+        </Text>
+        <Ionicons
+          name={showMore ? 'chevron-up' : 'chevron-down'}
+          size={14}
+          color={colors.primaryStrong}
+        />
+      </TouchableOpacity>
+
+      {/* 第二层：低频选项（折叠展现） */}
+      {showMore && (
+        <View style={styles.moreSection}>
+          {/* 修改打卡时间 */}
+          <Text style={styles.dialogSectionLabel}>{t('home.editTime')}</Text>
+          <View style={styles.timeEditRow}>
+            <View style={styles.timeDisplayPill}>
+              <Ionicons name="time-outline" size={15} color={colors.primary} />
+              <Text style={styles.timeDisplayText}>{formatLocalTime(draftTimestamp)}</Text>
             </View>
-            <TouchableOpacity onPress={onClose} hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}>
-              <Ionicons name="close" size={20} color={colors.ink3} />
-            </TouchableOpacity>
+            <View style={styles.timeOffsetBtns}>
+              {[-10, -5, 5, 10].map((delta) => (
+                <TouchableOpacity
+                  key={'time-adj-' + delta}
+                  style={styles.timeOffsetBtn}
+                  onPress={() => setDraftTimestamp((prev) => prev + delta * 60 * 1000)}
+                  activeOpacity={0.7}
+                >
+                  <Text style={styles.timeOffsetBtnText}>
+                    {delta > 0 ? `+${delta}m` : `${delta}m`}
+                  </Text>
+                </TouchableOpacity>
+              ))}
+            </View>
           </View>
 
-          {/* 第一层：核心地名输入 */}
-          <TextInput
-            style={styles.input}
-            value={draftName}
-            onChangeText={setDraftName}
-            placeholder={t('home.renamePlaceholder')}
-            placeholderTextColor="#9A8A80"
-            autoFocus={false}
-            returnKeyType="done"
-            onSubmitEditing={handleSave}
-          />
-
-          {/* 常用地点快选芯片 */}
-          {commonPlaces.length > 0 && (
-            <View style={styles.quickPlaceWrap}>
-              <View style={styles.chipRow}>
-                {commonPlaces.map((place, pIdx) => {
-                  const isSelected = draftName === place;
-                  return (
-                    <TouchableOpacity
-                      key={'place-chip-' + pIdx}
-                      style={[styles.quickChip, isSelected && styles.quickChipActive]}
-                      onPress={() => setDraftName(place)}
-                      activeOpacity={0.7}
-                    >
-                      <Ionicons
-                        name="location-outline"
-                        size={12}
-                        color={isSelected ? colors.primaryStrong : colors.ink2}
-                      />
-                      <Text style={[styles.quickChipText, isSelected && styles.quickChipTextActive]}>
-                        {place}
-                      </Text>
-                    </TouchableOpacity>
-                  );
-                })}
-              </View>
-            </View>
-          )}
-
-          {/* 更多选项折叠开关 */}
-          <TouchableOpacity
-            style={styles.toggleMoreBtn}
-            onPress={() => setShowMore((prev) => !prev)}
-            activeOpacity={0.7}
+          {/* 修改出行方式 */}
+          <Text style={styles.dialogSectionLabel}>{t('home.editMode')}</Text>
+          <ScrollView
+            horizontal
+            showsHorizontalScrollIndicator={false}
+            contentContainerStyle={styles.dialogModeScroll}
           >
-            <Text style={styles.toggleMoreText}>
-              {showMore ? t('home.editLess', '收起选项') : t('home.editMore', '更多选项')}
-            </Text>
-            <Ionicons
-              name={showMore ? 'chevron-up' : 'chevron-down'}
-              size={14}
-              color={colors.primaryStrong}
-            />
-          </TouchableOpacity>
-
-          {/* 第二层：低频选项（折叠展现） */}
-          {showMore && (
-            <View style={styles.moreSection}>
-              {/* 修改打卡时间 */}
-              <Text style={styles.dialogSectionLabel}>{t('home.editTime')}</Text>
-              <View style={styles.timeEditRow}>
-                <View style={styles.timeDisplayPill}>
-                  <Ionicons name="time-outline" size={15} color={colors.primary} />
-                  <Text style={styles.timeDisplayText}>{formatLocalTime(draftTimestamp)}</Text>
-                </View>
-                <View style={styles.timeOffsetBtns}>
-                  {[-10, -5, 5, 10].map((delta) => (
-                    <TouchableOpacity
-                      key={'time-adj-' + delta}
-                      style={styles.timeOffsetBtn}
-                      onPress={() => setDraftTimestamp((prev) => prev + delta * 60 * 1000)}
-                      activeOpacity={0.7}
-                    >
-                      <Text style={styles.timeOffsetBtnText}>
-                        {delta > 0 ? `+${delta}m` : `${delta}m`}
-                      </Text>
-                    </TouchableOpacity>
-                  ))}
-                </View>
-              </View>
-
-              {/* 修改出行方式 */}
-              <Text style={styles.dialogSectionLabel}>{t('home.editMode')}</Text>
-              <ScrollView
-                horizontal
-                showsHorizontalScrollIndicator={false}
-                contentContainerStyle={styles.dialogModeScroll}
-              >
-                {TRANSPORT_MODES.map((m) => {
-                  const isSelected = draftMode === m;
-                  return (
-                    <TouchableOpacity
-                      key={'edit-mode-' + m}
-                      style={[styles.dialogModeChip, isSelected && styles.dialogModeChipActive]}
-                      onPress={() => setDraftMode(m)}
-                      activeOpacity={0.7}
-                    >
-                      <ModeIcon mode={m} size={14} color={isSelected ? colors.primaryStrong : colors.ink2} />
-                      <Text style={[styles.dialogModeChipText, isSelected && styles.dialogModeChipTextActive]}>
-                        {t('mode.' + m)}
-                      </Text>
-                    </TouchableOpacity>
-                  );
-                })}
-              </ScrollView>
-
-              {/* 设为终点与删除点 */}
-              <View style={styles.dialogActionRow}>
-                {hasActiveTrip && onEndTrip && (
-                  <TouchableOpacity style={styles.endTripBtn} onPress={onEndTrip} activeOpacity={0.7}>
-                    <Ionicons name="flag-outline" size={13} color={colors.ink2} />
-                    <Text style={styles.endTripBtnText}>{t('trip.markAsEnd')}</Text>
-                  </TouchableOpacity>
-                )}
-                <TouchableOpacity style={styles.deleteLink} onPress={handleDelete} activeOpacity={0.7}>
-                  <Ionicons name="trash-outline" size={13} color="#D63B3B" />
-                  <Text style={styles.deleteLinkText}>{t('home.deleteBtn')}</Text>
+            {TRANSPORT_MODES.map((m) => {
+              const isSelected = draftMode === m;
+              return (
+                <TouchableOpacity
+                  key={'edit-mode-' + m}
+                  style={[styles.dialogModeChip, isSelected && styles.dialogModeChipActive]}
+                  onPress={() => setDraftMode(m)}
+                  activeOpacity={0.7}
+                >
+                  <ModeIcon mode={m} size={14} color={isSelected ? colors.primaryStrong : colors.ink2} />
+                  <Text style={[styles.dialogModeChipText, isSelected && styles.dialogModeChipTextActive]}>
+                    {t('mode.' + m)}
+                  </Text>
                 </TouchableOpacity>
-              </View>
-            </View>
-          )}
+              );
+            })}
+          </ScrollView>
 
-          {/* 确认 / 取消 动作区 */}
-          <View style={styles.dialogButtons}>
-            <TouchableOpacity style={styles.dialogBtnCancel} onPress={onClose} activeOpacity={0.7}>
-              <Text style={styles.dialogBtnCancelText}>{t('common.cancel')}</Text>
-            </TouchableOpacity>
-            <TouchableOpacity style={styles.dialogBtnConfirm} onPress={handleSave} activeOpacity={0.7}>
-              <Text style={styles.dialogBtnConfirmText}>{t('common.save')}</Text>
+          {/* 设为终点与删除点 */}
+          <View style={styles.dialogActionRow}>
+            {hasActiveTrip && onEndTrip && (
+              <TouchableOpacity style={styles.endTripBtn} onPress={onEndTrip} activeOpacity={0.7}>
+                <Ionicons name="flag-outline" size={13} color={colors.ink2} />
+                <Text style={styles.endTripBtnText}>{t('trip.markAsEnd')}</Text>
+              </TouchableOpacity>
+            )}
+            <TouchableOpacity style={styles.deleteLink} onPress={handleDelete} activeOpacity={0.7}>
+              <Ionicons name="trash-outline" size={13} color="#D63B3B" />
+              <Text style={styles.deleteLinkText}>{t('home.deleteBtn')}</Text>
             </TouchableOpacity>
           </View>
         </View>
+      )}
+
+      <View style={styles.dialogButtons}>
+        <Btn variant="ghost" label={t('common.cancel')} onPress={onClose} />
+        <Btn label={t('common.save')} onPress={handleSave} />
       </View>
-    </Modal>
+    </Dialog>
   );
 }
 
 const makeStyles = (colors, isDark) =>
   StyleSheet.create({
-    overlay: {
-      flex: 1,
-      backgroundColor: 'rgba(0, 0, 0, 0.45)',
-      justifyContent: 'center',
-      alignItems: 'center',
-      padding: 20,
-    },
-    dialog: {
-      width: '100%',
-      maxWidth: 360,
-      backgroundColor: colors.surface,
-      borderRadius: 22,
-      padding: 18,
-      borderWidth: 1,
-      borderColor: colors.line,
-      shadowColor: '#000',
-      shadowOffset: { width: 0, height: 6 },
-      shadowOpacity: 0.15,
-      shadowRadius: 16,
-      elevation: 8,
-    },
-    headerRow: {
-      flexDirection: 'row',
-      justifyContent: 'space-between',
-      alignItems: 'flex-start',
-      marginBottom: 10,
-    },
     dialogTitle: {
       fontSize: 16,
       fontWeight: '800',
@@ -265,18 +216,6 @@ const makeStyles = (colors, isDark) =>
       color: colors.ink2,
       marginTop: 2,
     },
-    input: {
-      backgroundColor: colors.primarySoft,
-      borderRadius: 12,
-      paddingHorizontal: 14,
-      paddingVertical: 10,
-      fontSize: 14,
-      fontWeight: '600',
-      color: colors.ink,
-      borderWidth: 1,
-      borderColor: colors.line,
-      marginVertical: 10,
-    },
     quickPlaceWrap: {
       marginBottom: 10,
     },
@@ -286,9 +225,10 @@ const makeStyles = (colors, isDark) =>
       gap: 6,
     },
     quickChip: {
+      minHeight: 48,
       flexDirection: 'row',
       alignItems: 'center',
-      backgroundColor: colors.surface2,
+      backgroundColor: colors.chip,
       paddingHorizontal: 9,
       paddingVertical: 5,
       borderRadius: 8,
@@ -310,6 +250,7 @@ const makeStyles = (colors, isDark) =>
       fontWeight: '700',
     },
     toggleMoreBtn: {
+      minHeight: 48,
       flexDirection: 'row',
       alignItems: 'center',
       justifyContent: 'center',
@@ -360,7 +301,7 @@ const makeStyles = (colors, isDark) =>
       gap: 4,
     },
     timeOffsetBtn: {
-      backgroundColor: colors.surface2,
+      backgroundColor: colors.chip,
       paddingHorizontal: 7,
       paddingVertical: 5,
       borderRadius: 6,
@@ -384,7 +325,7 @@ const makeStyles = (colors, isDark) =>
       paddingHorizontal: 10,
       paddingVertical: 6,
       borderRadius: 8,
-      backgroundColor: colors.surface2,
+      backgroundColor: colors.chip,
       borderWidth: 1,
       borderColor: colors.line,
       gap: 4,
@@ -434,31 +375,5 @@ const makeStyles = (colors, isDark) =>
       flexDirection: 'row',
       gap: 10,
       marginTop: 14,
-    },
-    dialogBtnCancel: {
-      flex: 1,
-      backgroundColor: colors.surface2,
-      paddingVertical: 10,
-      borderRadius: 12,
-      alignItems: 'center',
-      borderWidth: 1,
-      borderColor: colors.line,
-    },
-    dialogBtnCancelText: {
-      fontSize: 13,
-      fontWeight: '600',
-      color: colors.ink2,
-    },
-    dialogBtnConfirm: {
-      flex: 1,
-      backgroundColor: colors.primary,
-      paddingVertical: 10,
-      borderRadius: 12,
-      alignItems: 'center',
-    },
-    dialogBtnConfirmText: {
-      fontSize: 13,
-      fontWeight: '700',
-      color: colors.onPrimary || '#FFFFFF',
     },
   });

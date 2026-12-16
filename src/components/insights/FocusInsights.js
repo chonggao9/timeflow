@@ -1,3 +1,4 @@
+import TrendBars from './TrendBars';
 import React, { useState, useMemo } from 'react';
 import { View, Text, StyleSheet, TouchableOpacity } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
@@ -9,7 +10,7 @@ import {
   computeMonthHeatmap,
   formatShortDuration,
 } from '../../utils/analytics';
-import { UNNAMED_FOCUS_GOAL } from '../../utils/focusRules';
+import { isUnnamedFocus } from '../../utils/focusRules';
 import { getCategoryMeta } from '../../utils/focusCategories';
 import CalendarHeatmap from './CalendarHeatmap';
 import ChartDrilldownList from './ChartDrilldownList';
@@ -45,7 +46,7 @@ function getCatDisplayName(cat, t) {
 }
 
 function getTaskDisplayName(taskName, t) {
-  if (!taskName || taskName === UNNAMED_FOCUS_GOAL || taskName.toLowerCase() === 'unnamed focus') {
+  if (isUnnamedFocus(taskName)) {
     return t('home.unnamedFocus');
   }
   return taskName;
@@ -54,31 +55,33 @@ function getTaskDisplayName(taskName, t) {
 export default function FocusInsights({
   focusSessions = [],
   range = 'week',
+  now,
+  emptyState,
   onRenameTask,
   onOpenHistory,
 }) {
   const { colors, isDark } = useTheme();
-  const { t, lang, formatDate } = useI18n();
+  const { t, lang } = useI18n();
 
   const [expandedCats, setExpandedCats] = useState({});
   const [selectedBarIdx, setSelectedBarIdx] = useState(null);
-  const [selectedDay, setSelectedDay] = useState(null);
+  const [selectedDate, setSelectedDate] = useState(null);
 
   const metrics = useMemo(() => {
-    return computeFocusMetrics(focusSessions, range, Date.now());
-  }, [focusSessions, range]);
+    return computeFocusMetrics(focusSessions, range, now);
+  }, [focusSessions, range, now]);
 
   const filteredList = metrics?.filteredRecords || [];
 
   const trendBars = useMemo(() => {
     if (range === 'month') return [];
-    return computeTrendBars(filteredList, range, Date.now());
-  }, [filteredList, range]);
+    return computeTrendBars(filteredList, range, now, lang);
+  }, [filteredList, range, now, lang]);
 
   const monthHeatmapData = useMemo(() => {
     if (range !== 'month') return null;
-    return computeMonthHeatmap(focusSessions, Date.now(), 'focus');
-  }, [focusSessions, range]);
+    return computeMonthHeatmap(filteredList, now, 'focus');
+  }, [filteredList, range, now]);
 
   const toggleCatExpand = (catKey) => {
     setExpandedCats(prev => ({ ...prev, [catKey]: !prev[catKey] }));
@@ -87,14 +90,11 @@ export default function FocusInsights({
   // 生成智能分析一句话 (由 i18n 模板驱动)
   const summaryText = useMemo(() => {
     if (filteredList.length === 0) return null;
-    const peak = metrics.peakPeriod;
-    const peakStr = peak && peak.sec > 0
-      ? t('insights.summaryPeakSpan', {
-          label: getPeriodLabel(peak.key, t),
-          span: getPeriodSpan(peak.key, t),
-        })
-      : null;
-    const topCat = metrics.categories && metrics.categories.length > 0 ? metrics.categories[0] : null;
+    const peakStr = metrics.peakPeriods.map(peak => t('insights.summaryPeakSpan', {
+      label: getPeriodLabel(peak.key, t),
+      span: getPeriodSpan(peak.key, t),
+    })).join(lang === 'zh' ? '、' : ', ');
+    const [topCat, secondCat] = metrics.categories;
 
     let s = t('insights.summaryBase', {
       count: metrics.pomodoroCount || 0,
@@ -103,14 +103,15 @@ export default function FocusInsights({
     if (peakStr) {
       s += t('insights.summaryPeak', { peak: peakStr });
     }
-    if (topCat && topCat.count > 0) {
+    if (topCat && topCat.count > 0 && topCat.sec > (secondCat?.sec || 0)) {
       s += t('insights.summaryCategory', { category: getCatDisplayName(topCat, t) });
     }
     return s;
-  }, [metrics, filteredList, t]);
+  }, [metrics, filteredList, t, lang]);
 
   // 下钻记录
   const drilldownData = useMemo(() => {
+    const selectedDay = selectedDate && monthHeatmapData?.rows.flat().find(day => day.dateStr === selectedDate);
     if (range === 'month' && selectedDay) {
       return {
         title: t('insights.dayRecords', { date: selectedDay.dateStr }),
@@ -125,7 +126,7 @@ export default function FocusInsights({
       };
     }
     return null;
-  }, [range, selectedDay, selectedBarIdx, trendBars, t]);
+  }, [range, selectedDate, monthHeatmapData, selectedBarIdx, trendBars, t]);
 
   const hasData = filteredList.length > 0;
 
@@ -164,8 +165,8 @@ export default function FocusInsights({
                 : { color: colors.ink3 },
             ]}
           >
-            {metrics.growthRate === null || range === 'all'
-              ? t('insights.vsPrevFlat')
+            {range === 'all' ? '—' : !metrics.canCompare
+              ? t('insights_noBase')
               : metrics.growthRate > 0
               ? t('insights.vsPrevUp', { pct: metrics.growthRate })
               : metrics.growthRate < 0
@@ -205,23 +206,7 @@ export default function FocusInsights({
         </View>
       </View>
 
-      {!hasData ? (
-        <View style={[styles.emptyCard, { backgroundColor: colors.surface, borderColor: colors.line }]}>
-          <Ionicons name="timer-outline" size={44} color={colors.ink3} />
-          <Text style={[styles.emptyTitle, { color: colors.ink }]}>
-            {range === 'today'
-              ? t('insights.emptyToday')
-              : range === 'week'
-              ? t('insights.emptyWeek')
-              : range === 'month'
-              ? t('insights.emptyMonth')
-              : t('insights.emptyAll')}
-          </Text>
-          <Text style={[styles.emptyDesc, { color: colors.ink3 }]}>
-            {t('insights.switchRangeTip')}
-          </Text>
-        </View>
-      ) : (
+      {!hasData ? emptyState : (
         <>
           {/* ② 趋势图表区 */}
           {range === 'month' ? (
@@ -237,9 +222,9 @@ export default function FocusInsights({
               </View>
               <CalendarHeatmap
                 data={monthHeatmapData}
-                selectedDateStr={selectedDay ? selectedDay.dateStr : null}
+                selectedDateStr={selectedDate}
                 onSelectDay={(day) => {
-                  setSelectedDay(prev => (prev && prev.dateStr === day.dateStr ? null : day));
+                  setSelectedDate(prev => prev === day.dateStr ? null : day.dateStr);
                 }}
                 type="focus"
               />
@@ -256,59 +241,7 @@ export default function FocusInsights({
                 </Text>
               </View>
 
-              <View style={styles.trendChartWrap}>
-                {trendBars.map((bar, idx) => {
-                  const maxMins = Math.max(...trendBars.map(b => b.mins), 60);
-                  const heightPercent = bar.mins > 0 ? Math.max(12, (bar.mins / maxMins) * 100) : 0;
-                  const isSelected = selectedBarIdx === idx;
-
-                  return (
-                    <TouchableOpacity
-                      key={idx}
-                      style={styles.trendCol}
-                      onPress={() => {
-                        setSelectedBarIdx(prev => (prev === idx ? null : idx));
-                      }}
-                      activeOpacity={0.7}
-                    >
-                      {bar.mins > 0 && (
-                        <Text style={[styles.trendBarVal, { color: bar.isToday ? colors.primary : colors.ink3 }]}>
-                          {bar.mins}
-                        </Text>
-                      )}
-
-                      <View style={[styles.trendBarTrack, { backgroundColor: isDark ? 'rgba(255,255,255,0.06)' : 'rgba(0,0,0,0.04)' }]}>
-                        {bar.mins > 0 ? (
-                          <View
-                            style={[
-                              styles.trendBarFill,
-                              { height: `${heightPercent}%` },
-                              bar.isToday
-                                ? { backgroundColor: colors.primary }
-                                : isSelected
-                                ? { backgroundColor: colors.primaryStrong }
-                                : { backgroundColor: isDark ? 'rgba(52, 199, 89, 0.45)' : 'rgba(52, 199, 89, 0.50)' },
-                            ]}
-                          />
-                        ) : (
-                          <View style={[styles.trendDot, bar.isToday && { backgroundColor: colors.primary }]} />
-                        )}
-                      </View>
-
-                      <Text
-                        style={[
-                          styles.trendXLabel,
-                          { color: bar.isToday ? colors.primary : isSelected ? colors.ink : colors.ink3 },
-                          (bar.isToday || isSelected) && { fontWeight: '700' },
-                        ]}
-                        numberOfLines={1}
-                      >
-                        {bar.label}
-                      </Text>
-                    </TouchableOpacity>
-                  );
-                })}
-              </View>
+              <TrendBars bars={trendBars} metric="mins" selected={selectedBarIdx} onSelect={setSelectedBarIdx} />
             </View>
           )}
 
@@ -320,7 +253,7 @@ export default function FocusInsights({
               type="focus"
               onClose={() => {
                 setSelectedBarIdx(null);
-                setSelectedDay(null);
+                setSelectedDate(null);
               }}
             />
           )}
@@ -423,8 +356,8 @@ export default function FocusInsights({
             </Text>
             <View style={styles.goldenList}>
               {(metrics.periods || []).map((p) => {
-                const isPeak = metrics.peakPeriod?.key === p.key && p.sec > 0;
-                const maxSec = metrics.peakPeriod?.sec || 1;
+                const isPeak = p.sec === metrics.peakSec && p.sec > 0;
+                const maxSec = metrics.peakSec || 1;
                 const pct = p.sec > 0 ? Math.max(8, Math.round((p.sec / maxSec) * 100)) : 0;
 
                 return (
@@ -484,11 +417,12 @@ const styles = StyleSheet.create({
     lineHeight: 19,
   },
   overviewGrid: {
+    flexWrap: 'wrap',
     flexDirection: 'row',
     gap: 10,
   },
   overviewCard: {
-    flex: 1,
+    flexGrow: 1, flexBasis: 104,
     paddingVertical: 14,
     paddingHorizontal: 10,
     borderRadius: radius.md,
@@ -498,14 +432,16 @@ const styles = StyleSheet.create({
     ...shadow.card,
   },
   overviewNum: {
-    fontSize: 18,
+    textAlign: 'center',
+    fontSize: 26,
     fontWeight: '800',
   },
   overviewLabel: {
-    fontSize: 11,
+    textAlign: 'center',
+    fontSize: 13,
   },
   overviewSubLabel: {
-    fontSize: 10,
+    fontSize: 13,
     fontWeight: '600',
     textAlign: 'center',
   },
@@ -529,52 +465,12 @@ const styles = StyleSheet.create({
     marginTop: 4,
   },
   sectionTitle: {
-    fontSize: 15,
+    flexShrink: 1,
+    fontSize: 16,
     fontWeight: '700',
   },
   chartSub: {
-    fontSize: 11,
-  },
-  trendChartWrap: {
-    flexDirection: 'row',
-    height: 140,
-    alignItems: 'flex-end',
-    justifyContent: 'space-between',
-    paddingTop: 16,
-    paddingBottom: 4,
-  },
-  trendCol: {
-    flex: 1,
-    height: '100%',
-    alignItems: 'center',
-    justifyContent: 'flex-end',
-  },
-  trendBarVal: {
-    fontSize: 9,
-    marginBottom: 4,
-  },
-  trendBarTrack: {
-    width: 14,
-    height: 85,
-    borderRadius: 7,
-    justifyContent: 'flex-end',
-    alignItems: 'center',
-    overflow: 'hidden',
-  },
-  trendBarFill: {
-    width: '100%',
-    borderRadius: 7,
-  },
-  trendDot: {
-    width: 4,
-    height: 4,
-    borderRadius: 2,
-    backgroundColor: '#8E8E93',
-    marginBottom: 4,
-  },
-  trendXLabel: {
-    fontSize: 10,
-    marginTop: 6,
+    fontSize: 13,
   },
   catDistList: {
     gap: 10,
@@ -680,22 +576,5 @@ const styles = StyleSheet.create({
     fontSize: 11,
     width: 48,
     textAlign: 'right',
-  },
-  emptyCard: {
-    padding: 32,
-    borderRadius: radius.lg,
-    borderWidth: 1,
-    alignItems: 'center',
-    justifyContent: 'center',
-    gap: 10,
-    marginVertical: 12,
-  },
-  emptyTitle: {
-    fontSize: 15,
-    fontWeight: '700',
-  },
-  emptyDesc: {
-    fontSize: 12,
-    textAlign: 'center',
   },
 });

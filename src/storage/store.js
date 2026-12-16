@@ -546,21 +546,25 @@ export async function getRecordById(id) {
 
 /**
  * @param {import('../types').TravelRecord} record
- * @param {{ attachToCurrentTrip?: boolean }} [options]
+ * @param {{ attachToCurrentTrip?: boolean, endTripId?: string | null }} [options]
  * @returns {Promise<string>} 已提交打卡点的所属行程
  */
-export async function saveRecord(record, { attachToCurrentTrip = false } = {}) {
+export async function saveRecord(record, { attachToCurrentTrip = false, endTripId = null } = {}) {
   const tripId = await withWriteTransaction(async (db) => {
     const now = Date.now();
+    if (endTripId && (record.tripId || await resolveCurrentTrip(db, now) !== endTripId)) {
+      throw new Error('Trip changed before final check-in');
+    }
     const isRecent = record.timestamp && (now - record.timestamp <= TRIP_TIMEOUT_MS) &&
       dayStart(now) === dayStart(record.timestamp);
-    const id = record.tripId || (attachToCurrentTrip || isRecent
+    const id = endTripId || record.tripId || (attachToCurrentTrip || isRecent
       ? await ensureTrip(db, now)
       : await findOrCreateTripForTimestamp(record.timestamp, db));
     await db.runAsync(
       'INSERT INTO records (id, timestamp, location_name, lat, lng, location_source, mode, trip_id) VALUES (?, ?, ?, ?, ?, ?, ?, ?)',
       record.id, record.timestamp, record.locationName ?? null, record.lat ?? null, record.lng ?? null, record.locationSource ?? null, record.mode ?? 'walk', id
     );
+    if (endTripId && !await closeActiveTrip(db, id, now)) throw new Error('Trip already closed');
     return id;
   });
   await syncWidgetSnapshot().catch(() => {});
@@ -596,15 +600,45 @@ export async function updateRecord(id, patch) {
   await syncWidgetSnapshot().catch(() => {});
 }
 
+// 行程状态和末点必须仍属于本次操作。定位更新不改变插入顺序。
+/** @param {import('../types').UndoState} action */
+export async function undoTripAction({ tripId, recordId, type }) {
+  const changed = await withWriteTransaction(async db => {
+    const active = await readActiveTrip(db);
+    if (type === 'endTrip' ? active : active?.id !== tripId) return false;
+    const trip = await db.getFirstAsync(
+      'SELECT is_active, end_ts FROM trips WHERE id = ?', tripId
+    );
+    if (!trip || (type === 'endTrip' && trip.is_active)) return false;
+    const last = await db.getFirstAsync(
+      'SELECT id, timestamp FROM records WHERE trip_id = ? ORDER BY timestamp DESC, rowid DESC LIMIT 1', tripId
+    );
+    if (!last || (recordId && last.id !== recordId)) return false;
+    if (type === 'checkin' && !recordId) return false;
+    if (type === 'endTrip' && (trip.end_ts !== last.timestamp || isTripExpired({ lastRecordTs: last.timestamp }, Date.now()))) return false;
+    if (recordId) await removeRecord(db, recordId, tripId);
+    if (type === 'endTrip') {
+      await db.runAsync('UPDATE trips SET is_active = 1, end_ts = NULL WHERE id = ?', tripId);
+    }
+    return true;
+  });
+  if (changed) await syncWidgetSnapshot().catch(() => {});
+  return changed;
+}
+
+/** @param {SQLite.SQLiteDatabase} db */
+async function removeRecord(db, id, tripId) {
+  await db.runAsync('DELETE FROM records WHERE id = ? AND trip_id IS ?', id, tripId);
+  await db.runAsync(
+    'DELETE FROM trips WHERE id = ? AND NOT EXISTS (SELECT 1 FROM records WHERE trip_id = ?)',
+    tripId, tripId
+  );
+}
+
 export async function deleteRecord(id) {
   await withWriteTransaction(async (db) => {
     const record = await db.getFirstAsync('SELECT trip_id FROM records WHERE id = ?', id);
-    if (!record) return;
-    await db.runAsync('DELETE FROM records WHERE id = ?', id);
-    await db.runAsync(
-      'DELETE FROM trips WHERE id = ? AND NOT EXISTS (SELECT 1 FROM records WHERE trip_id = ?)',
-      record.trip_id, record.trip_id
-    );
+    if (record) await removeRecord(db, id, record.trip_id);
   });
   await syncWidgetSnapshot().catch(() => {});
 }
@@ -715,7 +749,7 @@ async function publishWidgetSnapshot(now) {
  */
 export async function saveFocusSession(record) {
   await runWrite(
-    'INSERT INTO focus_sessions (id, timestamp, goal_name, duration, category, note, partial) VALUES (?, ?, ?, ?, ?, ?, ?)',
+    'INSERT INTO focus_sessions (id, timestamp, goal_name, duration, category, note, partial) VALUES (?, ?, ?, ?, ?, ?, ?) ON CONFLICT(id) DO NOTHING',
     record.id, record.timestamp, record.goalName ?? record.locationName ?? null, record.duration ?? 0, record.category ?? null, record.note ?? null, record.partial ? 1 : 0
   );
   await syncWidgetSnapshot(Date.now()).catch(() => {});
