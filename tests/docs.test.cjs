@@ -1,0 +1,54 @@
+const assert = require('node:assert/strict');
+const fs = require('node:fs');
+const path = require('node:path');
+const test = require('node:test');
+
+const root = path.resolve(__dirname, '..');
+const read = file => fs.readFileSync(path.join(root, file), 'utf8');
+const documents = fs.globSync(['*.md', 'docs/**/*.md', 'store_assets/**/*.md'], { cwd: root });
+
+test('文档中的相对链接可达，不依赖开发者本机路径', () => {
+  const errors = [];
+  for (const file of documents) {
+    const markdown = read(file).replace(/^```[\s\S]*?^```/gm, '');
+    for (const [, href] of markdown.matchAll(/\]\(([^)\s]+)\)/g)) {
+      if (/^(https?:|mailto:|#)/i.test(href)) continue;
+      const target = decodeURIComponent(href.split(/[?#]/)[0]);
+      const resolved = path.resolve(root, path.dirname(file), target);
+      if (/^(file:|[a-z]:|[\\/])/i.test(target) ||
+          !resolved.startsWith(root + path.sep) || !fs.existsSync(resolved)) {
+        errors.push(file + ' → ' + href);
+      }
+    }
+  }
+  assert.deepEqual(errors, []);
+});
+
+test('Claude 入口只引用共享规则', () => {
+  assert.equal(read('CLAUDE.md').trim(), '@AGENTS.md');
+  assert.ok(read('AGENTS.md').trim());
+});
+
+test('决策编号在当前记录和历史档案中唯一', () => {
+  const owners = new Map();
+  for (const file of documents) {
+    for (const [, id] of read(file).matchAll(/^## 决策 (\d+)\b/gm)) {
+      const number = Number(id);
+      assert.ok(!owners.has(number), id + ' 重复于 ' + owners.get(number) + ' 和 ' + file);
+      owners.set(number, file);
+    }
+  }
+  assert.ok(owners.size > 0, '未找到决策标题，请检查编号格式');
+});
+
+test('发布说明的版本和 Android 版本代码与 Expo 配置一致', () => {
+  const { version, android } = JSON.parse(read('app.json')).expo;
+  const notes = read('release_notes.txt');
+  const header = notes.match(/^TimeFlow v(\S+) Release Notes \(Google Play - versionCode: (\d+)\)\r?$/m);
+  assert.ok(header, '缺少发布说明版本行');
+  assert.equal(header[1], version);
+  assert.equal(Number(header[2]), android.versionCode);
+  for (const [, label] of notes.matchAll(/^v(\S+) (?:更新说明|What's New)/gm)) {
+    assert.equal(label, version);
+  }
+});

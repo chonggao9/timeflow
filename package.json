@@ -6,6 +6,7 @@
     "start": "expo start",
     "android": "expo run:android",
     "audit": "node scripts/audit_code.js && node scripts/check_i18n.js && node scripts/test_backup.js && node scripts/test_pomodoro.js && node scripts/test_widget_pure.js && node scripts/test_analytics.js && npm run typecheck && node --test tests/*.test.cjs",
+    "docs:check": "node --test tests/docs.test.cjs",
     "test:backup": "node scripts/test_backup.js",
     "test:pomodoro": "node scripts/test_pomodoro.js",
     "test:widget": "node scripts/test_widget_pure.js",

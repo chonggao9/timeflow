@@ -22,6 +22,13 @@
 - 先查 [现有测试](../tests/)，再用实现核对文档。若现网承诺与实现冲突，记录待确认事项，不能直接把现有行为当成产品决定。
 
 
+## 开发与交接
+
+- 规则变更先参照[备份规格](specs/backup.md)，用「场景、期望结果、测试」描述关键行为。新主题在本页加入口。
+- 复杂任务按需建立 `changes/<任务名>/proposal.md`，写目标、非目标、验收、兼容与回退。需要交接时，在同目录的 `progress.md` 留下基准提交、已验证结果和下一步。收尾按[开发规则](../AGENTS.md)执行。
+- 决策标题用 `## 决策 NNN · 标题`。先查[编号索引](decisions/README.md)，也要检查并行分支是否占用了同一编号。
+- `npm run docs:check` 检查本地 Markdown 行内链接的文件路径、共享规则入口、决策编号和发布说明版本。它随 `npm run audit` 进入 CI。外部网页、锚点和业务语义仍须人工复核。
+
 ## 历史资料
 
 [旧版本记录](archive/releases.md) · [治理过程](archive/architecture-governance.md) · [旧发布文案](archive/google-play-v1.2.0.md) · [历史商店素材](../store_assets/GOOGLE_PLAY_LISTING.md)

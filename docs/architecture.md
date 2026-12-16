@@ -48,7 +48,7 @@ flowchart LR
 ## 工具链与生产契约
 
 - `app.json` 与 Expo Config Plugins 配置 Android 发布。Kotlin 高德桥位于 `modules/amap-location`。已注册 Widget、原生权限、版本分发及本地文件格式属于兼容边界。
-- `npm run audit` 串联代码、i18n、备份、番茄、Widget、洞察与 TypeScript 检查。原生行为需要设备或模拟器验证。GitHub Actions 在 PR 和默认分支推送时运行相同的 `npm run audit`。
+- `npm run audit` 串联代码、i18n、备份、番茄、Widget、洞察、TypeScript 与 Node 测试（含文档检查）。原生行为需要设备或模拟器验证。GitHub Actions 在 PR 和默认分支推送时运行相同的 `npm run audit`。
 - 定位采用高德与系统位置，备份有独立文件和 WebDAV 失败路径，应用更新走独立下载入口。日志主要分布于本地模块、Widget 最近错误和备份状态。认证只涉及用户配置的 WebDAV 服务，无产品账号。
 
 
