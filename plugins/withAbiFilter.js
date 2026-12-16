@@ -1,16 +1,20 @@
-// 自定义 config plugin：把 reactNativeArchitectures 限定为真机架构，去掉模拟器用的 x86/x86_64。
-// expo-build-properties@0.12.5 (SDK51) 不支持 buildArchs，故用 withGradleProperties 直接改。
+// 保留手机和模拟器架构。当前应用没有使用 Fresco 的 GIF 动画和 WebP 扩展。
 const { withGradleProperties } = require('@expo/config-plugins');
 
-const KEY = 'reactNativeArchitectures';
-const ARCHS = 'armeabi-v7a,arm64-v8a,x86_64';
+const properties = {
+  reactNativeArchitectures: 'armeabi-v7a,arm64-v8a,x86_64',
+  'expo.gif.enabled': 'false',
+  'expo.webp.enabled': 'false',
+};
 
 module.exports = function withAbiFilter(config) {
   return withGradleProperties(config, (cfg) => {
     cfg.modResults = cfg.modResults.filter(
-      (item) => !(item.type === 'property' && item.key === KEY)
+      (item) => item.type !== 'property' || !Object.hasOwn(properties, item.key)
     );
-    cfg.modResults.push({ type: 'property', key: KEY, value: ARCHS });
+    for (const [key, value] of Object.entries(properties)) {
+      cfg.modResults.push({ type: 'property', key, value });
+    }
     return cfg;
   });
 };
