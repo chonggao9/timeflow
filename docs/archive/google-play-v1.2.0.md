@@ -1,3 +1,5 @@
+> 历史发布快照。当前操作见[发布指南](../guides/google-play.md)。
+
 # TimeFlow Google Play 发布文案与上架指南 (v1.2.0)
 
 本文档整理了 Google Play 开发者后台（Google Play Console）上架审核所需的全部文案、权限合规说明以及数据安全（Data Safety）表单对照指南。所有字符数均已严格对齐 Google Play 限制。

@@ -29,7 +29,7 @@ npm run audit
 npm run android
 ```
 
-后续可用 `npm run start` 启动开发服务器。构建与发版见[文档导航](docs/README.md)。
+后续可用 `npm run start` 启动开发服务器。构建与发版见[发布指南](docs/guides/google-play.md)。
 
 ## 高德 Key 配置
 
