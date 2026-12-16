@@ -1,5 +1,5 @@
 // 备份主流程：收集 → 哈希比对（无变化跳过）→ 原子写 → 清理 → 更新状态。
-// 凭证（高德 Key、WebDAV 账号密码）永不入包：偏好仅收 PREF_KEYS 白名单。
+// 凭证（WebDAV 账号密码）永不入包：偏好仅收 PREF_KEYS 白名单。
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import Constants from 'expo-constants';
 import { readBackupTables } from '../storage/store';

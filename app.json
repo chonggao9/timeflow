@@ -40,12 +40,6 @@
     "plugins": [
       "./plugins/withRemoveMediaPermissions",
       [
-        "expo-location",
-        {
-          "locationWhenInUsePermission": "打卡时记录您的位置"
-        }
-      ],
-      [
         "expo-media-library",
         {
           "photosPermission": "用于将行程小票长图保存至手机相册",
@@ -64,7 +58,7 @@
             "enableShrinkResourcesInReleaseBuilds": true,
             "enableBundleCompression": true,
             "useLegacyPackaging": true,
-            "extraProguardRules": "-keep class com.facebook.react.** { *; }\n-keep class com.facebook.soloader.** { *; }\n-keep class com.facebook.soloader.nativeloader.** { *; }\n-keep class expo.modules.** { *; }\n-keep class * extends expo.modules.kotlin.modules.Module { <init>(...); public <methods>; }\n-keep class com.timeflow.amap.** { *; }\n-keep class com.amap.api.location.** { *; }\n-keep class com.reactnativeandroidwidget.** { *; }"
+            "extraProguardRules": "-keep class com.facebook.react.** { *; }\n-keep class com.facebook.soloader.** { *; }\n-keep class com.facebook.soloader.nativeloader.** { *; }\n-keep class expo.modules.** { *; }\n-keep class * extends expo.modules.kotlin.modules.Module { <init>(...); public <methods>; }\n-keep class com.timeflow.location.** { *; }\n-keep class com.reactnativeandroidwidget.** { *; }"
           }
         }
       ],

@@ -9,6 +9,12 @@
 
 注意，[GitHub 发布脚本](../../scripts/release.js)会改写版本名，未同步 Android versionCode 或发布说明。不要用它代替 Play 更新流程。
 
+## 定位迁移后的首次构建
+
+旧工作区可能保留高德链接、expo-location 安装目录或旧的原生注册表。使用新检出的候选提交与锁文件安装依赖，在独立目录生成原生工程。不要直接沿用旧 android 目录或覆盖本地签名文件。仅更新 JS 无法安装新定位模块。
+
+用 `npx expo-modules-autolinking resolve --platform android` 核对 timeflow-location 注册，检查 Gradle 的 releaseRuntimeClasspath 与合并清单。应有 Google Play services location 和精确、近似前台权限，不应有旧定位 SDK 或后台定位权限。按[定位规格](../specs/location.md)在有、无 Google Play 服务的设备上分别验证。
+
 ## 构建与校验
 
 | 用途 | 本地命令 | Gradle 任务 |

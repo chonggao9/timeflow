@@ -8,10 +8,7 @@ import {
   Linking,
   AppState,
 } from 'react-native';
-import * as Location from 'expo-location';
 import {
-  getRecordById,
-  updateRecord,
   deleteRecord,
   endTrip,
   setCurrentTripId,
@@ -19,10 +16,9 @@ import {
   getCurrentTripId,
   getTodayRecords,
 } from '../../storage/store';
-import { isPlaceholderName } from '../../utils/stats';
-import { getPositionFast, reverseGeocodeWithTimeout } from '../../utils/location';
+import { hasPermission, servicesEnabled } from '../../utils/location';
 import { refreshTravelWidgets } from '../../utils/widgetRefresh';
-import { quickCheckIn } from '../../services/quickCheckIn';
+import { quickCheckIn, fillCheckInLocation } from '../../services/quickCheckIn';
 import { notifyDataChanged } from '../../backup/schedule';
 import { scheduleTripReminder, cancelTripReminder, REMINDER_DELAY_SEC } from '../../services/tripNotifications';
 
@@ -87,46 +83,11 @@ export function useTripCheckIn({ mode, hasActiveTrip, loadToday, t }) {
     setLocStatus('pending');
     const isStale = () => seq !== fillSeqRef.current;
     try {
-      let { status } = await Location.getForegroundPermissionsAsync();
-      if (status !== 'granted') {
-        ({ status } = await Location.requestForegroundPermissionsAsync());
-      }
-      if (status !== 'granted') {
-        if (!isStale()) setLocStatus('denied');
+      const reason = await fillCheckInLocation(id);
+      if (reason) {
+        if (!isStale()) setLocStatus(reason === 'permission' ? 'denied' : reason === 'services-off' ? 'services' : 'failed');
         return;
       }
-
-      const { loc, reason } = await getPositionFast();
-      if (!loc) {
-        if (!isStale()) setLocStatus(reason === 'services-off' ? 'services' : 'failed');
-        return;
-      }
-      const lat = loc.coords.latitude;
-      const lng = loc.coords.longitude;
-
-      let addr = loc.address;
-      if (!addr) {
-        addr = await reverseGeocodeWithTimeout(lat, lng);
-      }
-
-      const current = await getRecordById(id);
-      if (!current) {
-        if (!isStale()) setLocStatus(null);
-        return;
-      }
-
-      // 双重防护：目标记录若本就不带行程，不写入坐标
-      if (current.tripId == null) {
-        if (!isStale()) setLocStatus(null);
-        return;
-      }
-
-      /** @type {{ lat: number; lng: number; locationName?: string }} */
-      const patch = { lat, lng };
-      if (addr && isPlaceholderName(current.locationName)) {
-        patch.locationName = addr;
-      }
-      await updateRecord(id, patch);
       await loadToday();
       refreshTravelWidgets();
       if (!isStale()) setLocStatus(null);
@@ -181,15 +142,16 @@ export function useTripCheckIn({ mode, hasActiveTrip, loadToday, t }) {
           if (
             latest.tripId != null &&
             (latest.lat == null || latest.lng == null) &&
-            age < 10 * 60 * 1000
+            age >= 0 && age < 30_000
           ) {
-            fillLocation(latest.id);
+            const result = await fillCheckInLocation(latest.id, true).catch(() => 'unavailable');
+            if (!result) await loadToday();
           }
         }
       }
     });
     return () => sub.remove();
-  }, [loadToday, fillLocation, reconcileTripReminder]);
+  }, [loadToday, reconcileTripReminder]);
 
   // 一键打卡（轻按打卡，长按结束行程）
   const handleCheckIn = useCallback(async (isEndTrip = false) => {
@@ -245,8 +207,7 @@ export function useTripCheckIn({ mode, hasActiveTrip, loadToday, t }) {
 
   const handleLocBarPress = useCallback(async () => {
     if (locStatus === 'denied') {
-      const { status } = await Location.getForegroundPermissionsAsync();
-      if (status === 'granted') {
+      if (await hasPermission()) {
         const id = locTargetRef.current;
         if (id) fillLocation(id);
       } else Linking.openSettings();
@@ -255,7 +216,7 @@ export function useTripCheckIn({ mode, hasActiveTrip, loadToday, t }) {
     } else if (locStatus === 'failed') {
       let servicesOn = true;
       try {
-        servicesOn = await Location.hasServicesEnabledAsync();
+        servicesOn = await servicesEnabled();
       } catch (e) {}
       if (!servicesOn) Linking.openSettings();
       else {

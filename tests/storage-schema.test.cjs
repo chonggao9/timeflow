@@ -465,7 +465,6 @@ test('并发即时打卡共用当前行程，历史补记按记录日期归属',
   const yesterday = new Date(now);
   yesterday.setDate(yesterday.getDate() - 1);
   const { quickCheckIn } = loadWithAdapters('src/services/quickCheckIn.js', {
-    'expo-location': {},
     '../storage/store': store,
     '../utils/stats': { UNNAMED: '未命名' },
     '../utils/location': {},
@@ -592,4 +591,30 @@ test('结束行程只修改操作指向且仍活跃的记录', options, async (t
   assert.equal(await store.getCurrentTripId(), null);
   assert.equal((await store.getTripById('newer')).endTs, now - 10_000);
   assert.equal((await store.getTripById('active')).endTs, null);
+});
+
+test('旧坐标不换算，新增定位可备份恢复，迟到的地址不能覆盖用户修改', options, async t => {
+  const { store } = openFixture(t, `
+    PRAGMA user_version = 2;
+    CREATE TABLE records (id TEXT PRIMARY KEY, timestamp INTEGER, location_name TEXT,
+      lat REAL, lng REAL, mode TEXT, trip_id TEXT);
+    INSERT INTO records VALUES ('old', 100, 'old', 25.11, 121.22, 'walk', 'trip');
+  `);
+  const old = await store.getRecordById('old');
+  assert.deepEqual([old.lat, old.lng, old.locationSource], [25.11, 121.22, null]);
+  const now = Date.now();
+  await store.importRecords({ trips: [{ id: 'trip', startTs: now }],
+    records: [{ id: 'new', timestamp: now, tripId: 'trip' }], focusSessions: [] });
+  assert.equal(await store.saveCheckInPosition('old', 1, 2, 'google'), false);
+  assert.equal(await store.saveCheckInPosition('new', 25, 121, 'android'), true);
+  await store.updateRecord('new', { locationName: 'home' });
+  await store.saveCheckInAddress('new', 25, 121, null, 'late');
+  const backup = await store.readBackupTables();
+  const { store: restored } = openFixture(t);
+  await restored.importRecords(backup);
+  const record = await restored.getRecordById('new');
+  assert.deepEqual([record.lat, record.lng, record.locationName, record.locationSource],
+    [25, 121, 'home', 'android-wgs84']);
+  await restored.deleteRecord('new');
+  assert.equal(await restored.saveCheckInPosition('new', 1, 2, 'google'), false);
 });

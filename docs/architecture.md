@@ -38,18 +38,18 @@ flowchart LR
 | 概念 | 权威数据及入口 | 派生数据和兼容边界 |
 | --- | --- | --- |
 | 行程、打卡、历史专注 | `storage/store.js` 管理 `timeflow.db` 的 `trips`、`records`、`focus_sessions`，页面通过其查询和写入接口访问 | 保留旧表迁移、历史行程标记、备份导入的 camel/snake 字段兼容 |
-| 前台与桌面打卡 | `services/quickCheckIn.js` 的 `quickCheckIn` 和 `checkInHeadless` | 前台定位竞速与桌面最近已知坐标补位具有不同运行约束 |
+| 前台与桌面打卡 | `services/quickCheckIn.js` 的 `quickCheckIn` 和 `checkInHeadless` | 前台单次定位和桌面缓存补位共用位置写入与地名补全 |
 | 番茄当前轮次 | `pomodoro/engine.js` 定义状态转换，`stateStore.js` 管理持久化，`settle.js` 协调结算与通知 | 历史轮次状态继续经现有迁移读取。通知使用绝对结束时间 |
-| 偏好与外观 | `storage/profile.js`、`i18n/LanguageContext.js`、`theme/ThemeContext.js` 和 `config.js` | App 翻译和主题由 App Provider 注入。Widget 在无 Provider 情况下读本地偏好，独立渲染 |
+| 偏好与外观 | `storage/profile.js`、`i18n/LanguageContext.js`、`theme/ThemeContext.js` | App 翻译和主题由 App Provider 注入。Widget 在无 Provider 情况下读本地偏好，独立渲染 |
 | 桌面快照 | `syncWidgetSnapshot` 从 SQLite 派生快照，`widgetData.js` 读取异步存储并经 `snapshotNormalize.js` 处理跨日 | 快照 I/O 由 `widget/snapshotStorage.js` 管理。保留现有快照 JSON、旧周统计回退、Widget 注册名、点击动作、深链 |
 | 备份、恢复和凭证 | `backup/format.js` 定义格式，`plan.js` 定义保留与合并策略，`restore.js` 管理安全副本和恢复，`state.js` 管理任务状态 | 文件与 WebDAV 是独立适配器。WebDAV 密码由 SecureStore 保存，备份偏好使用明确白名单 |
 | 洞察指标 | `utils/analytics.js`、`utils/stats.js` 和 `utils/dateUtils.js` | App 图表与 Widget 聚合存在部分同类指标，须先确认统计时间窗和口径 |
 
 ## 工具链与生产契约
 
-- `app.json` 与 Expo Config Plugins 配置 Android 发布。Kotlin 高德桥位于 `modules/amap-location`。已注册 Widget、原生权限、版本分发及本地文件格式属于兼容边界。
+- `app.json` 与 Expo Config Plugins 配置 Android 发布。定位模块位于 [modules/timeflow-location](../modules/timeflow-location/)。已注册 Widget、原生权限、版本分发及本地文件格式属于兼容边界。
 - `npm run audit` 串联代码、i18n、备份、番茄、Widget、洞察、TypeScript 与 Node 测试（含文档检查）。原生行为需要设备或模拟器验证。GitHub Actions 在 PR 和默认分支推送时运行相同的 `npm run audit`。
-- 定位采用高德与系统位置，备份有独立文件和 WebDAV 失败路径，应用更新走独立下载入口。日志主要分布于本地模块、Widget 最近错误和备份状态。认证只涉及用户配置的 WebDAV 服务，无产品账号。
+- 定位优先 Google 融合定位，失败后尝试 Android 系统提供方，备份有独立文件和 WebDAV 失败路径，应用更新走独立下载入口。日志主要分布于本地模块、Widget 最近错误和备份状态。认证只涉及用户配置的 WebDAV 服务，无产品账号。
 
 
 ## 修改前检查

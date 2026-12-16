@@ -17,7 +17,7 @@ TimeFlow 是一款 Android 应用，支持出行打卡、番茄专注和统计�
 
 ## 平台支持
 
-使用 React Native 和 Expo，依赖 [高德 Android 原生模块](modules/amap-location/)。暂不支持 iOS 或 Expo Go。地图显示依赖 Google Maps 服务。
+使用 React Native 和 Expo，依赖 [Android 定位模块](modules/timeflow-location/)。暂不支持 iOS 或 Expo Go。地图显示依赖 Google Maps 服务。
 
 ## 快速开始
 
@@ -31,14 +31,9 @@ npm run android
 
 后续可用 `npm run start` 启动开发服务器。构建与发版见[发布指南](docs/guides/google-play.md)。
 
-## 高德 Key 配置
+## 定位
 
-在「我的 → 位置调试」里配置：
-
-| Key | 用途 | 说明 |
-|---|---|---|
-| 高德定位 Key | 定位 SDK 获取坐标 + 逆地理 | 需在高德开放平台绑定当前构建的**包名 + 签名 SHA1** |
-| 高德地图 Key（Web 服务） | 反查地名兜底 | SDK 已自带逆地理，此 Key 仅作兜底 |
+前台打卡优先使用 Google Play 服务，无法获取坐标时尝试系统定位。桌面打卡仅使用近期缓存。未授权、设备无定位能力或无法解析地名时仍可打卡及手动命名。详见[定位规格](docs/specs/location.md)。
 
 ## 数据与隐私
 

@@ -31,6 +31,8 @@ export interface TravelRecord {
   lat: number | null;
   /** 经度 (WGS84 / GCJ-02)，未定位时为 null */
   lng: number | null;
+  /** 旧数据来源未知，不进行推测或批量换算。 */
+  locationSource?: 'google-wgs84' | 'android-wgs84' | null;
   /** 出行方式 */
   mode: TransportMode;
   /** 所属连续行程 ID，独立点为 null */

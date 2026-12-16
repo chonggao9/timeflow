@@ -34,6 +34,7 @@ const SCHEMA_SQL = `
     location_name TEXT,
     lat REAL,
     lng REAL,
+    location_source TEXT,
     mode TEXT NOT NULL,
     trip_id TEXT NOT NULL,
     FOREIGN KEY (trip_id) REFERENCES trips(id) ON DELETE CASCADE
@@ -102,6 +103,15 @@ function getDb() {
         await db.execAsync('ALTER TABLE focus_sessions ADD COLUMN partial INTEGER DEFAULT 0;');
       } catch (e) {
         // 列已存在时静默跳过
+      }
+      // 旧版没有坐标来源。保留原值，不能从经纬度推断其坐标系。
+      const hasSource = () => db.getFirstAsync("SELECT 1 FROM pragma_table_info('records') WHERE name = 'location_source'");
+      if (!await hasSource()) {
+        try {
+          await db.execAsync('ALTER TABLE records ADD COLUMN location_source TEXT');
+        } catch (error) {
+          if (!await hasSource()) throw error; // 另一运行时可能已完成升级
+        }
       }
       await initSyncMeta(db);
       return db;
@@ -307,8 +317,8 @@ async function migrateV1ToV2(db) {
         }
       }
       await db.runAsync(
-        'INSERT OR IGNORE INTO records (id, timestamp, location_name, lat, lng, mode, trip_id) VALUES (?, ?, ?, ?, ?, ?, ?)',
-        r.id, r.timestamp, r.location_name ?? r.locationName ?? null, r.lat ?? null, r.lng ?? null, r.mode ?? 'walk', finalTripId
+        'INSERT OR IGNORE INTO records (id, timestamp, location_name, lat, lng, location_source, mode, trip_id) VALUES (?, ?, ?, ?, ?, ?, ?, ?)',
+        r.id, r.timestamp, r.location_name ?? r.locationName ?? null, r.lat ?? null, r.lng ?? null, r.locationSource ?? r.location_source ?? null, r.mode ?? 'walk', finalTripId
       );
     }
 
@@ -493,7 +503,7 @@ async function findOrCreateTripForTimestamp(ts, db) {
 
 // ---------------- records (travel) ----------------
 
-const RECORD_COLS = 'id, timestamp, location_name AS locationName, lat, lng, mode, trip_id AS tripId';
+const RECORD_COLS = 'id, timestamp, location_name AS locationName, lat, lng, location_source AS locationSource, mode, trip_id AS tripId';
 
 /**
  * @param {SQLite.SQLiteDatabase} db
@@ -548,13 +558,32 @@ export async function saveRecord(record, { attachToCurrentTrip = false } = {}) {
       ? await ensureTrip(db, now)
       : await findOrCreateTripForTimestamp(record.timestamp, db));
     await db.runAsync(
-      'INSERT INTO records (id, timestamp, location_name, lat, lng, mode, trip_id) VALUES (?, ?, ?, ?, ?, ?, ?)',
-      record.id, record.timestamp, record.locationName ?? null, record.lat ?? null, record.lng ?? null, record.mode ?? 'walk', id
+      'INSERT INTO records (id, timestamp, location_name, lat, lng, location_source, mode, trip_id) VALUES (?, ?, ?, ?, ?, ?, ?, ?)',
+      record.id, record.timestamp, record.locationName ?? null, record.lat ?? null, record.lng ?? null, record.locationSource ?? null, record.mode ?? 'walk', id
     );
     return id;
   });
   await syncWidgetSnapshot().catch(() => {});
   return tripId;
+}
+
+// 坐标先落库，避免慢速反查阻塞打卡。重复请求仅允许首个成功结果写入。
+export async function saveCheckInPosition(id, lat, lng, provider) {
+  const result = await runWrite(
+    'UPDATE records SET lat = ?, lng = ?, location_source = ? WHERE id = ? AND trip_id IS NOT NULL AND (lat IS NULL OR lng IS NULL)',
+    lat, lng, provider + '-wgs84', id
+  );
+  if (result.changes) await syncWidgetSnapshot().catch(() => {});
+  return result.changes > 0;
+}
+
+// 用同一条 SQL 检查旧值并更新，避免反查完成时覆盖用户刚输入的地名。
+export async function saveCheckInAddress(id, lat, lng, previous, address) {
+  const result = await runWrite(
+    'UPDATE records SET location_name = ? WHERE id = ? AND lat = ? AND lng = ? AND location_name IS ?',
+    address, id, lat, lng, previous
+  );
+  if (result.changes) await syncWidgetSnapshot().catch(() => {});
 }
 
 export async function updateRecord(id, patch) {
@@ -883,8 +912,8 @@ async function insertPayloadRows(db, payload) {
       validTripIds.add(tripId);
     }
     await db.runAsync(
-      'INSERT OR IGNORE INTO records (id, timestamp, location_name, lat, lng, mode, trip_id) VALUES (?, ?, ?, ?, ?, ?, ?)',
-      r.id, r.timestamp, r.locationName ?? r.location_name ?? null, r.lat ?? null, r.lng ?? null, r.mode ?? 'walk', tripId
+      'INSERT OR IGNORE INTO records (id, timestamp, location_name, lat, lng, location_source, mode, trip_id) VALUES (?, ?, ?, ?, ?, ?, ?, ?)',
+      r.id, r.timestamp, r.locationName ?? r.location_name ?? null, r.lat ?? null, r.lng ?? null, r.locationSource ?? r.location_source ?? null, r.mode ?? 'walk', tripId
     );
   }
   for (const f of focusSessions) {

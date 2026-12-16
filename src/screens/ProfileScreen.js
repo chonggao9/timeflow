@@ -19,7 +19,6 @@ import { Ionicons } from '@expo/vector-icons';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { getCheckInStreak } from '../storage/store';
 import { getProfile, saveProfile } from '../storage/profile';
-import { getAmapKey, setAmapKey, getAmapLocSettings, isValidAmapKey, setAmapLocKey } from '../config';
 import { checkForUpdate, openUpdateUrl } from '../utils/updater';
 import { diagnoseLocation } from '../utils/location';
 import { useI18n } from '../i18n/LanguageContext';
@@ -96,16 +95,6 @@ export default function ProfileScreen({ route }) {
   const [showLang, setShowLang] = useState(false);
   const [showTheme, setShowTheme] = useState(false);
 
-  const [showAmapKey, setShowAmapKey] = useState(false);
-  const [amapKeyDraft, setAmapKeyDraft] = useState('');
-  const [amapKeySet, setAmapKeySet] = useState(false);
-  const [amapKeyInvalid, setAmapKeyInvalid] = useState(false);
-
-  const [showLocKey, setShowLocKey] = useState(false);
-  const [locKeyDraft, setLocKeyDraft] = useState('');
-  const [locKeyState, setLocKeyState] = useState('default');
-  const [locKeyInvalid, setLocKeyInvalid] = useState(false);
-
   const [showLocationDebug, setShowLocationDebug] = useState(false);
   const [showWidgetGuide, setShowWidgetGuide] = useState(false);
   const [diagRunning, setDiagRunning] = useState(false);
@@ -138,76 +127,12 @@ export default function ProfileScreen({ route }) {
     setShowEditNickname(false);
   };
 
-  const loadAmapKey = useCallback(async () => {
-    const k = await getAmapKey();
-    setAmapKeySet(!!k);
-  }, []);
-  React.useEffect(() => { loadAmapKey(); }, [loadAmapKey]);
-
-  const loadLocKey = useCallback(async () => {
-    const { state } = await getAmapLocSettings();
-    setLocKeyState(state);
-  }, []);
-  React.useEffect(() => { loadLocKey(); }, [loadLocKey]);
-
-  const showKeySaveFailure = () => {
-    Alert.alert(t('profile.amapKeySaveFailTitle'), t('profile.amapKeySaveFailBody'));
-  };
-
-  const saveAmapKey = async (value) => {
-    if (!await setAmapKey(value)) {
-      showKeySaveFailure();
-      return;
-    }
-    setAmapKeySet(Boolean(value));
-    setShowAmapKey(false);
-    Alert.alert(t('profile.amapKeySavedTitle'), t('profile.amapKeySavedBody'));
-  };
-
-  const persistAmapKey = async () => {
-    const value = amapKeyDraft.trim();
-    const invalid = value !== '' && !isValidAmapKey(value);
-    setAmapKeyInvalid(invalid);
-    if (!invalid) await saveAmapKey(value);
-  };
-
-  const clearAmapKeyAction = () => saveAmapKey('');
-
-  const persistLocKey = async (disable = false) => {
-    const value = disable ? '' : (locKeyDraft.trim() || null);
-    const invalid = Boolean(value) && !isValidAmapKey(value);
-    setLocKeyInvalid(invalid);
-    if (invalid) return;
-    if (!await setAmapLocKey(value)) {
-      showKeySaveFailure();
-      return;
-    }
-    await loadLocKey();
-    setShowLocKey(false);
-  };
-
-  // 高德 Key 入口（已移入「位置调试」弹层：Key 只服务定位场景）
-  const openAmapKey = async () => {
-    const k = await getAmapKey();
-    setAmapKeyDraft(k || '');
-    setAmapKeyInvalid(false);
-    setShowLocationDebug(false);
-    setShowAmapKey(true);
-  };
-  const openLocKey = async () => {
-    const { customKey } = await getAmapLocSettings();
-    setLocKeyDraft(customKey);
-    setLocKeyInvalid(false);
-    setShowLocationDebug(false);
-    setShowLocKey(true);
-  };
-
   // 定位自检排查
   const handleLocationDiag = async () => {
     if (diagRunning) return;
     setDiagRunning(true);
     try {
-      const report = await diagnoseLocation(lang);
+      const report = await diagnoseLocation(t);
       Alert.alert(t('profile.locationDiagTitle'), report);
     } catch (e) {
       Alert.alert(t('profile.locationDiagTitle'), String((e && e.message) || '?'));
@@ -503,91 +428,6 @@ export default function ProfileScreen({ route }) {
         </TouchableOpacity>
       </Modal>
 
-      {/* 高德 Web 服务 Key 设置 Modal */}
-      <Modal visible={showAmapKey} transparent animationType="fade" onRequestClose={() => setShowAmapKey(false)}>
-        <TouchableOpacity style={styles.overlay} activeOpacity={1} onPress={() => setShowAmapKey(false)}>
-          <View style={styles.dialog} onStartShouldSetResponder={() => true}>
-            <Text style={styles.dialogTitle}>{t('profile.amapKeyTitle')}</Text>
-            <Text style={styles.dialogSub}>{t('profile.amapKeySub')}</Text>
-            <TextInput
-              style={styles.input}
-              value={amapKeyDraft}
-              onChangeText={(text) => {
-                setAmapKeyDraft(text);
-                setAmapKeyInvalid(false);
-              }}
-              placeholder={t('profile.amapKeyPlaceholder')}
-              placeholderTextColor={colors.ink3}
-              autoCapitalize="none"
-              autoCorrect={false}
-            />
-            {amapKeyInvalid && <Text style={styles.errorText}>{t('profile.amapKeyInvalid')}</Text>}
-            <View style={styles.dialogRow}>
-              {amapKeySet && (
-                <TouchableOpacity
-                  style={styles.dialogGhost}
-                  onPress={clearAmapKeyAction}
-                >
-                  <Text style={styles.dialogGhostText}>{t('profile.amapKeyClear')}</Text>
-                </TouchableOpacity>
-              )}
-              <TouchableOpacity
-                style={[styles.dialogBtn, styles.dialogCancel]}
-                onPress={() => setShowAmapKey(false)}
-              >
-                <Text style={styles.dialogCancelText}>{t('common.cancel')}</Text>
-              </TouchableOpacity>
-              <TouchableOpacity
-                style={[styles.dialogBtn, styles.dialogOk]}
-                onPress={persistAmapKey}
-              >
-                <Text style={styles.dialogOkText}>{t('common.save')}</Text>
-              </TouchableOpacity>
-            </View>
-          </View>
-        </TouchableOpacity>
-      </Modal>
-
-      {/* 高德定位 SDK Key 设置 Modal */}
-      <Modal visible={showLocKey} transparent animationType="fade" onRequestClose={() => setShowLocKey(false)}>
-        <TouchableOpacity style={styles.overlay} activeOpacity={1} onPress={() => setShowLocKey(false)}>
-          <View style={styles.dialog} onStartShouldSetResponder={() => true}>
-            <Text style={styles.dialogTitle}>{t('profile.amapLocKeyTitle')}</Text>
-            <Text style={styles.dialogSub}>{t('profile.amapLocKeySub')}</Text>
-            <TextInput
-              style={styles.input}
-              value={locKeyDraft}
-              onChangeText={(text) => {
-                setLocKeyDraft(text);
-                setLocKeyInvalid(false);
-              }}
-              placeholder={t('profile.amapLocKeyPlaceholder')}
-              placeholderTextColor={colors.ink3}
-              autoCapitalize="none"
-              autoCorrect={false}
-            />
-            {locKeyInvalid && <Text style={styles.errorText}>{t('profile.amapKeyInvalid')}</Text>}
-            <View style={styles.dialogRow}>
-              <TouchableOpacity style={styles.dialogGhost} onPress={() => persistLocKey(true)}>
-                <Text style={styles.dialogGhostText}>{t('profile.amapKeyClear')}</Text>
-              </TouchableOpacity>
-              <TouchableOpacity
-                style={[styles.dialogBtn, styles.dialogCancel]}
-                onPress={() => setShowLocKey(false)}
-              >
-                <Text style={styles.dialogCancelText}>{t('common.cancel')}</Text>
-              </TouchableOpacity>
-              <TouchableOpacity
-                style={[styles.dialogBtn, styles.dialogOk]}
-                onPress={() => persistLocKey()}
-              >
-                <Text style={styles.dialogOkText}>{t('common.save')}</Text>
-              </TouchableOpacity>
-            </View>
-          </View>
-        </TouchableOpacity>
-      </Modal>
-
       {/* 位置排查诊断 Modal */}
       <Modal visible={showLocationDebug} transparent animationType="fade" onRequestClose={() => setShowLocationDebug(false)}>
         <TouchableOpacity style={styles.overlay} activeOpacity={1} onPress={() => setShowLocationDebug(false)}>
@@ -596,26 +436,6 @@ export default function ProfileScreen({ route }) {
             <Text style={styles.dialogSub}>
               {t('profile.locationDebugSub')}
             </Text>
-            <TouchableOpacity style={styles.keyRow} onPress={openAmapKey} activeOpacity={0.6}>
-              <Ionicons name="map-outline" size={16} color={colors.ico} />
-              <Text style={styles.keyRowLabel}>{t('profile.amapKey')}</Text>
-              <Text style={styles.keyRowValue}>
-                {amapKeySet ? t('profile.amapKeySet') : t('profile.amapKeyEmpty')}
-              </Text>
-              <Ionicons name="chevron-forward" size={14} color={colors.ink3} />
-            </TouchableOpacity>
-            <TouchableOpacity style={styles.keyRow} onPress={openLocKey} activeOpacity={0.6}>
-              <Ionicons name="navigate-circle-outline" size={16} color={colors.ico} />
-              <Text style={styles.keyRowLabel}>{t('profile.amapLocKey')}</Text>
-              <Text style={styles.keyRowValue}>
-                {locKeyState === 'default'
-                  ? t('profile.amapLocKeyDefault')
-                  : locKeyState === 'disabled'
-                  ? t('profile.amapLocKeyDisabled')
-                  : t('profile.amapKeySet')}
-              </Text>
-              <Ionicons name="chevron-forward" size={14} color={colors.ink3} />
-            </TouchableOpacity>
             <View style={styles.dialogRow}>
               <TouchableOpacity
                 style={[styles.dialogBtn, styles.dialogCancel]}
@@ -749,13 +569,6 @@ const makeStyles = (colors) => StyleSheet.create({
   dialog: { width: '100%', backgroundColor: colors.surface, borderRadius: 20, padding: 18 },
   dialogTitle: { fontSize: 17, fontWeight: '700', color: colors.ink, textAlign: 'center', marginBottom: 8 },
   dialogSub: { fontSize: 12.5, color: colors.ink3, marginTop: 2, marginBottom: 8, lineHeight: 18 },
-  keyRow: {
-    flexDirection: 'row', alignItems: 'center', gap: 9,
-    backgroundColor: colors.chip, borderRadius: 12,
-    paddingHorizontal: 12, paddingVertical: 11, marginTop: 8,
-  },
-  keyRowLabel: { flex: 1, fontSize: 13.5, fontWeight: '600', color: colors.ink },
-  keyRowValue: { fontSize: 12, color: colors.ink3, fontWeight: '500' },
   input: {
     marginTop: 8,
     borderWidth: 1,
@@ -767,18 +580,6 @@ const makeStyles = (colors) => StyleSheet.create({
     color: colors.ink,
     backgroundColor: colors.chip,
   },
-  errorText: { marginTop: 6, fontSize: 12, color: colors.danger },
-  dialogGhost: {
-    flex: 1,
-    height: 44,
-    borderRadius: 12,
-    alignItems: 'center',
-    justifyContent: 'center',
-    backgroundColor: colors.surface,
-    borderWidth: 1,
-    borderColor: colors.line,
-  },
-  dialogGhostText: { fontSize: 14, color: colors.danger, fontWeight: '600' },
   dialogRow: { flexDirection: 'row', gap: 10, marginTop: 16 },
   dialogBtn: { flex: 1, height: 44, borderRadius: 12, alignItems: 'center', justifyContent: 'center' },
   dialogCancel: { backgroundColor: colors.chip },

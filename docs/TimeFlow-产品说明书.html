@@ -211,7 +211,7 @@ footer { text-align: center; color: var(--muted); font-size: .82rem; margin-top:
   <h2>出行打卡</h2>
   <h3>打卡与结程</h3>
   <ul class="tight">
-    <li><strong>轻按打卡</strong>：秒级响应、先落库后补全 —— 时间戳立即记录，坐标与地名由后台异步补齐（高德定位 SDK 与系统定位并行竞速，谁先返回用谁）。</li>
+    <li><strong>轻按打卡</strong>：秒级响应、先落库后补全 —— 时间戳立即记录，优先使用 Google 融合定位，失败时尝试 Android 系统定位，坐标与地名分步补齐。</li>
     <li><strong>长按结程</strong>：长按 650ms，环形充能动画 + 触感反馈，防止口袋误触。</li>
     <li><strong>自动断程兜底</strong>：超过 90 分钟无打卡，当前行程自动结束，避免行程无限延长。</li>
   </ul>
@@ -228,7 +228,7 @@ footer { text-align: center; color: var(--muted); font-size: .82rem; margin-top:
     <li><strong>时间轴就地编辑</strong>：今日时间轴上可直接给打卡点改名、纠正出行方式、删除误打卡。</li>
     <li><strong>轨迹地图</strong>：单次行程的打卡点连线轨迹，支持离线 SVG 拓扑图与 Google Maps 瓦片双模式。</li>
   </ul>
-  <div class="note">地名反查依赖高德 Web 服务 Key，可在「我的 → 位置服务」自行配置；未配置时自动回退系统定位，打卡功能不受影响。</div>
+  <div class="note">地名由 Android 系统解析。无法解析时可手动命名，打卡时间与已取得的坐标仍会保留。</div>
 </section>
 
 <section id="pomodoro">
@@ -329,8 +329,6 @@ footer { text-align: center; color: var(--muted); font-size: .82rem; margin-top:
         <tr><td>个人信息</td><td>昵称</td><td>默认「时空旅行者」，显示在首页与统计页</td></tr>
         <tr><td>通用</td><td>语言</td><td>跟随系统 / 中文 / English</td></tr>
         <tr><td>通用</td><td>主题</td><td>跟随系统 / 浅色 / 深色</td></tr>
-        <tr><td>位置服务</td><td>高德地图 Web Key</td><td>用于打卡点地名反查</td></tr>
-        <tr><td>位置服务</td><td>高德定位 Key</td><td>可覆盖内置默认 Key，或禁用后回退系统定位</td></tr>
         <tr><td>位置服务</td><td>定位排查工具</td><td>内置位置调试面板，诊断定位问题</td></tr>
         <tr><td>数据管理</td><td>备份 / 恢复 / 导出</td><td>见「备份与恢复」章节</td></tr>
         <tr><td>数据管理</td><td>清空所有记录</td><td>危险操作，需输入「清空」确认</td></tr>
