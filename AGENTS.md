@@ -1,17 +1,15 @@
 # TimeFlow Project Guidelines
 
 ## 1. 技术栈与架构红线
-- **核心版本**：React Native `0.79.6` · Expo SDK `~53.0.0` · React `19`（**严禁擅自升级任何依赖**）
+- **技术栈**：React Native、Expo、React。版本见 [package.json](package.json)，严禁擅自升级依赖。
 - **语言与组件**：JS（业务）+ TS（声明）+ JSDoc 强约束；列表强制使用 `FlashList`（禁用 `FlatList`）
 - **双端隔离（App vs Widget）**：
-  - **数据层**：Expo SQLite 仅限 App 侧使用；Widget 侧唯一数据通道为 `widget/widgetData.js` (SharedPreferences)。
+  - **数据层**：Expo SQLite 仅限 App 侧使用；Widget 侧唯一数据通道为 `widget/widgetData.js`，快照由 widget/snapshotStorage.js 管理。
   - **UI 与主题**：Widget 侧仅限使用 `react-native-android-widget` 原语（如 `FlexWidget`/`TextWidget`）及独立的 `widget/widgetTheme.js`，严禁引用 `src/theme.js` 或标准 RN 组件。
   - **多语言**：App 侧走 `src/i18n/translations.js`；Widget 侧走 `widget/widgetStrings.js`（独立不依赖 `LanguageContext`）。
 
 ## 2. 目录结构
-- `App.js` — 入口、导航与深链路由（注意：Linking 事件前须先注册路由）
-- `src/` — App 主体：`screens/` | `components/` | `i18n/` (`translations.js`, `LanguageContext.js`) | `pomodoro/` | `services/` | `storage/` | `utils/` | `theme.js` | `config.js` | `types.d.ts`
-- `widget/` — 桌面小组件：`widgets/` (`PomodoroWidgets.js`, `TravelWidgets.js` 等) | `widgetNames.js` | `widgetData.js` | `widgetTheme.js` | `widgetStrings.js` | `widgetTaskHandler.js` | `pomodoroActions.js` | `svg.js`
+- [文档导航](docs/README.md) 提供模块地图、数据所有权与任务入口。先查相关主题，再定位实现和测试。
 - `android/` & `plugins/` — 原生壳与 Config Plugins（含 `withApi36Fix.js`），**修改前必须获用户确认**
 - `scripts/` — 审计与工具脚本（**严禁删改**）
 - `docs/design/` — UI 原型参考（只读，单文件极大，仅按需 grep 关键行）
@@ -32,20 +30,16 @@
    - 根目录仅保留最新一份 `timeflow-vX.Y.Z.apk`，旧版 APK 及用完的 `.aab` 及时清理。
    - 周期性清理编译缓存：`Remove-Item -Recurse -Force android/app/build, android/.gradle, android/.kotlin, android/app/.cxx, .expo -ErrorAction SilentlyContinue`
 
-## 5. 已知踩坑记录 (Gotchas)
-- **ProGuard 规则失效**：`extraProguardRules` 中字面量 `\n` 无法换行，必须使用 JS 模板字符串真实换行 (`7d69d3b`)。
-- **Windows 跨盘符编译失败**：D 盘项目引用 C 盘 Gradle 缓存触发 Kotlin `relativeTo` bug，需将 Gradle 缓存迁移至同盘符。
-- **Widget 数据无法读取**：直接调用 App 侧 SQLite 工具报错，必须通过 `widgetData.js` 读取 SharedPreferences。
-- **深链 `timeflow://widgets` 不响应**：App.js Linking 处理顺序问题，必须在 Linking 事件前先注册路由 (`28a62f9`)。
-
-## 6. Token 效率与上下文管理
+## 5. Token 效率与上下文管理
 - **按需精准读取**：优先使用 `grep` 定位行号，再按行区间读取文件，禁止无目的全量读取。
 - **大文件红线**：严禁全量读取 `docs/design/*.html`，仅允许 `grep` 关键词并读取上下 ±20 行。
 - **极简输出**：只汇报核心改动与结论，不复述已有代码。
 - **上下文重置**：单次任务完成或工具调用超 20 次时，主动提醒用户执行 `/clear`。
 
-## 7. 里程碑状态 (Latest: v1.3.2 / 2026-10-30)
-- [x] Phase 1a/1b/2/3（番茄引擎、多尺寸组件、深浅主题、深链、统计/足迹/连续打卡/热力图组件）
-- [x] v1.3.0（引入类型检查与声明）
-- [x] v1.3.2（v1.3.1 审查修复闭环：A/B/C/E1/E2/D/F 阶段全量交付）
-- [ ] Phase 4 — 待规划
+## 6. 任务范围与收尾
+
+- 小修只更新受影响的说明。业务规则变动先核对实现与测试，在 docs/specs/ 补充对应主题的现状与验收例子。
+- 跨模块迁移、数据兼容变更等复杂任务使用 docs/changes/<任务名>/，写明范围、非目标、验收和回退方式。跨天再记录进度，勿改其他任务的进度。产品取舍与破坏性变更先确认。
+- 提交前根据任务基线核对全部提交、暂存、未暂存和新增文件。行为变化更新规格，边界变化更新架构图，难逆转的取舍记录在 docs/decisions/，操作变化更新指南。无文档影响无需造记录。
+- 验收后将未完事项及验收条件移到待办，保留必要的决策和证据，清理本任务临时文件。检查链接、版本和重复描述，运行质量门禁，报告验证结果与遗留风险。
+- 本文件是共享规则唯一来源。其他工具入口只引用此文件，不复制规则或记录版本里程碑。
