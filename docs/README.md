@@ -6,7 +6,9 @@
 | --- | --- |
 | 如何安装和运行？ | [项目说明](../README.md) |
 | Agent 可以改哪些文件，交付前要做什么？ | [开发规则](../AGENTS.md) |
-| 数据归谁管理，哪些决策仍有影响？ | [架构与治理记录](architecture-governance.md) |
+| 数据归谁管理，哪些决策仍有影响？ | [架构地图](architecture.md)、[架构决策](decisions/README.md) |
+| 恢复或云备份失败时应该发生什么？ | [备份规格与验收用例](specs/backup.md) |
+| 哪些风险仍待验证？ | [任务池](backlog.md) |
 | 构建版本、依赖和命令在哪里维护？ | [Expo 配置](../app.json)、[包清单](../package.json)、[依赖锁](../package-lock.json) |
 | 本次更新写什么？ | [发布说明](../release_notes.txt)，上架状态以 Play Console 为准 |
 | 隐私说明在哪里？ | [隐私政策](../privacy.html) |
