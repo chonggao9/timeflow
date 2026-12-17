@@ -5,6 +5,7 @@ import {
   StyleSheet,
   TouchableOpacity,
   Animated,
+  ScrollView,
 } from 'react-native';
 
 export default function FocusRestView({
@@ -46,7 +47,7 @@ export default function FocusRestView({
         },
       ]}
     >
-      <View style={styles.restContent}>
+      <ScrollView style={{ width: '100%' }} contentContainerStyle={styles.restContent}>
         <Text style={[styles.restTitle, { color: isDark ? '#F5EDE4' : '#2B211C' }]}>
           {isLongRest
             ? t('pomodoro.longRestTitle', '深度放松')
@@ -88,7 +89,7 @@ export default function FocusRestView({
                 },
               ]}
             >
-              <Text style={[styles.restTimer, { color: isDark ? '#81C784' : '#4E8F4A' }]}>
+              <Text adjustsFontSizeToFit numberOfLines={1} style={[styles.restTimer, { color: isDark ? '#81C784' : '#4E8F4A' }]}>
                 {formatTime(restTimeLeftSec)}
               </Text>
               {!reduceMotion && (
@@ -122,7 +123,7 @@ export default function FocusRestView({
             {t('pomodoro.skipRest', '跳过休息')}
           </Text>
         </TouchableOpacity>
-      </View>
+      </ScrollView>
     </Animated.View>
   );
 }
@@ -136,8 +137,8 @@ const styles = StyleSheet.create({
   },
   restContent: {
     alignItems: 'center',
-    width: '100%',
-    maxWidth: 320,
+    flexGrow: 1,
+    justifyContent: 'center',
   },
   restTitle: {
     fontSize: 24,
@@ -146,23 +147,28 @@ const styles = StyleSheet.create({
     letterSpacing: -0.3,
   },
   restTimerWrap: {
-    width: 220,
-    height: 220,
+    width: '100%',
+    maxWidth: 220,
+    minHeight: 220,
     alignItems: 'center',
     justifyContent: 'center',
     marginBottom: 28,
   },
   restBreatheOuterRing: {
-    width: 220,
-    height: 220,
+    paddingVertical: 18,
+    width: '100%',
+    maxWidth: 220,
+    minHeight: 220,
     borderRadius: 110,
     borderWidth: 1.5,
     alignItems: 'center',
     justifyContent: 'center',
   },
   restBreatheRing: {
-    width: 180,
-    height: 180,
+    paddingVertical: 18,
+    width: '100%',
+    maxWidth: 180,
+    minHeight: 180,
     borderRadius: 90,
     borderWidth: 1.5,
     alignItems: 'center',
@@ -174,6 +180,7 @@ const styles = StyleSheet.create({
     letterSpacing: -1,
   },
   breatheSubText: {
+    textAlign: 'center',
     fontSize: 12,
     fontWeight: '600',
     marginTop: 4,
@@ -187,6 +194,7 @@ const styles = StyleSheet.create({
     lineHeight: 20,
   },
   restSkipBtn: {
+    minHeight: 48, justifyContent: 'center',
     paddingHorizontal: 28,
     paddingVertical: 12,
     borderRadius: 24,

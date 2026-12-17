@@ -80,7 +80,6 @@ export default function TripDetailView({
           style={styles.backBtn}
           onPress={onClose}
           activeOpacity={0.7}
-          hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }}
           accessibilityLabel={t('common.cancel')}
         >
           <Ionicons name="chevron-back" size={24} color={colors.ink} />
@@ -211,7 +210,7 @@ export default function TripDetailView({
 
                   <View style={styles.stopContent}>
                     <View style={styles.stopHeaderRow}>
-                      <Text style={styles.stopName} numberOfLines={1}>
+                      <Text style={styles.stopName} numberOfLines={2}>
                         {stopName}
                       </Text>
                       <Text style={styles.stopTime}>
@@ -230,7 +229,6 @@ export default function TripDetailView({
                             style={styles.renameLinkBtn}
                             onPress={() => onRenameStop(r)}
                             activeOpacity={0.7}
-                            hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
                           >
                             <Text style={styles.renameLinkText}>{t('insights.nameBtn')}</Text>
                           </TouchableOpacity>
@@ -341,13 +339,14 @@ const makeStyles = (colors) => StyleSheet.create({
     backgroundColor: colors.bg,
   },
   backBtn: {
-    width: 44,
-    height: 44,
+    width: 48,
+    height: 48,
     borderRadius: 22,
     alignItems: 'center',
     justifyContent: 'center',
   },
   topTitle: {
+    flexShrink: 1,
     fontSize: 18,
     fontWeight: '700',
     color: colors.ink,
@@ -514,10 +513,12 @@ const makeStyles = (colors) => StyleSheet.create({
     marginRight: 8,
   },
   stopTime: {
+    maxWidth: '46%',
     fontSize: 13,
     color: colors.ink2,
   },
   segmentRow: {
+    flexWrap: 'wrap',
     flexDirection: 'row',
     alignItems: 'center',
     gap: 10,
@@ -528,7 +529,7 @@ const makeStyles = (colors) => StyleSheet.create({
     color: colors.ink2,
   },
   renameLinkBtn: {
-    minHeight: 32,
+    minHeight: 48, minWidth: 48,
     justifyContent: 'center',
     paddingHorizontal: 4,
   },

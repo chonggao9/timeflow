@@ -365,6 +365,7 @@ const styles = StyleSheet.create({
     fontSize: 28,
   },
   historyBtn: {
+    maxWidth: '45%',
     minHeight: 48, minWidth: 48,
     flexDirection: 'row',
     alignItems: 'center',
@@ -372,6 +373,7 @@ const styles = StyleSheet.create({
     paddingVertical: 4,
   },
   historyBtnText: {
+    flexShrink: 1,
     fontSize: 13,
     marginLeft: 4,
     fontWeight: '500',

@@ -49,14 +49,14 @@ export function Field({ label, ...props }) {
   );
 }
 
-export function Dialog({ visible, onClose, children, sheet = false, busy = false }) {
+export function Dialog({ visible, onClose, children, sheet = false, busy = false, dismissOnBackdrop = true }) {
   const { colors } = useTheme();
   return (
     <Modal visible={visible} transparent animationType={sheet ? 'slide' : 'fade'}
       onRequestClose={() => { if (!busy) onClose(); }}>
       <KeyboardAvoidingView behavior={Platform.OS === 'ios' ? 'padding' : undefined}
         style={[styles.overlay, sheet && styles.bottom, { backgroundColor: colors.scrim }]}>
-        <Pressable accessible={false} disabled={busy} style={StyleSheet.absoluteFill} onPress={onClose} />
+        <Pressable accessible={false} disabled={busy || !dismissOnBackdrop} style={StyleSheet.absoluteFill} onPress={onClose} />
         <View accessibilityViewIsModal style={[sheet ? styles.sheet : styles.dialog, { backgroundColor: colors.surface }]}>
           <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={sheet ? styles.sheetBody : styles.body}>
             {children}

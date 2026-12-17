@@ -177,7 +177,7 @@ export default function TripReceiptModal({ visible, trip, onClose }) {
       <View style={styles.overlay}>
         <Pressable style={StyleSheet.absoluteFill} onPress={onClose} />
 
-        <View style={styles.cardContainer}>
+        <ScrollView style={styles.cardContainer} nestedScrollEnabled>
           {/* 小票主体 (collapsable=false 确保 Android 下顺利截图) */}
           <View ref={cardRef} collapsable={false} style={styles.receiptCard}>
             {/* 顶栏品牌信息 */}
@@ -226,7 +226,7 @@ export default function TripReceiptModal({ visible, trip, onClose }) {
             <DottedDivider color={colors.line2} />
 
             {/* 途经站点流水 (可滚动以防长途站点过多) */}
-            <ScrollView style={styles.stopsScroll} showsVerticalScrollIndicator={false}>
+            <ScrollView nestedScrollEnabled style={styles.stopsScroll} showsVerticalScrollIndicator={false}>
               <View style={styles.stopsContainer}>
                 {stops.map(({ id, placeName, time, mode, legSec }, i) => {
                   const isTerminal = i === 0 || i === stops.length - 1;
@@ -296,7 +296,7 @@ export default function TripReceiptModal({ visible, trip, onClose }) {
               <Text style={styles.shareBtnText}>{t('receipt.share')}</Text>
             </TouchableOpacity>
           </View>
-        </View>
+        </ScrollView>
       </View>
     </Modal>
   );
@@ -322,7 +322,8 @@ const makeStyles = (colors, isDark) =>
     cardContainer: {
       width: '100%',
       maxWidth: 360,
-      alignItems: 'center',
+      maxHeight: '100%',
+      flexGrow: 0,
     },
     receiptCard: {
       width: '100%',
@@ -332,7 +333,6 @@ const makeStyles = (colors, isDark) =>
       paddingVertical: 20,
       borderWidth: 1,
       borderColor: colors.line,
-      maxHeight: 520,
       ...shadow.float,
     },
     header: {
@@ -417,6 +417,7 @@ const makeStyles = (colors, isDark) =>
       gap: 3,
     },
     metricValueSmall: {
+      flexShrink: 1, textAlign: 'center',
       fontSize: 11,
       fontWeight: '700',
       color: colors.ink,
@@ -452,7 +453,7 @@ const makeStyles = (colors, isDark) =>
       fontSize: 11,
       fontVariant: ['tabular-nums'],
       color: colors.ink2,
-      width: 40,
+      minWidth: 40,
     },
     stopName: {
       fontSize: 12.5,
@@ -521,7 +522,7 @@ const makeStyles = (colors, isDark) =>
     },
     closeBtn: {
       flex: 1,
-      height: 42,
+      minHeight: 48, paddingVertical: 8, paddingHorizontal: 4,
       borderRadius: 14,
       backgroundColor: colors.surface,
       alignItems: 'center',
@@ -531,13 +532,14 @@ const makeStyles = (colors, isDark) =>
       ...shadow.sm,
     },
     closeBtnText: {
+      flexShrink: 1, textAlign: 'center',
       fontSize: 13,
       fontWeight: '600',
       color: colors.ink2,
     },
     saveBtn: {
       flex: 1.4,
-      height: 42,
+      minHeight: 48, paddingVertical: 8, paddingHorizontal: 4,
       borderRadius: 14,
       backgroundColor: colors.surface,
       flexDirection: 'row',
@@ -549,13 +551,14 @@ const makeStyles = (colors, isDark) =>
       ...shadow.sm,
     },
     saveBtnText: {
+      flexShrink: 1, textAlign: 'center',
       fontSize: 12.5,
       fontWeight: '700',
       color: colors.primary,
     },
     shareBtn: {
       flex: 1.4,
-      height: 42,
+      minHeight: 48, paddingVertical: 8, paddingHorizontal: 4,
       borderRadius: 14,
       backgroundColor: colors.primary,
       flexDirection: 'row',
@@ -565,6 +568,7 @@ const makeStyles = (colors, isDark) =>
       ...shadow.sm,
     },
     shareBtnText: {
+      flexShrink: 1, textAlign: 'center',
       fontSize: 12.5,
       fontWeight: '700',
       color: '#FFFFFF',

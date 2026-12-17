@@ -495,13 +495,14 @@ const makeStyles = (colors) => StyleSheet.create({
   },
   streakBadgeText: { fontSize: 13, fontWeight: '600', color: colors.primaryStrong },
   editProfileBtn: {
+    maxWidth: '40%',
     minWidth: 48, minHeight: 48, justifyContent: 'center', alignItems: 'center',
     paddingHorizontal: 12,
     paddingVertical: 6,
     borderRadius: 14,
     backgroundColor: colors.chip,
   },
-  editProfileBtnText: { fontSize: 12, fontWeight: '600', color: colors.ink2 },
+  editProfileBtnText: { textAlign: 'center', fontSize: 12, fontWeight: '600', color: colors.ink2 },
 
   card: {
     backgroundColor: colors.surface,
@@ -535,7 +536,7 @@ const makeStyles = (colors) => StyleSheet.create({
 
   dialogTitle: { fontSize: 17, fontWeight: '700', color: colors.ink, textAlign: 'center', marginBottom: 8 },
   dialogSub: { fontSize: 13, color: colors.ink3, marginTop: 2, marginBottom: 8, lineHeight: 18 },
-  dialogRow: { flexDirection: 'row', gap: 10, marginTop: 16 },
+  dialogRow: { flexDirection: 'row', flexWrap: 'wrap', gap: 10, marginTop: 16 },
   langOption: {
     minHeight: 48,
     flexDirection: 'row',

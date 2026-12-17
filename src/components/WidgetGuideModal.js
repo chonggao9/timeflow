@@ -171,6 +171,7 @@ export default function WidgetGuideModal({ visible, onClose }) {
   const groups = React.useMemo(() => getWidgetGroups(t, sampleData), [t, sampleData]);
   const currentList = groups[group];
   const currentItem = currentList[idx] || currentList[0];
+  const previewScale = Math.min(currentItem.s, (windowWidth - 48) / currentItem.w);
 
   // 调色板
   const pomoPal = modePalette('focus', isDark);
@@ -234,7 +235,6 @@ export default function WidgetGuideModal({ visible, onClose }) {
             onPress={onClose}
             accessibilityRole="button"
             accessibilityLabel={isZh ? '返回' : 'Back'}
-            hitSlop={{ top: 12, bottom: 12, left: 12, right: 12 }}
           >
             <Ionicons name="chevron-back" size={24} color={isDark ? '#FBEFE4' : '#2A211B'} />
           </TouchableOpacity>
@@ -263,6 +263,7 @@ export default function WidgetGuideModal({ visible, onClose }) {
             <Animated.View
               style={[
                 styles.segPill,
+                { width: (windowWidth - 40) / 2 },
                 {
                   transform: [
                     {
@@ -343,8 +344,8 @@ export default function WidgetGuideModal({ visible, onClose }) {
             <View style={styles.stageInnerCenter}>
               <View
                 style={{
-                  width: currentItem.w * currentItem.s,
-                  height: currentItem.h * currentItem.s,
+                  width: currentItem.w * previewScale,
+                  height: currentItem.h * previewScale,
                   alignItems: 'center',
                   justifyContent: 'center',
                 }}
@@ -353,7 +354,7 @@ export default function WidgetGuideModal({ visible, onClose }) {
                   style={{
                     width: currentItem.w,
                     height: currentItem.h,
-                    transform: [{ scale: currentItem.s }],
+                    transform: [{ scale: previewScale }],
                   }}
                 >
                   <WidgetPreview
@@ -378,7 +379,6 @@ export default function WidgetGuideModal({ visible, onClose }) {
               disabled={idx === 0}
               onPress={() => handleSelectIndex(idx - 1)}
               activeOpacity={0.7}
-              hitSlop={{ top: 12, bottom: 12, left: 12, right: 12 }}
             >
               <Ionicons name="chevron-back" size={20} color={isDark ? '#FBEFE4' : '#2A211B'} />
             </TouchableOpacity>
@@ -398,7 +398,6 @@ export default function WidgetGuideModal({ visible, onClose }) {
               disabled={idx === currentList.length - 1}
               onPress={() => handleSelectIndex(idx + 1)}
               activeOpacity={0.7}
-              hitSlop={{ top: 12, bottom: 12, left: 12, right: 12 }}
             >
               <Ionicons name="chevron-forward" size={20} color={isDark ? '#FBEFE4' : '#2A211B'} />
             </TouchableOpacity>
@@ -596,7 +595,7 @@ function makeStyles(isDark, accentColor) {
       backgroundColor: bg,
     },
     topHeader: {
-      height: 56,
+      minHeight: 56,
       flexDirection: 'row',
       alignItems: 'center',
       justifyContent: 'space-between',
@@ -604,17 +603,18 @@ function makeStyles(isDark, accentColor) {
       backgroundColor: bg,
     },
     backButton: {
-      width: 44,
-      height: 44,
+      width: 48,
+      height: 48,
       borderRadius: 22,
       alignItems: 'center',
       justifyContent: 'center',
     },
     backButtonPlaceholder: {
-      width: 44,
-      height: 44,
+      width: 48,
+      height: 48,
     },
     pageTitle: {
+      flexShrink: 1, textAlign: 'center',
       fontSize: 17,
       fontWeight: '700',
       color: ink,
@@ -639,7 +639,7 @@ function makeStyles(isDark, accentColor) {
     segContainer: {
       position: 'relative',
       flexDirection: 'row',
-      height: 52,
+      minHeight: 56,
       padding: 4,
       borderRadius: 26,
       backgroundColor: segBg,
@@ -649,8 +649,7 @@ function makeStyles(isDark, accentColor) {
       position: 'absolute',
       top: 4,
       left: 4,
-      width: '50%',
-      height: 44,
+      bottom: 4,
       borderRadius: 22,
       backgroundColor: segPillBg,
       elevation: 2,
@@ -661,7 +660,7 @@ function makeStyles(isDark, accentColor) {
     },
     segTab: {
       flex: 1,
-      height: 44,
+      minHeight: 48, paddingVertical: 6,
       borderRadius: 22,
       flexDirection: 'row',
       alignItems: 'center',
@@ -669,6 +668,7 @@ function makeStyles(isDark, accentColor) {
       zIndex: 1,
     },
     segTabText: {
+      flexShrink: 1, textAlign: 'center',
       fontSize: 14,
       fontWeight: '500',
       color: sub,
@@ -704,8 +704,8 @@ function makeStyles(isDark, accentColor) {
     arrowBtn: {
       position: 'absolute',
       bottom: 12,
-      width: 44,
-      height: 44,
+      width: 48,
+      height: 48,
       borderRadius: 22,
       backgroundColor: isDark ? 'rgba(42, 33, 27, 0.85)' : 'rgba(255, 253, 250, 0.85)',
       alignItems: 'center',
@@ -747,7 +747,7 @@ function makeStyles(isDark, accentColor) {
       gap: 8,
     },
     chip: {
-      height: 44,
+      minHeight: 48, paddingVertical: 6,
       paddingHorizontal: 14,
       borderRadius: 22,
       backgroundColor: cardBg,
@@ -874,8 +874,8 @@ function makeStyles(isDark, accentColor) {
       paddingBottom: 16,
     },
     stepCircle: {
-      width: 28,
-      height: 28,
+      minWidth: 28,
+      minHeight: 28,
       borderRadius: 14,
       backgroundColor: '#D63B32',
       alignItems: 'center',

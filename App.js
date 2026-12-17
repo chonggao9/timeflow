@@ -125,56 +125,56 @@ function PrivacyModal({ visible, onAgree }) {
   return (
     <Modal visible={visible} transparent animationType="fade" statusBarTranslucent>
       <View style={[privacyStyles.overlay, { backgroundColor: colors.scrim }]}>
-        <View style={[privacyStyles.box, { backgroundColor: colors.surface }]}>
-          <Text style={[privacyStyles.title, { color: colors.ink }]}>
-            {isZh ? '隐私政策与权限提示' : 'Privacy & Permissions Notice'}
-          </Text>
-          <Text style={[privacyStyles.content, { color: colors.ink2 }]}>
-            {isZh
-              ? '欢迎使用 TimeFlow（时光流）！在您使用前，请充分阅读并理解相关条款：\n\n' +
-                '1. 前台打卡、近期打卡补位或定位排查时获取位置。桌面打卡仅尝试读取近期缓存。打卡记录默认保存在本机。\n' +
-                '2. 优先使用 Google Play 服务融合定位，不可用时尝试 Android 系统定位。系统地名解析可能将坐标发送至设备的地名服务提供方。\n' +
-                '3. 自主备份：备份文件是明文 JSON，只保存在本机；若开启云端副本，将传输至您自有的 WebDAV 空间，请使用只有您自己能访问的账号。'
-              : 'Welcome to TimeFlow! Please read and understand our terms before use:\n\n' +
-                '1. Location is used for foreground check-ins, completing recent check-ins and diagnostics. Widget check-ins only attempt to read a recent cached fix. Records are stored locally by default.\n' +
-                '2. We use Google Play services for fused location with Android location providers as fallback. Android Geocoder may send coordinates to the device’s geocoding provider.\n' +
-                '3. Self-hosted Backup: Backup files are plain JSON stored on this device. If cloud copy is enabled, they are uploaded to your own WebDAV space — please use an account only you can access.'}
-          </Text>
-
-          <TouchableOpacity
-            style={privacyStyles.linkWrap}
-            onPress={() => setShowDoc(true)}
-            activeOpacity={0.7}
-          >
-            <Text style={[privacyStyles.link, { color: colors.primary }]}>
-              {isZh ? '查看完整《隐私政策》 >' : 'View Full Privacy Policy >'}
+        <ScrollView style={[privacyStyles.box, { backgroundColor: colors.surface }]} contentContainerStyle={privacyStyles.body}>
+            <Text style={[privacyStyles.title, { color: colors.ink }]}>
+              {isZh ? '隐私政策与权限提示' : 'Privacy & Permissions Notice'}
             </Text>
-          </TouchableOpacity>
+            <Text style={[privacyStyles.content, { color: colors.ink2 }]}>
+              {isZh
+                ? '欢迎使用 TimeFlow（时光流）！在您使用前，请充分阅读并理解相关条款：\n\n' +
+                  '1. 前台打卡、近期打卡补位或定位排查时获取位置。桌面打卡仅尝试读取近期缓存。打卡记录默认保存在本机。\n' +
+                  '2. 优先使用 Google Play 服务融合定位，不可用时尝试 Android 系统定位。系统地名解析可能将坐标发送至设备的地名服务提供方。\n' +
+                  '3. 自主备份：备份文件是明文 JSON，只保存在本机；若开启云端副本，将传输至您自有的 WebDAV 空间，请使用只有您自己能访问的账号。'
+                : 'Welcome to TimeFlow! Please read and understand our terms before use:\n\n' +
+                  '1. Location is used for foreground check-ins, completing recent check-ins and diagnostics. Widget check-ins only attempt to read a recent cached fix. Records are stored locally by default.\n' +
+                  '2. We use Google Play services for fused location with Android location providers as fallback. Android Geocoder may send coordinates to the device’s geocoding provider.\n' +
+                  '3. Self-hosted Backup: Backup files are plain JSON stored on this device. If cloud copy is enabled, they are uploaded to your own WebDAV space — please use an account only you can access.'}
+            </Text>
 
-          <View style={privacyStyles.btnRow}>
             <TouchableOpacity
-              style={[privacyStyles.btn, { backgroundColor: colors.chip }]}
-              onPress={() => {
-                if (Platform.OS === 'android') BackHandler.exitApp();
-              }}
+              style={privacyStyles.linkWrap}
+              onPress={() => setShowDoc(true)}
               activeOpacity={0.7}
             >
-              <Text style={[privacyStyles.btnText, { color: colors.ink3 }]}>
-                {isZh ? '不同意并退出' : 'Disagree & Exit'}
+              <Text style={[privacyStyles.link, { color: colors.primary }]}>
+                {isZh ? '查看完整《隐私政策》 >' : 'View Full Privacy Policy >'}
               </Text>
             </TouchableOpacity>
 
-            <TouchableOpacity
-              style={[privacyStyles.btn, { backgroundColor: colors.primary }]}
-              onPress={onAgree}
-              activeOpacity={0.8}
-            >
-              <Text style={[privacyStyles.btnText, { color: '#FFFFFF', fontWeight: '700' }]}>
-                {isZh ? '同意并继续' : 'Agree & Continue'}
-              </Text>
-            </TouchableOpacity>
-          </View>
-        </View>
+            <View style={privacyStyles.btnRow}>
+              <TouchableOpacity
+                style={[privacyStyles.btn, { backgroundColor: colors.chip }]}
+                onPress={() => {
+                  if (Platform.OS === 'android') BackHandler.exitApp();
+                }}
+                activeOpacity={0.7}
+              >
+                <Text style={[privacyStyles.btnText, { color: colors.ink3 }]}>
+                  {isZh ? '不同意并退出' : 'Disagree & Exit'}
+                </Text>
+              </TouchableOpacity>
+
+              <TouchableOpacity
+                style={[privacyStyles.btn, { backgroundColor: colors.primary }]}
+                onPress={onAgree}
+                activeOpacity={0.8}
+              >
+                <Text style={[privacyStyles.btnText, { color: '#FFFFFF', fontWeight: '700' }]}>
+                  {isZh ? '同意并继续' : 'Agree & Continue'}
+                </Text>
+              </TouchableOpacity>
+            </View>
+        </ScrollView>
       </View>
 
       <Modal visible={showDoc} animationType="slide" onRequestClose={() => setShowDoc(false)}>
@@ -194,8 +194,12 @@ const privacyStyles = StyleSheet.create({
   box: {
     width: '100%',
     borderRadius: 20,
-    padding: 22,
+    flexGrow: 0,
+    maxHeight: '100%',
     maxWidth: 400,
+  },
+  body: {
+    padding: 20,
   },
   title: {
     fontSize: 18,
@@ -209,6 +213,7 @@ const privacyStyles = StyleSheet.create({
     marginBottom: 12,
   },
   linkWrap: {
+    minHeight: 48, justifyContent: 'center',
     alignSelf: 'center',
     paddingVertical: 6,
     marginBottom: 18,
@@ -223,12 +228,14 @@ const privacyStyles = StyleSheet.create({
   },
   btn: {
     flex: 1,
-    height: 44,
+    minHeight: 48,
+    paddingVertical: 8,
     borderRadius: 12,
     alignItems: 'center',
     justifyContent: 'center',
   },
   btnText: {
+    textAlign: 'center',
     fontSize: 14,
   },
 });

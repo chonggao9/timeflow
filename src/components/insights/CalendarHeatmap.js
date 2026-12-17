@@ -1,5 +1,5 @@
 import React from 'react';
-import { View, Text, StyleSheet, TouchableOpacity } from 'react-native';
+import { View, ScrollView, Text, StyleSheet, TouchableOpacity } from 'react-native';
 import { useTheme } from '../../theme/ThemeContext';
 import { useI18n } from '../../i18n/LanguageContext';
 import { radius, shadow } from '../../theme';
@@ -45,70 +45,78 @@ export default function CalendarHeatmap({
 
   return (
     <View style={[styles.container, { backgroundColor: colors.surface, borderColor: colors.line }]}>
-      {/* 星期表头 */}
-      <View style={styles.headerRow}>
-        {weekHeaders.map((header, idx) => (
-          <View key={`header-${idx}`} style={styles.headerCell}>
-            <Text style={[styles.headerText, { color: colors.ink3 }]}>{header}</Text>
+      <ScrollView horizontal contentContainerStyle={styles.calendar}>
+        <View style={styles.weeks}>
+          {/* 星期表头 */}
+          <View style={styles.headerRow}>
+            {weekHeaders.map((header, idx) => (
+              <View key={`header-${idx}`} style={styles.headerCell}>
+                <Text style={[styles.headerText, { color: colors.ink3 }]}>{header}</Text>
+              </View>
+            ))}
           </View>
-        ))}
-      </View>
 
-      {/* 日历格子矩阵 */}
-      <View style={styles.grid}>
-        {daysGrid.map((week, wIdx) => (
-          <View key={`week-${wIdx}`} style={styles.weekRow}>
-            {week.map((day) => {
-              const isSelected = selectedDateStr === day.dateStr;
-              const bg = isSelected ? colors.primaryStrong : getCellBg(day.level, day.isCurrentMonth);
-              const txtColor = getCellTextColor(day.level, day.isCurrentMonth, isSelected);
+          {/* 日历格子矩阵 */}
+          <View style={styles.grid}>
+            {daysGrid.map((week, wIdx) => (
+              <View key={`week-${wIdx}`} style={styles.weekRow}>
+                {week.map((day) => {
+                  const isSelected = selectedDateStr === day.dateStr;
+                  const bg = isSelected ? colors.primaryStrong : getCellBg(day.level, day.isCurrentMonth);
+                  const txtColor = getCellTextColor(day.level, day.isCurrentMonth, isSelected);
 
-              return (
-                <TouchableOpacity
-                  key={day.dateStr}
-                  style={[
-                    styles.dayCell,
-                    { backgroundColor: bg },
-                    day.isToday && !isSelected && {
-                      borderWidth: 1.5,
-                      borderColor: colors.primary,
-                    },
-                    isSelected && {
-                      borderWidth: 2,
-                      borderColor: colors.card,
-                      elevation: 4,
-                      shadowColor: colors.primaryStrong,
-                      shadowOffset: { width: 0, height: 2 },
-                      shadowOpacity: 0.35,
-                      shadowRadius: 4,
-                    },
-                  ]}
-                  activeOpacity={0.7}
-                  onPress={() => onSelectDay && onSelectDay(day)}
-                >
-                  <Text style={[styles.dayText, { color: txtColor, fontWeight: day.isToday || isSelected ? '700' : '500' }]}>
-                    {day.dayOfMonth}
-                  </Text>
-                  {day.value > 0 && day.isCurrentMonth && (
-                    <View
+                  return (
+                    <TouchableOpacity
+                      key={day.dateStr}
+                      accessibilityRole="button"
+                      accessibilityState={{ selected: isSelected }}
+                      accessibilityLabel={day.dateStr}
                       style={[
-                        styles.dot,
-                        {
-                          backgroundColor: isSelected
-                            ? colors.card
-                            : day.level >= 3
-                            ? '#FFFFFF'
-                            : colors.primary,
+                        styles.dayCell,
+                        { backgroundColor: bg },
+                        day.isToday && !isSelected && {
+                          borderWidth: 1.5,
+                          borderColor: colors.primary,
+                        },
+                        isSelected && {
+                          borderWidth: 2,
+                          borderColor: colors.card,
+                          elevation: 4,
+                          shadowColor: colors.primaryStrong,
+                          shadowOffset: { width: 0, height: 2 },
+                          shadowOpacity: 0.35,
+                          shadowRadius: 4,
                         },
                       ]}
-                    />
-                  )}
-                </TouchableOpacity>
-              );
-            })}
+                      activeOpacity={0.7}
+                      onPress={() => onSelectDay && onSelectDay(day)}
+                    >
+                      <Text style={[styles.dayText, { color: txtColor, fontWeight: day.isToday || isSelected ? '700' : '500' }]}>
+                        {day.dayOfMonth}
+                      </Text>
+                      {day.value > 0 && day.isCurrentMonth && (
+                        <View
+                          style={[
+                            styles.dot,
+                            {
+                              backgroundColor: isSelected
+                                ? colors.card
+                                : day.level >= 3
+                                ? '#FFFFFF'
+                                : colors.primary,
+                            },
+                          ]}
+                        />
+                      )}
+                    </TouchableOpacity>
+                  );
+                })}
+              </View>
+            ))}
           </View>
-        ))}
-      </View>
+
+        </View>
+      </ScrollView>
 
       {/* 底部图例 */}
       <View style={styles.legendRow}>
@@ -138,11 +146,14 @@ const styles = StyleSheet.create({
   container: {
     borderRadius: 20,
     borderWidth: 1,
-    padding: 16,
+    paddingVertical: 16, paddingHorizontal: 8,
     marginVertical: 10,
     ...shadow.card,
   },
+  calendar: { flexGrow: 1 },
+  weeks: { flex: 1, minWidth: 7 * 48 + 6 * 4 },
   headerRow: {
+    gap: 4,
     flexDirection: 'row',
     justifyContent: 'space-between',
     marginBottom: 8,
@@ -157,16 +168,16 @@ const styles = StyleSheet.create({
     fontWeight: '600',
   },
   grid: {
-    gap: 6,
+    gap: 4,
   },
   weekRow: {
     flexDirection: 'row',
     justifyContent: 'space-between',
-    gap: 6,
+    gap: 4,
   },
   dayCell: {
     flex: 1,
-    aspectRatio: 1,
+    minHeight: 48, paddingVertical: 8,
     borderRadius: radius.md,
     alignItems: 'center',
     justifyContent: 'center',
@@ -183,6 +194,7 @@ const styles = StyleSheet.create({
     bottom: 3,
   },
   legendRow: {
+    flexWrap: 'wrap',
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'flex-end',

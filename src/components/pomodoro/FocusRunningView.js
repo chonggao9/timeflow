@@ -161,7 +161,7 @@ export default function FocusRunningView({
               accessibilityRole="link"
             >
               <Ionicons name="notifications-off-outline" size={15} color="#D93A2B" style={{ marginRight: 6 }} />
-              <Text style={[styles.permBannerText, { color: isDark ? '#FF8A80' : '#D93A2B' }]} numberOfLines={1}>
+              <Text style={[styles.permBannerText, { color: isDark ? '#FF8A80' : '#D93A2B' }]}>
                 {t('pomodoro.permBannerDenied', '提醒已关闭，时间到了不会响')}
               </Text>
               <Text style={[styles.permBannerBtn, { color: isDark ? '#FF8A80' : '#D93A2B' }]}>
@@ -182,7 +182,7 @@ export default function FocusRunningView({
               {t('pomodoro.todayNth', { n: todayCountOrdinal })}
             </Text>
 
-            <View style={{ flexDirection: 'row', alignItems: 'center' }}>
+            <View style={{ flexDirection: 'row', alignItems: 'center', maxWidth: '100%' }}>
               <TouchableOpacity
                 style={[
                   styles.runCatCapsule,
@@ -244,7 +244,7 @@ export default function FocusRunningView({
 
           {/* 倒计时与阶段文案（主角保持常驻，最后 60 秒微呼吸） */}
           <View style={styles.runTimerWrap}>
-            <Animated.Text
+            <Animated.Text adjustsFontSizeToFit numberOfLines={1}
               style={[
                 styles.runClockText,
                 {
@@ -298,7 +298,6 @@ export default function FocusRunningView({
                 style={styles.abandonLinkBtn}
                 onPress={onAbandon}
                 activeOpacity={0.7}
-                hitSlop={{ top: 8, bottom: 8, left: 16, right: 16 }}
               >
                 <Text style={[styles.abandonLinkText, { color: isDark ? '#A6988D' : '#8A7B70' }]}>
                   {t('pomodoro.abandon', '放弃')}
@@ -354,6 +353,7 @@ const styles = StyleSheet.create({
     alignItems: 'center',
   },
   permBanner: {
+    minHeight: 48,
     flexDirection: 'row',
     alignItems: 'center',
     width: '100%',
@@ -374,6 +374,7 @@ const styles = StyleSheet.create({
     fontWeight: '700',
   },
   runTopWrap: {
+    flexWrap: 'wrap', gap: 8,
     width: '100%',
     flexDirection: 'row',
     justifyContent: 'space-between',
@@ -386,6 +387,7 @@ const styles = StyleSheet.create({
     fontWeight: '600',
   },
   runCatCapsule: {
+    flexShrink: 1, minHeight: 48,
     flexDirection: 'row',
     alignItems: 'center',
     paddingHorizontal: 10,
@@ -401,6 +403,7 @@ const styles = StyleSheet.create({
     marginRight: 6,
   },
   runCatName: {
+    flexShrink: 1,
     fontSize: 12,
     fontWeight: '600',
   },
@@ -440,6 +443,7 @@ const styles = StyleSheet.create({
     marginBottom: 20,
   },
   add5MinBtn: {
+    minHeight: 48, justifyContent: 'center',
     paddingHorizontal: 14,
     paddingVertical: 6,
     borderRadius: 16,
@@ -450,6 +454,7 @@ const styles = StyleSheet.create({
     fontWeight: '600',
   },
   runControlRow: {
+    flexWrap: 'wrap', gap: 12,
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
@@ -458,10 +463,10 @@ const styles = StyleSheet.create({
     marginTop: 8,
   },
   abandonWrap: {
-    position: 'absolute',
-    left: 8,
+    maxWidth: '100%',
   },
   abandonLinkBtn: {
+    minWidth: 48, minHeight: 48, justifyContent: 'center',
     paddingVertical: 8,
     paddingHorizontal: 12,
   },
@@ -470,6 +475,7 @@ const styles = StyleSheet.create({
     fontWeight: '500',
   },
   runPauseBtn: {
+    minHeight: 56, maxWidth: '100%',
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
@@ -483,6 +489,7 @@ const styles = StyleSheet.create({
     elevation: 3,
   },
   runPauseBtnText: {
+    flexShrink: 1,
     color: '#FFFFFF',
     fontSize: 15,
     fontWeight: '700',

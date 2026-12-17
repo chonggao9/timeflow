@@ -23,9 +23,8 @@ import { setLastMode } from '../../storage/store';
 
 const AnimatedCircle = Animated.createAnimatedComponent(Circle);
 
-const MODE_PEEK_SLOTS = 4.4;
-const MODE_STRIP_PADDING = 12;
-const MODE_GAP = 6;
+const MODE_STRIP_PADDING = 16;
+const MODE_GAP = 8;
 
 /**
  * @param {Object} props
@@ -99,30 +98,29 @@ export default function TravelScene({
     setShowModes(false);
     setLastMode(value).catch(() => {});
   };
-  const { width: winWidth } = useWindowDimensions();
-  const modeGeo = useMemo(() => {
-    const avail = winWidth - MODE_STRIP_PADDING * 2;
-    const slot = Math.max(48 + MODE_GAP, avail / MODE_PEEK_SLOTS);
-    return { slot, itemW: slot - MODE_GAP };
-  }, [winWidth]);
+  const { width, fontScale } = useWindowDimensions();
+  const [modeStripW, setModeStripW] = useState(0);
+  const available = modeStripW || width - MODE_STRIP_PADDING * 2;
+  const columns = Math.max(1, Math.min(4, Math.floor((available + MODE_GAP) / (64 * fontScale + MODE_GAP))));
+  const slot = (available + MODE_GAP) / columns;
+  const itemWidth = slot - MODE_GAP;
 
   /** @type {React.MutableRefObject<any>} */
   const modeStripRef = useRef(null);
   const modeStripXRef = useRef(0);
-  const [modeStripW, setModeStripW] = useState(0);
 
   useEffect(() => {
     const idx = TRANSPORT_MODES.indexOf(mode);
     if (idx < 0 || !modeStripW) return;
-    const left = MODE_STRIP_PADDING + idx * modeGeo.slot;
-    const right = left + modeGeo.itemW;
+    const left = idx * slot;
+    const right = left + itemWidth;
     const x = modeStripXRef.current;
     if (left >= x - 1 && right <= x + modeStripW + 1) return;
     const timer = setTimeout(() => {
-      modeStripRef.current?.scrollTo({ x: Math.max(0, idx * modeGeo.slot), animated: true });
+      modeStripRef.current?.scrollTo({ x: Math.max(0, idx * slot), animated: true });
     }, 60);
     return () => clearTimeout(timer);
-  }, [mode, modeGeo.slot, modeGeo.itemW, modeStripW]);
+  }, [mode, slot, itemWidth, modeStripW]);
 
   return (
     <>
@@ -183,6 +181,8 @@ export default function TravelScene({
         {/* 出行方式横滑条：9 种方式一行排开 */}
         <ScrollView
           ref={modeStripRef}
+          snapToInterval={slot}
+          decelerationRate="fast"
           horizontal
           showsHorizontalScrollIndicator={false}
           style={styles.modesStrip}
@@ -200,7 +200,7 @@ export default function TravelScene({
                 key={'mode-btn-' + m}
                 style={[
                   styles.modeBtn,
-                  { width: modeGeo.itemW },
+                  { width: itemWidth },
                   isSelected && styles.modeBtnActive,
                 ]}
                 accessibilityRole="button" accessibilityState={{ selected: isSelected }}
@@ -401,13 +401,12 @@ const makeStyles = (colors, isDark) =>
     allModes: { maxWidth: '46%', fontSize: 14, fontWeight: '600', color: colors.primaryStrong },
     modesStrip: {
       flexGrow: 0,
-      marginBottom: 8,
+      marginBottom: 12,
     },
     modesStripContent: {
       flexDirection: 'row',
       alignItems: 'center',
       gap: MODE_GAP,
-      paddingRight: 4,
     },
     modeBtn: {
       minHeight: 48,
@@ -442,7 +441,7 @@ const makeStyles = (colors, isDark) =>
     },
     backfillSquareBtn: {
       minWidth: 72, maxWidth: '30%', paddingHorizontal: 6,
-      minHeight: 60, paddingVertical: 6,
+      minHeight: 60, paddingVertical: 8, paddingHorizontal: 10,
       borderRadius: 18,
       backgroundColor: colors.primarySoft,
       borderWidth: 1.5,
@@ -458,7 +457,7 @@ const makeStyles = (colors, isDark) =>
     },
     checkinMainBtn: {
       width: '100%',
-      minHeight: 60, paddingVertical: 6,
+      minHeight: 60, paddingVertical: 8, paddingHorizontal: 10,
       borderRadius: 18,
       backgroundColor: colors.primary,
       alignItems: 'center',

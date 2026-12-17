@@ -8,9 +8,6 @@ import {
   StyleSheet,
   Pressable,
   TouchableOpacity,
-  ScrollView,
-  TextInput,
-  Modal,
   AppState,
   Platform,
   AccessibilityInfo,
@@ -18,7 +15,6 @@ import {
   Animated,
   Easing as RNEasing,
   Keyboard,
-  KeyboardAvoidingView,
   Linking,
 } from 'react-native';
 import { GestureDetector, Gesture } from 'react-native-gesture-handler';
@@ -47,6 +43,7 @@ import {
   normalizeCategory,
 } from '../utils/focusCategories';
 import FocusHistoryModal from './FocusHistoryModal';
+import { Btn, Dialog, Field } from './Controls';
 import AbandonActionModal from './AbandonActionModal';
 import { useToast } from './Feedback';
 import AmbientPicker, { AMBIENT_OPTIONS } from './pomodoro/AmbientPicker';
@@ -1687,88 +1684,16 @@ export default function PomodoroTimer({
         />
 
         {/* 运行中编辑专注目标 Modal */}
-        <Modal
-          visible={focused && isEditingGoalInRun}
-          transparent
-          animationType="fade"
-          onRequestClose={() => setIsEditingGoalInRun(false)}
-        >
-          <KeyboardAvoidingView
-            behavior={Platform.OS === "ios" ? "padding" : undefined}
-            style={styles.modalBg}
-          >
-            <View
-              style={[
-                styles.modalContent,
-                {
-                  backgroundColor: colors.card || (isDark ? "#1F1E1D" : "#FFFFFF"),
-                  borderColor: isDark ? "rgba(255,255,255,0.1)" : "#EFE5D8",
-                  borderWidth: 1,
-                },
-              ]}
-            >
-              <Text
-                style={[
-                  styles.modalTitle,
-                  { color: colors.ink || (isDark ? "#F5EDE4" : "#2B211C"), marginBottom: 8 },
-                ]}
-              >
-                {t("home.renameFocusTitle", "修改专注目标")}
-              </Text>
-              <TextInput
-                style={{
-                  height: 48,
-                  borderRadius: 12,
-                  paddingHorizontal: 14,
-                  fontSize: 15,
-                  backgroundColor: isDark ? "rgba(255,255,255,0.06)" : "#FAF4EC",
-                  color: colors.ink || (isDark ? "#F5EDE4" : "#2B211C"),
-                  borderWidth: 1,
-                  borderColor: isDark ? "rgba(255,255,255,0.12)" : "#EADFD0",
-                  marginBottom: 20,
-                }}
-                value={runGoalDraft}
-                onChangeText={setRunGoalDraft}
-                placeholder={t("pomodoro.notePlaceholder", "具体做什么？（选填）")}
-                placeholderTextColor={isDark ? "#7A6F66" : "#A6988D"}
-                maxLength={30}
-                autoFocus
-                returnKeyType="done"
-                onSubmitEditing={saveGoalInRun}
-              />
-              <View style={styles.customDurBtnRow}>
-                <TouchableOpacity
-                  style={[
-                    styles.customDurBtnCancel,
-                    {
-                      backgroundColor: isDark ? "rgba(255,255,255,0.08)" : "#FAF4EC",
-                      borderColor: isDark ? "rgba(255,255,255,0.1)" : "#EADFD0",
-                    },
-                  ]}
-                  onPress={() => setIsEditingGoalInRun(false)}
-                >
-                  <Text
-                    style={[
-                      styles.customDurBtnCancelText,
-                      { color: isDark ? "#D5C7BA" : "#6B5B4F" },
-                    ]}
-                  >
-                    {t("common.cancel")}
-                  </Text>
-                </TouchableOpacity>
-                <TouchableOpacity
-                  style={[
-                    styles.customDurBtnConfirm,
-                    { backgroundColor: colors.primary || "#C63D31" },
-                  ]}
-                  onPress={saveGoalInRun}
-                >
-                  <Text style={styles.customDurBtnConfirmText}>{t("common.save")}</Text>
-                </TouchableOpacity>
-              </View>
-            </View>
-          </KeyboardAvoidingView>
-        </Modal>
+        <Dialog visible={focused && isEditingGoalInRun} onClose={() => setIsEditingGoalInRun(false)}>
+          <Text style={[styles.modalTitle, { color: colors.ink }]}>{t('home.renameFocusTitle')}</Text>
+          <Field label={t('home.renameFocusTitle')} value={runGoalDraft} onChangeText={setRunGoalDraft}
+            placeholder={t('pomodoro.notePlaceholder')} maxLength={30} autoFocus
+            returnKeyType="done" onSubmitEditing={saveGoalInRun} />
+          <View style={styles.goalActions}>
+            <Btn variant="ghost" label={t('common.cancel')} onPress={() => setIsEditingGoalInRun(false)} />
+            <Btn label={t('common.save')} onPress={saveGoalInRun} />
+          </View>
+        </Dialog>
 
         {/* 放弃专注三选项底部弹层 */}
         <AbandonActionModal
@@ -1820,52 +1745,15 @@ export default function PomodoroTimer({
       />
 
       {/* 通知权限铺垫对话框 */}
-      <Modal
-        visible={focused && showPermDialog}
-        transparent
-        animationType="fade"
-        onRequestClose={handleDismissPermAndStart}
-      >
-        <View style={styles.modalBg}>
-          <View
-            style={[
-              styles.permDialogCard,
-              {
-                backgroundColor: isDark ? "#231B18" : "#FFFFFF",
-                borderColor: isDark ? "#3D312A" : "#EFE8DE",
-              },
-            ]}
-          >
-            <View style={styles.permDialogIconWrap}>
-              <Ionicons name="notifications-outline" size={32} color="#D93A2B" />
-            </View>
-            <Text style={[styles.permDialogTitle, { color: isDark ? "#F5EDE4" : "#2B211C" }]}>
-              {t("pomodoro.permDialogTitle", "开启专注到期提醒")}
-            </Text>
-            <Text style={[styles.permDialogDesc, { color: isDark ? "#A6988D" : "#6B5B4F" }]}>
-              {t("pomodoro.permDialogDesc", "仅在番茄钟到期或休息结束时提醒，不发送任何无关通知")}
-            </Text>
-            <TouchableOpacity
-              style={styles.permDialogPrimaryBtn}
-              onPress={handleAllowPermAndStart}
-              activeOpacity={0.8}
-            >
-              <Text style={styles.permDialogPrimaryBtnText}>
-                {t("pomodoro.permAllow", "允许提醒")}
-              </Text>
-            </TouchableOpacity>
-            <TouchableOpacity
-              style={styles.permDialogLaterBtn}
-              onPress={handleDismissPermAndStart}
-              activeOpacity={0.7}
-            >
-              <Text style={[styles.permDialogLaterBtnText, { color: isDark ? "#8C7D73" : "#8C7D73" }]}>
-                {t("pomodoro.permLater", "以后再说")}
-              </Text>
-            </TouchableOpacity>
-          </View>
+      <Dialog dismissOnBackdrop={false} visible={focused && showPermDialog} onClose={handleDismissPermAndStart}>
+        <View style={styles.permDialogIconWrap}>
+          <Ionicons name="notifications-outline" size={32} color={colors.primary} />
         </View>
-      </Modal>
+        <Text style={[styles.permDialogTitle, { color: colors.ink }]}>{t('pomodoro.permDialogTitle')}</Text>
+        <Text style={[styles.permDialogDesc, { color: colors.ink2 }]}>{t('pomodoro.permDialogDesc')}</Text>
+        <Btn label={t('pomodoro.permAllow')} onPress={handleAllowPermAndStart} />
+        <Btn variant="ghost" label={t('pomodoro.permLater')} onPress={handleDismissPermAndStart} />
+      </Dialog>
 
       {toastNode}
     </View>
@@ -2462,21 +2350,6 @@ const styles = StyleSheet.create({
     color: '#6B5B4F',
   },
 
-  // 模态弹窗
-  modalBg: {
-    flex: 1,
-    backgroundColor: 'rgba(0,0,0,0.5)',
-    justifyContent: 'center',
-    alignItems: 'center',
-    padding: 20,
-  },
-  modalContent: {
-    backgroundColor: '#FFFFFF',
-    borderRadius: 20,
-    padding: 24,
-    width: '100%',
-    maxWidth: 400,
-  },
   modalTitle: {
     fontSize: 18,
     fontWeight: '800',
@@ -2525,37 +2398,7 @@ const styles = StyleSheet.create({
     textAlign: 'center',
     color: '#2B211C',
   },
-  customDurBtnRow: {
-    flexDirection: 'row',
-    width: '100%',
-    gap: 12,
-  },
-  customDurBtnCancel: {
-    flex: 1,
-    height: 44,
-    borderRadius: 14,
-    backgroundColor: '#FAF4EC',
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  customDurBtnCancelText: {
-    fontSize: 14,
-    fontWeight: '600',
-    color: '#2B211C',
-  },
-  customDurBtnConfirm: {
-    flex: 1,
-    height: 44,
-    borderRadius: 14,
-    backgroundColor: '#C63D31',
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  customDurBtnConfirmText: {
-    fontSize: 14,
-    fontWeight: '700',
-    color: '#fff',
-  },
+  goalActions: { flexDirection: 'row', flexWrap: 'wrap', gap: 12 },
   // 5 秒撤销条
   undoBarWrap: {
     width: '100%',
@@ -2609,14 +2452,8 @@ const styles = StyleSheet.create({
     marginLeft: 4,
   },
   // 权限说明对话框
-  permDialogCard: {
-    width: 290,
-    borderRadius: 22,
-    borderWidth: 1,
-    padding: 24,
-    alignItems: 'center',
-  },
   permDialogIconWrap: {
+    alignSelf: 'center',
     width: 60,
     height: 60,
     borderRadius: 30,
@@ -2636,27 +2473,5 @@ const styles = StyleSheet.create({
     lineHeight: 18,
     textAlign: 'center',
     marginBottom: 20,
-  },
-  permDialogPrimaryBtn: {
-    width: '100%',
-    paddingVertical: 12,
-    borderRadius: 12,
-    backgroundColor: '#D93A2B',
-    alignItems: 'center',
-    marginBottom: 8,
-  },
-  permDialogPrimaryBtnText: {
-    color: '#FFFFFF',
-    fontSize: 15,
-    fontWeight: '700',
-  },
-  permDialogLaterBtn: {
-    paddingVertical: 8,
-    paddingHorizontal: 16,
-    alignItems: 'center',
-  },
-  permDialogLaterBtnText: {
-    fontSize: 13,
-    fontWeight: '500',
   },
 });

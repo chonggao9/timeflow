@@ -15,7 +15,7 @@ export default function PrivacyAgreement({ onClose }) {
   return (
     <View style={styles.screen}>
       <View style={[styles.nav, { paddingTop: insets.top }]}>
-        <TouchableOpacity style={styles.back} onPress={onClose} hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }}>
+        <TouchableOpacity style={styles.back} onPress={onClose}>
           <Ionicons name="chevron-back" size={26} color={colors.ink} />
         </TouchableOpacity>
         <Text style={styles.navTitle}>{CONTENT.title}</Text>
@@ -81,8 +81,8 @@ const makeStyles = (colors) => StyleSheet.create({
     flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between',
     paddingHorizontal: 10, paddingBottom: 10,
   },
-  back: { width: 40, height: 40, alignItems: 'center', justifyContent: 'center' },
-  navTitle: { fontSize: 17, fontWeight: '700', color: colors.ink },
+  back: { width: 48, height: 48, alignItems: 'center', justifyContent: 'center' },
+  navTitle: { flexShrink: 1, textAlign: 'center', fontSize: 17, fontWeight: '700', color: colors.ink },
   content: { padding: 20, paddingBottom: 48 },
   h1: { fontSize: 22, fontWeight: '800', color: colors.ink },
   date: { fontSize: 13, color: colors.ink3, marginTop: 4, marginBottom: 12 },

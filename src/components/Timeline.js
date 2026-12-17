@@ -237,7 +237,7 @@ export default function Timeline({
                                 isCurrent && styles.pointNameCurrent,
                                 isStart && styles.pointNameStart,
                               ]}
-                              numberOfLines={1}
+                              numberOfLines={2}
                             >
                               {displayName}
                             </Text>
@@ -463,7 +463,7 @@ const makeStyles = (colors) =>
       color: colors.primaryStrong,
     },
     tripActionsRow: {
-      paddingHorizontal: 12, paddingVertical: 6, flexWrap: 'wrap',
+      paddingHorizontal: 12, paddingVertical: 10, flexWrap: 'wrap',
       flexDirection: 'row',
       alignItems: 'center',
       gap: 6,
@@ -527,10 +527,10 @@ const makeStyles = (colors) =>
       flexDirection: 'row',
       alignItems: 'flex-start',
       gap: 8,
-      marginVertical: 3,
+      marginVertical: 4,
     },
     nodeTime: {
-      width: 42,
+      minWidth: 42,
       textAlign: 'right',
       fontSize: 13,
       fontWeight: '600',
@@ -542,6 +542,7 @@ const makeStyles = (colors) =>
       color: colors.primaryStrong,
     },
     lineCol: {
+      alignSelf: 'stretch',
       width: 16,
       alignItems: 'center',
       position: 'relative',
@@ -578,7 +579,7 @@ const makeStyles = (colors) =>
     verticalLine: {
       position: 'absolute',
       top: 28,
-      bottom: -30,
+      bottom: -4,
       width: 2,
       backgroundColor: colors.line2,
     },
@@ -656,6 +657,7 @@ const makeStyles = (colors) =>
       fontWeight: '600',
     },
     quickChipItem: {
+      maxWidth: '100%', minHeight: 48, minWidth: 48, justifyContent: 'center',
       backgroundColor: colors.surface2,
       paddingHorizontal: 6,
       paddingVertical: 2,
@@ -664,11 +666,12 @@ const makeStyles = (colors) =>
       borderColor: colors.line,
     },
     quickChipItemText: {
-      fontSize: 10,
+      fontSize: 12,
       fontWeight: '600',
       color: colors.primaryStrong,
     },
     pillCurrent: {
+      maxWidth: '40%',
       backgroundColor: colors.primary,
       borderRadius: 8,
       paddingHorizontal: 8,
@@ -680,6 +683,7 @@ const makeStyles = (colors) =>
       color: colors.surface,
     },
     pillStart: {
+      maxWidth: '40%',
       backgroundColor: colors.line2,
       borderRadius: 8,
       paddingHorizontal: 8,
@@ -694,12 +698,14 @@ const makeStyles = (colors) =>
       flexDirection: 'row',
       alignItems: 'center',
       gap: 8,
-      height: 38,
+      paddingVertical: 4,
     },
     segmentLineCol: {
       width: 16,
       alignItems: 'center',
-      height: '100%',
+      alignSelf: 'stretch',
+      marginTop: -4,
+      marginBottom: -22,
     },
     segmentVerticalLine: {
       flex: 1,
@@ -714,6 +720,7 @@ const makeStyles = (colors) =>
       gap: 8,
     },
     segmentPill: {
+      maxWidth: '100%',
       minWidth: 48, minHeight: 48,
       alignSelf: 'flex-start',
       paddingHorizontal: 9,
@@ -724,11 +731,13 @@ const makeStyles = (colors) =>
       gap: 5,
     },
     segmentPillText: {
+      flexShrink: 1,
       fontSize: 12,
       fontWeight: '700',
       color: colors.primaryStrong,
     },
     addStopBtn: {
+      maxWidth: '100%',
       minWidth: 48, minHeight: 48,
       flexDirection: 'row',
       alignItems: 'center',
@@ -736,12 +745,10 @@ const makeStyles = (colors) =>
       paddingHorizontal: 7,
       paddingVertical: 4,
       borderRadius: 8,
-      backgroundColor: colors.surface2,
-      borderWidth: 1,
-      borderColor: colors.line,
     },
     addStopBtnText: {
-      fontSize: 11,
+      flexShrink: 1,
+      fontSize: 13,
       fontWeight: '600',
       color: colors.primaryStrong,
     },

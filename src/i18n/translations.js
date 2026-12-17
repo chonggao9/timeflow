@@ -34,7 +34,7 @@ export const translations = {
     'travel_noAddress': '坐标已保存，点此重试获取地址',
     'travel_mode': '出行方式',
     'travel_nameStop': '添加地名',
-    'travel_moreModes': '查看更多方式',
+    'travel_moreModes': '更多方式',
     'tab.insights': '统计',
     'tab.profile': '我的',
 
@@ -65,7 +65,7 @@ export const translations = {
     // 打卡按钮
     'checkin.done': '已打卡',
     'checkin.ended': '行程已完成',
-    'checkin.hint': '轻按打卡 · 长按添加终点并结束',
+    'checkin.hint': '长按添加终点并结束',
     'home.editMode': '出行方式',
     'home.editTime': '打卡时间',
     'home.backfill': '补记',
@@ -89,7 +89,7 @@ export const translations = {
     'home.btnCheckIn': '到达打卡',
     'home.btnPressToStart': '点击开始行程',
     'home.btnPressToCheckIn': '点击到达打卡',
-    'home.nextModeLabel': '接下来的出行方式',
+    'home.nextModeLabel': '下一段出行方式',
     'home.editMore': '更多选项',
     'home.editLess': '收起选项',
     'trip.autoEndRule': '90分钟无新打卡将自动结束',

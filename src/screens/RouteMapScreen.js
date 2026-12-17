@@ -240,7 +240,6 @@ export default function RouteMapScreen({ visible, onClose, tripRecords }) {
           <TouchableOpacity
             style={styles.back}
             onPress={onClose}
-            hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }}
           >
             <Ionicons name="chevron-back" size={26} color={colors.ink} />
           </TouchableOpacity>
@@ -670,14 +669,15 @@ const makeStyles = (colors, isDark) =>
       zIndex: 30,
     },
     back: {
-      width: 40,
-      height: 38,
+      width: 48,
+      height: 48,
       alignItems: 'center',
       justifyContent: 'center',
     },
 
     // 模式切换胶囊
     tabToggle: {
+      flexShrink: 1,
       flexDirection: 'row',
       backgroundColor: colors.chip,
       borderRadius: radius.sm,
@@ -685,6 +685,7 @@ const makeStyles = (colors, isDark) =>
       gap: 4,
     },
     tabBtn: {
+      minHeight: 48, minWidth: 48, flexShrink: 1,
       flexDirection: 'row',
       alignItems: 'center',
       gap: 5,
@@ -697,6 +698,7 @@ const makeStyles = (colors, isDark) =>
       ...shadow.sm,
     },
     tabText: {
+      flexShrink: 1, textAlign: 'center',
       fontSize: 12,
       fontWeight: '600',
       color: colors.ink2,
@@ -939,8 +941,7 @@ const makeStyles = (colors, isDark) =>
       flex: 1,
     },
     stopNumBadge: {
-      width: 20,
-      height: 20,
+      minWidth: 20, minHeight: 20, paddingHorizontal: 3,
       borderRadius: 10,
       backgroundColor: colors.chip,
       alignItems: 'center',
