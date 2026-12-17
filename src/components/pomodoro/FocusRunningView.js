@@ -9,7 +9,6 @@ import {
   Pressable,
   Animated,
   Linking,
-  Modal,
 } from 'react-native';
 import Reanimated from 'react-native-reanimated';
 import { Ionicons } from '@expo/vector-icons';
@@ -37,18 +36,13 @@ export default function FocusRunningView({
   onAdd5Min,
   onAbandon,
   onTogglePause,
-  ambient,
-  onChangeAmbient,
-  ambientOptions,
+  ambientPicker,
   reduceMotion,
 }) {
   // P2-1 沉浸模式：运行 5 秒后次要元素淡出
   const [isImmersive, setIsImmersive] = useState(false);
   const fadeAnim = useRef(new Animated.Value(1)).current;
   const hideTimerRef = useRef(null);
-
-  // 白噪音小弹层
-  const [showAmbientModal, setShowAmbientModal] = useState(false);
 
   // 临近结束 60 秒呼吸脉冲
   const isNearEnd = timeLeftSec <= 60 && timeLeftSec > 0 && !isPaused;
@@ -237,32 +231,7 @@ export default function FocusRunningView({
                 />
               </TouchableOpacity>
 
-              {/* P2-2: 白噪音小图标按钮 */}
-              <TouchableOpacity
-                style={[
-                  styles.ambientIconBtn,
-                  {
-                    backgroundColor: ambient !== 'none'
-                      ? colors.primaryTint || (isDark ? '#3D2420' : '#FFE4DC')
-                      : isDark
-                      ? 'rgba(255,255,255,0.08)'
-                      : '#FFFFFF',
-                    borderColor: ambient !== 'none'
-                      ? colors.primary
-                      : isDark
-                      ? 'rgba(255,255,255,0.12)'
-                      : '#EFE5D8',
-                  },
-                ]}
-                onPress={() => setShowAmbientModal(true)}
-                activeOpacity={0.7}
-              >
-                <Ionicons
-                  name={ambient !== 'none' ? 'volume-high' : 'volume-mute-outline'}
-                  size={15}
-                  color={ambient !== 'none' ? colors.primary : isDark ? '#A6988D' : '#6B5B4F'}
-                />
-              </TouchableOpacity>
+              {ambientPicker}
             </View>
           </Animated.View>
 
@@ -364,95 +333,6 @@ export default function FocusRunningView({
           </View>
         </ScrollView>
       </Pressable>
-
-      {/* P2-2 白噪音选择微型弹层 */}
-      <Modal
-        visible={showAmbientModal}
-        transparent
-        animationType="fade"
-        onRequestClose={() => setShowAmbientModal(false)}
-      >
-        <Pressable
-          style={styles.modalBackdrop}
-          onPress={() => setShowAmbientModal(false)}
-        >
-          <Pressable
-            style={[
-              styles.ambientModalCard,
-              {
-                backgroundColor: isDark ? '#231B18' : '#FFFFFF',
-                borderColor: isDark ? '#3D312A' : '#EFE8DE',
-              },
-            ]}
-            onPress={(e) => e.stopPropagation()}
-          >
-            <View style={styles.ambientModalHeader}>
-              <Text style={[styles.ambientModalTitle, { color: isDark ? '#F5EDE4' : '#2B211C' }]}>
-                {t('pomodoro.ambientTitle', '背景白噪音')}
-              </Text>
-              <TouchableOpacity
-                onPress={() => setShowAmbientModal(false)}
-                hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
-              >
-                <Ionicons name="close" size={20} color={isDark ? '#A6988D' : '#6B5B4F'} />
-              </TouchableOpacity>
-            </View>
-
-            <View style={styles.ambientGrid}>
-              {ambientOptions.map((opt) => {
-                const isSelected = ambient === opt.key;
-                return (
-                  <TouchableOpacity
-                    key={`modal-amb-${opt.key}`}
-                    style={[
-                      styles.ambientOptionItem,
-                      {
-                        backgroundColor: isSelected
-                          ? colors.primaryTint || (isDark ? '#3D2420' : '#FFE4DC')
-                          : isDark
-                          ? '#1A1210'
-                          : '#F9F6F0',
-                        borderColor: isSelected
-                          ? colors.primary
-                          : isDark
-                          ? '#332722'
-                          : '#EFE8DE',
-                      },
-                    ]}
-                    onPress={() => {
-                      onChangeAmbient(opt.key);
-                      setShowAmbientModal(false);
-                    }}
-                    activeOpacity={0.7}
-                  >
-                    <Ionicons
-                      name={opt.icon}
-                      size={18}
-                      color={isSelected ? colors.primary : isDark ? '#A6988D' : '#6B5B4F'}
-                      style={{ marginBottom: 4 }}
-                    />
-                    <Text
-                      style={[
-                        styles.ambientOptionText,
-                        {
-                          color: isSelected
-                            ? colors.primary
-                            : isDark
-                            ? '#D5C7BA'
-                            : '#2B211C',
-                          fontWeight: isSelected ? '700' : '400',
-                        },
-                      ]}
-                    >
-                      {t(opt.i18nKey)}
-                    </Text>
-                  </TouchableOpacity>
-                );
-              })}
-            </View>
-          </Pressable>
-        </Pressable>
-      </Modal>
     </Animated.View>
   );
 }
@@ -527,15 +407,6 @@ const styles = StyleSheet.create({
   runGoalText: {
     fontSize: 12,
     maxWidth: 120,
-  },
-  ambientIconBtn: {
-    width: 28,
-    height: 28,
-    borderRadius: 14,
-    borderWidth: 1,
-    alignItems: 'center',
-    justifyContent: 'center',
-    marginLeft: 8,
   },
   runTomatoWrap: {
     width: 220,
@@ -616,51 +487,5 @@ const styles = StyleSheet.create({
     fontSize: 15,
     fontWeight: '700',
     marginLeft: 6,
-  },
-  modalBackdrop: {
-    flex: 1,
-    backgroundColor: 'rgba(0,0,0,0.4)',
-    justifyContent: 'center',
-    alignItems: 'center',
-    paddingHorizontal: 24,
-  },
-  ambientModalCard: {
-    width: '100%',
-    maxWidth: 340,
-    borderRadius: 20,
-    borderWidth: 1,
-    padding: 20,
-    shadowColor: '#000',
-    shadowOffset: { width: 0, height: 6 },
-    shadowOpacity: 0.2,
-    shadowRadius: 12,
-    elevation: 6,
-  },
-  ambientModalHeader: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    alignItems: 'center',
-    marginBottom: 16,
-  },
-  ambientModalTitle: {
-    fontSize: 16,
-    fontWeight: '700',
-  },
-  ambientGrid: {
-    flexDirection: 'row',
-    flexWrap: 'wrap',
-    justifyContent: 'space-between',
-  },
-  ambientOptionItem: {
-    width: '31%',
-    alignItems: 'center',
-    justifyContent: 'center',
-    paddingVertical: 12,
-    borderRadius: 14,
-    borderWidth: 1,
-    marginBottom: 10,
-  },
-  ambientOptionText: {
-    fontSize: 12,
   },
 });

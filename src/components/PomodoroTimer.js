@@ -49,6 +49,7 @@ import {
 import FocusHistoryModal from './FocusHistoryModal';
 import AbandonActionModal from './AbandonActionModal';
 import { useToast } from './Feedback';
+import AmbientPicker, { AMBIENT_OPTIONS } from './pomodoro/AmbientPicker';
 import FocusIdleView from './pomodoro/FocusIdleView';
 import FocusRunningView from './pomodoro/FocusRunningView';
 import FocusHarvestView from './pomodoro/FocusHarvestView';
@@ -117,17 +118,6 @@ const BURST_PARTICLES = [
   { dx: -150, dy: 0, color: '#4E8F4A', delay: 100 },
   { dx: -120, dy: 110, color: '#D93A2B', delay: 50 },
   { dx: 0, dy: 140, color: '#E9A23B', delay: 0 },
-];
-
-const AMBIENT_OPTIONS = [
-  { key: 'none', icon: 'volume-mute-outline', label: 'pomodoro.ambient_none' },
-  { key: 'cafe', icon: 'cafe-outline', label: 'pomodoro.ambient_cafe' },
-  { key: 'rain', icon: 'rainy-outline', label: 'pomodoro.ambient_rain' },
-  { key: 'ocean', icon: 'water-outline', label: 'pomodoro.ambient_ocean' },
-  { key: 'forest', icon: 'leaf-outline', label: 'pomodoro.ambient_forest' },
-  { key: 'fire', icon: 'bonfire-outline', label: 'pomodoro.ambient_fire' },
-  { key: 'train', icon: 'train-outline', label: 'pomodoro.ambient_train' },
-  { key: 'stream', icon: 'water-outline', label: 'pomodoro.ambient_stream' },
 ];
 
 const AMBIENT_SOUND_FILES = {
@@ -268,6 +258,7 @@ export default function PomodoroTimer({
   const [runGoalDraft, setRunGoalDraft] = useState('');
   const [isNoteEditing, setIsNoteEditing] = useState(false);
   const [ambient, setAmbient] = useState('none');
+  const ambientChosen = useRef(false);
   const [isNoteFocused, setIsNoteFocused] = useState(false);
   const [recentGoals, setRecentGoals] = useState([]);
   const recentGoalsRef = useRef([]);
@@ -290,11 +281,6 @@ export default function PomodoroTimer({
   const catScrollRef = useRef(null);
   const catChipLayoutsRef = useRef({});
   const catViewportWidthRef = useRef(0);
-
-  // 白噪音横滑 Chip 居中滚动计算相关
-  const ambientScrollRef = useRef(null);
-  const ambientChipLayoutsRef = useRef({});
-  const ambientViewportWidthRef = useRef(0);
 
   const setPhaseAndRef = useCallback((next) => {
     phaseRef.current = next;
@@ -334,7 +320,6 @@ export default function PomodoroTimer({
   // 模态弹窗
   const [showHistoryModal, setShowHistoryModal] = useState(false);
   const [showHelp, setShowHelp] = useState(false);
-  const [showAmbientPicker, setShowAmbientPicker] = useState(false);
 
   // 减弱动效
   const [reduceMotion, setReduceMotion] = useState(false);
@@ -356,11 +341,6 @@ export default function PomodoroTimer({
 
   const focused = useIsFocused();
   const todaySummary = useMemo(() => summarizeFocus(todayFocusRecords), [todayFocusRecords]);
-
-  const currentAmbient = AMBIENT_OPTIONS.find((a) => a.key === ambient);
-  const currentAmbientLabel = currentAmbient
-    ? t(currentAmbient.label, currentAmbient.key)
-    : t('pomodoro.ambient_none', '无声');
 
   const selectedCategoryMeta = useMemo(
     () => getCategoryMeta(category, t),
@@ -410,29 +390,6 @@ export default function PomodoroTimer({
     scrollToCategoryCenter(catKey);
   }, [scrollToCategoryCenter]);
 
-  // 平滑滚动选中白噪音 Chip 到视口居中
-  const scrollToAmbientCenter = useCallback((ambKey) => {
-    const layout = ambientChipLayoutsRef.current[ambKey];
-    const vpW = ambientViewportWidthRef.current;
-    if (layout && vpW && ambientScrollRef.current) {
-      const targetX = layout.x - (vpW - layout.width) / 2;
-      ambientScrollRef.current.scrollTo({
-        x: Math.max(0, targetX),
-        animated: true,
-      });
-    }
-  }, []);
-
-  // 进入专注运行页或切换时，自动将选中项居中
-  useEffect(() => {
-    if (phase === 'running' || phase === 'paused') {
-      const timer = setTimeout(() => {
-        scrollToAmbientCenter(ambient);
-      }, 200);
-      return () => clearTimeout(timer);
-    }
-  }, [phase, ambient, scrollToAmbientCenter]);
-
   // ==================== Effects ====================
 
   useEffect(() => {
@@ -473,7 +430,7 @@ export default function PomodoroTimer({
     (async () => {
       try {
         const last = await AsyncStorage.getItem(FOCUS_AMBIENT_KEY);
-        if (last && AMBIENT_OPTIONS.some((a) => a.key === last)) {
+        if (!ambientChosen.current && last && AMBIENT_OPTIONS.some((a) => a.key === last)) {
           setAmbient(last);
         }
         const lastDur = await AsyncStorage.getItem(STORAGE_KEY_LAST_DURATION);
@@ -841,7 +798,7 @@ export default function PomodoroTimer({
         setCategory(state.category);
       }
       setGoalName(isUnnamedFocus(state.goalName) ? '' : state.goalName);
-      if (state.ambient) setAmbient(state.ambient);
+      if (!ambientChosen.current && state.ambient) setAmbient(state.ambient);
     }
 
     if (hasPending && phaseRef.current !== 'done') {
@@ -1570,17 +1527,18 @@ export default function PomodoroTimer({
 
   const handleSelectAmbient = useCallback(async (key) => {
     hapticImpact(Haptics.ImpactFeedbackStyle.Light);
+    ambientChosen.current = true;
     setAmbient(key);
     AsyncStorage.setItem(FOCUS_AMBIENT_KEY, key).catch(() => {});
-    scrollToAmbientCenter(key);
-    if (key === 'none') {
+    if (phaseRef.current === 'idle') return;
+    if (key === 'none' || phaseRef.current === 'paused') {
       await stopAmbientSound();
     } else {
       await playAmbientSound(key);
     }
-  }, [playAmbientSound, stopAmbientSound, scrollToAmbientCenter]);
+  }, [playAmbientSound, stopAmbientSound]);
 
-  const handleSelectAmbientInModal = handleSelectAmbient;
+  const ambientPicker = <AmbientPicker value={ambient} onSelect={handleSelectAmbient} />;
 
   // ==================== 番茄标准 SVG 绘制 (240x240) ====================
   const renderTomatoSvg = (showCheckmark = false) => (
@@ -1635,55 +1593,6 @@ export default function PomodoroTimer({
     inputRange: [0, 1],
     outputRange: ['0%', '100%'],
   });
-
-  // 背景白噪音选择弹窗
-  const renderAmbientModal = () => (
-    <Modal
-      visible={focused && showAmbientPicker}
-      transparent
-      animationType="fade"
-      onRequestClose={() => setShowAmbientPicker(false)}
-    >
-      <View style={styles.modalBg}>
-        <View style={styles.modalContent}>
-          <Text style={styles.modalTitle}>{t('pomodoro.bgSound', '背景声音')}</Text>
-          <View style={styles.ambientGrid}>
-            {AMBIENT_OPTIONS.map((item) => {
-              const isActive = ambient === item.key;
-              return (
-                <TouchableOpacity
-                  key={item.key}
-                  style={[styles.ambientOption, isActive && styles.ambientOptionActive]}
-                  onPress={() => handleSelectAmbientInModal(item.key)}
-                  activeOpacity={0.7}
-                >
-                  <Ionicons
-                    name={item.icon}
-                    size={20}
-                    color={isActive ? colors.primaryStrong : colors.ink2}
-                  />
-                  <Text
-                    style={[
-                      styles.ambientOptionText,
-                      isActive && { color: colors.primaryStrong, fontWeight: '700' },
-                    ]}
-                  >
-                    {t(item.label, item.key)}
-                  </Text>
-                </TouchableOpacity>
-              );
-            })}
-          </View>
-          <TouchableOpacity
-            style={[styles.modalClose, { backgroundColor: colors.chip }]}
-            onPress={() => setShowAmbientPicker(false)}
-          >
-            <Text style={[styles.modalCloseText, { color: colors.ink }]}>{t('common.done', '完成')}</Text>
-          </TouchableOpacity>
-        </View>
-      </View>
-    </Modal>
-  );
 
   // ==================== 页面三：收获 (DONE) ====================
   if (phase === "done") {
@@ -1773,9 +1682,7 @@ export default function PomodoroTimer({
           onAdd5Min={handleAdd5MinInRun}
           onAbandon={abandonFocus}
           onTogglePause={phase === "paused" ? resumeFocus : pauseFocus}
-          ambient={ambient}
-          onChangeAmbient={handleSelectAmbient}
-          ambientOptions={AMBIENT_OPTIONS}
+          ambientPicker={ambientPicker}
           reduceMotion={reduceMotion}
         />
 
@@ -1880,6 +1787,7 @@ export default function PomodoroTimer({
   return (
     <View style={{ flex: 1, alignSelf: "stretch" }}>
       <FocusIdleView
+        ambientPicker={ambientPicker}
         tip={tip}
         colors={colors}
         t={t}
@@ -2375,57 +2283,6 @@ const styles = StyleSheet.create({
     fontSize: 18,
     fontWeight: '700',
   },
-  runAmbientRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 6,
-    paddingHorizontal: 14,
-    paddingVertical: 8,
-    borderRadius: 999,
-    backgroundColor: '#FFFFFF',
-    borderWidth: 1,
-    borderColor: '#EFE5D8',
-    marginTop: 10,
-  },
-  runAmbientText: {
-    fontSize: 13,
-    color: '#6B5B4F',
-    fontWeight: '500',
-  },
-  ambientStripWrap: {
-    width: '100%',
-    marginTop: 10,
-    marginBottom: 20,
-  },
-  ambientStripContent: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    paddingHorizontal: 20,
-    gap: 8,
-  },
-  ambientStripChip: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 6,
-    paddingHorizontal: 14,
-    paddingVertical: 8,
-    borderRadius: 999,
-    borderWidth: 1,
-    minHeight: 38,
-  },
-  ambientStripChipActive: {
-    backgroundColor: '#C63D31',
-    borderColor: '#C63D31',
-  },
-  ambientStripChipText: {
-    fontSize: 13,
-    fontWeight: '500',
-  },
-  ambientStripChipTextActive: {
-    color: '#FFFFFF',
-    fontWeight: '700',
-  },
-
   // 收获页面
   doneContainer: {
     flex: 1,
@@ -2643,45 +2500,6 @@ const styles = StyleSheet.create({
     fontSize: 13,
     color: '#6B5B4F',
     lineHeight: 18,
-  },
-  modalClose: {
-    marginTop: 10,
-    backgroundColor: '#C63D31',
-    paddingVertical: 12,
-    borderRadius: 12,
-    alignItems: 'center',
-  },
-  modalCloseText: {
-    color: '#fff',
-    fontSize: 16,
-    fontWeight: '700',
-  },
-  ambientGrid: {
-    flexDirection: 'row',
-    flexWrap: 'wrap',
-    gap: 10,
-    marginBottom: 10,
-  },
-  ambientOption: {
-    width: '47%',
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 8,
-    paddingVertical: 12,
-    paddingHorizontal: 14,
-    borderRadius: 12,
-    backgroundColor: '#FAF4EC',
-    borderWidth: 1,
-    borderColor: '#EADFD0',
-  },
-  ambientOptionActive: {
-    backgroundColor: '#FFF1EC',
-    borderColor: '#C63D31',
-  },
-  ambientOptionText: {
-    fontSize: 14,
-    color: '#2B211C',
-    fontWeight: '500',
   },
   customDurDialog: {
     width: '85%',

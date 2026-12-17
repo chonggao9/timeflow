@@ -37,6 +37,7 @@ export default function FocusIdleView({
   recentGoals,
   selectedCategoryMeta,
   onStartFocus,
+  ambientPicker,
   onOpenHistory,
 }) {
   // P1-1 折叠「这次做什么」，默认折叠
@@ -93,6 +94,7 @@ export default function FocusIdleView({
               {t('insights.rangeTotalPomodoros', { n: todayCount })}
             </Text>
           </View>
+          {ambientPicker}
           <TouchableOpacity
             style={styles.historyBtn}
             accessibilityRole="button"

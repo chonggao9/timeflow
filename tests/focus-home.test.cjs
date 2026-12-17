@@ -64,3 +64,40 @@ test('四个常用时长、更多预设与自定义输入共享 2–120 分钟�
   }
   assert.deepEqual(selected, [2, 120, 37]);
 });
+
+test('背景声音显示八个本地化名称，小屏或大字切换两列，关闭不误选', () => {
+  const jsx = (type, props) => ({ type, props });
+  for (const [lang, width, fontScale, columns] of [
+    ['zh', 360, 1, 4], ['en', 390, 1, 4], ['zh', 320, 1, 2], ['en', 390, 1.5, 2],
+  ]) {
+    let open = false;
+    const selected = [];
+    const { default: Picker } = loadWithAdapters('src/components/pomodoro/AmbientPicker.js', {
+      'react/jsx-runtime': { jsx, jsxs: jsx },
+      react: { useState: () => [open, next => { open = next; }] },
+      'react-native': { StyleSheet: { create: styles => styles }, useWindowDimensions: () => ({ width, fontScale }) },
+      '@expo/vector-icons': {}, '../Controls': { Dialog: 'dialog' },
+      '../../theme/ThemeContext': { useTheme: () => ({ colors: {} }) },
+      '../../i18n/LanguageContext': { useI18n: () => ({ t: key => translate(lang, key) }) },
+    });
+    const render = () => Picker({ value: 'rain', onSelect: key => selected.push(key) }).props.children;
+    render()[0].props.onPress();
+    const dialog = render()[1].props;
+    assert.equal(dialog.visible, true);
+    const rows = dialog.children[1].filter(Boolean);
+    assert.ok(rows.every(row => row.props.children.length === columns));
+    const items = rows.flatMap(row => row.props.children.map(item => item.props));
+    assert.deepEqual(items.map(item => item.children[2].props.children), lang === 'zh'
+      ? ['无声', '咖啡厅', '雨声', '海浪', '森林', '篝火', '火车', '溪流']
+      : ['Mute', 'Café', 'Rain', 'Waves', 'Forest', 'Campfire', 'Train', 'Stream']);
+    assert.deepEqual(items.filter(item => item.accessibilityState.checked).map(item => item.accessibilityLabel),
+      [lang === 'zh' ? '雨声' : 'Rain']);
+    dialog.onClose();
+    assert.equal(open, false);
+    assert.deepEqual(selected, []);
+    render()[0].props.onPress();
+    items[7].onPress();
+    assert.deepEqual(selected, ['stream']);
+    assert.equal(open, false);
+  }
+});
