@@ -40,6 +40,12 @@ export function LanguageProvider({ children }) {
     return () => sub?.remove?.();
   }, [isSystem]);
 
+  const reloadLanguage = useCallback(async () => {
+    const saved = await AsyncStorage.getItem(LANG_KEY);
+    setLangState(languages.includes(saved) ? saved : systemLang());
+    setIsSystem(!languages.includes(saved));
+  }, []);
+
   const setLang = useCallback(async (value) => {
     if (value === 'system') {
       setIsSystem(true);
@@ -62,7 +68,7 @@ export function LanguageProvider({ children }) {
   }, [lang]);
 
   return (
-    <LangContext.Provider value={{ lang, isSystem, setLang, t, formatDate }}>
+    <LangContext.Provider value={{ lang, isSystem, setLang, reloadLanguage, t, formatDate }}>
       {children}
     </LangContext.Provider>
   );

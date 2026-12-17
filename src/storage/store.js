@@ -843,6 +843,7 @@ async function readHistory(db) {
 // 备份、CSV 和恢复预览从同一个 SQLite 读快照取得三张业务表。
 export function readBackupTables() {
   return withIsolatedTransaction('read', async (db) => ({
+    revision: await readBackupRevision(db),
     trips: await readTrips(db),
     ...await readHistory(db),
   }));
@@ -899,8 +900,42 @@ export function readHomeSnapshot(previousRevision, now = Date.now()) {
   });
 }
 
-export async function clearAll() {
-  await withWriteTransaction(async (db) => {
+// 数据库重建后版本计数可能重复，备份凭据同时绑定本库的设备标识。
+/** @param {SQLite.SQLiteDatabase} db */
+async function readBackupRevision(db) {
+  const row = /** @type {{revision: string} | null} */ (await db.getFirstAsync(
+    "SELECT device_id || ':' || version AS revision FROM sync_meta, data_revision WHERE user_id = 'local' AND id = 1"
+  ));
+  if (!row?.revision) throw new Error('Missing backup revision');
+  return row.revision;
+}
+
+export async function getBackupRevision() {
+  return readBackupRevision(await getDb());
+}
+
+export function readBackupIds() {
+  return withIsolatedTransaction('read', async db => ({
+    revision: await readBackupRevision(db),
+    trips: await db.getAllAsync('SELECT id FROM trips'),
+    records: await db.getAllAsync('SELECT id FROM records'),
+    focusSessions: await db.getAllAsync('SELECT id FROM focus_sessions'),
+  }));
+}
+
+function commitBackupChange(expected, change) {
+  return withWriteTransaction(async db => {
+    if (expected != null && expected !== await readBackupRevision(db)) {
+      throw Object.assign(new Error('CONFLICT'), { code: 'CONFLICT' });
+    }
+    await change(db);
+    return readBackupRevision(db);
+  });
+}
+
+/** @param {string} [expected] */
+export async function clearAll(expected = undefined) {
+  const revision = await commitBackupChange(expected, async (db) => {
     await db.runAsync('DELETE FROM trips');
     await db.runAsync('DELETE FROM records');
     await db.runAsync('DELETE FROM focus_sessions');
@@ -908,11 +943,28 @@ export async function clearAll() {
   });
   await AsyncStorage.removeItem(RECORDS_KEY).catch(() => {});
   await syncWidgetSnapshot().catch(() => {});
+  return revision;
 }
 
 // 共享插入逻辑（须在事务内调用）：replaceAllData 与 importRecords 复用，
 // 列清单与 camel/snake 兜底只维护这一份，避免两处漂移导致恢复丢字段。
-async function insertPayloadRows(db, payload) {
+async function insertPayloadRows(db, payload, merge = false) {
+  const statements = new Map();
+  async function insert(sql, ...values) {
+    if (!statements.has(sql)) {
+      statements.set(sql, await db.prepareAsync(merge ? sql + ' ON CONFLICT(id) DO NOTHING' : sql));
+    }
+    const result = await statements.get(sql).executeAsync(...values);
+    if (!merge && result.changes !== 1) throw new Error('Missing backup row');
+  }
+  try {
+    await insertRows(db, payload, insert, merge);
+  } finally {
+    await Promise.all([...statements.values()].map(statement => statement.finalizeAsync()));
+  }
+}
+
+async function insertRows(db, payload, insert, merge) {
   const { trips = [], records = [], focusSessions = [] } = payload || {};
 
   // 检查当前库中是否已有 active trip
@@ -929,9 +981,11 @@ async function insertPayloadRows(db, payload) {
     }
   }
 
+  const knownTrips = merge ? new Set((await db.getAllAsync('SELECT id FROM trips')).map(row => row.id)) : null;
   for (const trip of trips) {
-    const startTs = trip.startTs || trip.start_ts || 0;
-    let endTs = trip.endTs || trip.end_ts || null;
+    if (knownTrips?.has(trip.id)) continue;
+    const startTs = trip.startTs ?? trip.start_ts ?? 0;
+    let endTs = trip.endTs ?? trip.end_ts ?? null;
     let isActive = trip.isActive ?? trip.is_active ?? false;
     isActive = (isActive === 1 || isActive === true);
 
@@ -949,9 +1003,9 @@ async function insertPayloadRows(db, payload) {
       }
     }
 
-    await db.runAsync(
-      'INSERT OR IGNORE INTO trips (id, start_ts, end_ts, name, is_active, created_at) VALUES (?, ?, ?, ?, ?, ?)',
-      trip.id, startTs, endTs, trip.name || null, isActive ? 1 : 0, trip.createdAt || trip.created_at || Date.now()
+    await insert(
+      'INSERT INTO trips (id, start_ts, end_ts, name, is_active, created_at) VALUES (?, ?, ?, ?, ?, ?)',
+      trip.id, startTs, endTs, trip.name ?? null, isActive ? 1 : 0, trip.createdAt ?? trip.created_at ?? Date.now()
     );
   }
 
@@ -959,20 +1013,23 @@ async function insertPayloadRows(db, payload) {
   const existingTrips = await db.getAllAsync('SELECT id FROM trips');
   const validTripIds = new Set((existingTrips || []).map((t) => t.id));
 
+  const knownRecords = merge ? new Set((await db.getAllAsync('SELECT id FROM records')).map(row => row.id)) : null;
   for (const r of records) {
+    if (knownRecords?.has(r.id)) continue;
     let tripId = r.tripId || r.trip_id;
     if (!tripId || !validTripIds.has(tripId)) {
+      if (!merge) throw new Error("Invalid trip reference");
       tripId = await findOrCreateTripForTimestamp(r.timestamp, db);
       validTripIds.add(tripId);
     }
-    await db.runAsync(
-      'INSERT OR IGNORE INTO records (id, timestamp, location_name, lat, lng, location_source, mode, trip_id) VALUES (?, ?, ?, ?, ?, ?, ?, ?)',
+    await insert(
+      'INSERT INTO records (id, timestamp, location_name, lat, lng, location_source, mode, trip_id) VALUES (?, ?, ?, ?, ?, ?, ?, ?)',
       r.id, r.timestamp, r.locationName ?? r.location_name ?? null, r.lat ?? null, r.lng ?? null, r.locationSource ?? r.location_source ?? null, r.mode ?? 'walk', tripId
     );
   }
   for (const f of focusSessions) {
-    await db.runAsync(
-      'INSERT OR IGNORE INTO focus_sessions (id, timestamp, goal_name, duration, category, note, partial) VALUES (?, ?, ?, ?, ?, ?, ?)',
+    await insert(
+      'INSERT INTO focus_sessions (id, timestamp, goal_name, duration, category, note, partial) VALUES (?, ?, ?, ?, ?, ?, ?)',
       f.id, f.timestamp, f.goalName ?? f.goal_name ?? f.locationName ?? null, f.duration ?? 0, f.category ?? null, f.note ?? null, f.partial ? 1 : 0
     );
   }
@@ -980,8 +1037,9 @@ async function insertPayloadRows(db, payload) {
 
 // 原子替换全部业务数据（备份「回到这个时间点」恢复与撤销恢复用）：
 // 清空 + 插入在同一事务内完成，中途失败时当前数据保持原样。
-export async function replaceAllData(payload) {
-  await withWriteTransaction(async (db) => {
+/** @param {string} [expected] */
+export async function replaceAllData(payload, expected = undefined) {
+  const revision = await commitBackupChange(expected, async (db) => {
     await db.runAsync('DELETE FROM records');
     await db.runAsync('DELETE FROM focus_sessions');
     await db.runAsync('DELETE FROM trips');
@@ -989,11 +1047,14 @@ export async function replaceAllData(payload) {
   });
   await AsyncStorage.removeItem(RECORDS_KEY).catch(() => {});
   await syncWidgetSnapshot().catch(() => {});
+  return revision;
 }
 
-export async function importRecords(payload) {
-  await withWriteTransaction(async (db) => {
-    await insertPayloadRows(db, payload);
+/** @param {string} [expected] */
+export async function importRecords(payload, expected = undefined) {
+  const revision = await commitBackupChange(expected, async (db) => {
+    await insertPayloadRows(db, payload, true);
   });
   await syncWidgetSnapshot().catch(() => {});
+  return revision;
 }

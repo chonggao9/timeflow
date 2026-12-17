@@ -36,6 +36,7 @@ test('WebDAV 连接探测超时取消底层 HTTP，同时保留 NET 错误分类
   });
   const client = loadWithAdapters('src/backup/cloud.js', {
     '@react-native-async-storage/async-storage': {},
+    './state': { getBackupState: async () => ({ cloudSlot: 0, cloudRevision: 1, cloudEnabled: true }) },
     'expo-secure-store': {},
     'expo-file-system': {},
     'crypto-js': require('crypto-js'),

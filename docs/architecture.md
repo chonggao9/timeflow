@@ -31,7 +31,10 @@ flowchart LR
   Read --> Snapshot["snapshotStorage · 快照持久化"]
   Repo --> Snapshot
   Backup --> Repo
-  Backup --> Cloud["文件系统 / WebDAV"]
+  Backup --> Files["原子落位与文件核验"]
+  Backup --> Queue["待传凭据与串行上传"]
+  Queue --> Cloud["WebDAV"]
+  Queue --> Secure["SecureStore · 版本化连接配置"]
 ```
 
 ## 状态所有权与公开入口
@@ -40,12 +43,12 @@ flowchart LR
 
 | 概念 | 权威数据及入口 | 派生数据和兼容边界 |
 | --- | --- | --- |
-| 行程、打卡、历史专注 | `storage/store.js` 管理 `timeflow.db` 的 `trips`、`records`、`focus_sessions`，页面通过其查询和写入接口访问 | 保留旧表迁移、历史行程标记、备份导入的 camel/snake 字段兼容 |
+| 行程、打卡、历史专注 | `storage/store.js` 管理 `timeflow.db` 的 `trips`、`records`、`focus_sessions`，页面通过其查询和写入接口访问 | 备份快照同时读取三表和数据库版本，恢复与清空在写事务内复核版本 |
 | 前台与桌面打卡 | `services/quickCheckIn.js` 的 `quickCheckIn` 和 `checkInHeadless` | 前台单次定位和桌面缓存补位共用位置写入与地名补全 |
 | 番茄当前轮次 | `pomodoro/engine.js` 定义状态转换，`stateStore.js` 管理持久化，`settle.js` 协调结算与通知 | 历史轮次状态继续经现有迁移读取。通知使用绝对结束时间。待确认结果由引擎保留，用户确认后以会话 ID 写入历史，重试不覆盖首次保存 |
 | 偏好与外观 | `storage/profile.js`、`i18n/LanguageContext.js`、`theme/ThemeContext.js` | App 翻译和主题由 App Provider 注入。Widget 在无 Provider 情况下读本地偏好，独立渲染 |
 | 桌面快照 | `syncWidgetSnapshot` 从 SQLite 派生快照，`widgetData.js` 读取异步存储并经 `snapshotNormalize.js` 处理跨日 | 快照 I/O 由 `widget/snapshotStorage.js` 管理。保留现有快照 JSON、旧周统计回退、Widget 注册名、点击动作、深链 |
-| 备份、恢复和凭证 | `backup/format.js` 定义格式，`plan.js` 定义保留与合并策略，`restore.js` 管理安全副本和恢复，`state.js` 管理任务状态 | 文件与 WebDAV 是独立适配器。WebDAV 密码由 SecureStore 保存，备份偏好使用明确白名单 |
+| 备份、恢复和凭证 | `backup/format.js` 定义格式，`plan.js` 定义保留与合并策略，`restore.js` 管理安全副本和恢复，`state.js` 管理任务状态 | 文件与 WebDAV 是独立适配器。WebDAV 地址、账号和密码由 SecureStore 成组保存，备份偏好使用明确白名单 |
 | 洞察指标 | `utils/analytics.js`、`utils/stats.js` 和 `utils/dateUtils.js` | App 图表与 Widget 聚合存在部分同类指标，须先确认统计时间窗和口径 |
 
 ## 工具链与生产契约

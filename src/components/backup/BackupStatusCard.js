@@ -1,5 +1,3 @@
-// 「我的」页备份状态卡（设计稿 scard）：四态图标+标题+副文案，右侧 › 或 pill 按钮。
-// 整卡可点进「数据与备份」；pill 点击 = 进页并立即触发一次备份（onQuick）。
 import React, { useMemo } from 'react';
 import { StyleSheet, Text, TouchableOpacity, View } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
@@ -15,26 +13,28 @@ export default function BackupStatusCard({ state, onPress, onQuick }) {
   const info = statusInfo(state, t, lang);
   const tone = toneColors(colors, info.tone);
 
-  const pillLabel = info.action === 'create' ? t('dataBackup.btnCreate')
+  const pillLabel = state.running ? t('dataBackup.btnBacking') : info.action === 'upload' ? t('backup_retryUpload') : info.action === 'create' ? t('dataBackup.btnCreate')
     : info.action === 'retry' ? t('dataBackup.btnRetry')
     : t('dataBackup.btnQuick');
 
   return (
     <View style={[styles.card, shadow.card]}>
       <TouchableOpacity style={styles.summary} accessibilityRole="button"
-        accessibilityLabel={[info.title, info.sub].join(', ')} onPress={onPress} activeOpacity={0.75}>
+        accessibilityLabel={[info.title, info.sub, state.feedback && t(state.feedback)].filter(Boolean).join(', ')} onPress={onPress} activeOpacity={0.75}>
         <View style={[styles.iconHolder, { backgroundColor: tone.bg }]}>
           <Ionicons name={info.icon} size={22} color={tone.fg} />
         </View>
         <View style={styles.textWrap}>
           <Text style={styles.title}>{info.title}</Text>
           <Text style={styles.sub}>{info.sub}</Text>
+          {!!state.feedback && <Text accessibilityLiveRegion="polite" style={styles.sub}>{t(state.feedback)}</Text>}
         </View>
       </TouchableOpacity>
-      {info.action ? (
+      {info.action || state.running ? (
         <TouchableOpacity
           style={[styles.pill, { backgroundColor: tone.bg }]}
           accessibilityRole="button"
+          disabled={state.running}
           onPress={onQuick}
           activeOpacity={0.7}
         >

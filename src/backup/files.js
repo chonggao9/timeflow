@@ -41,7 +41,7 @@ export async function writeBackupAtomic(name, jsonString) {
     await FileSystem.writeAsStringAsync(tmp, jsonString, { encoding: FileSystem.EncodingType.UTF8 });
     const readBack = await FileSystem.readAsStringAsync(tmp, { encoding: FileSystem.EncodingType.UTF8 });
     const check = validatePackage(readBack);
-    if (!check.ok) throw new Error('backup verify failed');
+    if (readBack !== jsonString || !check.ok) throw new Error('backup verify failed');
     const info = await FileSystem.getInfoAsync(tmp);
     // Android 的本地 moveAsync 直接改名并替换目标，预删会破坏失败时的旧文件。
     await FileSystem.moveAsync({ from: tmp, to: final });
@@ -76,7 +76,5 @@ export async function writeCacheFile(name, content) {
 }
 
 export async function removeBackup(name) {
-  try {
-    await FileSystem.deleteAsync(BACKUP_DIR + name, { idempotent: true });
-  } catch (e) { /* 已不存在视为成功 */ }
+  await FileSystem.deleteAsync(BACKUP_DIR + name, { idempotent: true });
 }

@@ -1,4 +1,4 @@
-> 历史商店素材说明。截图、加密描述和数据安全声明均需按候选构建重新核实。见[发布指南](../docs/guides/google-play.md)。
+> 历史商店素材说明。截图、备份说明和数据安全声明均需按候选构建重新核实。见[发布指南](../docs/guides/google-play.md)。
 
 # TimeFlow · Google Play 商店上架资料全集 (Store Listing Assets & Metadata)
 
@@ -67,9 +67,9 @@ TimeFlow（时光流）是一款专为追求高效、注重生活节奏与专注
 • 状态实时呈现：内嵌流体卡片，实时映射出行方式 Emoji 与最新打卡地点。
 
 【隐私至上 · 本地安全】
-• 零服务器 / 零账号：基于高效本地 SQLite 数据库，打卡与专注数据只留在你的手机本地。
-• 军工级备份：内置 AES-256-CBC + HMAC-SHA256 加密备份，支持本地安全导出分享。
-• WebDAV 私有云同步：支持无缝绑定坚果云、Nextcloud 等你信任的私有云盘，数据主权牢牢掌握在自己手中。
+• 本机存储：打卡、行程和专注记录保存在手机上，无需注册 TimeFlow 账号。
+• 导出与恢复：备份采用可直接阅读的明文 JSON，导入前可预览合并与覆盖的影响。
+• 可选云端副本：上传到自己的 WebDAV 空间。换机时从网盘下载 JSON，再导入应用。
 
 ━━━━━━━━━━━━━━━━━━━━━━━━━━━
 🔒 隐私与权限说明
@@ -137,9 +137,9 @@ With zero ads, zero accounts, and 100% local-first data storage, TimeFlow turns 
 • Live Glanceable Status: Fluid in-card design showcasing transport emoji, latest place, and time.
 
 【Privacy by Design & Local Storage】
-• 100% Local SQLite: No accounts, no telemetry, no tracking servers. Your data stays strictly on your device.
-• Military-Grade Encryption: AES-256-CBC + HMAC-SHA256 encrypted backups.
-• WebDAV Cloud Sync: Sync encrypted backups securely with your own private Nextcloud or WebDAV server.
+• Local storage: Your check-ins, trips and focus sessions are stored on your device. No TimeFlow account is required.
+• Export and restore: Backups are readable, unencrypted JSON files. Preview what will change before merging or replacing records.
+• Optional WebDAV copies: Upload to your own WebDAV storage. Download the JSON file and import it on a new device.
 
 ━━━━━━━━━━━━━━━━━━━━━━━━━━━
 🔒 PERMISSION & PRIVACY
@@ -182,24 +182,14 @@ Make your time visible. Track your journey, protect your focus, and live with gr
   ```text
   https://chonggao9.github.io/timeflow/privacy.html#delete
   ```
-- **删除机制说明**：用户可在 App 内「我的 → 数据管理与备份 → 清空所有打卡记录」一键彻底清除本地数据，卸载应用自动擦除本地数据库，亦可邮件联系开发者协助。
+- **删除机制说明**：从「我的 → 数据与备份 → 更多管理」清空记录前会创建安全副本。请在备份记录中删除本机副本，在网盘或导出位置分别删除其他副本。关闭上传会保留远端文件。
 
 ### 3. 目标受众与内容 (Target Audience and Content)
 - **目标年龄段 (Target Age)**：勾选 **`18 岁以上`** *(必须避免勾选未成年人，否则会被强制纳入极为繁琐的 Designed for Families 审核)*。
 - **是否无意吸引儿童 (Unintentionally Appeal to Children)**：选择 **否 (No)**。
 
 ### 4. 数据安全问卷 (Data Safety Section)
-- **您的应用是否会收集或共享任何用户数据？**：选择 **是 (Yes)**。
-- **您的应用收集的所有用户数据在传输过程中是否均会加密？**：选择 **是 (Yes)** *(全走 HTTPS 强加密链路)*。
-- **您是否为用户提供了申请删除其数据的途径？**：选择 **是 (Yes)**。
-- **具体收集的数据类型**：
-  - 展开 **位置信息 (Location)**：
-    - 勾选 **确切位置 (Precise Location)** 与 **大概位置 (Coarse Location)**；
-    - **该数据是否会与任何第三方共享？**：选择 **否 (No)** *(SDK 仅作为提供定位的技术处理组件，非商业转售共享)*；
-    - **该数据是否为临时处理 (Ephemeral)？**：选择 **否 (No)** *(保存于用户本地数据库)*；
-    - **该数据收集是必须还是可选？**：选择 **可选 (Users can choose whether this data is collected)** *(未授权依然可手动打卡)*；
-    - **收集此数据的目的？**：勾选 **应用功能 (App functionality)**。
-- **其他数据类别 (个人信息/财务/健康等)**：全部选择 **未收集 (Not Collected)**。
+历史问卷答案已移除。发布前按候选构建核对定位、导出与可选 WebDAV 的数据流。备份文件为明文 JSON，WebDAV 地址由用户配置，当前界面对 HTTP 显示警告。不能据此宣称所有传输都使用 HTTPS。见[发布指南](../docs/guides/google-play.md)。
 
 ### 5. 敏感权限 (Permissions)
 - **后台位置权限 (ACCESS_BACKGROUND_LOCATION)**：❌ **未声明 / 不使用**。TimeFlow 仅在前台单次打卡时获取位置，因此无须提交后台定位声明与录屏审核，审核通过率极高！
@@ -224,7 +214,7 @@ Make your time visible. Track your journey, protect your focus, and live with gr
 | **Shot 02** | 今日流体时间轴 (自动组链与耗时位移) | 1080 x 1920, PNG | [`store_assets/screenshot_2_timeline.png`](screenshot_2_timeline.png) | ✅ 已生成 (落地实景) |
 | **Shot 03** | 探索拓扑与轨迹路线 (方案A工业点阵) | 1080 x 1920, PNG | [`store_assets/screenshot_3_route.png`](screenshot_3_route.png) | ✅ 已生成 (落地实景) |
 | **Shot 04** | 高频通勤与耗时洞察 (A→B分析与分布柱图) | 1080 x 1920, PNG | [`store_assets/screenshot_4_insights.png`](screenshot_4_insights.png) | ✅ 已生成 (落地实景) |
-| **Shot 05** | 个人中心与云端守护 (WebDAV加密零泄露) | 1080 x 1920, PNG | [`store_assets/screenshot_5_security.png`](screenshot_5_security.png) | ✅ 已生成 (落地实景) |
+| **Shot 05** | 个人页与 WebDAV 云端副本 | 1080 x 1920, PNG | 暂停使用 | 旧图文案过时，按候选构建重新生成后再发布 |
 | **Shot 06** | 全屏沉浸式番茄专注 (6大场景与治愈白噪音) | 1080 x 1920, PNG | [`store_assets/screenshot_6_pomodoro.png`](screenshot_6_pomodoro.png) | ✅ 已生成 (落地实景) |
 
 ### 3. 英文版宣传截图 (English Screenshots - en-US)
@@ -234,7 +224,7 @@ Make your time visible. Track your journey, protect your focus, and live with gr
 | **Shot 02** | Daily Fluid Timeline (Auto-linked Milestones) | 1080 x 1920, PNG | [`store_assets/screenshot_2_timeline_en.png`](screenshot_2_timeline_en.png) | ✅ 纯英文原生页面 |
 | **Shot 03** | Route Topology & Trail (Industrial Blueprint Grid) | 1080 x 1920, PNG | [`store_assets/screenshot_3_route_en.png`](screenshot_3_route_en.png) | ✅ 纯英文原生页面 |
 | **Shot 04** | Commute Trends & Insights (Point A → B Route Analysis) | 1080 x 1920, PNG | [`store_assets/screenshot_4_insights_en.png`](screenshot_4_insights_en.png) | ✅ 纯英文原生页面 |
-| **Shot 05** | Privacy & WebDAV Cloud Sync (Zero-Knowledge Encryption) | 1080 x 1920, PNG | [`store_assets/screenshot_5_security_en.png`](screenshot_5_security_en.png) | ✅ 纯英文原生页面 |
+| **Shot 05** | Profile & WebDAV copies | 1080 x 1920, PNG | 暂停使用 | 旧图文案过时，按候选构建重新生成后再发布 |
 | **Shot 06** | Immersive Pomodoro Focus (Presets & Soundscapes) | 1080 x 1920, PNG | [`store_assets/screenshot_6_pomodoro_en.png`](screenshot_6_pomodoro_en.png) | ✅ 纯英文原生页面 |
 
 ---

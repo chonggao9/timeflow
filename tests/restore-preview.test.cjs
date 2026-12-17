@@ -17,25 +17,26 @@ test('恢复预览在同一张表内按主键去重，每表只读取一次', as
   };
   let reads = 0;
   const store = {
-    readBackupTables: async () => { reads++; return current; },
+    readBackupIds: async () => { reads++; return current; },
   };
   const common = {
-    '@react-native-async-storage/async-storage': {},
+    '@react-native-async-storage/async-storage': { multiGet: async keys => keys.map(k => [k, null]) },
     '../storage/store': store,
     './format': format,
-    './hash': {},
+    './hash': require('../src/backup/hash.js'),
     './files': {},
     './plan': plan,
   };
   const backup = loadWithAdapters('src/backup/backup.js', {
-    ...common, 'expo-constants': {}, './hash': {}, './state': {}, './cloud': {},
+    ...common, 'expo-constants': {}, './hash': require('../src/backup/hash.js'), './state': {}, './cloud': {},
   });
   const restore = loadWithAdapters('src/backup/restore.js', { ...common, './backup': backup });
 
-  assert.deepEqual(await restore.previewRestore({ data: incoming }), {
+  const { replaceOverwritten, mergeAdded, currentCounts, tables } = await restore.previewRestore({ data: incoming });
+  assert.deepEqual(tables.trips, { removed: 1, added: 0, shared: 1 });
+  assert.deepEqual({ replaceOverwritten, mergeAdded, currentCounts }, {
     replaceOverwritten: 3,
     mergeAdded: 3,
-    mergeIds: ['shared', 'focus', 'shared'],
     currentCounts: { records: 1, focus: 1, trips: 2 },
   });
   assert.equal(reads, 1);

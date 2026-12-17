@@ -415,6 +415,7 @@
       <button class="copy-tab-btn shot-tab-btn" id="shotTabEn" onclick="switchShotLang('en')">🇺🇸 English Screenshots (5 items 1080x1920)</button>
     </div>
 
+    <p>第 5 张备份海报的旧文案已过时，更新图片前暂不提供下载。</p>
     <div class="screenshots-scroll" id="screenshotsContainer">
       <!-- 动态根据当前选中的语言渲染 -->
     </div>
@@ -442,7 +443,7 @@
         <p>
           1. <strong>必须上传 AAB 格式</strong>：Google Play 已全面禁止新应用上传 APK，请使用 <code>eas build --platform android --profile production</code> 打包出的 <code>.aab</code> 格式。<br>
           2. <strong>定位权限审核无压力</strong>：TimeFlow 仅声明了前台使用的 <code>ACCESS_FINE_LOCATION</code>，未申请危险的后台位置权限，免除了繁重的后台录屏审查。<br>
-          3. <strong>数据安全问卷</strong>：勾选「收集位置信息」，且「不与任何第三方共享」、「保存在用户手机本地 SQLite 中」，「用户可随时在 App 内单条或全部清空删除」。
+          3. <strong>数据安全问卷</strong>：按候选构建核对定位、明文 JSON 导出与可选 WebDAV 上传，勿直接套用历史答案。
         </p>
       </div>
     </div>
@@ -487,14 +488,6 @@
           btnText: "📥 下载图 4 (中文)"
         },
         {
-          tag: "SCREENSHOT 05 · 数据隐私",
-          title: "个人中心与云端守护",
-          sub: "WebDAV强加密零知识备份 · 连续记录成就勋章",
-          src: "screenshot_5_security.png",
-          download: "05_security_zh_1080x1920.png",
-          btnText: "📥 下载图 5 (中文)"
-        },
-        {
           tag: "SCREENSHOT 06 · 沉浸专注",
           title: "全屏沉浸式番茄专注",
           sub: "6大生活场景分类 · 8款治愈白噪音 · 全屏心流防误触",
@@ -535,14 +528,6 @@
           src: "screenshot_4_insights_en.png",
           download: "04_insights_en_1080x1920.png",
           btnText: "📥 Download Shot 4 (EN)"
-        },
-        {
-          tag: "SCREENSHOT 05 · PRIVACY & SYNC",
-          title: "Privacy & WebDAV Cloud Sync",
-          sub: "Zero-knowledge encryption · Streak achievements & local ownership",
-          src: "screenshot_5_security_en.png",
-          download: "05_security_en_1080x1920.png",
-          btnText: "📥 Download Shot 5 (EN)"
         },
         {
           tag: "SCREENSHOT 06 · POMODORO FOCUS",
@@ -625,9 +610,9 @@
 • 状态实时呈现：内嵌流体卡片，实时映射出行方式 Emoji 与最新打卡地点。
 
 【隐私至上 · 本地安全】
-• 零服务器 / 零账号：基于高效本地 SQLite 数据库，打卡数据只留在你的手机本地。
-• 军工级备份：内置 AES-256-CBC + HMAC-SHA256 加密备份，支持本地安全导出分享。
-• WebDAV 私有云同步：支持无缝绑定坚果云、Nextcloud 等你信任的私有云盘，数据主权牢牢掌握在自己手中。
+• 本机存储：打卡、行程和专注记录保存在手机上，无需注册 TimeFlow 账号。
+• 导出与恢复：备份采用可直接阅读的明文 JSON，导入前可预览合并与覆盖的影响。
+• 可选云端副本：上传到自己的 WebDAV 空间。换机时从网盘下载 JSON，再导入应用。
 
 ━━━━━━━━━━━━━━━━━━━━━━━━━━━
 🔒 隐私与权限说明
@@ -672,9 +657,9 @@ With zero ads, zero accounts, and 100% local-first data storage, TimeFlow turns 
 • Live Glanceable Status: Fluid in-card design showcasing transport emoji, latest place, and time.
 
 【Privacy by Design & Local Storage】
-• 100% Local SQLite: No accounts, no telemetry, no tracking servers. Your data stays strictly on your device.
-• Military-Grade Encryption: AES-256-CBC + HMAC-SHA256 encrypted backups.
-• WebDAV Cloud Sync: Sync encrypted backups securely with your own private Nextcloud or WebDAV server.
+• Local storage: Your check-ins, trips and focus sessions are stored on your device. No TimeFlow account is required.
+• Export and restore: Backups are readable, unencrypted JSON files. Preview what will change before merging or replacing records.
+• Optional WebDAV copies: Upload to your own WebDAV storage. Download the JSON file and import it on a new device.
 
 ━━━━━━━━━━━━━━━━━━━━━━━━━━━
 🔒 PERMISSION & PRIVACY

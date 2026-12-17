@@ -37,10 +37,15 @@ export default function CloudCopyScreen({ visible, onClose, onChanged }) {
   useEffect(() => {
     if (!visible) return;
     setTestState('idle');
+    const empty = { url: '', user: '', pass: '' };
+    formRef.current = empty;
+    setUrl('');
+    setUser('');
+    setPass('');
     let alive = true;
     getCloudConfig()
       .then((cfg) => {
-        if (!alive) return;
+        if (!alive || formRef.current !== empty) return;
         formRef.current = { url: cfg.url || '', user: cfg.username || '', pass: cfg.password || '' };
         setUrl(formRef.current.url);
         setUser(formRef.current.user);
@@ -56,7 +61,7 @@ export default function CloudCopyScreen({ visible, onClose, onChanged }) {
     const snapshot = formRef.current;
     const res = await testConnection(snapshot.url, snapshot.user, snapshot.pass);
     // 请求期间输入被改过：结果作废，回到未测试态（保存按钮保持不可点）
-    if (formRef.current !== snapshot) { setTestState('idle'); return; }
+    if (formRef.current !== snapshot) return;
     setTestState(res.ok ? 'ok' : 'fail');
   };
 
@@ -65,14 +70,10 @@ export default function CloudCopyScreen({ visible, onClose, onChanged }) {
     setBusy(true);
     try {
       await saveCloudConfig({ url, username: user, password: pass });
-      await updateBackupState((s) => ({
-        ...s, cloudEnabled: true, cloudRevision: s.cloudRevision + 1,
-        lastCloudHash: null, lastCloudAt: null, lastCloudError: null,
-      }));
       if (onChanged) onChanged('enabled');
       onClose();
     } catch (e) {
-      setTestState('fail'); // 凭证写入失败：回到未通过态，不允许开启
+      setTestState('saveFailed');
     } finally {
       setBusy(false);
     }
@@ -83,9 +84,11 @@ export default function CloudCopyScreen({ visible, onClose, onChanged }) {
     setBusy(true);
     try {
       // 仅停止同步，保留凭证配置（下次开启仍需重新测试连接）
-      await updateBackupState((s) => ({ ...s, cloudEnabled: false }));
+      await updateBackupState((s) => ({ ...s, cloudEnabled: false, pendingUpload: null }));
       if (onChanged) onChanged('disabled');
       onClose();
+    } catch {
+      setTestState('disableFailed');
     } finally {
       setBusy(false);
     }
@@ -110,7 +113,7 @@ export default function CloudCopyScreen({ visible, onClose, onChanged }) {
             showsVerticalScrollIndicator={false}
             keyboardShouldPersistTaps="handled"
           >
-            <Text style={styles.intro}>{t('cloud.intro')}</Text>
+            <Text style={styles.intro}>{t('backup_transfer')}</Text>
 
             <Text style={styles.label}>{t('cloud.url')}</Text>
             <Field label={t('cloud.url')}
@@ -170,6 +173,11 @@ export default function CloudCopyScreen({ visible, onClose, onChanged }) {
               </View>
             )}
 
+            {['disableFailed', 'saveFailed'].includes(testState) && (
+              <Text accessibilityLiveRegion="polite" style={{ color: colors.err }}>
+                {t(testState === 'disableFailed' ? 'backup_disableFailed' : 'backup_settingFailed')}
+              </Text>
+            )}
             <View style={styles.saveRow}>
               <Btn label={t('cloud.saveOn')} onPress={handleSaveOn} disabled={!canSave} loading={busy} />
             </View>

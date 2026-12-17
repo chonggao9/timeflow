@@ -15,7 +15,7 @@ test('备份状态冷启动并发读取一次，独立设置按顺序持久化',
   const api = backupState({
     async getItem() {
       reads++;
-      return JSON.stringify({ sv: 2, lastSuccessAt: 1, cloudEnabled: false });
+      return JSON.stringify({ sv: 3, lastSuccessAt: 1, cloudEnabled: false });
     },
     async setItem(key, value) {
       assert.equal(key, 'timeflow_backup_state');
@@ -51,4 +51,14 @@ test('一次更新抛错后，后续备份状态仍可写入', async () => {
   await assert.rejects(failed, /updater failed/);
   assert.equal((await next).autoEnabled, false);
   assert.equal(writes.length, 1);
+});
+
+test('设置落盘失败时仍显示原值，下次写入不带入失败设置', async () => {
+  let fail = true;
+  const api = backupState({ getItem: async () => null, setItem: async () => {
+    if (fail) throw new Error('disk');
+  } });
+  await assert.rejects(api.updateBackupState({ autoEnabled: false }), /disk/);
+  fail = false;
+  assert.equal((await api.updateBackupState({ cloudEnabled: true })).autoEnabled, true);
 });

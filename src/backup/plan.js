@@ -15,7 +15,7 @@ export const MAX_MANUAL_SAFE = 10;  // manual+safe 合计上限（超出仅提�
  * - 只有新备份写入并校验成功后才调用（由调用方保证）。
  * 返回 { toDelete: [name], overManualSafe: boolean, starName: string|null }
  */
-export function planPrune(versions) {
+export function planPrune(versions, protectedName = '') {
   const list = (versions || []).filter((v) => v && v.name);
   if (!list.length) return { toDelete: [], overManualSafe: false, starName: null };
 
@@ -26,7 +26,7 @@ export function planPrune(versions) {
   }
 
   const autos = list
-    .filter((v) => v.kind === 'auto' && (!star || v.name !== star.name))
+    .filter((v) => v.kind === 'auto' && v.name !== protectedName && (!star || v.name !== star.name))
     .sort((a, b) => a.at - b.at); // 旧 → 新：超出上限时从最旧的开始删
 
   const toDelete = [];
@@ -55,11 +55,11 @@ export const MAX_CLOUD = 3; // 云端保留最近份数
  * timeflow-backup-latest.json 等 legacy 文件天然不在列表中：不读取、不删除）。
  * 超出 MAX_CLOUD 时从最旧的开始删。返回 [name]。
  */
-export function planCloudPrune(entries) {
-  const list = (entries || []).filter((e) => e && e.name).sort((a, b) => a.at - b.at); // 旧 → 新
+export function planCloudPrune(entries, protectedName = null) {
+  const list = [...new Map((entries || []).filter(e => e && e.name).map(e => [e.name, e])).values()].sort((a, b) => a.at - b.at); // 旧 → 新
   const overflow = list.length - MAX_CLOUD;
   if (overflow <= 0) return [];
-  return list.slice(0, overflow).map((e) => e.name);
+  return list.filter(e => e.name !== protectedName).slice(0, overflow).map((e) => e.name);
 }
 
 /**

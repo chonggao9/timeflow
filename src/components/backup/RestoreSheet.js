@@ -15,38 +15,60 @@ export default function RestoreSheet({ visible, source, onClose, onUndoToast, on
   const { t } = useI18n();
   const [step, setStep] = useState('choose'); // choose | running | done | error
   const [mode, setMode] = useState('replace');
-  const [preview, setPreview] = useState(null);
+  const [attempt, setAttempt] = useState(0);
+  const [loaded, setLoaded] = useState(null);
+  const preview = loaded?.source === source && loaded?.attempt === attempt ? loaded?.preview : null;
+  const failed = loaded?.source === source && loaded?.attempt === attempt && loaded?.failed;
   const [result, setResult] = useState(null);
   const [errMsg, setErrMsg] = useState('');
   const [undoing, setUndoing] = useState(false);
 
   useEffect(() => {
+    setLoaded(null);
     if (!visible || !source?.pkg) return;
+    let active = true;
+    if (!attempt) setErrMsg('');
     setStep('choose');
     setMode('replace');
     setResult(null);
-    previewRestore(source.pkg).then(setPreview).catch(() => setPreview(null));
-  }, [visible, source]); // eslint-disable-line react-hooks/exhaustive-deps
+    previewRestore(source.pkg).then(value => {
+      if (active) setLoaded({ source, attempt, preview: value });
+    }).catch(() => {
+      if (active) setLoaded({ source, attempt, failed: true });
+    });
+    return () => { active = false; };
+  }, [visible, source, attempt]);
 
   if (!source?.pkg) return null;
   const pkg = source.pkg;
   const counts = extractCounts(pkg.data);
 
   const startRestore = async () => {
+    if (!preview || step !== 'choose') return;
+    setErrMsg('');
     setStep('running');
-    const res = await restoreFromPackage(pkg, mode);
+    const res = await restoreFromPackage(pkg, mode, preview, source.name);
+    if (res.code === 'CONFLICT') {
+      setErrMsg(t('backup_conflict'));
+      setAttempt(n => n + 1);
+      return;
+    }
     if (res.ok) {
       setResult(res);
       setStep('done');
       onFinished?.();
     } else {
-      setErrMsg(
-        res.code === 'BUSY' ? t('restore.busy')
-        : res.code === 'SAFE_FAIL' ? t('restore.failSafe')
-        : t('restore.failRestore')
-      );
+      if (res.committed) onFinished?.();
+      setErrMsg(errorLabel(res));
       setStep('error');
     }
+  };
+
+  const errorLabel = res => {
+    if (res.code === 'PREF_FAIL') return t('backup_prefsFailed');
+    if (res.code === 'CONFLICT' || res.code === 'SAFE_GONE') return t('backup_conflict');
+    if (res.code === 'BUSY') return t('restore.busy');
+    return t(['SAFE_FAIL', 'WRITE_FAIL', 'NO_SPACE'].includes(res.code) ? 'restore.failSafe' : 'restore.failRestore');
   };
 
   const handleUndo = async () => {
@@ -55,11 +77,12 @@ export default function RestoreSheet({ visible, source, onClose, onUndoToast, on
     const res = await undoRestore(result.safeName, result.safeFingerprint);
     setUndoing(false);
     if (res.ok) {
-      onUndoToast?.();
+      onUndoToast?.(res.warning);
       onFinished?.();
       onClose();
     } else {
-      setErrMsg(res.code === 'BUSY' ? t('restore.busy') : t('restore.failRestore'));
+      if (res.committed) onFinished?.();
+      setErrMsg(errorLabel(res));
       setStep('error');
     }
   };
@@ -100,14 +123,28 @@ export default function RestoreSheet({ visible, source, onClose, onUndoToast, on
             sub={source.fromFile ? t('restore.sourceFile') : t('restore.sourceLocal')}
           />
           <CountTiles counts={counts} />
+          {!!errMsg && <Text accessibilityLiveRegion="polite" style={{ color: colors.warn }}>{errMsg}</Text>}
+          {!preview ? failed
+            ? <Btn label={t('dataBackup.btnRetry')} onPress={() => setAttempt(n => n + 1)} />
+            : <ActivityIndicator color={colors.primary} />
+          : <>
           <View style={styles.options}>
             <Option value="replace" title={t('restore.modeReplaceTitle')} body={replaceBody} />
             <Option value="merge" title={t('restore.modeMergeTitle')} body={mergeBody} />
           </View>
+          {Object.entries(preview.tables).map(([table, impact]) => (
+            <Text style={{ color: colors.ink2, fontSize: 13 }} key={table}>
+              {t('backup_impact', { name: table === 'records' ? t('dataBackup.tileRecords')
+                : table === 'trips' ? t('dataBackup.tileTrips') : t('dataBackup.tileFocus'),
+              add: impact.added, remove: mode === 'merge' ? 0 : impact.removed, same: impact.shared })}
+            </Text>
+          ))}
+          <SafeNote text={t(mode === 'merge' ? 'backup_merge' : 'backup_replace')} />
           <SafeNote text={t('restore.safeNote')} />
+          </>}
           <View style={styles.row}>
             <Btn variant="ghost" label={t('common.cancel')} onPress={onClose} />
-            <Btn label={t('restore.confirm')} onPress={startRestore} />
+            <Btn label={t('restore.confirm')} disabled={!preview} onPress={startRestore} />
           </View>
         </>
       )}
@@ -127,6 +164,7 @@ export default function RestoreSheet({ visible, source, onClose, onUndoToast, on
               <Ionicons name="checkmark" size={40} color={colors.ok} />
             </View>
             <Text style={[styles.centerTitle, { color: colors.ink }]}>{t('restore.doneTitle')}</Text>
+            {result?.warning && <Text style={{ color: colors.warn }}>{t('backup_stateFailed')}</Text>}
             {result?.newCounts && (
               <Text style={[styles.centerSub, { color: colors.ink2 }]}>
                 {t('restore.doneBody', { n: result.newCounts.records })}

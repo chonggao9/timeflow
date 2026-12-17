@@ -27,6 +27,7 @@ export async function buildWidgetView(name, travelRecords) {
 
 // 刷新指定组件（顺序执行；桌面未添加的组件 widgetNotFound 静默跳过）。
 export async function refreshWidgets(names) {
+  let success = true;
   for (const name of names || []) {
     try {
       await requestWidgetUpdate({
@@ -37,9 +38,11 @@ export async function refreshWidgets(names) {
         },
       });
     } catch (e) {
+      success = false;
       /* 单个失败不阻塞其余组件与主流程 */
     }
   }
+  return success;
 }
 
 export const refreshPomodoroWidgets = () => refreshWidgets(POMODORO_WIDGETS);

@@ -1,9 +1,10 @@
+// @ts-check
 // 自动备份调度：每天最多一次；App 回到前台或切后台时检查；数据有变化才备份。
 // 变化判定复用 runBackup 内部的内容哈希比对（无变化返回 skipped），
 // 调度层不再单独收集/哈希一遍，避免同一次检查做两遍全量扫描。
 import { AppState } from 'react-native';
-import { runBackup } from './backup';
-import { getBackupState, updateBackupState } from './state';
+import { runBackup, resumeUpload } from './backup';
+import { getBackupState } from './state';
 
 const DEBOUNCE_MS = 60 * 1000; // 数据变化后 60 秒防抖
 
@@ -31,11 +32,6 @@ export async function checkAutoBackup() {
     if (sameDay(state.lastAutoAt, Date.now())) return false;
 
     const res = await runBackup({ kind: 'auto' });
-    if (res.status === 'skipped') {
-      // 内容没变但已跨天：把 lastAutoAt 记为今天，避免当天反复全量收集
-      await updateBackupState((s) => ({ ...s, lastAutoAt: Date.now() }));
-      return false;
-    }
     return res.status === 'done';
   } catch (e) {
     return false;
@@ -57,10 +53,12 @@ export function notifyDataChanged() {
 export function initBackupSchedule() {
   if (!appStateSubscription) {
     appStateSubscription = AppState.addEventListener('change', (nextState) => {
+      if (nextState === 'active') resumeUpload().catch(() => {});
       if (nextState === 'active' || nextState === 'background' || nextState === 'inactive') {
         checkAutoBackup().catch(() => {});
       }
     });
   }
+  resumeUpload().catch(() => {});
   checkAutoBackup().catch(() => {});
 }

@@ -1,89 +1,142 @@
+// @ts-check
 // 恢复：replace（回到这个时间点）/ merge（只补回缺少的记录），事务化执行，
 // 恢复前自动生成 safe 备份，完成后可一键撤销。
 import AsyncStorage from '@react-native-async-storage/async-storage';
-import { clearAll, getDataCounts, importRecords, readBackupTables, replaceAllData } from '../storage/store';
-import { extractCounts, PREF_KEYS } from './format';
+import { clearAll, getBackupRevision, getDataCounts, importRecords, readBackupIds, replaceAllData } from '../storage/store';
+import { extractCounts, PREF_KEYS, validatePackage } from './format';
 import { computeBackupFingerprint } from './hash';
 import { planRestore } from './plan';
 import { readPackage, removeBackup } from './files';
-import { withBackupOperation, withSafetyBackup } from './backup';
+import { collectPreferences, withBackupOperation, withSafetyBackup } from './backup';
 
-// 偏好白名单回写：只写 PREF_KEYS，其余键一律忽略（防注入）
-export async function restorePreferences(prefs) {
-  if (!prefs || typeof prefs !== 'object') return;
-  for (const key of PREF_KEYS) {
-    const val = prefs[key];
-    try {
-      if (val == null) await AsyncStorage.removeItem(key);
-      else await AsyncStorage.setItem(key, val);
-    } catch (e) { /* 单键失败不阻塞整体恢复 */ }
+let undoToken;
+
+async function checkPreferences(expected) {
+  const actual = await collectPreferences();
+  if (PREF_KEYS.some(key => actual[key] !== expected[key])) {
+    throw Object.assign(new Error('CONFLICT'), { code: 'CONFLICT' });
   }
 }
 
-// 恢复预览遵循 SQLite 的主键作用域：不同表里的相同 id 是不同的行。
-export async function previewRestore(pkg) {
-  const current = await readBackupTables();
-  const incoming = pkg?.data || {};
-  let replaceOverwritten = 0;
-  let mergeIds = [];
-  for (const table of ['trips', 'records', 'focusSessions']) {
-    const rows = Array.isArray(incoming[table]) ? incoming[table] : [];
-    const plan = planRestore(current[table].map((row) => row.id), rows.map((row) => row.id));
-    replaceOverwritten += plan.replaceOverwritten;
-    mergeIds = mergeIds.concat(plan.mergeIds);
+// SQLite 已提交，偏好独立写入。任何失败都保留安全副本供手动恢复。
+async function restorePreferences(prefs, before) {
+  const expected = { ...before };
+  for (const key of PREF_KEYS) {
+    if (!Object.hasOwn(prefs || {}, key) || prefs[key] === before[key]) continue;
+    await checkPreferences(expected);
+    if (prefs[key] == null) await AsyncStorage.removeItem(key);
+    else await AsyncStorage.setItem(key, prefs[key]);
+    expected[key] = prefs[key];
   }
-  return { replaceOverwritten, mergeAdded: mergeIds.length, mergeIds, currentCounts: extractCounts(current) };
+  await checkPreferences(expected);
+  return expected;
+}
+
+/** @param {import('../types').BackupPackage} pkg
+ * @returns {Promise<import('../types').BackupPreview>} */
+export async function previewRestore(pkg) {
+  const [current, prefs] = await Promise.all([readBackupIds(), collectPreferences()]);
+
+  let replaceOverwritten = 0;
+  let mergeAdded = 0;
+  function impact(table) {
+    const plan = planRestore(current[table].map(row => row.id), pkg.data[table].map(row => row.id));
+    replaceOverwritten += plan.replaceOverwritten;
+    mergeAdded += plan.mergeAdded;
+    return { removed: plan.replaceOverwritten, added: plan.mergeAdded,
+      shared: current[table].length - plan.replaceOverwritten };
+  }
+  const tables = { records: impact('records'), trips: impact('trips'), focusSessions: impact('focusSessions') };
+  return { tables, replaceOverwritten, mergeAdded, currentCounts: extractCounts(current),
+    revision: current.revision, prefs, fingerprint: computeBackupFingerprint(pkg) };
 }
 
 /**
- * 执行恢复。pkg 由 validatePackage 校验。安全备份成功后才允许写库。
- * replace 整体替换，merge 按主键补入。
+ * @param {import('../types').BackupPackage} pkg
+ * @param {'replace' | 'merge'} mode
+ * @param {import('../types').BackupPreview} [preview]
+ * @param {string} [name]
  */
-export function restoreFromPackage(pkg, mode = 'replace') {
-  return withSafetyBackup(async (safe) => {
-    const { trips, records, focusSessions, prefs } = pkg.data;
-    const data = { trips, records, focusSessions };
-    if (mode === 'replace') {
-      await replaceAllData(data);
-      await restorePreferences(prefs);
-    } else {
-      await importRecords(data);
+export async function restoreFromPackage(pkg, mode = 'replace', preview, name) {
+  if (!validatePackage(pkg).ok || !['replace', 'merge'].includes(mode)) {
+    return { ok: false, code: 'INVALID' };
+  }
+  if (preview) {
+    try {
+      await checkPreferences(preview.prefs);
+      if (preview.revision !== await getBackupRevision()) return { ok: false, code: 'CONFLICT' };
+    } catch (error) {
+      return { ok: false, code: error?.code === 'CONFLICT' ? 'CONFLICT' : 'SAFE_FAIL' };
+    }
+  }
+  return withSafetyBackup(async safe => {
+    if (preview && (preview.revision !== safe.revision || preview.fingerprint !== computeBackupFingerprint(pkg) ||
+        PREF_KEYS.some(key => preview.prefs[key] !== safe.prefs[key]))) return { ok: false, code: 'CONFLICT' };
+    if (name) {
+      const file = await readPackage(name);
+      if (!file || computeBackupFingerprint(file) !== preview?.fingerprint) return { ok: false, code: 'SAFE_GONE' };
+    }
+    await checkPreferences(safe.prefs);
+    const replace = mode === 'replace';
+    const revision = await (replace ? replaceAllData : importRecords)(pkg.data, safe.revision);
+    undoToken = null;
+    try {
+      const prefs = replace ? await restorePreferences(pkg.data.prefs, safe.prefs) : safe.prefs;
+      undoToken = { revision, prefs, fingerprint: safe.fingerprint, name: safe.name };
+    } catch {
+      return { ok: false, committed: true, code: 'PREF_FAIL', safeName: safe.name };
     }
     const newCounts = await getDataCounts().catch(() => null);
-    return { ok: true, safeName: safe.name, safeFingerprint: safe.fingerprint, newCounts };
+    return { ok: true, safeName: safe.name, safeFingerprint: safe.fingerprint, newCounts, warning: safe.warning };
   });
 }
 
-export function clearWithBackup() {
-  return withSafetyBackup(async () => {
-    await clearAll();
+export function clearWithBackup(expected) {
+  return withSafetyBackup(async safe => {
+    if (expected != null && expected !== safe.revision) return { ok: false, code: 'CONFLICT' };
+    await checkPreferences(safe.prefs);
+    await clearAll(safe.revision);
+    undoToken = null;
+    return { ok: true, warning: safe.warning };
+  });
+}
+
+export function deleteVersion(name, selected) {
+  return withBackupOperation(async () => {
+    const current = await readPackage(name);
+    if ((current || selected) && (!current || !selected ||
+        computeBackupFingerprint(current) !== computeBackupFingerprint(selected))) {
+      return { ok: false, code: 'CONFLICT' };
+    }
+    await removeBackup(name);
     return { ok: true };
-  });
+  }, { ok: false, code: 'BUSY' });
 }
 
-/**
- * 撤销恢复：用刚才的 safe 备份整体还原，并删除该 safe 文件。
- * 返回 { ok:true } 或 { ok:false, code }
- */
 export function undoRestore(safeName, safeFingerprint) {
   return withBackupOperation(async () => {
     if (!safeName || !safeFingerprint) return { ok: false, code: 'NO_SAFE' };
+    const token = undoToken;
+    if (token?.name !== safeName || token.fingerprint !== safeFingerprint) return { ok: false, code: 'CONFLICT' };
     const pkg = await readPackage(safeName);
-    // 文件名精确到分钟，完整备份指纹识别本次撤销的实际快照。
-    if (!pkg || computeBackupFingerprint(pkg) !== safeFingerprint) {
-      return { ok: false, code: 'SAFE_GONE' };
+    if (!pkg || computeBackupFingerprint(pkg) !== safeFingerprint) return { ok: false, code: 'SAFE_GONE' };
+    try {
+      await checkPreferences(token.prefs);
+      await replaceAllData(pkg.data, token.revision);
+    } catch (e) {
+      return { ok: false, code: e?.code === 'CONFLICT' ? 'CONFLICT' : 'RESTORE_FAIL' };
+    }
+    undoToken = null;
+    try {
+      await restorePreferences(pkg.data.prefs, token.prefs);
+    } catch {
+      return { ok: false, committed: true, code: 'PREF_FAIL', safeName };
     }
     try {
-      await replaceAllData({
-        trips: pkg.data.trips,
-        records: pkg.data.records,
-        focusSessions: pkg.data.focusSessions,
-      });
-      await restorePreferences(pkg.data.prefs);
-    } catch (e) {
-      return { ok: false, code: 'RESTORE_FAIL' };
+      await removeBackup(safeName);
+    } catch {
+      return { ok: true, warning: 'DELETE_FAIL' };
     }
-    await removeBackup(safeName);
     return { ok: true };
   }, { ok: false, code: 'BUSY' });
 }

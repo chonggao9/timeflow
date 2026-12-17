@@ -2,6 +2,7 @@
 // 「N 条打卡 · X MB」、标签（自动=蓝/手动=棕/恢复前=黄 + 最完整=绿 star）。
 import React, { useMemo } from 'react';
 import { StyleSheet, Text, TouchableOpacity, View } from 'react-native';
+import { FlashList } from '@shopify/flash-list';
 import { Ionicons } from '@expo/vector-icons';
 import { useI18n } from '../../i18n/LanguageContext';
 import { useTheme } from '../../theme/ThemeContext';
@@ -46,8 +47,9 @@ export default function VersionList({ versions, onPress, starName, overManualSaf
 
   return (
     <View>
-      <View style={styles.listCard}>
-        {versions.map((v, i) => {
+      <View style={[styles.listCard, { height: Math.min(340, versions.length * 92) }]}>
+        <FlashList data={versions} nestedScrollEnabled keyExtractor={item => item.name}
+          renderItem={({ item: v, index: i }) => {
           const kindTone = v.kind === 'safe' ? 'warn' : v.kind === 'manual' ? 'brown' : 'blue';
           const kindLabel = v.kind === 'safe' ? t('dataBackup.tagSafe')
             : v.kind === 'manual' ? t('dataBackup.tagManual') : t('dataBackup.tagAuto');
@@ -76,7 +78,8 @@ export default function VersionList({ versions, onPress, starName, overManualSaf
               </TouchableOpacity>
             </View>
           );
-        })}
+          }}
+        />
       </View>
       <Text style={styles.note}>
         {t('dataBackup.versionsNote', { n: versions.length, size: formatSize(totalSize) })}

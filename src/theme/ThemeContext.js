@@ -87,6 +87,12 @@ export function ThemeProvider({ children }) {
     }
   }, []);
 
+  const reloadTheme = useCallback(async () => {
+    const [[, saved], [, savedSkin]] = await AsyncStorage.multiGet([THEME_KEY, SKIN_KEY]);
+    setMode(saved === 'light' || saved === 'dark' ? saved : 'system');
+    setSkinState(savedSkin && SKINS[savedSkin] ? savedSkin : DEFAULT_SKIN);
+  }, []);
+
   const isSystem = mode === 'system';
   const isDark = isSystem ? systemScheme === 'dark' : mode === 'dark';
   const theme = isDark ? 'dark' : 'light';
@@ -102,12 +108,13 @@ export function ThemeProvider({ children }) {
       skins: SKIN_LIST,
       isSystem,
       isDark,
+      reloadTheme,
       setTheme,
       setSkin,
       colors,
       hydrated,
     }),
-    [theme, mode, skin, isSystem, isDark, setTheme, setSkin, colors, hydrated]
+    [theme, mode, skin, isSystem, isDark, setTheme, setSkin, reloadTheme, colors, hydrated]
   );
 
   return (

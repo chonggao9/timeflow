@@ -23,7 +23,6 @@ import { LanguageProvider, useI18n } from './src/i18n/LanguageContext';
 import { ThemeProvider, useTheme } from './src/theme/ThemeContext';
 import { checkForUpdate, openUpdateUrl } from './src/utils/updater';
 import { initBackupSchedule } from './src/backup/schedule';
-import { runV2CleanupOnce } from './src/backup/cleanup';
 import { refreshAllWidgets } from './src/utils/widgetRefresh';
 import { settleAndPersist } from './src/pomodoro/settle';
 import { initMidnightSchedule } from './src/pomodoro/scheduler';
@@ -305,10 +304,7 @@ function AppInner() {
       })();
     }
 
-    // 旧备份体系一次性清理（删旧备份目录与旧配置键，不动用户数据），完成后再启动新调度
-    runV2CleanupOnce()
-      .catch(() => {})
-      .then(() => { initBackupSchedule(); });
+    initBackupSchedule();
   }, [privacyAgreed]);
 
   const navTheme = React.useMemo(() => {

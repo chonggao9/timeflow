@@ -1,8 +1,9 @@
-// 备份主流程：收集 → 哈希比对（无变化跳过）→ 原子写 → 清理 → 更新状态。
+// @ts-check
+// 本机校验落位后发布结果，WebDAV 队列独立处理上传和轮转。
 // 凭证（WebDAV 账号密码）永不入包：偏好仅收 PREF_KEYS 白名单。
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import Constants from 'expo-constants';
-import { readBackupTables } from '../storage/store';
+import { readBackupTables, getBackupRevision } from '../storage/store';
 import { PREF_KEYS, buildPackage, makeBackupFilename, nextSafeFilename, extractCounts } from './format';
 import { computeBackupFingerprint, computeContentHash } from './hash';
 import { listVersions, readPackage, writeBackupAtomic, removeBackup } from './files';
@@ -22,11 +23,10 @@ export async function withBackupOperation(operation, busyResult) {
   }
 }
 
-async function collectPreferences() {
-  const prefs = {};
-  for (const key of PREF_KEYS) {
-    try { prefs[key] = await AsyncStorage.getItem(key); } catch (e) { prefs[key] = null; }
-  }
+export async function collectPreferences() {
+  const entries = await AsyncStorage.multiGet(PREF_KEYS);
+  const prefs = Object.fromEntries(entries);
+  if (PREF_KEYS.some(key => prefs[key] === undefined)) throw new Error('Incomplete preferences');
   return prefs;
 }
 
@@ -35,28 +35,60 @@ export async function collectData() {
   return { ...data, prefs };
 }
 
-// 文件可能已经被删除、轮转或被同名包替换。只信读回校验过的内容。
-async function verifiedHash(name) {
-  if (!name) return null;
-  const pkg = await readPackage(name);
-  return pkg ? computeContentHash(pkg.data) : null;
+// 仅保留当前数据库版本的摘要，不缓存整包。文件每次独立核验。
+let summary;
+function summarize(data) {
+  summary = { revision: data.revision, prefs: JSON.stringify(data.prefs),
+    hash: computeContentHash(data), counts: extractCounts(data) };
+  return summary;
 }
 
+async function currentSummary() {
+  const [revision, prefs] = await Promise.all([getBackupRevision(), collectPreferences()]);
+  if (revision && summary?.revision === revision && summary.prefs === JSON.stringify(prefs)) return summary;
+  const data = { ...await readBackupTables(), prefs };
+  return { ...summarize(data), data };
+}
+
+async function verifiedPackage(state) {
+  if (!state.lastName || !state.lastFingerprint || !state.lastHash) return null;
+  const pkg = await readPackage(state.lastName);
+  return pkg && computeBackupFingerprint(pkg) === state.lastFingerprint ? pkg : null;
+}
+
+const checks = new Map();
 export async function readBackupOverview() {
-  const [state, versions, data] = await Promise.all([getBackupState(), listVersions(), collectData()]);
-  const current = computeContentHash(data);
-  const latest = versions.find(v => v.name === state.lastName) || versions[0];
-  const stored = await verifiedHash(latest?.name);
-  const local = !latest ? 'empty'
-    : !stored || stored !== state.lastHash ? 'unknown'
-    : stored === current ? 'current' : 'changed';
-  const cloud = !state.cloudEnabled ? 'off'
-    : state.lastCloudError ? 'failed'
-    : state.lastCloudAt && state.lastCloudHash === current ? 'current' : 'pending';
-  return { local, cloud, versions, counts: extractCounts(data) };
+  const [state, revision, prefs] = await Promise.all([getBackupState(), getBackupRevision(), collectPreferences()]);
+  const key = JSON.stringify([revision, prefs, state]);
+  if (checks.has(key)) return checks.get(key);
+  const check = inspectOverview(state, revision, prefs).finally(() => checks.delete(key))
+    .then(result => result || readBackupOverview());
+  checks.set(key, check);
+  return check;
 }
 
-export async function getDeviceName() {
+async function inspectOverview(state, revision, prefs) {
+  const cached = revision && summary?.revision === revision && summary.prefs === JSON.stringify(prefs);
+  const [versions, pkg, current] = await Promise.all([
+    listVersions(), verifiedPackage(state),
+    cached ? summary : readBackupTables().then(data => summarize({ ...data, prefs })),
+  ]);
+  const [latest, nextRevision, nextPrefs] = await Promise.all([getBackupState(), getBackupRevision(), collectPreferences()]);
+  if (nextRevision !== current.revision || JSON.stringify(nextPrefs) !== current.prefs ||
+      JSON.stringify(latest) !== JSON.stringify(state)) return null;
+  const local = !versions.length ? 'empty'
+    : !pkg || !versions.some(v => v.name === state.lastName) ? 'unknown'
+    : state.lastHash === current.hash ? 'current' : 'changed';
+  const cloud = !state.cloudEnabled ? 'off'
+    : local !== 'current' ? 'pending'
+    : state.lastCloudError ? 'failed'
+    : state.lastCloudAt && state.lastCloudHash === current.hash &&
+      state.lastCloudFingerprint === state.lastFingerprint ? 'current' : 'pending';
+  return { local, cloud, versions, uploading: uploads.has(JSON.stringify(state.pendingUpload)), counts: current.counts, revision: current.revision,
+    versionAt: pkg ? Date.parse(pkg.createdAt) : null };
+}
+
+async function getDeviceName() {
   try {
     return Constants.deviceName || (Constants.platform?.android ? 'Android Device' : 'iOS Device');
   } catch (e) {
@@ -92,82 +124,110 @@ export function withSafetyBackup(operation) {
     try {
       return await operation(backup);
     } catch (e) {
-      return { ok: false, code: 'RESTORE_FAIL' };
+      return { ok: false, code: e?.code === 'CONFLICT' ? 'CONFLICT' : 'RESTORE_FAIL' };
     }
   }, { ok: false, code: 'BUSY' });
+}
+
+// 上传串行处理，只排队小型凭据。落盘的待传记录允许进程重启后重新核对。
+let tail = Promise.resolve();
+const uploads = new Map();
+
+/** @param {import('../types').BackupUpload} job */
+function matches(state, job) {
+  return state.cloudEnabled && state.cloudRevision === job.target &&
+    state.lastName === job.name && state.lastFingerprint === job.fingerprint && state.lastHash === job.hash;
+}
+
+/** @param {import('../types').BackupUpload} job */
+async function transfer(job) {
+  const state = await getBackupState();
+  if (!matches(state, job)) return;
+  let maintain;
+  let error = null;
+  try {
+    const pkg = await verifiedPackage(state);
+    if (!pkg || !matches(await getBackupState(), job)) return;
+    maintain = await uploadBackup(job.name, JSON.stringify(pkg), state);
+  } catch (e) {
+    error = { code: e?.code || 'CLOUD_FAIL', at: Date.now() };
+  }
+  if (!await verifiedPackage(state)) return;
+  await updateBackupState(s => {
+    if (!matches(s, job)) return s;
+    if (error) return { ...s, lastCloudError: error, pendingUpload: null };
+    return { ...s, lastCloudError: null, pendingUpload: null, lastCloudHash: job.hash,
+      lastCloudAt: Date.now(), lastCloudFingerprint: job.fingerprint };
+  });
+  if (maintain) {
+    try { await maintain(); } catch { /* 目录维护不改变 PUT 的确认结果。 */ }
+  }
+}
+
+/** @param {import('../types').BackupUpload} job */
+function enqueueUpload(job) {
+  const key = JSON.stringify(job);
+  if (!uploads.has(key)) {
+    tail = tail.then(() => transfer(job)).catch(async () => {
+      await updateBackupState(s => matches(s, job) ? { ...s, pendingUpload: null,
+        lastCloudError: { code: 'CLOUD_FAIL', at: Date.now() } } : s).catch(() => {});
+    }).finally(() => uploads.delete(key));
+    uploads.set(key, tail);
+  }
+  return uploads.get(key);
+}
+
+export async function resumeUpload() {
+  const state = await getBackupState();
+  const job = state.pendingUpload;
+  if (job && matches(state, job) && (await currentSummary()).hash === job.hash) await enqueueUpload(job);
 }
 
 async function performBackup(kind, force) {
   try {
     const state = await getBackupState();
-    const data = await collectData();
-    const hash = computeContentHash(data);
-
-    // 数据没有变化：不生成新文件（failed 态下的「重试」与 safe 备份除外）
-    const needsUpload = state.cloudEnabled && (state.lastCloudError || !state.lastCloudAt || state.lastCloudHash !== hash);
-    if (!force && kind !== 'safe' && state.uiStatus !== 'stale' && !needsUpload && hash === state.lastHash && !state.lastError
-        && await verifiedHash(state.lastName) === hash) {
-      return { status: 'skipped' };
+    const check = !force && state.lastHash && !state.lastError && (kind === 'auto' || state.uiStatus !== 'stale')
+      ? await currentSummary() : null;
+    if (check && check.hash === state.lastHash && await verifiedPackage(state)) {
+      if (kind === 'auto' || !state.cloudEnabled || (state.lastCloudAt && state.lastCloudFingerprint === state.lastFingerprint &&
+          state.lastCloudHash === state.lastHash && !state.lastCloudError)) return { status: 'skipped' };
+      const job = { name: state.lastName, hash: state.lastHash, fingerprint: state.lastFingerprint, target: state.cloudRevision };
+      await updateBackupState(s => matches(s, job) ? { ...s, pendingUpload: job, lastCloudError: null } : s);
+      return { status: 'retry', upload: enqueueUpload(job) };
     }
 
-    const device = await getDeviceName();
+    const data = check?.data || await collectData();
+    const { hash, counts } = check?.data ? check : summarize(data);
     const now = new Date();
-    const pkg = buildPackage(data, data.prefs, { device, createdAt: now.toISOString() });
-    const counts = pkg.counts;
+    const pkg = buildPackage(data, data.prefs, { device: await getDeviceName(), createdAt: now.toISOString() });
+    const fingerprint = computeBackupFingerprint(pkg);
     const baseName = makeBackupFilename(kind, now, counts.records);
-    const fingerprint = kind === 'safe' ? computeBackupFingerprint(pkg) : undefined;
-
-    let written;
+    const name = kind === 'safe' ? nextSafeFilename(baseName, await listVersions()) : baseName;
+    const written = await writeBackupAtomic(name, JSON.stringify(pkg));
+    const result = { status: 'done', name, counts, size: written.size, fingerprint,
+      revision: data.revision, prefs: data.prefs };
+    const job = { name, hash, fingerprint, target: state.cloudRevision };
+    let pendingUpload;
     try {
-      const name = kind === 'safe' ? nextSafeFilename(baseName, await listVersions()) : baseName;
-      written = await writeBackupAtomic(name, JSON.stringify(pkg, null, 2));
-    } catch (e) {
-      const code = classifyWriteError(e);
-      await updateBackupState((s) => ({ ...s, lastError: { code, at: Date.now() } }));
-      return { status: 'error', code };
+      await updateBackupState(s => {
+        pendingUpload = state.cloudEnabled && s.cloudEnabled && s.cloudRevision === job.target ? job : null;
+        return { ...s, lastSuccessAt: Date.now(), lastCounts: counts, lastHash: hash,
+          lastName: name, lastFingerprint: fingerprint, lastError: null, pendingUpload, lastCloudError: null,
+          lastAutoAt: kind === 'auto' ? Date.now() : s.lastAutoAt };
+      });
+    } catch {
+      return { ...result, warning: 'STATE_FAIL' };
     }
-
-    // 只有新备份写入并校验成功后，才执行清理
-    try {
-      const versions = await listVersions();
-      const { toDelete } = planPrune(versions);
-      for (const n of toDelete) await removeBackup(n);
-    } catch (e) { /* 清理失败不影响本次备份成功 */ }
-
-    await updateBackupState((s) => ({
-      ...s,
-      lastSuccessAt: Date.now(),
-      lastCounts: counts,
-      lastHash: hash,
-      lastName: written.name,
-      lastError: null,
-      lastAutoAt: kind === 'auto' ? Date.now() : s.lastAutoAt,
-    }));
-
-    // 配置变化后旧上传结果不能标记新目标已同步。
-    let cloud = 'off';
-    if (state.cloudEnabled) {
-      try {
-        await uploadBackup(written.name);
-        await updateBackupState((s) => {
-          if (!s.cloudEnabled || s.cloudRevision !== state.cloudRevision) return s;
-          cloud = 'ok';
-          return { ...s, lastCloudError: null, lastCloudHash: hash, lastCloudAt: Date.now() };
-        });
-      } catch (e) {
-        cloud = 'fail';
-        try {
-          await updateBackupState((s) => s.cloudRevision !== state.cloudRevision ? s : ({ ...s, lastCloudError: { code: (e && e.code) || 'CLOUD_FAIL', at: Date.now() } }));
-        } catch (e2) {}
+    if (kind === 'auto') {
+      const versions = await listVersions().catch(() => []);
+      for (const stale of planPrune(versions, name).toDelete) {
+        await removeBackup(stale).catch(() => {});
       }
     }
-
-    return { status: 'done', name: written.name, counts, size: written.size, cloud, fingerprint };
+    return { ...result, upload: pendingUpload ? enqueueUpload(job) : undefined };
   } catch (e) {
-    // 收集/写状态等意外错误：按 WRITE_FAIL 呈现，不抛出
-    try {
-      await updateBackupState((s) => ({ ...s, lastError: { code: 'WRITE_FAIL', at: Date.now() } }));
-    } catch (e2) {}
-    return { status: 'error', code: 'WRITE_FAIL' };
+    const code = classifyWriteError(e);
+    await updateBackupState(s => ({ ...s, lastError: { code, at: Date.now() } })).catch(() => {});
+    return { status: 'error', code };
   }
 }

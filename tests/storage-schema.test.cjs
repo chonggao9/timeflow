@@ -26,6 +26,17 @@ function openFixture(t, sql = '', hooks = {}) {
       return rows;
     },
     getFirstAsync: async (statement, ...args) => handle.prepare(statement).get(...args),
+    prepareAsync: async statement => {
+      const prepared = handle.prepare(statement);
+      return {
+        executeAsync: async (...args) => {
+          const result = prepared.run(...args);
+          await hooks.afterWrite?.(statement, isolated, handle);
+          return result;
+        },
+        finalizeAsync: async () => hooks.finalized?.(),
+      };
+    },
     runAsync: async (statement, ...args) => {
       const result = handle.prepare(statement).run(...args);
       await hooks.afterWrite?.(statement, isolated, handle);
@@ -187,7 +198,8 @@ test('备份三表从同一个已提交的版本读出', options, async (t) => {
     COMMIT;
   `);
   const snapshot = await store.readBackupTables();
-  assert.deepEqual(snapshot, { trips: [], records: [], focusSessions: [] });
+  assert.notEqual(snapshot.revision, await store.getBackupRevision());
+  assert.deepEqual(snapshot, { revision: snapshot.revision, trips: [], records: [], focusSessions: [] });
   assert.deepEqual({ ...await store.getDataCounts() }, { records: 1, focus: 1, trips: 1 });
 });
 
@@ -695,4 +707,26 @@ test('同一专注的并发保存与恢复后重试只计一次，保留第一�
   const rows = await store.getFocusSessions();
   assert.equal(rows.length, 2);
   assert.equal(rows.find(row => row.id === session.id).category, 'work');
+});
+
+test('安全副本期间的独立写入阻止覆盖、清空和合并', options, async t => {
+  const { store } = openFixture(t);
+  const { revision } = await store.readBackupTables();
+  const next = await store.importRecords({ trips: [{ id: 'later', startTs: 5 }] });
+  assert.equal(next, await store.getBackupRevision());
+  for (const action of [() => store.clearAll(revision), () => store.replaceAllData({}, revision),
+    () => store.importRecords({}, revision)]) {
+    await assert.rejects(action, { code: 'CONFLICT' });
+    assert.equal((await store.readBackupTables()).trips.length, 1);
+  }
+});
+
+test('重复主键覆盖回滚并释放复用语句', options, async t => {
+  let finalized = 0;
+  const { store } = openFixture(t, '', { finalized: () => finalized++ });
+  await store.importRecords({ trips: [{ id: 'keep', startTs: 1 }] });
+  const row = { id: 'dup', startTs: 2 };
+  await assert.rejects(store.replaceAllData({ trips: [row, row] }));
+  assert.equal((await store.readBackupTables()).trips[0].id, 'keep');
+  assert.ok(finalized >= 2);
 });

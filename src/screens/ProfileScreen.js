@@ -114,7 +114,6 @@ export default function ProfileScreen({ route }) {
 
   const [showDataBackup, setShowDataBackup] = useState(false);
   const overview = useBackupOverview(showDataBackup, nickname, lang, theme, skin);
-  const [backupInitialAction, setBackupInitialAction] = useState(null);
 
   const loadProfile = useCallback(async () => {
     const [p, streak] = await Promise.all([getProfile(), getCheckInStreak()]);
@@ -203,11 +202,11 @@ export default function ProfileScreen({ route }) {
           </TouchableOpacity>
         </View>
 
-        {/* 2. 备份状态卡：整卡进「数据与备份」；pill = 进页并立即备份 */}
+        {/* 2. 备份状态卡：整卡进「数据与备份」；按钮原地备份 */}
         <BackupStatusCard
           state={overview.state}
-          onPress={() => { setBackupInitialAction(null); setShowDataBackup(true); }}
-          onQuick={() => { setBackupInitialAction('quick'); setShowDataBackup(true); }}
+          onPress={() => setShowDataBackup(true)}
+          onQuick={overview.start}
         />
 
         {/* 3. 分组一：通用 */}
@@ -434,7 +433,7 @@ export default function ProfileScreen({ route }) {
       <DataBackupScreen
         overview={overview}
         visible={showDataBackup}
-        initialAction={backupInitialAction}
+        onReload={loadProfile}
         onClose={() => {
           setShowDataBackup(false);
           // 恢复/清空/撤销后连续天数可能已变化：返回时重新加载

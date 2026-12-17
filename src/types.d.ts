@@ -139,6 +139,23 @@ export interface PomodoroState {
   blocked?: boolean;
 }
 
+export interface BackupUpload {
+  name: string;
+  hash: string;
+  fingerprint: string;
+  target: number;
+}
+
+export interface BackupPreview {
+  revision: string;
+  prefs: BackupPackage['data']['prefs'];
+  fingerprint: string;
+  tables: Record<'records' | 'trips' | 'focusSessions', { added: number; removed: number; shared: number }>;
+  replaceOverwritten: number;
+  mergeAdded: number;
+  currentCounts: BackupPackage['counts'];
+}
+
 /** 备份 V2 数据包明文结构 (对应 format.js buildPackage) */
 export interface BackupPackage {
   app: 'timeflow';
@@ -155,7 +172,7 @@ export interface BackupPackage {
     records: TravelRecord[];
     trips: Trip[];
     focusSessions: FocusSession[];
-    prefs: Record<string, string>;
+    prefs: Record<string, string | null>;
   };
 }
 

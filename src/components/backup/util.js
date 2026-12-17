@@ -64,14 +64,19 @@ export function statusInfo(state, t, lang) {
   }
   if (ui === 'ok' || ui === 'stale' || ui === 'changed') {
     const sub = t('dataBackup.lastSub', {
-      time: formatTime(state.lastSuccessAt, lang),
+      time: formatTime(state.versionAt || state.lastSuccessAt, lang),
       n: state.lastCounts?.records ?? 0,
     });
     if (ui === 'changed') {
       return { tone, icon, title: t('backup_changed'), sub, action: 'quick' };
     }
     if (ui === 'ok') {
-      return { tone, icon, title: t('dataBackup.statusOkTitle'), sub, action: null };
+      const title = state.cloud === 'current' ? t('dataBackup.chipCloudOk') : t('dataBackup.chipLocalOk');
+      const note = !state.cloudEnabled ? t('backup_localOnly') : state.uploading ? t('backup_uploading')
+        : state.cloud === 'failed' ? t('dataBackup.chipCloudFail')
+        : state.cloud === 'current' ? t('backup_uploadedAt', { time: formatTime(state.lastCloudAt, lang) })
+        : t('backup_cloudPending');
+      return { tone, icon, title, sub: sub + '\n' + note, action: state.retryUpload ? 'upload' : null };
     }
     return {
       tone, icon,

@@ -106,10 +106,10 @@ export function buildPackage(data, prefs, meta = {}) {
   };
 }
 
-// 行级形状校验：至少 id 为非空字符串、timestamp 为数字，其余字段宽松
+// 时间和主键在写入前验证，避免 SQLite 类型转换改变记录。
 function isRowArray(arr) {
   return Array.isArray(arr) && arr.every(
-    (r) => r && typeof r === 'object' && typeof r.id === 'string' && r.id && typeof r.timestamp === 'number'
+    (r) => r && typeof r === 'object' && typeof r.id === 'string' && r.id.trim() && Number.isFinite(r.timestamp)
   );
 }
 
@@ -135,9 +135,28 @@ export function validatePackage(raw) {
   if (!d || typeof d !== 'object') return { ok: false };
   if (!isRowArray(d.records) || !isRowArray(d.focusSessions)) return { ok: false };
   // trips 行主键为 id + startTs（无 timestamp 字段），单独校验
-  if (!Array.isArray(d.trips) || !d.trips.every((t) => t && typeof t === 'object' && typeof t.id === 'string' && t.id)) {
+  if (!Array.isArray(d.trips) || !d.trips.every((t) => t && typeof t === 'object' && typeof t.id === 'string' && t.id.trim() && Number.isFinite(t.startTs))) {
     return { ok: false };
   }
   if (d.prefs != null && (typeof d.prefs !== 'object' || Array.isArray(d.prefs))) return { ok: false };
+  if (typeof pkg.createdAt !== 'string' || !Number.isFinite(Date.parse(pkg.createdAt)) || !pkg.counts) return { ok: false };
+  for (const [table, key] of [['records', 'records'], ['trips', 'trips'], ['focusSessions', 'focus']]) {
+    const ids = new Set();
+    if (pkg.counts[key] !== d[table].length) return { ok: false };
+    for (const row of d[table]) {
+      if (ids.has(row.id)) return { ok: false };
+      ids.add(row.id);
+    }
+  }
+  const text = value => value == null || typeof value === 'string';
+  const number = value => value == null || Number.isFinite(value);
+  const flag = value => value == null || typeof value === 'boolean' || value === 0 || value === 1;
+  if (d.trips.some(t => !text(t.name) || !number(t.createdAt) || !number(t.endTs) || !flag(t.isActive)) ||
+      d.records.some(r => !number(r.lat) || !number(r.lng) || !text(r.locationName) || !text(r.locationSource) || !text(r.mode)) ||
+      d.focusSessions.some(f => !text(f.goalName) || !text(f.category) || !text(f.note) || !flag(f.partial))) return { ok: false };
+  const trips = new Set(d.trips.map(t => t.id));
+  if (d.records.some(r => !trips.has(r.tripId)) || d.trips.filter(t => t.isActive).length > 1 ||
+      d.focusSessions.some(f => !Number.isFinite(f.duration) || f.duration < 0) ||
+      PREF_KEYS.some(key => d.prefs?.[key] != null && typeof d.prefs[key] !== 'string')) return { ok: false };
   return { ok: true, pkg: /** @type {import('../types').BackupPackage} */ (pkg) };
 }

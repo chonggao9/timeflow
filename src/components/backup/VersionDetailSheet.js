@@ -3,7 +3,8 @@ import React, { useEffect, useState } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
 import { useI18n } from '../../i18n/LanguageContext';
 import { useTheme } from '../../theme/ThemeContext';
-import { readPackage, removeBackup } from '../../backup/files';
+import { readPackage } from '../../backup/files';
+import { deleteVersion } from '../../backup/restore';
 import { Btn, Dialog } from '../Controls';
 import { CountTiles, SheetTitle } from './Buttons';
 import { extractCounts } from '../../backup/format';
@@ -12,19 +13,28 @@ import { formatSize, formatTime } from './util';
 export default function VersionDetailSheet({ version, starName, visible, onClose, onRestore, onSave, onDeleted }) {
   const { colors } = useTheme();
   const { t, lang } = useI18n();
-  const [pkg, setPkg] = useState(null);
+  const [loaded, setLoaded] = useState(null);
+  const pkg = loaded?.version === version ? loaded?.pkg : null;
+  const [failed, setFailed] = useState(false);
+  const [deleting, setDeleting] = useState(false);
   const [loading, setLoading] = useState(false);
   const [delAsk, setDelAsk] = useState(false);
 
   useEffect(() => {
-    if (!visible || !version) return;
+    setLoaded(null);
     setDelAsk(false);
-    setPkg(null);
+    setFailed(false);
+    if (!visible || !version) return;
+    let active = true;
     setLoading(true);
-    readPackage(version.name)
-      .then((p) => setPkg(p))
-      .finally(() => setLoading(false));
-  }, [visible, version?.name]); // eslint-disable-line react-hooks/exhaustive-deps
+    readPackage(version.name).then(value => {
+      if (active) {
+        setLoaded({ version, pkg: value });
+        setLoading(false);
+      }
+    });
+    return () => { active = false; };
+  }, [visible, version]);
 
   if (!version) return null;
 
@@ -36,14 +46,23 @@ export default function VersionDetailSheet({ version, starName, visible, onClose
 
   const handleDelete = async () => {
     if (!delAsk) { setDelAsk(true); return; }
-    await removeBackup(version.name);
-    onDeleted(version.name);
+    if (deleting) return;
+    setDeleting(true);
+    try {
+      const result = await deleteVersion(version.name, pkg);
+      if (!result.ok) { setFailed(true); return; }
+      onDeleted(version.name);
+    } catch {
+      setFailed(true);
+    } finally {
+      setDeleting(false);
+    }
   };
 
   return (
-    <Dialog sheet visible={visible} onClose={onClose}>
+    <Dialog sheet busy={deleting} visible={visible} onClose={onClose}>
       <SheetTitle
-        title={t('dataBackup.verTitle', { time: formatTime(version.at, lang) })}
+        title={t('dataBackup.verTitle', { time: formatTime(pkg ? Date.parse(pkg.createdAt) : version.at, lang) })}
         sub={`${t('dataBackup.verSub', { kind: kindLabel, size: formatSize(version.size) })}${isStar ? ` · ${t('dataBackup.verStarTag')}` : ''}`}
       />
 
@@ -55,24 +74,27 @@ export default function VersionDetailSheet({ version, starName, visible, onClose
         <CountTiles counts={counts} />
       )}
 
+      {failed && <Text style={{ color: colors.err }}>{t('backup_deleteFailed')}</Text>}
       <View style={styles.btnStack}>
         <Btn
           label={t('dataBackup.verRestore')}
           onPress={() => onRestore(pkg, version)}
-          disabled={!pkg}
+          disabled={!pkg || deleting}
         />
         <Btn
           variant="ghost"
           label={t('dataBackup.verSave')}
-          onPress={() => onSave(version)}
+          disabled={!pkg || deleting}
+          onPress={() => onSave(version, pkg)}
         />
         <Btn
           variant="danger"
           label={delAsk ? t('dataBackup.verDeleteConfirm') : t('dataBackup.verDelete')}
+          disabled={loading || deleting}
           onPress={handleDelete}
         />
       </View>
-      <Btn variant="ghost" label={t('common_close')} onPress={onClose} />
+      <Btn variant="ghost" label={t('common_close')} disabled={deleting} onPress={onClose} />
     </Dialog>
   );
 }
