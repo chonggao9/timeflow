@@ -1,5 +1,6 @@
+import { Touch } from '../Surface';
 import React from 'react';
-import { View, Text, StyleSheet, TouchableOpacity } from 'react-native';
+import { View, Text, StyleSheet } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { useTheme } from '../../theme/ThemeContext';
 import { useI18n } from '../../i18n/LanguageContext';
@@ -25,9 +26,9 @@ export default function ChartDrilldownList({
         <View style={styles.header}>
           <Text style={[styles.title, { color: colors.ink }]}>{title || t('insights.drilldownTitle')}</Text>
           {onClose && (
-            <TouchableOpacity style={styles.close} accessibilityRole="button" accessibilityLabel={t('common_close')} onPress={onClose}>
+            <Touch style={styles.close} accessibilityRole="button" accessibilityLabel={t('common_close')} onPress={onClose}>
               <Ionicons name="close" size={18} color={colors.ink3} />
-            </TouchableOpacity>
+            </Touch>
           )}
         </View>
         <Text style={[styles.emptyText, { color: colors.ink3 }]}>{t('insights.drilldownEmpty')}</Text>
@@ -45,9 +46,9 @@ export default function ChartDrilldownList({
           </Text>
         </View>
         {onClose && (
-          <TouchableOpacity style={styles.close} accessibilityRole="button" accessibilityLabel={t('common_close')} onPress={onClose}>
+          <Touch style={styles.close} accessibilityRole="button" accessibilityLabel={t('common_close')} onPress={onClose}>
             <Ionicons name="close-circle" size={20} color={colors.ink3} />
-          </TouchableOpacity>
+          </Touch>
         )}
       </View>
 
@@ -110,7 +111,7 @@ export default function ChartDrilldownList({
             : t('common.unnamed');
 
           return (
-            <TouchableOpacity
+            <Touch
               key={item.id ? `trv-${item.id}` : `trv-idx-${idx}`}
               style={[
                 styles.itemRow,
@@ -138,7 +139,7 @@ export default function ChartDrilldownList({
               {onPressItem && (
                 <Ionicons name="chevron-forward" size={16} color={colors.ink3} />
               )}
-            </TouchableOpacity>
+            </Touch>
           );
         })}
       </View>

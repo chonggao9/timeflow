@@ -1,5 +1,6 @@
+import { Touch } from '../Surface';
 import React from 'react';
-import { View, Text, TouchableOpacity, StyleSheet } from 'react-native';
+import { View, Text, StyleSheet } from 'react-native';
 import { useTheme } from '../../theme/ThemeContext';
 import { useI18n } from '../../i18n/LanguageContext';
 import { TRANSPORT_MODES } from '../../utils/travelRules';
@@ -27,7 +28,7 @@ export default function SegmentModeSheet({
         {TRANSPORT_MODES.map((m) => {
           const isCur = currentMode === m;
           return (
-            <TouchableOpacity
+            <Touch
               key={'seg-mode-' + m}
               accessibilityRole="radio" accessibilityState={{ checked: isCur }} accessibilityLabel={t('mode.' + m)}
               style={[styles.segModeItem, isCur && styles.segModeItemActive]}
@@ -36,11 +37,12 @@ export default function SegmentModeSheet({
               }}
               activeOpacity={0.7}
             >
+              {colors.apple && isCur && <Text style={{ color: colors.primaryStrong, fontWeight: '700' }}>✓</Text>}
               <ModeIcon mode={m} size={20} color={isCur ? colors.primaryStrong : colors.ink2} />
               <Text style={[styles.segModeText, isCur && styles.segModeTextActive]}>
                 {t('mode.' + m)}
               </Text>
-            </TouchableOpacity>
+            </Touch>
           );
         })}
       </View>

@@ -1,6 +1,7 @@
+import { Touch } from '../components/Surface';
 import React, { useMemo, useRef, useState } from 'react';
 import {
-  Modal, ScrollView, StyleSheet, Switch, Text, TouchableOpacity, View,
+  Modal, ScrollView, StyleSheet, Switch, Text, View,
 } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -17,6 +18,7 @@ import { collectData } from '../backup/backup';
 import { buildCsv } from '../backup/csv';
 import { updateBackupState } from '../backup/state';
 import { clearWithBackup } from '../backup/restore';
+import { Btn } from '../components/Controls';
 import HeroCard from '../components/backup/HeroCard';
 import VersionList from '../components/backup/VersionList';
 import VersionDetailSheet from '../components/backup/VersionDetailSheet';
@@ -29,7 +31,7 @@ import CloudCopyScreen from './CloudCopyScreen';
 
 export default function DataBackupScreen({ overview, visible, onReload, onClose }) {
   const insets = useSafeAreaInsets();
-  const { colors, reloadTheme } = useTheme();
+  const { reduced, colors, reloadTheme } = useTheme();
   const { t, lang, reloadLanguage } = useI18n();
   const styles = useMemo(() => makeStyles(colors), [colors]);
   const { state, versions, counts, refresh, start, versionAt } = overview;
@@ -165,13 +167,13 @@ export default function DataBackupScreen({ overview, visible, onReload, onClose 
     : ui === 'empty' ? t('dataBackup.btnFirst') : ui === 'failed' ? t('dataBackup.btnRetry') : t('dataBackup.btnQuick');
 
   return (
-    <Modal visible={visible} animationType="slide" statusBarTranslucent onRequestClose={onClose}>
+    <Modal visible={visible} animationType={reduced ? 'none' : 'slide'} statusBarTranslucent onRequestClose={onClose}>
       <View style={styles.screen}>
         {/* 导航行 */}
         <View style={[styles.nav, { paddingTop: insets.top + 8 }]}>
-          <TouchableOpacity accessibilityRole="button" accessibilityLabel={t('common_back')} onPress={onClose} style={styles.backBtn} activeOpacity={0.6}>
+          <Touch accessibilityRole="button" accessibilityLabel={t('common_back')} onPress={onClose} style={styles.backBtn} activeOpacity={0.6}>
             <Ionicons name="chevron-back" size={24} color={colors.ink} />
-          </TouchableOpacity>
+          </Touch>
           <Text style={styles.navTitle}>{t('dataBackup.navTitle')}</Text>
           <View style={styles.backBtn} />
         </View>
@@ -180,17 +182,19 @@ export default function DataBackupScreen({ overview, visible, onReload, onClose 
           contentContainerStyle={[styles.content, { paddingBottom: insets.bottom + 40 }]}
           showsVerticalScrollIndicator={false}
         >
-          <HeroCard state={state} />
+          <HeroCard state={state} exporting={exporting} onExport={handleExportCsv} />
           {!!state.feedback && <Text accessibilityLiveRegion="polite" style={styles.copyNote}>{t(state.feedback)}</Text>}
           {refreshFailed && (
             <GroupRow icon="refresh" label={t('backup_refresh')} note={t('backup_refreshFailed')} onPress={refreshAfterChange} last />
           )}
-          {ui !== 'checking' && !state.uploading && (
-            <TouchableOpacity style={[styles.mainBtn, { backgroundColor: colors.primary }, shadow.primary]}
+          {ui !== 'checking' && !state.uploading && (colors.apple ? (
+            <View style={{ marginBottom: 12 }}><Btn label={mainLabel} loading={state.running} onPress={start} /></View>
+          ) : (
+            <Touch style={[styles.mainBtn, { backgroundColor: colors.primary }, shadow.primary]}
               accessibilityRole="button" disabled={state.running} onPress={start}>
               <Text style={styles.mainBtnText}>{mainLabel}</Text>
-            </TouchableOpacity>
-          )}
+            </Touch>
+          ))}
           <View style={[styles.group, { backgroundColor: colors.surface, borderColor: colors.line }]}>
             {counts && latest && !!versionAt && (
               <GroupRow icon="share-social-outline" label={t('dataBackup.saveFile')}
@@ -310,7 +314,7 @@ export default function DataBackupScreen({ overview, visible, onReload, onClose 
   function GroupRow({ icon, label, note, onPress, danger, last, expanded }) {
     return (
       <View>
-        <TouchableOpacity accessibilityRole="button" accessibilityState={{ expanded }} style={styles.groupRow} onPress={onPress} activeOpacity={0.6}>
+        <Touch accessibilityRole="button" accessibilityState={{ expanded }} style={styles.groupRow} onPress={onPress} activeOpacity={0.6}>
           <View style={[styles.iconHolder, { backgroundColor: danger ? colors.errBg : colors.icoBg }]}>
             <Ionicons name={icon} size={17} color={danger ? colors.err : colors.ico} />
           </View>
@@ -319,7 +323,7 @@ export default function DataBackupScreen({ overview, visible, onReload, onClose 
             {!!note && <Text style={styles.rowSub}>{note}</Text>}
           </View>
           <Ionicons name={expanded ? "chevron-down" : "chevron-forward"} size={17} color={colors.ink3} />
-        </TouchableOpacity>
+        </Touch>
         {!last && <View style={[styles.divider, { backgroundColor: colors.line }]} />}
       </View>
     );

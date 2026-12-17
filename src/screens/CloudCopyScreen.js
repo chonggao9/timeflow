@@ -1,9 +1,10 @@
 // 「云端副本」页（全屏 Modal）：测试连接通过才能保存并开启。
 // 设计稿要点：每次进入页面重置 tested=false，测试通过前「保存并开启」不可点；
 // 应用密码只存 SecureStore，绝不写入备份。
+import { Touch } from '../components/Surface';
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
-  KeyboardAvoidingView, Modal, Platform, ScrollView, StyleSheet, Text, TouchableOpacity, View,
+  KeyboardAvoidingView, Modal, Platform, ScrollView, StyleSheet, Text, View,
 } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -15,7 +16,7 @@ import { Btn, Field } from '../components/Controls';
 
 export default function CloudCopyScreen({ visible, onClose, onChanged }) {
   const insets = useSafeAreaInsets();
-  const { colors } = useTheme();
+  const { reduced, colors } = useTheme();
   const { t } = useI18n();
   const styles = useMemo(() => makeStyles(colors), [colors]);
   const state = useBackupState();
@@ -97,12 +98,12 @@ export default function CloudCopyScreen({ visible, onClose, onChanged }) {
   const canSave = testState === 'ok';
 
   return (
-    <Modal visible={visible} animationType="slide" statusBarTranslucent onRequestClose={onClose}>
+    <Modal visible={visible} animationType={reduced ? 'none' : 'slide'} statusBarTranslucent onRequestClose={onClose}>
       <View style={styles.screen}>
         <View style={[styles.nav, { paddingTop: insets.top + 8 }]}>
-          <TouchableOpacity accessibilityRole="button" accessibilityLabel={t('common_back')} onPress={onClose} style={styles.backBtn} activeOpacity={0.6}>
+          <Touch accessibilityRole="button" accessibilityLabel={t('common_back')} onPress={onClose} style={styles.backBtn} activeOpacity={0.6}>
             <Ionicons name="chevron-back" size={24} color={colors.ink} />
-          </TouchableOpacity>
+          </Touch>
           <Text style={styles.navTitle}>{t('cloud.title')}</Text>
           <View style={styles.backBtn} />
         </View>

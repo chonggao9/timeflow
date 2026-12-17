@@ -36,6 +36,20 @@ for (const { id } of SKIN_LIST) {
   }
 }
 
+test('Apple defaults, immersive colors and accessible heat levels', () => {
+  const light = createThemeColors();
+  const dark = createThemeColors('apple', true);
+  const running = createThemeColors('apple', true, true);
+  assert.deepEqual([light.bg, dark.bg, running.bg], ['#F5F6FA', '#090B10', '#070911']);
+  assert.equal(createThemeColors('coral').apple, false);
+  for (const c of [light, dark, running]) {
+    c.heat.forEach((bg, level) => checkContrast(level >= 3 ? c.onPrimary : c.ink, bg));
+    for (const bg of [c.bg, c.surface, c.chip, c.primaryTint]) {
+      for (const fg of [c.ink, c.ink2, c.primaryStrong]) checkContrast(fg, bg);
+    }
+  }
+});
+
 // Transpile the real JSX. Only native hosts and context hooks are replaced.
 const fs = require('node:fs');
 const ts = require('typescript');
@@ -55,6 +69,7 @@ function controls(file, dark = false) {
       TouchableOpacity: 'TouchableOpacity', Text: 'Text', TextInput: 'TextInput',
       View: 'View', ActivityIndicator: 'ActivityIndicator', Pressable: 'Pressable',
     },
+    './Surface': { Touch: 'TouchableOpacity' },
     '../theme': { radius },
     '../../theme/ThemeContext': { useTheme: () => ({ colors }) },
     '../../i18n/LanguageContext': { useI18n: () => ({ t: (key, params) => params ? params.n + ' check-ins' : 'min' }) },

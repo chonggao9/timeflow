@@ -1,10 +1,10 @@
+import { Scene, Touch } from '../components/Surface';
 import React, { useState, useEffect, useMemo } from 'react';
 import {
   View,
   Text,
   StyleSheet,
   Alert,
-  TouchableOpacity,
   ActivityIndicator,
   Vibration,
 } from 'react-native';
@@ -206,13 +206,13 @@ export default function TravelScreen() {
   }, [travelRecords]);
 
   return (
-    <View style={styles.screen}>
-      <View style={[styles.header, { paddingTop: insets.top + 10 }]}>
+    <Scene style={styles.screen}>
+      {!colors.apple && <View style={[styles.header, { paddingTop: insets.top + 10 }]}>
         <Text style={styles.title}>{t('tab_travel')}</Text>
         <Text style={styles.date}>{dateStr}</Text>
-      </View>
+      </View>}
       {locStatus && records.some(record => record.id === locationRecordId) && (
-        <TouchableOpacity style={[styles.location, { backgroundColor: locStatus === 'pending' ? colors.chip : colors.warnBg }]}
+        <Touch style={[styles.location, colors.apple && { marginTop: insets.top }, { backgroundColor: locStatus === 'pending' ? colors.chip : colors.warnBg }]}
           accessibilityRole={locStatus === 'pending' ? 'text' : 'button'}
           disabled={locStatus === 'pending'} onPress={handleLocBarPress}>
           {locStatus === 'pending' && <ActivityIndicator color={colors.primary} />}
@@ -221,7 +221,7 @@ export default function TravelScreen() {
           }}>
             {t('travel_saved')} · {t(LOCATION_MESSAGES[locStatus] || 'travel_unavailable')}
           </Text>
-        </TouchableOpacity>
+        </Touch>
       )}
 
       <TravelScene
@@ -317,7 +317,7 @@ export default function TravelScreen() {
           onClose={() => setReceiptTrip(null)}
         />
       )}
-    </View>
+    </Scene>
   );
 }
 

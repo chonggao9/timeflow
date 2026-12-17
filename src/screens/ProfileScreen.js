@@ -1,10 +1,10 @@
+import { Gradient, Touch, Scene } from '../components/Surface';
 import React, { useState, useCallback, useMemo, useRef } from 'react';
 import {
   View,
   Text,
   ScrollView,
   StyleSheet,
-  TouchableOpacity,
   Alert,
   Modal,
   Linking,
@@ -35,11 +35,15 @@ function Row({ icon, label, value, onPress, danger, iconColor, iconBg }) {
   const { colors } = useTheme();
   const styles = useMemo(() => makeStyles(colors), [colors]);
 
-  const defaultIconColor = colors.ico;
-  const defaultIconBg = colors.icoBg;
+  const tone = colors.apple && ({
+    'color-palette-outline': [colors.violet, colors.violet + '20'],
+    'locate-outline': [colors.warn, colors.warnBg],
+    'language-outline': [colors.primary, colors.primaryTint],
+  })[icon];
+  const [defaultIconColor, defaultIconBg] = tone || [colors.ico, colors.icoBg];
 
   return (
-    <TouchableOpacity accessibilityRole="button" accessibilityLabel={[label, value].filter(Boolean).join(", ")} style={styles.row} onPress={onPress} activeOpacity={0.6}>
+    <Touch accessibilityRole="button" accessibilityLabel={[label, value].filter(Boolean).join(", ")} style={styles.row} onPress={onPress} activeOpacity={0.6}>
       <View
         style={[
           styles.iconHolder,
@@ -55,7 +59,7 @@ function Row({ icon, label, value, onPress, danger, iconColor, iconBg }) {
       <Text style={[styles.rowLabel, danger && { color: colors.danger }]}>{label}</Text>
       {value != null && <Text style={styles.rowValue}>{value}</Text>}
       {onPress && <Ionicons name="chevron-forward" size={17} color={colors.ink3} />}
-    </TouchableOpacity>
+    </Touch>
   );
 }
 
@@ -74,13 +78,14 @@ const THEME_OPTIONS = [
 export default function ProfileScreen() {
   const insets = useSafeAreaInsets();
   const { t, lang, isSystem, setLang } = useI18n();
-  const { colors, theme, skin, skins, isSystem: themeIsSystem, isDark, setTheme, setSkin } = useTheme();
+  const { colors, reduced, theme, skin, skins, isSystem: themeIsSystem, isDark, setTheme, setSkin } = useTheme();
   const styles = useMemo(() => makeStyles(colors), [colors]);
 
   const skinFadeAnim = useRef(new Animated.Value(1)).current;
 
   const handleSelectSkin = (skinId) => {
     if (skinId === skin) return;
+    if (reduced) return setSkin(skinId);
     skinFadeAnim.setValue(0.6);
     setSkin(skinId);
     Animated.timing(skinFadeAnim, {
@@ -150,7 +155,7 @@ export default function ProfileScreen() {
   const themeValue = `${themeIsSystem ? t('theme.system') : (theme === 'dark' ? t('theme.dark') : t('theme.light'))} · ${currentSkinConf ? t(currentSkinConf.nameKey) : t('theme.skinCoral')}`;
 
   return (
-    <View style={styles.screen}>
+    <Scene aura={colors.violet} style={styles.screen}>
       <View style={[styles.header, { paddingTop: insets.top + 12 }]}>
         <Text style={styles.title}>{t('profile.title')}</Text>
         <Text style={styles.subtitle}>{t('profile.subtitle')}</Text>
@@ -158,9 +163,10 @@ export default function ProfileScreen() {
 
       <ScrollView contentContainerStyle={[styles.content, { paddingBottom: insets.bottom + 40 }]} showsVerticalScrollIndicator={false}>
         {/* 1. 现代个人身份卡片 */}
-        <View style={styles.fancyProfileCard}>
+        <View style={[styles.fancyProfileCard, colors.apple && colors.panel]}>
           <View style={styles.avatarFancyWrap}>
-            <View style={styles.avatarFancy}>
+            <View style={[styles.avatarFancy, colors.apple && { width: 60, height: 60, borderRadius: radius.tile }]}>
+              {colors.apple && <Gradient diagonal rounded={radius.tile} stops={[colors.blue, colors.violet]} />}
               <Ionicons name="person" size={26} color="#FFFFFF" />
             </View>
             <View style={styles.badgeStar}>
@@ -169,7 +175,7 @@ export default function ProfileScreen() {
           </View>
 
           <View style={styles.profileTextWrap}>
-            <Text style={styles.profileNickname} numberOfLines={1}>
+            <Text style={styles.profileNickname} numberOfLines={colors.apple ? undefined : 1}>
               {nickname || t('profile.defaultNickname')}
             </Text>
             <View style={styles.streakBadge}>
@@ -179,7 +185,7 @@ export default function ProfileScreen() {
             </View>
           </View>
 
-          <TouchableOpacity
+          <Touch
             accessibilityRole="button"
             accessibilityLabel={t('profile.nickname')}
             style={styles.editProfileBtn}
@@ -190,7 +196,7 @@ export default function ProfileScreen() {
             activeOpacity={0.7}
           >
             <Text style={styles.editProfileBtnText}>{t('profile.editProfile')} ✎</Text>
-          </TouchableOpacity>
+          </Touch>
         </View>
 
         {/* 2. 备份状态卡：整卡进「数据与备份」；按钮原地备份 */}
@@ -202,7 +208,7 @@ export default function ProfileScreen() {
 
         {/* 3. 分组一：通用 */}
         <Text style={styles.sectionHeader}>{t('profile.sectionGeneral', '通用')}</Text>
-        <View style={styles.card}>
+        <View style={[styles.card, colors.apple && colors.panel]}>
           <Row
             icon="language-outline"
             label={t('profile.language')}
@@ -220,7 +226,7 @@ export default function ProfileScreen() {
 
         {/* 4. 分组二：打卡 */}
         <Text style={styles.sectionHeader}>{t('profile.sectionCheckin', '打卡')}</Text>
-        <View style={styles.card}>
+        <View style={[styles.card, colors.apple && colors.panel]}>
           <Row
             icon="locate-outline"
             label={t('profile.locationDebug')}
@@ -230,7 +236,7 @@ export default function ProfileScreen() {
 
         {/* 5. 分组三：关于 */}
         <Text style={styles.sectionHeader}>{t('profile.sectionAbout')}</Text>
-        <View style={styles.card}>
+        <View style={[styles.card, colors.apple && colors.panel]}>
           <Row
             icon="cloud-download-outline"
             label={t('profile.checkUpdate')}
@@ -250,7 +256,7 @@ export default function ProfileScreen() {
       {/* 隐私协议 */}
       <Modal
         visible={showPrivacy}
-        animationType="slide"
+        animationType={reduced ? 'none' : 'slide'}
         statusBarTranslucent
         onRequestClose={() => setShowPrivacy(false)}
       >
@@ -258,12 +264,12 @@ export default function ProfileScreen() {
       </Modal>
 
       {/* 语言选择 Modal */}
-      <Dialog visible={showLang} onClose={() => setShowLang(false)}>
+      <Dialog sheet={colors.apple} visible={showLang} onClose={() => setShowLang(false)}>
         <Text style={styles.dialogTitle}>{t('profile.languageTitle')}</Text>
         {LANG_OPTIONS.map((opt) => {
           const active = isSystem ? opt.key === 'system' : lang === opt.key;
           return (
-            <TouchableOpacity
+            <Touch
               key={opt.key}
               accessibilityRole="radio"
               accessibilityState={{ checked: active }}
@@ -278,14 +284,14 @@ export default function ProfileScreen() {
                 {t(opt.labelKey)}
               </Text>
               {active && <Ionicons name="checkmark" size={18} color={colors.primaryStrong} />}
-            </TouchableOpacity>
+            </Touch>
           );
         })}
         <Btn variant="ghost" label={t('common.cancel')} onPress={() => setShowLang(false)} />
       </Dialog>
 
       {/* 主题与皮肤设置 Modal */}
-      <Dialog visible={showTheme} onClose={() => setShowTheme(false)}>
+      <Dialog sheet visible={showTheme} onClose={() => setShowTheme(false)}>
         <Text style={styles.dialogTitle}>{t('profile.themeTitle')}</Text>
 
         {/* 1. 外观模式 */}
@@ -298,7 +304,7 @@ export default function ProfileScreen() {
           ].map((opt) => {
             const active = themeIsSystem ? opt.key === 'system' : (!themeIsSystem && theme === opt.key);
             return (
-              <TouchableOpacity
+              <Touch
                 key={opt.key}
                 accessibilityRole="radio"
                 accessibilityState={{ checked: active }}
@@ -315,19 +321,19 @@ export default function ProfileScreen() {
                 <Text style={[styles.appearanceText, active && styles.appearanceTextActive]}>
                   {t(opt.labelKey)}
                 </Text>
-              </TouchableOpacity>
+              </Touch>
             );
           })}
         </View>
 
-        {/* 2. 色彩皮肤（横向 3 张迷你首页预览卡） */}
+        {/* 2. 色彩皮肤 */}
         <Text style={styles.themeSectionTitle}>{t('theme.skinSection')}</Text>
         <Animated.View style={[styles.skinsRow, { opacity: skinFadeAnim }]}>
           {(skins || []).map((s) => {
             const active = skin === s.id;
             const sTokens = isDark ? s.dark : s.light;
             return (
-              <TouchableOpacity
+              <Touch
                 key={s.id}
                 accessibilityLabel={t(s.nameKey)}
                 accessibilityRole="radio"
@@ -370,7 +376,7 @@ export default function ProfileScreen() {
                     <Ionicons name="checkmark-circle" size={14} color={colors.primary} />
                   )}
                 </View>
-              </TouchableOpacity>
+              </Touch>
             );
           })}
         </Animated.View>
@@ -421,14 +427,14 @@ export default function ProfileScreen() {
           loadProfile();
         }}
       />
-    </View>
+    </Scene>
   );
 }
 
 const makeStyles = (colors) => StyleSheet.create({
   screen: { flex: 1, backgroundColor: colors.bg },
   header: { paddingHorizontal: 20, paddingBottom: 12 },
-  title: { fontSize: 26, fontWeight: '700', color: colors.ink },
+  title: { fontSize: colors.apple ? 28 : 26, fontWeight: '700', color: colors.ink },
   subtitle: { fontSize: 13, color: colors.ink3, marginTop: 2, fontWeight: '500' },
   content: { paddingHorizontal: 16, paddingTop: 4 },
 
@@ -570,12 +576,13 @@ const makeStyles = (colors) => StyleSheet.create({
     fontWeight: '700',
   },
   skinsRow: {
+    flexWrap: 'wrap',
     flexDirection: 'row',
     justifyContent: 'space-between',
     gap: 8,
   },
   skinCard: {
-    flex: 1,
+    width: '48%',
     padding: 6,
     borderRadius: 14,
     borderWidth: 1.5,

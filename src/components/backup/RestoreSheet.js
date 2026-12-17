@@ -1,7 +1,8 @@
 // 恢复弹层（3 步）：选方式（replace 默认 / merge）→ 执行中 → 完成（可撤销）。
 // source: { pkg, fromFile } —— pkg 必须已通过 validatePackage。
+import { Touch } from '../Surface';
 import React, { useEffect, useState } from 'react';
-import { ActivityIndicator, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
+import { ActivityIndicator, StyleSheet, Text, View } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { useI18n } from '../../i18n/LanguageContext';
 import { useTheme } from '../../theme/ThemeContext';
@@ -97,7 +98,7 @@ export default function RestoreSheet({ visible, source, onClose, onUndoToast, on
   const Option = ({ value, title, body }) => {
     const active = mode === value;
     return (
-      <TouchableOpacity
+      <Touch
         style={[styles.option, { backgroundColor: active ? colors.primarySofter : colors.chip, borderColor: active ? colors.primary : 'transparent' }]}
         accessibilityRole="radio" accessibilityState={{ checked: active }}
         onPress={() => setMode(value)}
@@ -110,7 +111,7 @@ export default function RestoreSheet({ visible, source, onClose, onUndoToast, on
           <Text style={[styles.optionTitle, { color: colors.ink }]}>{title}</Text>
           <Text style={[styles.optionBody, { color: colors.ink2 }]}>{body}</Text>
         </View>
-      </TouchableOpacity>
+      </Touch>
     );
   };
 

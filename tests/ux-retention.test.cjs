@@ -9,6 +9,7 @@ function harness() {
   return {
     'react/jsx-runtime': { jsx, jsxs: jsx },
     react: { useState: initial => [state ?? initial, value => { state = value; }] },
+    '../Surface': { Touch: 'press' }, '../../components/Surface': { Touch: 'press' },
     'react-native': { StyleSheet: { create: styles => styles }, TouchableOpacity: 'press' },
     '../../theme/ThemeContext': { useTheme: () => ({ colors: {} }) },
     '../../i18n/LanguageContext': { useI18n: () => ({ t: key => translate('en', key) }) },
@@ -67,7 +68,7 @@ test('减少动效时仍通过文字提供完成结果和四种保存操作', ()
   adapters['react-native'].Animated = {};
   const { default: Harvest } = loadWithAdapters('src/components/pomodoro/FocusHarvestView.js', {
     ...adapters, 'react-native-reanimated': {}, '../Controls': { Btn: 'button' },
-    '../../utils/focusCategories': { FOCUS_CATEGORIES: [] }, './TomatoVisual': {},
+    '../../utils/focusCategories': { FOCUS_CATEGORIES: [] }, './TomatoVisual': {}, './FocusDial': {},
   });
   for (const lang of ['en', 'zh']) {
     const t = (key, params) => translate(lang, key, params);

@@ -1,10 +1,29 @@
 // TimeFlow 皮肤配置文件：单一配置源。
-// 3 套精选皮肤：coral (珊瑚, 默认)、lagoon (海盐)、lavender (薰衣草)。
 // 顺序保证统一语义 Token：primary, primary2, primaryStrong, primaryTint, background, card, textPrimary, textSecondary, divider, accent, onPrimary。
 
-export const DEFAULT_SKIN = 'coral';
+export const DEFAULT_SKIN = 'apple';
 
 export const SKINS = {
+  apple: {
+    id: 'apple', nameKey: 'theme_skinApple', colorPreview: '#3B63FB',
+    light: {
+      background: '#F5F6FA', card: '#FFFFFF', surfaceSecondary: '#EEF1F7',
+      hairline: 'rgba(15,23,42,0.075)', divider: '#DFE4EF', glass: 'rgba(255,255,255,0.92)',
+      textPrimary: '#0F172A', textSecondary: '#526077',
+      blue: '#3B63FB', primary2: '#6366F1', primaryTint: '#E8EDFF',
+      primary: '#294ACA', primaryStrong: '#243EAC', onPrimary: '#FFFFFF', accent: '#10B981',
+      land: '#E8EEF5', water: '#CBDDF2', park: '#D6EBDD', road: '#FFFFFF',
+    },
+    dark: {
+      background: '#090B10', card: '#131620', surfaceSecondary: '#1B2030',
+      hairline: 'rgba(255,255,255,0.08)', divider: '#303646', glass: 'rgba(24,28,40,0.94)',
+      textPrimary: '#F8FAFC', textSecondary: '#9AA6BC',
+      blue: '#5B82FF', primary2: '#818CF8', primaryTint: '#202D52',
+      primary: '#A1B8FF', primaryStrong: '#B3C6FF', onPrimary: '#090B10', accent: '#34D399',
+      land: '#111824', water: '#0B2239', park: '#0F2922', road: '#1F2B3D',
+    },
+    immersive: { background: '#070911', card: '#111524', surfaceSecondary: '#171D2F', glass: 'rgba(20,25,40,0.92)' },
+  },
   coral: {
     id: 'coral',
     nameKey: 'theme.skinCoral',

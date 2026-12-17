@@ -1,15 +1,16 @@
+import { Touch } from '../Surface';
 import React from 'react';
 import {
   View,
   Text,
   StyleSheet,
-  TouchableOpacity,
   ScrollView,
   Animated,
 } from 'react-native';
 import Reanimated from 'react-native-reanimated';
 import { Btn } from '../Controls';
 import { FOCUS_CATEGORIES } from '../../utils/focusCategories';
+import FocusDial from './FocusDial';
 import TomatoVisual from './TomatoVisual';
 
 const BURST_PARTICLES = [
@@ -60,7 +61,7 @@ export default function FocusHarvestView({
       style={[
         styles.doneContainer,
         {
-          backgroundColor: animatedPageBg,
+          backgroundColor: colors.apple ? colors.bg : animatedPageBg,
           paddingTop: 8,
           paddingBottom: 0,
         },
@@ -72,7 +73,8 @@ export default function FocusHarvestView({
         showsVerticalScrollIndicator={false}
       >
         {/* 番茄收获弹出区与 8 个散开彩点 */}
-        <View style={styles.harvestVisualWrap}>
+        {colors.apple ? <FocusDial ratio={1} color={colors.accent} label={t('pomodoro.postTitle')}
+          time={'+' + displayMin} goal={t('common.minutes')} /> : <View style={styles.harvestVisualWrap}>
           {!reduceMotion &&
             !isPartialHarvest &&
             BURST_PARTICLES.map((p, idx) => {
@@ -110,15 +112,15 @@ export default function FocusHarvestView({
           <Reanimated.View style={[styles.tomatoBox, animatedTomatoStyle]}>
             <TomatoVisual fillColor="#D93A2B" showCheckmark={true} />
           </Reanimated.View>
-        </View>
+        </View>}
 
-        <Text accessibilityRole="header" accessibilityLiveRegion="polite" style={[styles.harvestTitle, { color: isDark ? '#F5EDE4' : '#2B211C' }]}>
+        <Text accessibilityRole="header" accessibilityLiveRegion="polite" style={[styles.harvestTitle, { color: colors.apple ? colors.ink : isDark ? '#F5EDE4' : '#2B211C' }]}>
           {isPartialHarvest
             ? t('pomodoro.partialHarvestTitle', '提前完成专注')
             : t('pomodoro.harvestTitle', '收获一颗番茄')}
         </Text>
 
-        <Text style={[styles.harvestSub, { color: isDark ? '#A6988D' : '#6B5B4F' }]}>
+        <Text style={[styles.harvestSub, { color: colors.apple ? colors.ink2 : isDark ? '#A6988D' : '#6B5B4F' }]}>
           {isPartialHarvest
             ? t('pomodoro.partialHarvestSub', { min: displayMin }).replace('{min}', String(displayMin))
             : isLongRest
@@ -136,7 +138,7 @@ export default function FocusHarvestView({
         </Text>
 
         {goalName ? (
-          <Text style={[styles.harvestTaskText, { color: isDark ? '#D5C7BA' : '#5E4F44' }]}>
+          <Text style={[styles.harvestTaskText, { color: colors.apple ? colors.ink2 : isDark ? '#D5C7BA' : '#5E4F44' }]}>
             {goalName}
           </Text>
         ) : null}
@@ -149,19 +151,19 @@ export default function FocusHarvestView({
           {FOCUS_CATEGORIES.map((item) => {
             const isSelected = category === item.key;
             return (
-              <TouchableOpacity
+              <Touch
                 key={`done-cat-${item.key}`}
                 style={[
                   styles.catBtnDone,
                   {
-                    backgroundColor: isDark
+                    backgroundColor: colors.apple ? (isSelected ? colors.primaryTint : colors.chip) : isDark
                       ? isSelected
                         ? 'rgba(217, 58, 43, 0.22)'
                         : '#231B18'
                       : isSelected
                       ? '#FDECEB'
                       : '#FFFFFF',
-                    borderColor: isDark
+                    borderColor: colors.apple ? (isSelected ? colors.primary : colors.line) : isDark
                       ? isSelected
                         ? '#D93A2B'
                         : '#3D312A'
@@ -181,7 +183,7 @@ export default function FocusHarvestView({
                   style={[
                     styles.catBtnDoneText,
                     {
-                      color: isSelected
+                      color: colors.apple ? colors.ink : isSelected
                         ? isDark
                           ? '#FF7A6E'
                           : '#D93A2B'
@@ -194,7 +196,7 @@ export default function FocusHarvestView({
                 >
                   {t(item.i18nKey).replace(/^[^\w一-龥]+\s*/, '')}
                 </Text>
-              </TouchableOpacity>
+              </Touch>
             );
           })}
         </View>

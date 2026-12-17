@@ -1,5 +1,6 @@
+import { Touch } from '../Surface';
 import React, { useState } from 'react';
-import { StyleSheet, Text, TouchableOpacity, View, useWindowDimensions } from 'react-native';
+import { StyleSheet, Text, View, useWindowDimensions } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { Dialog } from '../Controls';
 import { useTheme } from '../../theme/ThemeContext';
@@ -28,17 +29,21 @@ export default function AmbientPicker({ value, onSelect }) {
 
   return (
     <>
-      <TouchableOpacity style={styles.button} accessibilityRole="button"
+      <Touch style={colors.apple ? [colors.panel, { flex: 1, minHeight: 60, padding: 10, gap: 8, flexDirection: 'row', alignItems: 'center' }] : styles.button} accessibilityRole="button"
         accessibilityLabel={title + ' · ' + t(current.label)} onPress={() => setOpen(true)}>
         <Ionicons name={current.icon} size={22} color={value === 'none' ? colors.ink2 : colors.primary} />
-      </TouchableOpacity>
-      <Dialog visible={open} onClose={close}>
+        {colors.apple && <View style={{ flex: 1 }}>
+          <Text style={{ color: colors.ink2, fontSize: 12 }}>{title}</Text>
+          <Text style={{ color: colors.ink, fontSize: 14, fontWeight: '700' }}>{t(current.label)}</Text>
+        </View>}
+      </Touch>
+      <Dialog sheet={colors.apple} visible={open} onClose={close}>
         <View style={styles.header}>
           <Text accessibilityRole="header" style={[styles.title, { color: colors.ink }]}>{title}</Text>
-          <TouchableOpacity accessibilityRole="button" accessibilityLabel={t('common_close')}
+          <Touch accessibilityRole="button" accessibilityLabel={t('common_close')}
             style={styles.button} onPress={close}>
             <Ionicons name="close" size={22} color={colors.ink2} />
-          </TouchableOpacity>
+          </Touch>
         </View>
         {AMBIENT_OPTIONS.map((first, index) => index % columns === 0 && (
           <View key={first.key} style={styles.row}>
@@ -47,7 +52,7 @@ export default function AmbientPicker({ value, onSelect }) {
               const color = selected ? colors.primaryStrong : colors.ink;
               const label = t(item.label);
               return (
-                <TouchableOpacity key={item.key} accessibilityRole="radio"
+                <Touch key={item.key} accessibilityRole="radio"
                   accessibilityState={{ checked: selected }} accessibilityLabel={label}
                   onPress={() => { close(); onSelect(item.key); }}
                   style={[styles.option, {
@@ -57,7 +62,7 @@ export default function AmbientPicker({ value, onSelect }) {
                   {selected && <Ionicons name="checkmark" size={14} color={color} style={styles.check} />}
                   <Ionicons name={item.icon} size={22} color={color} />
                   <Text style={[styles.label, { color, fontWeight: selected ? '700' : '400' }]}>{label}</Text>
-                </TouchableOpacity>
+                </Touch>
               );
             })}
           </View>

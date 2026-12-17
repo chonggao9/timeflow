@@ -1,5 +1,6 @@
+import { Touch } from '../Surface';
 import React from 'react';
-import { View, ScrollView, Text, StyleSheet, TouchableOpacity } from 'react-native';
+import { View, ScrollView, Text, StyleSheet } from 'react-native';
 import { useTheme } from '../../theme/ThemeContext';
 import { useI18n } from '../../i18n/LanguageContext';
 import { radius, shadow } from '../../theme';
@@ -23,6 +24,7 @@ export default function CalendarHeatmap({
 
   // 根据 level 和主题色计算格子背景
   const getCellBg = (level, isCurrentMonth) => {
+    if (colors.apple) return isCurrentMonth ? colors.heat[level] : colors.bg;
     if (!isCurrentMonth) {
       return isDark ? 'rgba(255, 255, 255, 0.03)' : 'rgba(0, 0, 0, 0.03)';
     }
@@ -38,7 +40,7 @@ export default function CalendarHeatmap({
   const getCellTextColor = (level, isCurrentMonth, isSelected) => {
     if (isSelected) return colors.card;
     if (!isCurrentMonth) return colors.ink3;
-    if (level >= 3) return '#FFFFFF';
+    if (level >= 3) return colors.apple ? colors.onPrimary : '#FFFFFF';
     return colors.ink;
   };
 
@@ -65,13 +67,13 @@ export default function CalendarHeatmap({
                   const txtColor = getCellTextColor(day.level, day.isCurrentMonth, isSelected);
 
                   return (
-                    <TouchableOpacity
+                    <Touch
                       key={day.dateStr}
                       accessibilityRole="button"
                       accessibilityState={{ selected: isSelected }}
-                      accessibilityLabel={day.dateStr}
+                      accessibilityLabel={day.dateStr + ', ' + (type === 'focus' ? day.value + ' ' + t('common.minutes') : t('insights.recordsCount', { n: day.value }))}
                       style={[
-                        styles.dayCell,
+                        styles.dayCell, colors.apple && { borderRadius: radius.xs },
                         { backgroundColor: bg },
                         day.isToday && !isSelected && {
                           borderWidth: 1.5,
@@ -79,7 +81,7 @@ export default function CalendarHeatmap({
                         },
                         isSelected && {
                           borderWidth: 2,
-                          borderColor: colors.card,
+                          borderColor: colors.apple ? colors.ink : colors.card,
                           elevation: 4,
                           shadowColor: colors.primaryStrong,
                           shadowOffset: { width: 0, height: 2 },
@@ -98,7 +100,7 @@ export default function CalendarHeatmap({
                           style={[
                             styles.dot,
                             {
-                              backgroundColor: isSelected
+                              backgroundColor: colors.apple ? txtColor : isSelected
                                 ? colors.card
                                 : day.level >= 3
                                 ? '#FFFFFF'
@@ -107,7 +109,7 @@ export default function CalendarHeatmap({
                           ]}
                         />
                       )}
-                    </TouchableOpacity>
+                    </Touch>
                   );
                 })}
               </View>

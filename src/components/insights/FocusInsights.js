@@ -1,6 +1,8 @@
+import { Touch } from '../Surface';
+import Bento from './Bento';
 import TrendBars from './TrendBars';
 import React, { useState, useMemo } from 'react';
-import { View, Text, StyleSheet, TouchableOpacity } from 'react-native';
+import { View, Text, StyleSheet } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { useTheme } from '../../theme/ThemeContext';
 import { useI18n } from '../../i18n/LanguageContext';
@@ -146,7 +148,16 @@ export default function FocusInsights({
       )}
 
       {/* ① 3 核心指标卡 */}
-      <View style={styles.overviewGrid}>
+      {colors.apple ? <Bento items={[
+        [t('insights.focusDuration'), formatShortDuration(metrics.totalSec), range === 'all' ? '' : !metrics.canCompare
+          ? t('insights_noBase') : metrics.growthRate === 0 ? t('insights.vsPrevFlat')
+          : t(metrics.growthRate > 0 ? 'insights.vsPrevUp' : 'insights.vsPrevDown', { pct: Math.abs(metrics.growthRate) }), 'time-outline'],
+        [t('insights.pomodoroCount'), metrics.pomodoroCount, metrics.partialCount ? t('insights.partialSummary', { n: metrics.partialCount }) : '', 'flame-outline'],
+        [t('insights.longestSession'), formatShortDuration(metrics.longestSec), metrics.daysCount
+          ? t('insights.dailyAvg') + ' ' + formatShortDuration(Math.round(metrics.totalSec / metrics.daysCount)) : '', 'timer-outline'],
+        [t('insights.goldenHours'), metrics.peakPeriods.map(p => getPeriodSpan(p.key, t)).join(' · ') || '—',
+          metrics.peakSec ? formatShortDuration(metrics.peakSec) : '', 'sunny-outline'],
+      ]} /> : <View style={styles.overviewGrid}>
         {/* 专注时长 + 同进度公平对比 */}
         <View style={[styles.overviewCard, { backgroundColor: colors.surface, borderColor: colors.line }]}>
           <Text style={[styles.overviewNum, { color: colors.ink }]}>
@@ -204,7 +215,7 @@ export default function FocusInsights({
               : '—'}
           </Text>
         </View>
-      </View>
+      </View>}
 
       {!hasData ? emptyState : (
         <>
@@ -231,7 +242,7 @@ export default function FocusInsights({
             </View>
           ) : (
             // 今天 3 小时段 / 本周天 / 全部柱状图
-            <View style={[styles.card, { backgroundColor: colors.surface, borderColor: colors.line }]}>
+            <View style={[styles.card, colors.apple ? colors.panel : { backgroundColor: colors.surface, borderColor: colors.line }]}>
               <View style={styles.cardHeader}>
                 <Text style={[styles.sectionTitle, { color: colors.ink }]}>
                   {t('insights.trendTitle')}
@@ -259,7 +270,7 @@ export default function FocusInsights({
           )}
 
           {/* ③ 分类分布 */}
-          <View style={[styles.card, { backgroundColor: colors.surface, borderColor: colors.line }]}>
+          <View style={[styles.card, colors.apple ? colors.panel : { backgroundColor: colors.surface, borderColor: colors.line }]}>
             <View style={styles.cardHeader}>
               <Text style={[styles.sectionTitle, { color: colors.ink }]}>
                 {t('insights.categoryDist')}
@@ -269,16 +280,22 @@ export default function FocusInsights({
               </Text>
             </View>
 
+            {colors.apple && <View style={{ flexDirection: 'row', height: 10, gap: 2, borderRadius: radius.full, overflow: 'hidden' }}>
+              {metrics.categories.filter(cat => cat.sec > 0).map(cat => (
+                <View key={cat.key} style={{ flex: cat.sec, backgroundColor: cat.color || colors.primary }} />
+              ))}
+            </View>}
             <View style={styles.catDistList}>
               {(metrics.categories || []).map((cat) => {
                 const isExpanded = !!expandedCats[cat.key];
                 return (
                   <View key={cat.key} style={styles.catDistItem}>
-                    <TouchableOpacity
-                      style={styles.catDistHeader}
+                    <Touch
+                      accessibilityRole="button" accessibilityState={{ expanded: isExpanded }} style={styles.catDistHeader}
                       onPress={() => toggleCatExpand(cat.key)}
                       activeOpacity={0.7}
                     >
+                      {colors.apple && <View style={{ width: 8, height: 8, borderRadius: radius.full, backgroundColor: cat.color || colors.primary }} />}
                       <Text style={[styles.catDistName, { color: colors.ink }]} numberOfLines={1}>
                         {getCatDisplayName(cat, t)}
                       </Text>
@@ -298,17 +315,17 @@ export default function FocusInsights({
                           color={colors.ink3}
                         />
                       </View>
-                    </TouchableOpacity>
+                    </Touch>
 
                     {/* 进度条 */}
-                    <View style={[styles.catProgressBarTrack, { backgroundColor: isDark ? 'rgba(255,255,255,0.06)' : 'rgba(0,0,0,0.04)' }]}>
+                    {!colors.apple && <View style={[styles.catProgressBarTrack, { backgroundColor: isDark ? 'rgba(255,255,255,0.06)' : 'rgba(0,0,0,0.04)' }]}>
                       <View
                         style={[
                           styles.catProgressBarFill,
                           { width: `${Math.max(cat.percent, 3)}%`, backgroundColor: cat.color || colors.primary },
                         ]}
                       />
-                    </View>
+                    </View>}
 
                     {/* 展开的 Top 5 任务 */}
                     {isExpanded && cat.topTasks && cat.topTasks.length > 0 && (
@@ -317,7 +334,7 @@ export default function FocusInsights({
                           {t('insights.topTasks')}
                         </Text>
                         {cat.topTasks.map((task, tIdx) => (
-                          <TouchableOpacity
+                          <Touch
                             key={tIdx}
                             style={styles.catTaskRow}
                             onPress={() => onRenameTask && onRenameTask(task.name)}
@@ -329,7 +346,7 @@ export default function FocusInsights({
                             <Text style={[styles.catTaskDur, { color: colors.ink2 }]}>
                               {formatShortDuration(task.sec)}
                             </Text>
-                          </TouchableOpacity>
+                          </Touch>
                         ))}
                       </View>
                     )}
@@ -344,7 +361,7 @@ export default function FocusInsights({
           </View>
 
           {/* ④ 专注习惯 (黄金时段) */}
-          <View style={[styles.card, { backgroundColor: colors.surface, borderColor: colors.line }]}>
+          <View style={[styles.card, colors.apple ? colors.panel : { backgroundColor: colors.surface, borderColor: colors.line }]}>
             <View style={styles.cardHeader}>
               <Text style={[styles.sectionTitle, { color: colors.ink }]}>
                 {t('insights.habitTitle')}

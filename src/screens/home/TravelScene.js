@@ -1,10 +1,12 @@
+import { radius } from '../../theme';
+import RouteDrawer from './RouteDrawer';
+import { Gradient, Touch } from '../../components/Surface';
 import React, { useRef, useState, useEffect, useMemo } from 'react';
 import {
   View,
   Text,
   ScrollView,
   StyleSheet,
-  TouchableOpacity,
   Pressable,
   ActivityIndicator,
   Animated,
@@ -89,7 +91,7 @@ export default function TravelScene({
 }) {
   const hasActiveTrip = activeTripId !== null;
   const { t, lang } = useI18n();
-  const { colors, isDark } = useTheme();
+  const { colors, isDark, reduced } = useTheme();
   const styles = useMemo(() => makeStyles(colors, isDark), [colors, isDark]);
 
   const [showModes, setShowModes] = useState(false);
@@ -122,6 +124,154 @@ export default function TravelScene({
     return () => clearTimeout(timer);
   }, [mode, slot, itemWidth, modeStripW]);
 
+  const timeline = (
+    <Timeline
+      groups={tripGroups}
+      estimate={estimate}
+      onRename={onRenamePoint}
+      onShowMap={onShowMap}
+      onShowReceipt={onShowReceipt}
+      onChangeSegmentMode={onChangeSegmentMode}
+      onEndTrip={colors.apple ? undefined : onEndTrip}
+      onRenameTrip={onRenameTrip}
+      onAddStopBetween={onAddStopBetween}
+      onQuickName={onQuickName}
+      onDeleteRecord={onDeleteRecord}
+      commonPlaces={commonPlaces}
+      activeTripId={activeTripId}
+    />
+  );
+  const checkinInk = colors.apple && !success ? colors.white : colors.onPrimary;
+  const actions = (
+    <View style={styles.actionBtnRow}>
+      {/* 独立补记按钮 */}
+      <Touch
+        accessibilityRole="button" accessibilityLabel={t('home.backfill')}
+        style={styles.backfillSquareBtn}
+        onPress={onOpenBackfill}
+        activeOpacity={0.7}
+      >
+        <Ionicons name="add" size={22} color={colors.primaryStrong} />
+        <Text style={styles.backfillSquareText}>{t('home.backfill')}</Text>
+      </Touch>
+
+      {/* 核心打卡主按钮 */}
+      <Animated.View style={[{ flex: 1 }, !reduced && { transform: [{ scale: checkinScale }] }]}>
+        <Pressable
+          style={[
+            styles.checkinMainBtn,
+            success === 'ended' && styles.checkinBtnEnded,
+            success === true && styles.checkinBtnSuccess,
+          ]}
+          onPressIn={onCheckinPressIn}
+          onPressOut={onCheckinPressOut}
+          onPress={onCheckinPress}
+          onLongPress={onCheckinLongPress}
+          delayLongPress={650}
+          accessibilityRole="button"
+          accessibilityLabel={success ? t(success === 'ended' ? 'checkin.ended' : 'checkin.done')
+            : t(hasActiveTrip ? 'home.btnCheckIn' : 'home.btnStartTrip')}
+          accessibilityHint={hasActiveTrip ? t('checkin.hint') : undefined}
+          accessibilityState={{ disabled: loading || !!success, busy: !!loading }}
+          disabled={loading || !!success}
+        >
+          {colors.apple && !success && <>
+            <Gradient stops={colors.gradient} rounded={radius.action} />
+            <View style={[StyleSheet.absoluteFill, { backgroundColor: colors.buttonShade, borderRadius: radius.action }]} />
+          </>}
+          {/* 长按充能内衬 */}
+          <Animated.View
+            style={[
+              styles.chargeFill,
+              {
+                width: chargeProgress.interpolate({
+                  inputRange: [0, 1],
+                  outputRange: ['0%', '100%'],
+                }),
+                opacity: chargeProgress.interpolate({
+                  inputRange: [0, 0.2, 1],
+                  outputRange: [0, 0.15, 0.35],
+                }),
+              },
+            ]}
+          />
+
+          {loading ? (
+            <ActivityIndicator size="small" color={checkinInk} />
+          ) : success ? (
+            <View style={styles.checkinInnerRow}>
+              <Text style={{ fontSize: 22, color: colors.apple ? colors.surface : colors.onPrimary }}>
+                {success === 'ended' ? '🏁' : '✓'}
+              </Text>
+              <View style={styles.checkinTextGroup}>
+                <Text style={[styles.checkinBtnTitle, { color: colors.apple ? colors.surface : colors.onPrimary }]}>
+                  {success === 'ended' ? t('checkin.ended') : t('checkin.done')}
+                </Text>
+              </View>
+            </View>
+          ) : (
+            <View style={styles.checkinInnerRow}>
+              {/* 指纹图标与环形充能圈 */}
+              <View style={styles.fingerRingWrap}>
+                <Svg width={40} height={40}>
+                  <Circle
+                    cx={20}
+                    cy={20}
+                    r={17}
+                    stroke="rgba(255,255,255,0.25)"
+                    strokeWidth={3}
+                    fill="none"
+                  />
+                  <AnimatedCircle
+                    cx={20}
+                    cy={20}
+                    r={17}
+                    stroke={checkinInk}
+                    strokeWidth={3}
+                    strokeDasharray={106.8}
+                    strokeDashoffset={chargeProgress.interpolate({
+                      inputRange: [0, 1],
+                      outputRange: [106.8, 0],
+                    })}
+                    strokeLinecap="round"
+                    fill="none"
+                    transform="rotate(-90 20 20)"
+                  />
+                </Svg>
+                <View style={styles.fingerIconCenter}>
+                  <Ionicons name="finger-print-outline" size={24} color={checkinInk} />
+                </View>
+              </View>
+
+              <View style={styles.checkinTextGroup}>
+                <Text style={styles.checkinBtnTitle}>
+                  {hasActiveTrip ? t('home.btnCheckIn', '到达打卡') : t('home.btnStartTrip', '开始行程')}
+                </Text>
+                <Text style={styles.checkinBtnSub}>
+                  {hasActiveTrip ? t('checkin.hint') : t('home.btnPressToStart', '点击开始行程')}
+                </Text>
+              </View>
+            </View>
+          )}
+        </Pressable>
+      </Animated.View>
+    </View>
+  );
+
+  if (colors.apple) {
+    const current = hasActiveTrip ? tripGroups.find(group => group.tripId === activeTripId) : tripGroups[0];
+    return (
+      <RouteDrawer t={t} trip={current} active={hasActiveTrip} mode={mode} openModes={() => setShowModes(true)}
+        onShowMap={onShowMap} onShowReceipt={onShowReceipt} onEndTrip={() => onEndTrip(activeTripId)}
+        summary={[travelCount, tripGroups.length, formatDuration(travelDurationSec, lang)]}
+        notice={children} actions={actions} tip={tip}>
+        {timeline}
+        <SegmentModeSheet visible={showModes} title={t('travel_mode')} currentMode={mode}
+          onSelectMode={selectMode} onClose={() => setShowModes(false)} />
+      </RouteDrawer>
+    );
+  }
+
   return (
     <>
       {/* 时间轴滚动区 */}
@@ -150,31 +300,17 @@ export default function TravelScene({
         </View>
 
         <Text accessibilityRole="header" style={styles.timelineTitle}>{t('timeline.title')}</Text>
-        <Timeline
-          groups={tripGroups}
-          estimate={estimate}
-          onRename={onRenamePoint}
-          onShowMap={onShowMap}
-          onShowReceipt={onShowReceipt}
-          onChangeSegmentMode={onChangeSegmentMode}
-          onEndTrip={onEndTrip}
-          onRenameTrip={onRenameTrip}
-          onAddStopBetween={onAddStopBetween}
-          onQuickName={onQuickName}
-          onDeleteRecord={onDeleteRecord}
-          commonPlaces={commonPlaces}
-          activeTripId={activeTripId}
-        />
+        {timeline}
       </ScrollView>
 
       {/* 底部操作区：出行方式 + 补记 + 打卡 */}
       {children}
       <View style={styles.bottomComposer}>
-        <TouchableOpacity style={styles.nextModeRow} onPress={() => setShowModes(true)}
+        <Touch style={styles.nextModeRow} onPress={() => setShowModes(true)}
           accessibilityRole="button" accessibilityLabel={t('travel_moreModes')}>
           <Text style={styles.nextModeTitle}>{t(hasActiveTrip ? 'home.nextModeLabel' : 'travel_mode')}</Text>
           <Text style={styles.allModes}>{t('travel_moreModes')} ›</Text>
-        </TouchableOpacity>
+        </Touch>
         <SegmentModeSheet visible={showModes} title={t('travel_mode')} currentMode={mode}
           onSelectMode={selectMode} onClose={() => setShowModes(false)} />
 
@@ -196,7 +332,7 @@ export default function TravelScene({
           {TRANSPORT_MODES.map((m) => {
             const isSelected = mode === m;
             return (
-              <TouchableOpacity
+              <Touch
                 key={'mode-btn-' + m}
                 style={[
                   styles.modeBtn,
@@ -212,121 +348,13 @@ export default function TravelScene({
                 <Text style={[styles.modeBtnText, isSelected && styles.modeBtnTextActive]}>
                   {t('mode.' + m)}
                 </Text>
-              </TouchableOpacity>
+              </Touch>
             );
           })}
         </ScrollView>
 
         {/* 核心操作行：[+ 补记] 与 [打卡] */}
-        <View style={styles.actionBtnRow}>
-          {/* 独立补记按钮 */}
-          <TouchableOpacity
-            accessibilityRole="button" accessibilityLabel={t('home.backfill')}
-            style={styles.backfillSquareBtn}
-            onPress={onOpenBackfill}
-            activeOpacity={0.7}
-          >
-            <Ionicons name="add" size={22} color={colors.primaryStrong} />
-            <Text style={styles.backfillSquareText}>{t('home.backfill')}</Text>
-          </TouchableOpacity>
-
-          {/* 核心打卡主按钮 */}
-          <Animated.View style={[{ flex: 1 }, { transform: [{ scale: checkinScale }] }]}>
-            <Pressable
-              style={[
-                styles.checkinMainBtn,
-                success === 'ended' && styles.checkinBtnEnded,
-                success === true && styles.checkinBtnSuccess,
-              ]}
-              onPressIn={onCheckinPressIn}
-              onPressOut={onCheckinPressOut}
-              onPress={onCheckinPress}
-              onLongPress={onCheckinLongPress}
-              delayLongPress={650}
-              accessibilityRole="button"
-              accessibilityLabel={success ? t(success === 'ended' ? 'checkin.ended' : 'checkin.done')
-                : t(hasActiveTrip ? 'home.btnCheckIn' : 'home.btnStartTrip')}
-              accessibilityHint={hasActiveTrip ? t('checkin.hint') : undefined}
-              accessibilityState={{ disabled: loading || !!success, busy: !!loading }}
-              disabled={loading || !!success}
-            >
-              {/* 长按充能内衬 */}
-              <Animated.View
-                style={[
-                  styles.chargeFill,
-                  {
-                    width: chargeProgress.interpolate({
-                      inputRange: [0, 1],
-                      outputRange: ['0%', '100%'],
-                    }),
-                    opacity: chargeProgress.interpolate({
-                      inputRange: [0, 0.2, 1],
-                      outputRange: [0, 0.15, 0.35],
-                    }),
-                  },
-                ]}
-              />
-
-              {loading ? (
-                <ActivityIndicator size="small" color={colors.onPrimary} />
-              ) : success ? (
-                <View style={styles.checkinInnerRow}>
-                  <Text style={{ fontSize: 22, color: colors.onPrimary }}>
-                    {success === 'ended' ? '🏁' : '✓'}
-                  </Text>
-                  <View style={styles.checkinTextGroup}>
-                    <Text style={styles.checkinBtnTitle}>
-                      {success === 'ended' ? t('checkin.ended') : t('checkin.done')}
-                    </Text>
-                  </View>
-                </View>
-              ) : (
-                <View style={styles.checkinInnerRow}>
-                  {/* 指纹图标与环形充能圈 */}
-                  <View style={styles.fingerRingWrap}>
-                    <Svg width={40} height={40}>
-                      <Circle
-                        cx={20}
-                        cy={20}
-                        r={17}
-                        stroke="rgba(255,255,255,0.25)"
-                        strokeWidth={3}
-                        fill="none"
-                      />
-                      <AnimatedCircle
-                        cx={20}
-                        cy={20}
-                        r={17}
-                        stroke={colors.onPrimary}
-                        strokeWidth={3}
-                        strokeDasharray={106.8}
-                        strokeDashoffset={chargeProgress.interpolate({
-                          inputRange: [0, 1],
-                          outputRange: [106.8, 0],
-                        })}
-                        strokeLinecap="round"
-                        fill="none"
-                        transform="rotate(-90 20 20)"
-                      />
-                    </Svg>
-                    <View style={styles.fingerIconCenter}>
-                      <Ionicons name="finger-print-outline" size={24} color={colors.onPrimary} />
-                    </View>
-                  </View>
-
-                  <View style={styles.checkinTextGroup}>
-                    <Text style={styles.checkinBtnTitle}>
-                      {hasActiveTrip ? t('home.btnCheckIn', '到达打卡') : t('home.btnStartTrip', '开始行程')}
-                    </Text>
-                    <Text style={styles.checkinBtnSub}>
-                      {hasActiveTrip ? t('checkin.hint') : t('home.btnPressToStart', '点击开始行程')}
-                    </Text>
-                  </View>
-                </View>
-              )}
-            </Pressable>
-          </Animated.View>
-        </View>
+        {actions}
       </View>
     </>
   );
@@ -514,16 +542,16 @@ const makeStyles = (colors, isDark) =>
       justifyContent: 'center',
     },
     checkinBtnTitle: {
-      fontSize: 20,
+      fontSize: colors.apple ? 18 : 20,
       fontWeight: '800',
-      color: colors.onPrimary,
+      color: colors.apple ? colors.white : colors.onPrimary,
       letterSpacing: 0.5,
       lineHeight: 24,
     },
     checkinBtnSub: {
       fontSize: 13,
       fontWeight: '600',
-      color: colors.onPrimary,
+      color: colors.apple ? colors.white : colors.onPrimary,
       lineHeight: 18,
     },
   });

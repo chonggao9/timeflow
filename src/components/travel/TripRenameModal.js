@@ -1,8 +1,8 @@
+import { Touch } from '../Surface';
 import React, { useState, useEffect } from 'react';
 import {
   View,
   Text,
-  TouchableOpacity,
   StyleSheet,
 } from 'react-native';
 import { Btn, Dialog, Field } from '../Controls';
@@ -48,7 +48,7 @@ export default function TripRenameModal({
   const styles = makeStyles(colors);
 
   return (
-    <Dialog visible={visible} onClose={onClose}>
+    <Dialog sheet={colors.apple} visible={visible} onClose={onClose}>
       <Text style={styles.dialogTitle}>{t('trip.renameTitle')}</Text>
       <Field label={t('trip.renameTitle')} value={draftName} onChangeText={setDraftName}
         placeholder={t('trip.renamePlaceholder')} autoFocus returnKeyType="done" onSubmitEditing={handleConfirm} />
@@ -57,7 +57,7 @@ export default function TripRenameModal({
         <Text style={styles.sectionLabel}>{t('trip.recommendName', '推荐名称')}</Text>
         <View style={styles.chipRow}>
           {suggestions.map((sug, idx) => (
-            <TouchableOpacity
+            <Touch
               key={'sug-' + idx}
               style={styles.chip}
               onPress={() => setDraftName(sug)}
@@ -65,7 +65,7 @@ export default function TripRenameModal({
             >
               <Ionicons name="sparkles-outline" size={12} color={colors.primaryStrong} />
               <Text style={styles.chipText}>{sug}</Text>
-            </TouchableOpacity>
+            </Touch>
           ))}
         </View>
       </View>

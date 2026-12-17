@@ -1,3 +1,5 @@
+import FocusDial from './FocusDial';
+import { Btn } from '../Controls';
 import React, { useState, useEffect, useRef } from 'react';
 import {
   View,
@@ -13,6 +15,7 @@ export default function FocusRestView({
   colors,
   t,
   insets,
+  totalSec,
   restTimeLeftSec,
   formatTime,
   isLongRest,
@@ -35,6 +38,16 @@ export default function FocusRestView({
     }, 8000);
     return () => clearInterval(timer);
   }, [tips.length]);
+
+  if (colors.apple) return (
+    <ScrollView contentContainerStyle={{ padding: 18, paddingTop: insets.top + 32, gap: 24, alignSelf: 'center', width: '100%', maxWidth: 540 }}>
+      <FocusDial ratio={restTimeLeftSec / totalSec} time={formatTime(restTimeLeftSec)} color={colors.accent}
+        label={t(isLongRest ? 'pomodoro.longRestTitle' : 'pomodoro.shortRestTitle')}
+        goal={t('pomodoro.restTitle')} breathe={!reduceMotion} />
+      <Text style={{ color: colors.ink2, textAlign: 'center', fontSize: 16 }}>{tips[tipIndex]}</Text>
+      <Btn label={t('pomodoro.skipRest')} onPress={onSkipRest} />
+    </ScrollView>
+  );
 
   return (
     <Animated.View

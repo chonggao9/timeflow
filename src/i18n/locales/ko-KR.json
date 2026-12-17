@@ -598,6 +598,8 @@
   "theme.system": "시스템 설정 따르기",
   "theme.light": "라이트",
   "theme.dark": "다크",
+  "insights_percentiles": "P25–P75",
+  "theme_skinApple": "Apple",
   "theme.skinCoral": "코랄",
   "theme.skinLagoon": "라군",
   "theme.skinLavender": "라벤더",

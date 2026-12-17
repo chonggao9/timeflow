@@ -1,5 +1,5 @@
 // TimeFlow 设计令牌 —— 统一语义 Token + 多皮肤适配
-import { getSkinTokens, DEFAULT_SKIN } from './theme/skins.js';
+import { SKINS, getSkinTokens, DEFAULT_SKIN } from './theme/skins.js';
 
 function hexToRgb(hex) {
   const n = parseInt(hex.replace('#', ''), 16);
@@ -79,8 +79,11 @@ export function makeShadows(colors, isDark = false) {
 /**
  * 构造完整语义颜色字典（10个标准核心 Token + 派生别名）
  */
-export function createThemeColors(skinId = DEFAULT_SKIN, isDark = false) {
-  const t = getSkinTokens(skinId, isDark);
+export function createThemeColors(skinId = DEFAULT_SKIN, isDark = false, immersive = false) {
+  const apple = skinId === 'apple';
+  immersive = apple && immersive;
+  isDark = isDark || immersive;
+  const t = immersive ? { ...SKINS.apple.dark, ...SKINS.apple.immersive } : getSkinTokens(skinId, isDark);
 
   // 基于当前皮肤派生次级/背景辅助色，彻底消除不同皮肤下的暖棕残留
   const derivedPast = mix(t.divider, t.textSecondary, 0.7);
@@ -88,6 +91,12 @@ export function createThemeColors(skinId = DEFAULT_SKIN, isDark = false) {
   const derivedIdleBg = mix(t.divider, t.card, 0.6);
 
   const colors = {
+    ...t,
+    white: '#FFFFFF',
+    blue: t.blue || t.primary,
+    heat: isDark ? ['#1B2030', '#243660', '#30477F', '#A1B8FF', '#C2CDFF'] : ['#EEF1F7', '#DFE6FF', '#ABBCFF', '#3655CA', '#203B9B'],
+    apple,
+    immersive,
     // 1. 标准统一核心语义 Token
     primary: t.primary,
     primary2: t.primary2,
@@ -114,7 +123,7 @@ export function createThemeColors(skinId = DEFAULT_SKIN, isDark = false) {
     border: t.divider,
     canvas: t.background,
     past: derivedPast,
-    chip: derivedChip,
+    chip: t.surfaceSecondary || derivedChip,
     scrim: isDark ? 'rgba(0,0,0,0.7)' : 'rgba(15,20,25,0.36)',
 
     // 3. 业务状态语义色（保持固定，不随皮肤漂移）
@@ -138,15 +147,24 @@ export function createThemeColors(skinId = DEFAULT_SKIN, isDark = false) {
     infoBg: isDark ? '#22303F' : '#E7EFFB',
   };
 
-  colors.shadow = makeShadows(colors, isDark);
-  return colors;
+  if (apple) Object.assign(colors, {
+    feedback: t.textPrimary, onFeedback: t.background,
+    feedbackAction: isDark ? '#243EAC' : '#A1B8FF',
+    buttonShade: 'rgba(0,0,45,0.14)', violet: '#8B5CF6',
+    gradient: ['#3B63FB', '#6366F1'],
+    wash: [mix('#3B63FB', t.card, 0.125), mix('#10B981', t.card, 0.1)],
+    line: t.hairline, idleBg: t.surfaceSecondary,
+  });
+  const shadow = makeShadows(colors, isDark);
+  const panel = {
+    ...shadow.card, backgroundColor: colors.surface, borderRadius: radius.lg,
+    borderWidth: 0.5, borderTopWidth: isDark ? 1 : 0.5, borderColor: colors.line,
+  };
+  return { ...colors, panel, shadow };
 }
 
-// 默认浅色/深色色板导出（保证静态引用不中断）
-export const lightColors = createThemeColors(DEFAULT_SKIN, false);
-export const darkColors = createThemeColors(DEFAULT_SKIN, true);
-
 export const radius = {
+  sheet: 30, ticket: 26, stage: 24, tile: 20, mini: 18, action: 17,
   full: 999,
   xl: 28,
   lg: 22,
@@ -155,4 +173,12 @@ export const radius = {
   xs: 8,
 };
 
+export const motion = {
+  press: 0.965, duration: 140, breathe: 2200, sheetOffset: 180, dialHold: 220,
+  drawerOpen: 0.84, drawerRest: 0.64,
+  spring: { stiffness: 324, damping: 36, mass: 1, overshootClamping: true },
+};
+
+export const lightColors = createThemeColors(DEFAULT_SKIN, false);
+export const darkColors = createThemeColors(DEFAULT_SKIN, true);
 export const shadow = makeShadows(lightColors, false);

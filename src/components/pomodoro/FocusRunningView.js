@@ -12,6 +12,8 @@ import {
 } from 'react-native';
 import Reanimated from 'react-native-reanimated';
 import { Ionicons } from '@expo/vector-icons';
+import { Btn } from '../Controls';
+import FocusDial from './FocusDial';
 import TomatoVisual from './TomatoVisual';
 
 export default function FocusRunningView({
@@ -20,6 +22,7 @@ export default function FocusRunningView({
   t,
   insets,
   isPaused,
+  remainingRatio,
   timeLeftSec,
   formatTime,
   stageHintText,
@@ -49,7 +52,7 @@ export default function FocusRunningView({
   const pulseAnim = useRef(new Animated.Value(1)).current;
 
   useEffect(() => {
-    if (isNearEnd && !reduceMotion) {
+    if (isNearEnd && !reduceMotion && !colors.apple) {
       Animated.loop(
         Animated.sequence([
           Animated.timing(pulseAnim, {
@@ -67,7 +70,7 @@ export default function FocusRunningView({
     } else {
       pulseAnim.setValue(1);
     }
-  }, [isNearEnd, reduceMotion, pulseAnim]);
+  }, [isNearEnd, reduceMotion, pulseAnim, colors.apple]);
 
   // 重置沉浸淡出倒计时
   const scheduleImmersiveHide = () => {
@@ -93,6 +96,7 @@ export default function FocusRunningView({
   };
 
   useEffect(() => {
+    if (colors.apple) return;
     if (isPaused) {
       if (hideTimerRef.current) clearTimeout(hideTimerRef.current);
       setIsImmersive(false);
@@ -103,7 +107,7 @@ export default function FocusRunningView({
     return () => {
       if (hideTimerRef.current) clearTimeout(hideTimerRef.current);
     };
-  }, [isPaused]);
+  }, [isPaused, colors.apple, reduceMotion]);
 
   const handleScreenTouch = () => {
     if (isImmersive || fadeAnim._value < 1) {
@@ -120,6 +124,30 @@ export default function FocusRunningView({
       scheduleImmersiveHide();
     }
   };
+
+  if (colors.apple) {
+    return (
+      <ScrollView contentContainerStyle={{ padding: 18, paddingTop: insets.top + 20, gap: 20, maxWidth: 540, width: '100%', alignSelf: 'center' }}>
+        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}>
+          <View style={[colors.panel, { flex: 1, padding: 12 }]}>
+            <Text style={{ color: colors.ink, fontWeight: '700' }}>{isPaused ? stageHintText : t('tab_focus')}</Text>
+            <Text style={{ color: colors.ink2, fontSize: 13 }}>{t('pomodoro.todayNth', { n: todayCountOrdinal })}</Text>
+          </View>
+          {ambientPicker}
+        </View>
+        <FocusDial ratio={remainingRatio} color={selectedCategoryMeta.color} time={formatTime(timeLeftSec)}
+          label={selectedCategoryMeta.name} goal={goalName || t('home.renameFocusTitle')}
+          onEdit={onEditGoal} breathe={!isPaused && !reduceMotion} />
+        <View style={{ flexDirection: 'row', gap: 10 }}>
+          <View style={{ flex: 1 }}><Btn label={t(isPaused ? 'pomodoro.resume' : 'pomodoro.pause')} onPress={onTogglePause} /></View>
+          <View style={{ flex: 1 }}><Btn variant="ghost" label={t('pomodoro.abandon')} onPress={onAbandon} /></View>
+        </View>
+        <Btn variant="ghost" label={t('pomodoro.add5Min')} onPress={onAdd5Min} />
+        {undoCountdown > 0 && <UndoNotice countdown message={t('pomodoro.undoStart', { n: undoCountdown })} onUndo={onUndoStart} />}
+        {permDeniedBanner && <Btn variant="ghost" label={t('pomodoro.permBannerDenied') + ' · ' + t('pomodoro.permGoSetting')} onPress={() => Linking.openSettings()} />}
+      </ScrollView>
+    );
+  }
 
   return (
     <Animated.View

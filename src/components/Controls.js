@@ -4,22 +4,30 @@ import {
   StyleSheet, Text, TextInput, TouchableOpacity, View,
 } from 'react-native';
 import { useTheme } from '../theme/ThemeContext';
+import { Gradient, Touch, Sheet } from './Surface';
 import { radius } from '../theme';
 
 export function Btn({ label, onPress, variant = 'primary', disabled, loading }) {
   const { colors } = useTheme();
+  const Button = colors.apple ? Touch : TouchableOpacity;
+  const gradient = colors.apple && variant === 'primary' && !disabled;
   const bg = variant === 'primary' ? colors.primary
     : variant === 'dangerFill' ? colors.err
     : variant === 'danger' ? 'transparent'
     : colors.chip;
-  const fg = disabled ? colors.idle : variant === 'primary' ? colors.onPrimary
+  const fg = gradient ? colors.white : disabled ? colors.idle : variant === 'primary' ? colors.onPrimary
     : variant === 'dangerFill' ? colors.onError
     : variant === 'danger' ? colors.err
     : colors.ink2;
+  const content = loading
+    ? <ActivityIndicator size="small" color={fg} />
+    : <Text style={[styles.btnText, { color: fg }]}>{label}</Text>;
   return (
-    <TouchableOpacity
+    <Button
       style={[
         styles.btn,
+        colors.apple && { borderRadius: radius.action },
+        gradient && colors.shadow.primary,
         { backgroundColor: bg, borderWidth: variant === 'danger' ? 1 : 0, borderColor: colors.err },
         disabled && { backgroundColor: colors.idleBg },
       ]}
@@ -30,10 +38,12 @@ export function Btn({ label, onPress, variant = 'primary', disabled, loading }) 
       disabled={disabled || loading}
       activeOpacity={0.8}
     >
-      {loading
-        ? <ActivityIndicator size="small" color={fg} />
-        : <Text style={[styles.btnText, { color: fg }]}>{label}</Text>}
-    </TouchableOpacity>
+      {gradient ? <>
+        <Gradient stops={colors.gradient} rounded={radius.action} />
+        <View pointerEvents="none" style={[StyleSheet.absoluteFill, { backgroundColor: colors.buttonShade, borderRadius: radius.action }]} />
+        {content}
+      </> : content}
+    </Button>
   );
 }
 
@@ -50,18 +60,19 @@ export function Field({ label, ...props }) {
 }
 
 export function Dialog({ visible, onClose, children, sheet = false, busy = false, dismissOnBackdrop = true }) {
-  const { colors } = useTheme();
+  const { colors, reduced } = useTheme();
+  const Panel = colors.apple && sheet ? Sheet : View;
   return (
-    <Modal visible={visible} transparent animationType={sheet ? 'slide' : 'fade'}
+    <Modal visible={visible} transparent animationType={colors.apple || reduced ? 'none' : sheet ? 'slide' : 'fade'}
       onRequestClose={() => { if (!busy) onClose(); }}>
       <KeyboardAvoidingView behavior={Platform.OS === 'ios' ? 'padding' : undefined}
         style={[styles.overlay, sheet && styles.bottom, { backgroundColor: colors.scrim }]}>
         <Pressable accessible={false} disabled={busy || !dismissOnBackdrop} style={StyleSheet.absoluteFill} onPress={onClose} />
-        <View accessibilityViewIsModal style={[sheet ? styles.sheet : styles.dialog, { backgroundColor: colors.surface }]}>
-          <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={sheet ? styles.sheetBody : styles.body}>
+        <Panel {...(colors.apple && sheet ? { busy: busy || !dismissOnBackdrop, onDismiss: onClose } : {})} accessibilityViewIsModal style={[sheet ? styles.sheet : styles.dialog, { backgroundColor: colors.surface }]}>
+          <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={sheet ? [styles.sheetBody, colors.apple && { gap: 8 }] : styles.body}>
             {children}
           </ScrollView>
-        </View>
+        </Panel>
       </KeyboardAvoidingView>
     </Modal>
   );

@@ -1,5 +1,6 @@
+import { Touch } from '../Surface';
 import React, { useState, useMemo, useCallback } from 'react';
-import { View, Text, StyleSheet, Modal, TouchableOpacity } from 'react-native';
+import { View, Text, StyleSheet, Modal } from 'react-native';
 import { HistoryFilters, HistoryEmpty, useHistoryFilters } from './HistoryFilters';
 import { FlashList } from '@shopify/flash-list';
 import { Ionicons } from '@expo/vector-icons';
@@ -26,7 +27,7 @@ export default function TravelHistoryModal({
   onRenameStop,
 }) {
   const insets = useSafeAreaInsets();
-  const { colors } = useTheme();
+  const { reduced, colors } = useTheme();
   const { t, lang, formatDate } = useI18n();
 
   const state = useHistoryFilters();
@@ -85,7 +86,7 @@ export default function TravelHistoryModal({
     const canShowMap = onShowMap && hasCoords(trip.records);
 
     return (
-      <TouchableOpacity
+      <Touch
         style={[styles.tripCard, { backgroundColor: colors.surface, borderColor: colors.line }]}
         accessibilityRole="button" onPress={() => setSelectedTrip(trip)}
         activeOpacity={0.7}
@@ -106,34 +107,34 @@ export default function TravelHistoryModal({
           </Text>
           <View style={styles.metaActions}>
             {onShowReceipt && (
-              <TouchableOpacity
+              <Touch
                 style={styles.actionIconBtn}
                 accessibilityRole="button" accessibilityLabel={t('receipt.btn')}
                 onPress={() => onShowReceipt(trip)}
               >
                 <Ionicons name="receipt-outline" size={15} color={colors.ink2} />
-              </TouchableOpacity>
+              </Touch>
             )}
             {canShowMap && (
-              <TouchableOpacity
+              <Touch
                 style={styles.actionIconBtn}
                 accessibilityRole="button" accessibilityLabel={t('timeline.mapBtn')}
                 onPress={() => onShowMap(trip)}
               >
                 <Ionicons name="map-outline" size={15} color={colors.primary} />
-              </TouchableOpacity>
+              </Touch>
             )}
             <Ionicons name="chevron-forward" size={14} color={colors.ink3} />
           </View>
         </View>
-      </TouchableOpacity>
+      </Touch>
     );
   }, [colors, t, lang, formatDate, onShowMap, onShowReceipt]);
 
   if (!visible) return null;
 
   return (
-    <Modal visible={visible} animationType="slide" onRequestClose={selectedTrip ? () => setSelectedTrip(null) : close}>
+    <Modal visible={visible} animationType={reduced ? 'none' : 'slide'} onRequestClose={selectedTrip ? () => setSelectedTrip(null) : close}>
       <View style={[styles.modalRoot, { backgroundColor: colors.bg, paddingTop: insets.top, paddingBottom: insets.bottom }]}>
         {selectedTrip ? (
           // 详情视图：内联切换，不新建 Modal

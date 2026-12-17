@@ -34,6 +34,7 @@ import { Audio } from 'expo-av';
 import * as Haptics from 'expo-haptics';
 import * as Notifications from 'expo-notifications';
 import AsyncStorage from '@react-native-async-storage/async-storage';
+import { motion } from '../theme';
 import { useTheme } from '../theme/ThemeContext';
 import { useI18n } from '../i18n/LanguageContext';
 import { formatDuration } from '../utils/stats';
@@ -233,7 +234,7 @@ export default function PomodoroTimer({
   tip,
   onRunningChange,
 }) {
-  const { colors, isDark } = useTheme();
+  const { colors, isDark, setImmersive } = useTheme();
   const insets = useSafeAreaInsets();
   const { t, lang } = useI18n();
 
@@ -332,6 +333,7 @@ export default function PomodoroTimer({
   const restDoneHandlingRef = useRef(false);
 
   const focused = useIsFocused();
+
   const todaySummary = useMemo(() => summarizeFocus(todayFocusRecords), [todayFocusRecords]);
 
   const selectedCategoryMeta = useMemo(
@@ -345,6 +347,11 @@ export default function PomodoroTimer({
   const tomatoProgress = phase !== 'idle' && totalSecForCalc > 0
     ? 1 - Math.min(1, Math.max(0, timeLeftSec) / totalSecForCalc)
     : 0;
+  useEffect(() => {
+    setImmersive(focused && (phase === 'running' || phase === 'paused'));
+    return () => setImmersive(false);
+  }, [focused, phase, setImmersive]);
+
   const tomatoFillColor = phase === 'idle'
     ? '#8DB255'
     : phase === 'done'
@@ -1456,7 +1463,9 @@ export default function PomodoroTimer({
   }, []);
 
   const panGesture = useMemo(() => {
-    return Gesture.Pan()
+    const gesture = Gesture.Pan();
+    if (colors.apple) gesture.activateAfterLongPress(motion.dialHold);
+    return gesture
       .activeOffsetY([-6, 6])
       .failOffsetX([-25, 25])
       .onBegin(() => {
@@ -1484,7 +1493,7 @@ export default function PomodoroTimer({
         if (dragStartMinShared.value !== currentMinShared.value) runOnJS(rememberDuration)(currentMinShared.value);
         runOnJS(setIsDragging)(false);
       });
-  }, [handleMinuteChangeWorklet, rememberDuration]);
+  }, [colors.apple, handleMinuteChangeWorklet, rememberDuration]);
 
   const handleDurationPreset = (mins) => {
     durationChosen.current = true;
@@ -1603,6 +1612,7 @@ export default function PomodoroTimer({
   if (phase === "rest" || phase === "resting") {
     return (
       <FocusRestView
+        totalSec={(isLongRest ? LONG_REST_MIN : SHORT_REST_MIN) * 60}
         isDark={isDark}
         colors={colors}
         t={t}
@@ -1632,6 +1642,7 @@ export default function PomodoroTimer({
     return (
       <View style={{ flex: 1, alignSelf: "stretch" }}>
         <FocusRunningView
+          remainingRatio={timeLeftSec / totalSecForCalc}
           isDark={isDark}
           colors={colors}
           t={t}

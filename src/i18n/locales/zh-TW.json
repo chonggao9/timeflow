@@ -598,6 +598,8 @@
   "theme.system": "跟隨系統",
   "theme.light": "淺色",
   "theme.dark": "深色",
+  "insights_percentiles": "P25–P75",
+  "theme_skinApple": "Apple",
   "theme.skinCoral": "珊瑚",
   "theme.skinLagoon": "海鹽",
   "theme.skinLavender": "薰衣草",

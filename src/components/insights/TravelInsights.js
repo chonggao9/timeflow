@@ -1,6 +1,8 @@
+import { Touch } from '../Surface';
+import Bento from './Bento';
 import TrendBars from './TrendBars';
 import React, { useState, useMemo } from 'react';
-import { View, Text, StyleSheet, TouchableOpacity } from 'react-native';
+import { View, Text, StyleSheet } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { useTheme } from '../../theme/ThemeContext';
 import { useI18n } from '../../i18n/LanguageContext';
@@ -106,7 +108,7 @@ export default function TravelInsights({
     <View style={styles.container}>
       {/* 未命名地点置顶提醒 */}
       {unnamedRecords.length > 0 && (
-        <TouchableOpacity
+        <Touch
           style={[styles.unnamedBanner, { backgroundColor: colors.warnBg, borderColor: colors.warn }]}
           accessibilityRole="button"
           onPress={() => onStartRenameRecord && onStartRenameRecord(unnamedRecords[0])}
@@ -121,10 +123,10 @@ export default function TravelInsights({
           <View style={[styles.unnamedBtn, { backgroundColor: colors.warn }]}>
             <Text style={[styles.unnamedBtnText, { color: colors.surface }]}>{t('insights.goName')}</Text>
           </View>
-        </TouchableOpacity>
+        </Touch>
       )}
 
-      {hasData && (
+      {hasData && !colors.apple && (
         <View style={{ padding: 14, borderRadius: 16, gap: 4, backgroundColor: colors.primarySoft }}>
           <Text style={{ fontSize: 13, color: colors.primaryStrong }}>{t('insights_modes')}</Text>
           <Text style={{ fontSize: 18, fontWeight: '700', color: colors.ink }}>
@@ -134,7 +136,14 @@ export default function TravelInsights({
       )}
 
       {/* 3 核心指标卡 */}
-      <View style={styles.overviewGrid}>
+      {colors.apple ? <Bento items={[
+        [t('insights.travelTotalTrips'), travelMetrics.tripCount, t('insights.recordsCount', { n: travelRecords.length }), 'location-outline'],
+        [t('insights.travelTotalDuration'), formatShortDuration(totalDurSec), travelMetrics.tripCount
+          ? t('insights_perTrip', { min: travelMetrics.averageMin }) : '', 'time-outline'],
+        [t('insights.routeInsights'), travelMetrics.topRouteStr, discoveredRoutes.length
+          ? t('insights_median', { min: travelMetrics.topRouteMedianMin }) + ' · ' + t('insights.placeTimes', { n: travelMetrics.topRouteCount }) : '', 'map-outline'],
+        [t('insights_modes'), topModes.map(m => t('mode.' + m)).join(' · ') || '—', topModes.length ? '' : t('insights_noMode'), 'train-outline'],
+      ]} /> : <View style={styles.overviewGrid}>
         {/* 总行程 */}
         <View style={[styles.overviewCard, { backgroundColor: colors.surface, borderColor: colors.line }]}>
           <Text style={[styles.overviewNum, { color: colors.ink }]}>{travelMetrics.tripCount}</Text>
@@ -175,7 +184,7 @@ export default function TravelInsights({
               : '—'}
           </Text>
         </View>
-      </View>
+      </View>}
 
       {!hasData ? emptyState : (
         <>
@@ -202,7 +211,7 @@ export default function TravelInsights({
             </View>
           ) : (
             // 本周 / 全部 柱状图
-            <View style={[styles.card, { backgroundColor: colors.surface, borderColor: colors.line }]}>
+            <View style={[styles.card, colors.apple ? colors.panel : { backgroundColor: colors.surface, borderColor: colors.line }]}>
               <View style={styles.cardHeader}>
                 <Text style={[styles.sectionTitle, { color: colors.ink }]}>
                   {t('insights.travelTrend', { range: rangeLabel })}
@@ -232,7 +241,7 @@ export default function TravelInsights({
 
           {/* ③ 高频路线与规律分析 */}
           {activeRoute && (
-            <View style={[styles.card, { backgroundColor: colors.surface, borderColor: colors.line }]}>
+            <View style={[styles.card, colors.apple ? colors.panel : { backgroundColor: colors.surface, borderColor: colors.line }]}>
               <View style={styles.cardHeader}>
                 <View style={styles.routeHeaderLeft}>
                   <Text style={[styles.sectionTitle, { color: colors.ink }]}>
@@ -243,13 +252,13 @@ export default function TravelInsights({
                   </Text>
                 </View>
                 {discoveredRoutes.length > 1 && (
-                  <TouchableOpacity
+                  <Touch
                     accessibilityRole="button" accessibilityLabel={t('insights_nextRoute')}
                     onPress={() => setSelectedRouteIdx((selectedRouteIdx + 1) % discoveredRoutes.length)}
                     style={styles.switchRouteBtn}
                   >
                     <Ionicons name="swap-horizontal" size={16} color={colors.primary} />
-                  </TouchableOpacity>
+                  </Touch>
                 )}
               </View>
 
@@ -257,7 +266,7 @@ export default function TravelInsights({
                 <View style={styles.routeMetaCol}>
                   <Text style={[styles.routeMetaVal, { color: colors.ink }]}>
                     {activeRoute.medianSec
-                      ? `${Math.round(activeRoute.medianSec / 60)}m`
+                      ? `${Math.round(activeRoute.medianSec / 60)} ${t('common.minutes')}`
                       : '—'}
                   </Text>
                   <Text style={[styles.routeMetaKey, { color: colors.ink3 }]}>
@@ -267,11 +276,11 @@ export default function TravelInsights({
                 <View style={styles.routeMetaCol}>
                   <Text style={[styles.routeMetaVal, { color: colors.ink }]}>
                     {activeRoute.sampleCount
-                      ? `${Math.round(activeRoute.p25Sec / 60)}–${Math.round(activeRoute.p75Sec / 60)}m`
+                      ? `${Math.round(activeRoute.p25Sec / 60)}–${Math.round(activeRoute.p75Sec / 60)} ${t('common.minutes')}`
                       : '—'}
                   </Text>
                   <Text style={[styles.routeMetaKey, { color: colors.ink3 }]}>
-                    {t('insights.fluctuation')}
+                    {t('insights.fluctuation')} {colors.apple && t('insights_percentiles')}
                   </Text>
                 </View>
                 <View style={styles.routeMetaCol}>
@@ -288,7 +297,7 @@ export default function TravelInsights({
 
           {/* ④ 交通方式占比 */}
           {modeStats.length > 0 && (
-            <View style={[styles.card, { backgroundColor: colors.surface, borderColor: colors.line }]}>
+            <View style={[styles.card, colors.apple ? colors.panel : { backgroundColor: colors.surface, borderColor: colors.line }]}>
               <View style={styles.cardHeader}>
                 <Text style={[styles.sectionTitle, { color: colors.ink }]}>
                   {t('home.editMode')}
@@ -322,16 +331,16 @@ export default function TravelInsights({
           )}
 
           {/* ⑤ 决策 3：底部先预览最近 3 条出行记录 + 查看全部入口 */}
-          <View style={[styles.card, { backgroundColor: colors.surface, borderColor: colors.line }]}>
+          <View style={[styles.card, colors.apple ? colors.panel : { backgroundColor: colors.surface, borderColor: colors.line }]}>
             <View style={styles.cardHeader}>
               <Text style={[styles.sectionTitle, { color: colors.ink }]}>
                 {t('insights.recentTrips')}
               </Text>
-              <TouchableOpacity accessibilityRole="button" onPress={onOpenAllHistory} style={styles.viewAllBtn}>
+              <Touch accessibilityRole="button" onPress={onOpenAllHistory} style={styles.viewAllBtn}>
                 <Text style={[styles.viewAllText, { color: colors.primary }]}>
                   {t('insights.viewTravelHistory')} ›
                 </Text>
-              </TouchableOpacity>
+              </Touch>
             </View>
 
             <View style={styles.recentList}>
@@ -340,7 +349,7 @@ export default function TravelInsights({
                 const dur = trip.durationMs > 0 ? formatDuration(Math.round(trip.durationMs / 1000), lang) : '—';
 
                 return (
-                  <TouchableOpacity
+                  <Touch
                     key={trip.tripId || `trip-${idx}`}
                     style={[
                       styles.recentItem,
@@ -365,7 +374,7 @@ export default function TravelInsights({
                       </View>
                     </View>
                     <Ionicons name="chevron-forward" size={16} color={colors.ink3} />
-                  </TouchableOpacity>
+                  </Touch>
                 );
               })}
             </View>

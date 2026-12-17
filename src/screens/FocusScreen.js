@@ -1,3 +1,5 @@
+import { Scene, Touch } from '../components/Surface';
+import { Ionicons } from '@expo/vector-icons';
 import React, { useState } from 'react';
 import { Alert, Text, View, Vibration } from 'react-native';
 import { useFocusEffect } from '@react-navigation/native';
@@ -12,7 +14,7 @@ import { useHomeData } from './home/HomeData';
 
 export default function FocusScreen({ navigation, route }) {
   const { t, formatDate } = useI18n();
-  const { colors } = useTheme();
+  const { colors, isDark, setTheme, setSkin } = useTheme();
   const insets = useSafeAreaInsets();
   const { focus, history, loadToday, tipsEnabled } = useHomeData();
   const [running, setRunning] = useState(false);
@@ -58,10 +60,19 @@ export default function FocusScreen({ navigation, route }) {
   };
 
   return (
-    <View style={{ flex: 1, backgroundColor: colors.bg }}>
+    <Scene aura={colors.blue} style={{ flex: 1, backgroundColor: colors.bg }}>
       {!running && (
-        <View style={{ paddingTop: insets.top + 10, paddingHorizontal: 20 }}>
-          <Text style={{ color: colors.ink2, fontSize: 14 }}>{formatDate(new Date())}</Text>
+        <View style={{ paddingTop: insets.top + 6, paddingHorizontal: 18, flexDirection: 'row', alignItems: 'center', gap: 8 }}>
+          <Text style={{ flex: 1, color: colors.ink2, fontSize: 13, fontWeight: '600' }}>{formatDate(new Date())}</Text>
+          <Touch accessibilityRole="button" onPress={() => setSkin(colors.apple ? 'coral' : 'apple')}
+            style={[colors.panel, { paddingHorizontal: 12, minHeight: 48, justifyContent: 'center' }]}>
+            <Text style={{ color: colors.ink, fontWeight: '600' }}>{t(colors.apple ? 'theme.skinCoral' : 'theme_skinApple')}</Text>
+          </Touch>
+          <Touch accessibilityRole="button" accessibilityLabel={t(isDark ? 'theme.light' : 'theme.dark')}
+            onPress={() => setTheme(isDark ? 'light' : 'dark')}
+            style={[colors.panel, { width: 48, minHeight: 48, alignItems: 'center', justifyContent: 'center' }]}>
+            <Ionicons name={isDark ? 'sunny-outline' : 'moon-outline'} size={19} color={colors.ink} />
+          </Touch>
         </View>
       )}
       <PomodoroTimer
@@ -73,6 +84,6 @@ export default function FocusScreen({ navigation, route }) {
         tip={tipsEnabled && !history.focusSessions.length && <FirstUseTip task="focus" />}
         onRunningChange={setRunning}
       />
-    </View>
+    </Scene>
   );
 }

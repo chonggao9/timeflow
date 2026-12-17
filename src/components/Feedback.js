@@ -1,5 +1,6 @@
+import { Touch } from './Surface';
 import React, { useState, useRef, useEffect, useCallback } from 'react';
-import { Text, TouchableOpacity, View } from 'react-native';
+import { Text, View } from 'react-native';
 import { useTheme } from '../theme/ThemeContext';
 import { useI18n } from '../i18n/LanguageContext';
 
@@ -15,10 +16,10 @@ export function UndoNotice({ message, onUndo, countdown = false }) {
         style={{ flex: 1, color: colors.onFeedback, fontSize: 14, fontWeight: '600' }}>
         {message}
       </Text>
-      <TouchableOpacity accessibilityRole="button" accessibilityLabel={t('common.undo')}
+      <Touch accessibilityRole="button" accessibilityLabel={t('common.undo')}
         onPress={onUndo} style={{ minWidth: 48, minHeight: 48, justifyContent: 'center', alignItems: 'center', paddingHorizontal: 10 }}>
         <Text style={{ color: colors.feedbackAction, fontSize: 15, fontWeight: '700' }}>{t('common.undo')}</Text>
-      </TouchableOpacity>
+      </Touch>
     </View>
   );
 }
@@ -38,9 +39,9 @@ export function useToast(bottom = 90) {
   }, []);
 
   const node = msg ? (
-    <View pointerEvents="none" style={{ position: 'absolute', left: 0, right: 0, bottom, alignItems: 'center', zIndex: 999 }}>
+    <View pointerEvents="none" style={{ position: 'absolute', left: 0, right: 0, ...(colors.apple ? { top: 56 } : { bottom }), alignItems: 'center', zIndex: 999 }}>
       <View style={{
-        maxWidth: '85%', backgroundColor: colors.feedback, borderRadius: 12,
+        maxWidth: '85%', backgroundColor: colors.feedback, borderRadius: colors.apple ? 28 : 12,
         paddingHorizontal: 16, paddingVertical: 10,
       }}>
         <Text accessibilityLiveRegion="polite" style={{ color: colors.onFeedback, fontSize: 14, fontWeight: '500', lineHeight: 19 }}>{msg}</Text>

@@ -1,8 +1,8 @@
+import { Touch } from '../Surface';
 import React, { useState, useEffect } from 'react';
 import {
   View,
   Text,
-  TouchableOpacity,
   ScrollView,
   StyleSheet,
   Alert,
@@ -73,7 +73,7 @@ export default function PointEditSheet({
   const styles = makeStyles(colors, isDark);
 
   return (
-    <Dialog visible={visible} onClose={onClose}>
+    <Dialog sheet={colors.apple} visible={visible} onClose={onClose}>
       <Text style={styles.dialogTitle}>{t('home.renameTitle')}</Text>
       <Text style={styles.dialogSub}>{t('home.renameSub')}</Text>
       <Field label={t('home.renameTitle')}
@@ -92,7 +92,7 @@ export default function PointEditSheet({
             {commonPlaces.map((place, pIdx) => {
               const isSelected = draftName === place;
               return (
-                <TouchableOpacity
+                <Touch
                   key={'place-chip-' + pIdx}
                   style={[styles.quickChip, isSelected && styles.quickChipActive]}
                   onPress={() => setDraftName(place)}
@@ -106,7 +106,7 @@ export default function PointEditSheet({
                   <Text style={[styles.quickChipText, isSelected && styles.quickChipTextActive]}>
                     {place}
                   </Text>
-                </TouchableOpacity>
+                </Touch>
               );
             })}
           </View>
@@ -114,7 +114,7 @@ export default function PointEditSheet({
       )}
 
       {/* 更多选项折叠开关 */}
-      <TouchableOpacity
+      <Touch
         style={styles.toggleMoreBtn}
         onPress={() => setShowMore((prev) => !prev)}
         activeOpacity={0.7}
@@ -127,7 +127,7 @@ export default function PointEditSheet({
           size={14}
           color={colors.primaryStrong}
         />
-      </TouchableOpacity>
+      </Touch>
 
       {/* 第二层：低频选项（折叠展现） */}
       {showMore && (
@@ -141,7 +141,7 @@ export default function PointEditSheet({
             </View>
             <View style={styles.timeOffsetBtns}>
               {[-10, -5, 5, 10].map((delta) => (
-                <TouchableOpacity
+                <Touch
                   key={'time-adj-' + delta}
                   style={styles.timeOffsetBtn}
                   onPress={() => {
@@ -157,7 +157,7 @@ export default function PointEditSheet({
                   <Text style={styles.timeOffsetBtnText}>
                     {delta > 0 ? `+${delta}m` : `${delta}m`}
                   </Text>
-                </TouchableOpacity>
+                </Touch>
               ))}
             </View>
           </View>
@@ -172,7 +172,7 @@ export default function PointEditSheet({
             {TRANSPORT_MODES.map((m) => {
               const isSelected = draftMode === m;
               return (
-                <TouchableOpacity
+                <Touch
                   key={'edit-mode-' + m}
                   style={[styles.dialogModeChip, isSelected && styles.dialogModeChipActive]}
                   onPress={() => setDraftMode(m)}
@@ -182,7 +182,7 @@ export default function PointEditSheet({
                   <Text style={[styles.dialogModeChipText, isSelected && styles.dialogModeChipTextActive]}>
                     {t('mode.' + m)}
                   </Text>
-                </TouchableOpacity>
+                </Touch>
               );
             })}
           </ScrollView>
@@ -190,15 +190,15 @@ export default function PointEditSheet({
           {/* 设为终点与删除点 */}
           <View style={styles.dialogActionRow}>
             {hasActiveTrip && onEndTrip && (
-              <TouchableOpacity style={styles.endTripBtn} onPress={onEndTrip} activeOpacity={0.7}>
+              <Touch accessibilityRole="button" style={styles.endTripBtn} onPress={onEndTrip} activeOpacity={0.7}>
                 <Ionicons name="flag-outline" size={13} color={colors.ink2} />
                 <Text style={styles.endTripBtnText}>{t('trip.markAsEnd')}</Text>
-              </TouchableOpacity>
+              </Touch>
             )}
-            <TouchableOpacity style={styles.deleteLink} onPress={handleDelete} activeOpacity={0.7}>
+            <Touch accessibilityRole="button" style={styles.deleteLink} onPress={handleDelete} activeOpacity={0.7}>
               <Ionicons name="trash-outline" size={13} color="#D63B3B" />
               <Text style={styles.deleteLinkText}>{t('home.deleteBtn')}</Text>
-            </TouchableOpacity>
+            </Touch>
           </View>
         </View>
       )}

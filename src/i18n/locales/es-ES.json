@@ -598,6 +598,8 @@
   "theme.system": "Sistema",
   "theme.light": "Claro",
   "theme.dark": "Oscuro",
+  "insights_percentiles": "P25–P75",
+  "theme_skinApple": "Apple",
   "theme.skinCoral": "Coral",
   "theme.skinLagoon": "Laguna",
   "theme.skinLavender": "Lavanda",

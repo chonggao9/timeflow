@@ -1,7 +1,8 @@
 // 「备份记录」列表（设计稿 ver 区）：图标（safe→undo 其余→file）、时间加粗、
 // 「N 条打卡 · X MB」、标签（自动=蓝/手动=棕/恢复前=黄 + 最完整=绿 star）。
+import { Touch } from '../Surface';
 import React, { useMemo } from 'react';
-import { StyleSheet, Text, TouchableOpacity, View } from 'react-native';
+import { StyleSheet, Text, View } from 'react-native';
 import { FlashList } from '@shopify/flash-list';
 import { Ionicons } from '@expo/vector-icons';
 import { useI18n } from '../../i18n/LanguageContext';
@@ -56,7 +57,7 @@ export default function VersionList({ versions, onPress, starName, overManualSaf
           return (
             <View key={v.name}>
               {i > 0 && <View style={styles.divider} />}
-              <TouchableOpacity accessibilityRole="button" style={styles.row} onPress={() => onPress(v)} activeOpacity={0.6}>
+              <Touch accessibilityRole="button" style={styles.row} onPress={() => onPress(v)} activeOpacity={0.6}>
                 <View style={[styles.iconHolder, { backgroundColor: colors.icoBg }]}>
                   <Ionicons
                     name={v.kind === 'safe' ? 'arrow-undo' : 'document-text-outline'}
@@ -75,7 +76,7 @@ export default function VersionList({ versions, onPress, starName, overManualSaf
                   {v.name === starName && <Tag label={t('dataBackup.tagStar')} tone="ok" colors={colors} />}
                 </View>
                 <Ionicons name="chevron-forward" size={16} color={colors.ink3} />
-              </TouchableOpacity>
+              </Touch>
             </View>
           );
           }}

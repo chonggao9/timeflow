@@ -32,10 +32,10 @@ test('四个常用时长、更多预设与自定义输入共享 2–120 分钟�
     },
     'react-native-reanimated': {}, 'react-native-gesture-handler': {}, '@expo/vector-icons': {},
     '../Controls': { Btn: 'btn', Field: 'field', Dialog: 'dialog' },
-    '../../utils/focusCategories': {}, '../../pomodoro/engine': require('../src/pomodoro/engine.js'),
-    './TomatoVisual': {},
+    '../../utils/focusCategories': require('../src/utils/focusCategories.js'), '../../pomodoro/engine': require('../src/pomodoro/engine.js'),
+    './TomatoVisual': {}, './FocusDial': { default: 'dial', __esModule: true }, '../Surface': { Touch: 'press' },
   });
-  function render() {
+  function render(apple = false) {
     cursor = 0;
     const nodes = [];
     function visit(node) {
@@ -44,7 +44,7 @@ test('四个常用时长、更多预设与自定义输入共享 2–120 分钟�
       nodes.push(node);
       if (node.type !== 'dialog' || node.props.visible) visit(node.props.children);
     }
-    visit(Idle({ colors: {}, t: (key, params) => translate('en', key, params), durationMin: 37,
+    visit(Idle({ colors: { apple }, selectedCategoryMeta: { color: '#3A62D8', name: 'Work' }, t: (key, params) => translate('en', key, params), durationMin: 37,
       todayCount: 0, goalName: '', onSelectDuration: value => selected.push(value) }));
     return nodes;
   }
@@ -63,6 +63,11 @@ test('四个常用时长、更多预设与自定义输入共享 2–120 分钟�
     render().find(n => n.props.label === translate('en', 'common.confirm')).props.onPress();
   }
   assert.deepEqual(selected, [2, 120, 37]);
+  const dial = render(true).find(n => n.type === 'dial');
+  assert.equal(dial.props.time, '37:00');
+  assert.equal(dial.props.ratio, 37 / 60);
+  dial.props.onEdit();
+  assert.equal(render(true).filter(n => n.props.accessibilityRole === 'radio').length, 6);
 });
 
 test('背景声音显示八个本地化名称，小屏或大字切换两列，关闭不误选', () => {
@@ -76,7 +81,7 @@ test('背景声音显示八个本地化名称，小屏或大字切换两列，�
       'react/jsx-runtime': { jsx, jsxs: jsx },
       react: { useState: () => [open, next => { open = next; }] },
       'react-native': { StyleSheet: { create: styles => styles }, useWindowDimensions: () => ({ width, fontScale }) },
-      '@expo/vector-icons': {}, '../Controls': { Dialog: 'dialog' },
+      '@expo/vector-icons': {}, '../Surface': { Touch: 'press' }, '../Controls': { Dialog: 'dialog' },
       '../../theme/ThemeContext': { useTheme: () => ({ colors: {} }) },
       '../../i18n/LanguageContext': { useI18n: () => ({ t: key => translate(lang, key) }) },
     });

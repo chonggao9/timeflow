@@ -24,6 +24,46 @@ import { ThemeProvider, useTheme } from './src/theme/ThemeContext';
 import { checkForUpdate, openUpdateUrl } from './src/utils/updater';
 import { initBackupSchedule } from './src/backup/schedule';
 
+import { Touch } from './src/components/Surface';
+import { radius, motion } from './src/theme';
+import Animated, { useAnimatedStyle, useSharedValue, withSpring } from 'react-native-reanimated';
+
+function Dock({ state, descriptors, navigation }) {
+  const { colors } = useTheme();
+  const insets = useSafeAreaInsets();
+  const index = useSharedValue(state.index);
+  React.useEffect(() => { index.value = withSpring(state.index, motion.spring); }, [index, state.index]);
+  const [width, setWidth] = React.useState(0);
+  const slide = useAnimatedStyle(() => ({ transform: [{ translateX: width * index.value }] }));
+  return (
+    <View style={{ backgroundColor: colors.bg, paddingBottom: insets.bottom + 10, paddingHorizontal: 16, paddingTop: 6 }}>
+      <View style={[colors.panel, colors.shadow.float, { padding: 5, borderRadius: radius.xl, backgroundColor: colors.glass, width: '100%', maxWidth: 640, alignSelf: 'center' }]}>
+        <View style={{ flexDirection: 'row' }} onLayout={e => setWidth(e.nativeEvent.layout.width / state.routes.length)}>
+          <Animated.View pointerEvents="none" style={[slide, { position: 'absolute', top: 0, bottom: 0, width, borderRadius: 23, backgroundColor: colors.primaryTint }]} />
+          {state.routes.map((route, i) => {
+            const { options } = descriptors[route.key];
+            const focused = state.index === i;
+            const color = focused ? colors.primaryStrong : colors.ink2;
+            return (
+              <Touch key={route.key} accessibilityRole="tab" accessibilityState={{ selected: focused }}
+                accessibilityLabel={options.tabBarAccessibilityLabel}
+                style={{ flex: 1, alignItems: 'center', justifyContent: 'center', minHeight: 50 }}
+                onLongPress={() => navigation.emit({ type: 'tabLongPress', target: route.key })}
+                onPress={() => {
+                  const event = navigation.emit({ type: 'tabPress', target: route.key, canPreventDefault: true });
+                  if (!focused && !event.defaultPrevented) navigation.navigate(route.name);
+                }}>
+                {options.tabBarIcon({ focused, color })}
+                <Text style={{ color, fontWeight: '600', fontSize: 12, textAlign: 'center' }}>{options.tabBarLabel}</Text>
+              </Touch>
+            );
+          })}
+        </View>
+      </View>
+    </View>
+  );
+}
+
 const Tab = createBottomTabNavigator();
 
 function TabNavigator() {
@@ -32,7 +72,7 @@ function TabNavigator() {
   const { t } = useI18n();
   const { colors } = useTheme();
   return (
-    <Tab.Navigator backBehavior="history"
+    <Tab.Navigator backBehavior="history" tabBar={colors.apple ? props => <Dock {...props} /> : undefined}
       screenOptions={{
         headerShown: false,
         tabBarShowLabel: true,

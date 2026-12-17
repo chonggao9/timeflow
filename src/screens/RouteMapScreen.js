@@ -1,11 +1,11 @@
 // 线路轨迹：现代探索拓扑图（Metro / Transit 工业探索美学）与原生地图底图（Google Maps）双模切换
 // 彻底解决旧版大白屏单薄折线问题，支持科技微网格底纹、渐变呼吸轨道、立体气泡、耗时胶囊与 6:4 黄金分割抽屉
+import { Touch } from '../components/Surface';
 import React, { useMemo, useRef, useState } from 'react';
 import {
   View,
   Text,
   StyleSheet,
-  TouchableOpacity,
   Modal,
   ScrollView,
   Platform,
@@ -130,7 +130,7 @@ function formatKm(km) {
 export default function RouteMapScreen({ visible, onClose, tripRecords }) {
   const insets = useSafeAreaInsets();
   const { t, lang } = useI18n();
-  const { colors, isDark } = useTheme();
+  const { reduced, colors, isDark } = useTheme();
   const styles = useMemo(() => makeStyles(colors, isDark), [colors, isDark]);
   const mapRef = useRef(null);
 
@@ -230,23 +230,23 @@ export default function RouteMapScreen({ visible, onClose, tripRecords }) {
   return (
     <Modal
       visible={visible}
-      animationType="slide"
+      animationType={reduced ? 'none' : 'slide'}
       onRequestClose={onClose}
       statusBarTranslucent
     >
       <View style={styles.screen}>
         {/* 顶部沉浸式导航栏 */}
         <View style={[styles.nav, { paddingTop: insets.top + (Platform.OS === 'android' ? 6 : 0) }]}>
-          <TouchableOpacity
+          <Touch
             style={styles.back}
             onPress={onClose}
           >
             <Ionicons name="chevron-back" size={26} color={colors.ink} />
-          </TouchableOpacity>
+          </Touch>
 
           {/* 顶栏切换胶囊：探索拓扑 / 高精底图 */}
           <View style={styles.tabToggle}>
-            <TouchableOpacity
+            <Touch
               style={[styles.tabBtn, viewMode === 'trajectory' && styles.tabBtnActive]}
               onPress={() => setViewMode('trajectory')}
               activeOpacity={0.8}
@@ -259,9 +259,9 @@ export default function RouteMapScreen({ visible, onClose, tripRecords }) {
               <Text style={[styles.tabText, viewMode === 'trajectory' && styles.tabTextActive]}>
                 {t('map.trajectory')}
               </Text>
-            </TouchableOpacity>
+            </Touch>
 
-            <TouchableOpacity
+            <Touch
               style={[styles.tabBtn, viewMode === 'map' && styles.tabBtnActive]}
               onPress={() => setViewMode('map')}
               activeOpacity={0.8}
@@ -274,7 +274,7 @@ export default function RouteMapScreen({ visible, onClose, tripRecords }) {
               <Text style={[styles.tabText, viewMode === 'map' && styles.tabTextActive]}>
                 {t('map.satellite')}
               </Text>
-            </TouchableOpacity>
+            </Touch>
           </View>
 
           <View style={styles.back} />
@@ -417,7 +417,7 @@ export default function RouteMapScreen({ visible, onClose, tripRecords }) {
                 ];
 
                 return (
-                  <TouchableOpacity
+                  <Touch
                     key={p.id || i}
                     style={bubbleStyle}
                     activeOpacity={0.8}
@@ -448,7 +448,7 @@ export default function RouteMapScreen({ visible, onClose, tripRecords }) {
                         {timeStr} · {isFirst ? t('map.depart') : isLast ? t('map.arrive') : t('map.transfer')}
                       </Text>
                     </View>
-                  </TouchableOpacity>
+                  </Touch>
                 );
               })}
 
@@ -534,7 +534,7 @@ export default function RouteMapScreen({ visible, onClose, tripRecords }) {
                   const isSelected = activeStopIndex === i;
 
                   return (
-                    <TouchableOpacity
+                    <Touch
                       key={p.id || i}
                       style={[styles.stopRowMini, isSelected && styles.stopRowMiniSelected]}
                       onPress={() => setActiveStopIndex(isSelected ? null : i)}
@@ -587,7 +587,7 @@ export default function RouteMapScreen({ visible, onClose, tripRecords }) {
                       <Text style={styles.stopMiniTime}>
                         {formatLocalTime(p.timestamp)}
                       </Text>
-                    </TouchableOpacity>
+                    </Touch>
                   );
                 })}
               </ScrollView>
@@ -601,9 +601,9 @@ export default function RouteMapScreen({ visible, onClose, tripRecords }) {
               <Text style={styles.gmsBannerText} numberOfLines={1}>
                 {t('map.gmsNotice')}
               </Text>
-              <TouchableOpacity onPress={() => setViewMode('trajectory')}>
+              <Touch onPress={() => setViewMode('trajectory')}>
                 <Text style={styles.gmsBannerAction}>{t('map.trajectory')}</Text>
-              </TouchableOpacity>
+              </Touch>
             </View>
 
             <MapView

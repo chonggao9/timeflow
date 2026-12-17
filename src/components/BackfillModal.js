@@ -1,5 +1,6 @@
+import { Touch } from './Surface';
 import React, { useState, useMemo } from 'react';
-import { View, Text, StyleSheet, TouchableOpacity } from 'react-native';
+import { View, Text, StyleSheet } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { useTheme } from '../theme/ThemeContext';
 import { useI18n } from '../i18n/LanguageContext';
@@ -64,14 +65,14 @@ export default function BackfillModal({
       {/* Header */}
       <View style={styles.headerRow}>
         <Text style={styles.title}>{t('backfill.title')}</Text>
-        <TouchableOpacity
+        <Touch
           style={styles.closeBtn}
           onPress={onClose}
           activeOpacity={0.7}
           disabled={saving} accessibilityRole="button" accessibilityLabel={t('common_close')}
         >
           <Ionicons name="close" size={20} color={colors.ink2} />
-        </TouchableOpacity>
+        </Touch>
       </View>
 
       {/* 1. 什么时候？ */}
@@ -80,7 +81,7 @@ export default function BackfillModal({
         {OFFSETS.map((item) => {
           const isActive = choice.offsetMin === item.min;
           return (
-            <TouchableOpacity
+            <Touch
               accessibilityRole="button" accessibilityState={{ selected: isActive }}
               key={'offset-' + item.min}
               style={[styles.pillBtn, isActive && styles.pillBtnActive]}
@@ -90,7 +91,7 @@ export default function BackfillModal({
               <Text style={[styles.pillText, isActive && styles.pillTextActive]}>
                 {t(item.labelKey)}
               </Text>
-            </TouchableOpacity>
+            </Touch>
           );
         })}
       </View>
@@ -104,7 +105,7 @@ export default function BackfillModal({
         {commonPlaces.slice(0, 5).map((place, idx) => {
           const isSelected = !isCustomMode && selectedPlace === place;
           return (
-            <TouchableOpacity
+            <Touch
               accessibilityRole="button" accessibilityState={{ selected: isSelected }}
               key={'common-place-' + idx}
               style={[styles.placePill, isSelected && styles.placePillActive]}
@@ -122,11 +123,11 @@ export default function BackfillModal({
               >
                 {place}
               </Text>
-            </TouchableOpacity>
+            </Touch>
           );
         })}
 
-        <TouchableOpacity
+        <Touch
           style={[styles.placePillDashed, isCustomMode && styles.placePillActive]}
           accessibilityRole="button" accessibilityState={{ selected: isCustomMode }}
           onPress={handleOpenCustom}
@@ -135,7 +136,7 @@ export default function BackfillModal({
           <Text style={[styles.placePillText, isCustomMode && styles.placePillTextActive]}>
             {t('backfill.searchOther')}
           </Text>
-        </TouchableOpacity>
+        </Touch>
       </View>
       {isCustomMode && (
         <Field label={t('backfill.where')} value={customInput} onChangeText={setCustomInput}

@@ -23,7 +23,7 @@ test('相邻点补记沿用原行程，改选相对时间后按预览时间自�
     '../theme/ThemeContext': { useTheme: () => ({ colors: {} }) },
     '../i18n/LanguageContext': { useI18n: () => ({ t: (key, args) => args?.time ?? key }) },
     '../utils/dateUtils': { formatLocalTime: time => String(time) },
-    './Controls': { Btn: 'submit' },
+    './Surface': { Touch: 'press' }, './Controls': { Btn: 'submit' },
   });
   const initial = { mode: 'walk', timestamp: now - 90000, tripId: 'original' };
   let saved;

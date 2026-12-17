@@ -1,17 +1,20 @@
 // 主题与皮肤上下文：
 // 1. 外观（跟随系统 / 浅色 / 深色）
-// 2. 皮肤（coral, ocean, forest, lavender, journal, oled）
+// 2. 皮肤列表由 skins.js 提供
 // 两者正交叠加：皮肤决定色系，外观决定浅色/深色版本。
 import React, { createContext, useContext, useState, useEffect, useCallback, useMemo } from 'react';
+import { useReducedMotion } from 'react-native-reanimated';
 import { useColorScheme } from 'react-native';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { createThemeColors } from '../theme';
 import { THEME_KEY, SKIN_KEY } from '../storage/preferenceKeys';
 import { SKINS, SKIN_LIST, DEFAULT_SKIN } from './skins';
 
-const ThemeContext = createContext(null);
+const ThemeContext = createContext(/** @type {ReturnType<typeof useThemeValue> | null} */ (null));
 
-export function ThemeProvider({ children }) {
+function useThemeValue() {
+  const [immersive, setImmersive] = useState(false);
+  const reduced = useReducedMotion();
   const systemScheme = useColorScheme(); // 'light' | 'dark' | null
   const [mode, setMode] = useState('system'); // 用户偏好：system / light / dark
   const [skin, setSkinState] = useState(DEFAULT_SKIN); // 用户皮肤偏好
@@ -37,7 +40,7 @@ export function ThemeProvider({ children }) {
         } else {
           setSkinState(DEFAULT_SKIN);
           if (savedSkin) {
-            // 旧皮肤迁移为 coral 并写回存储
+            // 旧皮肤迁移为默认皮肤 并写回存储
             AsyncStorage.setItem(SKIN_KEY, DEFAULT_SKIN).catch(() => {});
           }
         }
@@ -77,14 +80,17 @@ export function ThemeProvider({ children }) {
   }, []);
 
   const isSystem = mode === 'system';
-  const isDark = isSystem ? systemScheme === 'dark' : mode === 'dark';
+  const darkStage = skin === 'apple' && immersive;
+  const isDark = darkStage || (isSystem ? systemScheme === 'dark' : mode === 'dark');
   const theme = isDark ? 'dark' : 'light';
 
   // 动态生成包含统一核心 Token 与兼容别名的颜色对象
-  const colors = useMemo(() => createThemeColors(skin, isDark), [skin, isDark]);
+  const colors = useMemo(() => createThemeColors(skin, isDark, darkStage), [skin, isDark, darkStage]);
 
   const value = useMemo(
     () => ({
+      reduced,
+      setImmersive,
       theme,
       mode,
       skin,
@@ -97,9 +103,14 @@ export function ThemeProvider({ children }) {
       colors,
       hydrated,
     }),
-    [theme, mode, skin, isSystem, isDark, setTheme, setSkin, reloadTheme, colors, hydrated]
+    [reduced, theme, mode, skin, isSystem, isDark, setTheme, setSkin, reloadTheme, colors, hydrated]
   );
 
+  return value;
+}
+
+export function ThemeProvider({ children }) {
+  const value = useThemeValue();
   return (
     <ThemeContext.Provider value={value}>
       {children}

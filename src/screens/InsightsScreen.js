@@ -1,3 +1,4 @@
+import { Touch, Scene } from '../components/Surface';
 import { Btn, Dialog, Field } from '../components/Controls';
 import React, { useState, useCallback, useMemo, useEffect, useRef } from 'react';
 import {
@@ -5,7 +6,6 @@ import {
   Text,
   ScrollView,
   StyleSheet,
-  TouchableOpacity,
   Modal,
   Alert,
   BackHandler,
@@ -52,7 +52,7 @@ const FOCUS_PRESETS_KEYS = [
 
 export default function InsightsScreen({ navigation }) {
   const insets = useSafeAreaInsets();
-  const { colors, isDark } = useTheme();
+  const { reduced, colors, isDark } = useTheme();
   const { t, lang } = useI18n();
   const styles = useMemo(() => makeStyles(colors, isDark), [colors, isDark]);
 
@@ -196,7 +196,7 @@ export default function InsightsScreen({ navigation }) {
     <View style={styles.emptyCard}>
       <Ionicons name={tab === 'focus' ? 'timer-outline' : 'map-outline'} size={44} color={colors.ink3} />
       <Text style={{ color: colors.ink, fontSize: 16, fontWeight: '700' }}>{emptyTitle}</Text>
-      <TouchableOpacity
+      <Touch
         accessibilityRole="button"
         style={{ minHeight: 48, justifyContent: 'center' }}
         onPress={() => canExpand ? handleSwitchRange('all') : navigation.navigate(tab === 'travel' ? 'Travel' : 'Home')}
@@ -204,17 +204,36 @@ export default function InsightsScreen({ navigation }) {
         <Text style={{ color: colors.primaryStrong, fontWeight: '700' }}>
           {canExpand ? t('insights_viewAll') : tab === 'focus' ? t('pomodoro.startFocus') : t('home.btnStartTrip')}
         </Text>
-      </TouchableOpacity>
+      </Touch>
     </View>
   );
 
+  const historyButton = (
+    <Touch
+      accessibilityRole="button"
+      accessibilityLabel={t('insights.history')}
+      style={[styles.historyBtn, colors.apple && { maxWidth: '48%' }]}
+      onPress={() => {
+        if (tab === 'focus') setShowFocusHistory(true);
+        else setShowTravelHistory(true);
+      }}
+    >
+      <Ionicons name="time-outline" size={20} color={colors.ink} />
+      <Text style={styles.historyBtnText}>{t('insights.history')}</Text>
+    </Touch>
+  );
+
   return (
-    <View style={[styles.screen, { paddingTop: insets.top }]}>
+    <Scene aura={colors.blue} style={[styles.screen, { paddingTop: insets.top }]}>
+      {colors.apple && <View style={{ flexDirection: 'row', alignItems: 'center', paddingHorizontal: 18, paddingTop: 8, gap: 8 }}>
+        <Text accessibilityRole="header" style={{ flex: 1, color: colors.ink, fontSize: 28, fontWeight: '700' }}>{t('tab.insights')}</Text>
+        {historyButton}
+      </View>}
       {/* 顶部主导航栏 */}
       <View style={styles.topBar}>
         {/* 专注 / 行程 分段控制器 */}
         <View style={styles.segmentedControl}>
-          <TouchableOpacity
+          <Touch
             style={[styles.segmentBtn, tab === 'focus' && styles.segmentBtnActive]}
             accessibilityRole="tab"
             accessibilityState={{ selected: tab === 'focus' }}
@@ -224,8 +243,8 @@ export default function InsightsScreen({ navigation }) {
             <Text style={[styles.segmentText, tab === 'focus' && styles.segmentTextActive]}>
               {t('insights.segFocus')}
             </Text>
-          </TouchableOpacity>
-          <TouchableOpacity
+          </Touch>
+          <Touch
             style={[styles.segmentBtn, tab === 'travel' && styles.segmentBtnActive]}
             accessibilityRole="tab"
             accessibilityState={{ selected: tab === 'travel' }}
@@ -235,22 +254,10 @@ export default function InsightsScreen({ navigation }) {
             <Text style={[styles.segmentText, tab === 'travel' && styles.segmentTextActive]}>
               {t('insights.segTravel')}
             </Text>
-          </TouchableOpacity>
+          </Touch>
         </View>
 
-        {/* 右侧独立历史入口 */}
-        <TouchableOpacity
-          accessibilityRole="button"
-          accessibilityLabel={t('insights.history')}
-          style={styles.historyBtn}
-          onPress={() => {
-            if (tab === 'focus') setShowFocusHistory(true);
-            else setShowTravelHistory(true);
-          }}
-        >
-          <Ionicons name="time-outline" size={20} color={colors.ink} />
-          <Text style={styles.historyBtnText}>{t('insights.history')}</Text>
-        </TouchableOpacity>
+        {!colors.apple && historyButton}
       </View>
 
       {/* 统一时间范围胶囊筛选器 */}
@@ -258,7 +265,7 @@ export default function InsightsScreen({ navigation }) {
         {rangeOptions.map((opt) => {
           const isActive = range === opt.key;
           return (
-            <TouchableOpacity
+            <Touch
               key={opt.key}
               accessibilityRole="button"
               accessibilityState={{ selected: isActive }}
@@ -269,7 +276,7 @@ export default function InsightsScreen({ navigation }) {
               <Text style={[styles.rangeChipText, isActive && styles.rangeChipTextActive]}>
                 {opt.label}
               </Text>
-            </TouchableOpacity>
+            </Touch>
           );
         })}
       </View>
@@ -335,7 +342,7 @@ export default function InsightsScreen({ navigation }) {
 
       {/* 单条行程详情弹层（从最近 3 条行程预览点击打开） */}
       {detailTrip && (
-        <Modal visible={Boolean(detailTrip)} animationType="slide" onRequestClose={() => setDetailRecordId(null)}>
+        <Modal visible={Boolean(detailTrip)} animationType={reduced ? 'none' : 'slide'} onRequestClose={() => setDetailRecordId(null)}>
           <View style={[styles.screen, { paddingTop: insets.top }]}>
             <TripDetailView
               trip={detailTrip}
@@ -352,7 +359,7 @@ export default function InsightsScreen({ navigation }) {
 
       {/* 轨迹地图 Modal */}
       {mapTrip && (
-        <Modal visible={Boolean(mapTrip)} animationType="slide" onRequestClose={() => setMapTrip(null)}>
+        <Modal visible={Boolean(mapTrip)} animationType={reduced ? 'none' : 'slide'} onRequestClose={() => setMapTrip(null)}>
           <RouteMapScreen route={{ params: { trip: mapTrip } }} navigation={{ goBack: () => setMapTrip(null) }} />
         </Modal>
       )}
@@ -379,13 +386,13 @@ export default function InsightsScreen({ navigation }) {
           {PLACE_PRESETS.map((key) => {
             const label = t(`insights.${key}`);
             return (
-              <TouchableOpacity
+              <Touch
                 key={key}
                 accessibilityRole="button" style={styles.presetChip}
                 onPress={() => setPlaceDraftName(label)}
               >
                 <Text style={styles.presetText}>{label}</Text>
-              </TouchableOpacity>
+              </Touch>
             );
           })}
         </View>
@@ -409,13 +416,13 @@ export default function InsightsScreen({ navigation }) {
           {FOCUS_PRESETS_KEYS.map((k) => {
             const label = t(k);
             return (
-              <TouchableOpacity
+              <Touch
                 key={k}
                 accessibilityRole="button" style={styles.presetChip}
                 onPress={() => setFocusDraftName(label)}
               >
                 <Text style={styles.presetText}>{label}</Text>
-              </TouchableOpacity>
+              </Touch>
             );
           })}
         </View>
@@ -424,7 +431,7 @@ export default function InsightsScreen({ navigation }) {
           <Btn label={t('common.save')} onPress={confirmRenameFocus} />
         </View>
       </Dialog>
-    </View>
+    </Scene>
   );
 }
 
@@ -447,6 +454,7 @@ const makeStyles = (colors, isDark) =>
       paddingVertical: 10,
     },
     segmentedControl: {
+      ...(colors.apple && { flex: 1, borderRadius: 16 }),
       flexDirection: 'row',
       backgroundColor: colors.chip,
       borderRadius: 20,
@@ -455,6 +463,7 @@ const makeStyles = (colors, isDark) =>
       borderColor: colors.line,
     },
     segmentBtn: {
+      ...(colors.apple && { flex: 1, alignItems: 'center' }),
       minWidth: 48,
       minHeight: 48,
       justifyContent: 'center',
@@ -491,17 +500,22 @@ const makeStyles = (colors, isDark) =>
       ...shadow.sm,
     },
     historyBtnText: {
+      flexShrink: 1,
       fontSize: 13,
       fontWeight: '600',
       color: colors.ink,
     },
-    rangeRow: {
+    rangeRow: colors.apple ? {
+      flexDirection: 'row', borderRadius: 16, backgroundColor: colors.chip, padding: 4, marginHorizontal: 16, marginBottom: 12, gap: 4,
+    } : {
       flexDirection: 'row',
       paddingHorizontal: 16,
       paddingBottom: 12,
       gap: 8,
     },
-    rangeChip: {
+    rangeChip: colors.apple ? {
+      flex: 1, minHeight: 48, alignItems: 'center', justifyContent: 'center', borderRadius: 12,
+    } : {
       minWidth: 48,
       minHeight: 48,
       flex: 1,
@@ -514,7 +528,7 @@ const makeStyles = (colors, isDark) =>
       borderColor: colors.line,
       ...shadow.sm,
     },
-    rangeChipActive: {
+    rangeChipActive: colors.apple ? { backgroundColor: colors.surface, ...colors.shadow.sm } : {
       backgroundColor: colors.primaryStrong,
       borderColor: colors.primaryStrong,
     },
@@ -525,7 +539,7 @@ const makeStyles = (colors, isDark) =>
       color: colors.ink2,
     },
     rangeChipTextActive: {
-      color: colors.onPrimary,
+      color: colors.apple ? colors.ink : colors.onPrimary,
       fontWeight: '700',
     },
     scroll: {

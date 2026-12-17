@@ -1,5 +1,6 @@
+import { Touch } from './Surface';
 import React, { useMemo } from 'react';
-import { View, Text, ScrollView, TouchableOpacity, StyleSheet } from 'react-native';
+import { View, Text, ScrollView, StyleSheet } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import Svg, { Rect, Path, Circle, Text as SvgText } from 'react-native-svg';
@@ -74,14 +75,14 @@ export default function TripDetailView({
     <View style={styles.container}>
       {/* 顶部导航 */}
       <View style={[styles.topBar, { paddingTop: insets.top + 6 }]}>
-        <TouchableOpacity
+        <Touch
           style={styles.backBtn}
           onPress={onClose}
           activeOpacity={0.7}
           accessibilityLabel={t('common.cancel')}
         >
           <Ionicons name="chevron-back" size={24} color={colors.ink} />
-        </TouchableOpacity>
+        </Touch>
         <Text style={styles.topTitle}>{t('insights.tripDetail')}</Text>
       </View>
 
@@ -223,13 +224,13 @@ export default function TripDetailView({
                           {t('mode.' + segMode, segMode)} {segMins} {t('insights.min')}
                         </Text>
                         {isUnnamed && onRenameStop && (
-                          <TouchableOpacity
+                          <Touch
                             style={styles.renameLinkBtn}
                             onPress={() => onRenameStop(r)}
                             activeOpacity={0.7}
                           >
                             <Text style={styles.renameLinkText}>{t('insights.nameBtn')}</Text>
-                          </TouchableOpacity>
+                          </Touch>
                         )}
                       </View>
                     )}
@@ -284,37 +285,37 @@ export default function TripDetailView({
         <View style={styles.actionsRow}>
           {unnamedStop && onRenameStop ? (
             <>
-              <TouchableOpacity
+              <Touch
                 style={[styles.actionBtn, styles.actionRenamePink]}
                 onPress={() => onRenameStop(unnamedStop)}
                 activeOpacity={0.8}
               >
                 <Text style={styles.actionRenamePinkText}>{t('insights.nameTransferStop')}</Text>
-              </TouchableOpacity>
-              <TouchableOpacity
+              </Touch>
+              <Touch
                 style={[styles.actionBtn, styles.actionSecondary]}
                 onPress={() => onShowMap && onShowMap(trip)}
                 activeOpacity={0.8}
               >
                 <Text style={styles.actionSecondaryText}>{t('insights.viewMap')}</Text>
-              </TouchableOpacity>
+              </Touch>
             </>
           ) : (
             <>
-              <TouchableOpacity
+              <Touch
                 style={[styles.actionBtn, styles.actionPrimary]}
                 onPress={() => onShowMap && onShowMap(trip)}
                 activeOpacity={0.8}
               >
                 <Text style={styles.actionPrimaryText}>{t('insights.viewMap')}</Text>
-              </TouchableOpacity>
-              <TouchableOpacity
+              </Touch>
+              <Touch
                 style={[styles.actionBtn, styles.actionSecondary]}
                 onPress={() => onShowReceipt && onShowReceipt(trip)}
                 activeOpacity={0.8}
               >
                 <Text style={styles.actionSecondaryText}>{t('insights.viewReceipt')}</Text>
-              </TouchableOpacity>
+              </Touch>
             </>
           )}
         </View>

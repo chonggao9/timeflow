@@ -1,5 +1,6 @@
+import { Touch } from './Surface';
 import React, { useMemo, useState } from 'react';
-import { View, Text, StyleSheet, TouchableOpacity, Alert } from 'react-native';
+import { View, Text, StyleSheet, Alert } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { formatDuration, isPlaceholderName, UNNAMED } from '../utils/stats';
 import { formatLocalTime } from '../utils/dateUtils';
@@ -81,7 +82,7 @@ export default function Timeline({
           <View style={styles.tripHeaderLeft}>
             <View style={styles.tripBadgeRow}>
               {/* 行程标题：点击可重命名 */}
-              <TouchableOpacity
+              <Touch
                 accessibilityRole="button" style={styles.tripTitleBtn}
                 onPress={() => onRenameTrip && onRenameTrip(g)}
                 activeOpacity={0.7}
@@ -93,7 +94,7 @@ export default function Timeline({
                 {onRenameTrip && (
                   <Ionicons name="pencil-sharp" size={11} color={colors.ink3} style={{ marginLeft: 3 }} />
                 )}
-              </TouchableOpacity>
+              </Touch>
 
               {isOngoing ? (
                 <View style={styles.badgeOngoing}>
@@ -122,38 +123,38 @@ export default function Timeline({
             )}
           </View>
 
-          <TouchableOpacity style={styles.expandTrigger} onPress={toggle}
+          <Touch style={styles.expandTrigger} onPress={toggle}
             accessibilityRole="button" accessibilityState={{ expanded: !isCollapsed }}>
             <Text style={styles.expandTriggerText}>{t(isCollapsed ? 'home.tripExpand' : 'home.tripCollapse')}</Text>
             <Ionicons name={isCollapsed ? 'chevron-down' : 'chevron-up'} size={15} color={colors.primaryStrong} />
-          </TouchableOpacity>
+          </Touch>
         </View>
         {!isCollapsed && (
           <View style={styles.tripActionsRow}>
             {/* 进行中显式结束行程按钮 */}
             {isOngoing && onEndTrip && (
-              <TouchableOpacity
+              <Touch
                 accessibilityRole="button" style={styles.endTripBtn}
                 onPress={() => onEndTrip(g.tripId)}
                 activeOpacity={0.7}
               >
                 <Ionicons name="stop-circle-outline" size={13} color={colors.err} />
                 <Text style={styles.endTripBtnText}>{t('trip.end', '结束行程')}</Text>
-              </TouchableOpacity>
+              </Touch>
             )}
 
-            {onShowReceipt && g.records.length > 0 && (
-              <TouchableOpacity
+            {onShowReceipt && g.records.length > 0 && !(colors.apple && (isOngoing || (!activeTripId && gi === 0))) && (
+              <Touch
                 accessibilityRole="button" style={styles.ghostBtn}
                 onPress={() => onShowReceipt(g)}
                 activeOpacity={0.7}
               >
                 <Ionicons name="receipt-outline" size={13} color={colors.primaryStrong} />
                 <Text style={styles.ghostBtnText}>{t('receipt.btn', '小票')}</Text>
-              </TouchableOpacity>
+              </Touch>
             )}
 
-            <TouchableOpacity
+            <Touch
               accessibilityRole="button" accessibilityState={{ disabled: coordsCount < 2 }}
               style={[styles.ghostBtn, coordsCount < 2 && styles.ghostBtnDisabled]}
               onPress={() => handleMapPress(g)}
@@ -164,7 +165,7 @@ export default function Timeline({
               <Text style={[styles.ghostBtnText, coordsCount < 2 && styles.ghostBtnTextDisabled]}>
                 {t('timeline.mapBtn', '轨迹')}
               </Text>
-            </TouchableOpacity>
+            </Touch>
           </View>
         )}
 
@@ -218,7 +219,7 @@ export default function Timeline({
 
                     {/* 右侧地名卡片 */}
                     <View style={styles.pointCardWrap}>
-                      <TouchableOpacity
+                      <Touch
                         style={[
                           styles.pointCard,
                           isCurrent && styles.pointCardCurrent,
@@ -256,14 +257,14 @@ export default function Timeline({
                             <View style={styles.quickChipRow}>
                               <Text style={styles.quickChipLabel}>{t('timeline.quickName', '设为:')}</Text>
                               {commonPlaces.slice(0, 3).map((place, pIdx) => (
-                                <TouchableOpacity
+                                <Touch
                                   key={'quick-node-' + r.id + '-' + pIdx}
                                   style={styles.quickChipItem}
                                   onPress={() => onQuickName(r.id, place)}
                                   activeOpacity={0.7}
                                 >
                                   <Text style={styles.quickChipItemText}>{place}</Text>
-                                </TouchableOpacity>
+                                </Touch>
                               ))}
                             </View>
                           )}
@@ -286,7 +287,7 @@ export default function Timeline({
                           size={14}
                           color={isCurrent ? colors.primaryStrong : colors.ink3}
                         />
-                      </TouchableOpacity>
+                      </Touch>
                     </View>
                   </View>
 
@@ -295,10 +296,10 @@ export default function Timeline({
                     <View style={styles.segmentRow}>
                       <View style={{ width: 42 }} />
                       <View style={styles.segmentLineCol}>
-                        <View style={styles.segmentVerticalLine} />
+                        <View style={colors.apple ? { flex: 1, borderLeftWidth: 2, borderStyle: 'dashed', borderColor: colors.ink2 } : styles.segmentVerticalLine} />
                       </View>
                       <View style={styles.segmentContent}>
-                        <TouchableOpacity
+                        <Touch
                           accessibilityRole="button" style={styles.segmentPill}
                           onPress={() => onChangeSegmentMode && onChangeSegmentMode(r)}
                           activeOpacity={0.7}
@@ -308,11 +309,11 @@ export default function Timeline({
                             {t('mode.' + (r.mode || 'walk'))} · {formatDuration(durBelow, lang)}
                           </Text>
                           <Ionicons name="chevron-down" size={11} color={colors.primaryStrong} />
-                        </TouchableOpacity>
+                        </Touch>
 
                         {/* 相邻打卡点之间提供「+ 补一站」 */}
                         {onAddStopBetween && (
-                          <TouchableOpacity
+                          <Touch
                             accessibilityRole="button" style={styles.addStopBtn}
                             onPress={() => {
                               const middleTs = Math.round((r.timestamp + rev[j + 1].timestamp) / 2);
@@ -322,7 +323,7 @@ export default function Timeline({
                           >
                             <Ionicons name="add" size={12} color={colors.primaryStrong} />
                             <Text style={styles.addStopBtnText}>{t('timeline.addStopBetween', '补一站')}</Text>
-                          </TouchableOpacity>
+                          </Touch>
                         )}
                       </View>
                     </View>
@@ -724,7 +725,7 @@ const makeStyles = (colors) =>
       minWidth: 48, minHeight: 48,
       alignSelf: 'flex-start',
       paddingHorizontal: 9,
-      borderRadius: 10,
+      borderRadius: colors.apple ? 99 : 10,
       backgroundColor: colors.primarySoft,
       flexDirection: 'row',
       alignItems: 'center',

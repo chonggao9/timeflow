@@ -14,6 +14,7 @@ test('时间线只在活跃行程卡片提供结束按钮', () => {
     '../utils/travelRules': require('../src/utils/travelRules.js'),
     '../theme/ThemeContext': { useTheme: () => ({ colors: {} }) },
     '../i18n/LanguageContext': { useI18n: () => ({ t: (key) => key, lang: 'zh' }) },
+    './Surface': { Touch: 'Button' },
     './ModeIcon': 'ModeIcon',
   });
   const group = (tripId, startTs) => ({

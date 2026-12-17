@@ -2,6 +2,7 @@ import React, { useMemo, useRef, useState } from 'react';
 import {
   View,
   Text,
+  useWindowDimensions,
   StyleSheet,
   Modal,
   TouchableOpacity,
@@ -13,7 +14,9 @@ import {
   Platform,
 } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
-import Svg, { Rect, Line } from 'react-native-svg';
+import { Gradient } from './Surface';
+import { Btn } from './Controls';
+import Svg, { Circle, Path, Rect, Line } from 'react-native-svg';
 import { captureRef } from 'react-native-view-shot';
 import * as FileSystem from 'expo-file-system';
 import * as Sharing from 'expo-sharing';
@@ -71,6 +74,8 @@ function DottedDivider({ color }) {
 }
 
 export default function TripReceiptModal({ visible, trip, onClose }) {
+  const { width, fontScale } = useWindowDimensions();
+  const stack = width < 360 || fontScale > 1.15;
   const { colors, isDark } = useTheme();
   const { t, lang, formatDate } = useI18n();
   const styles = useMemo(() => makeStyles(colors, isDark), [colors, isDark]);
@@ -171,6 +176,71 @@ export default function TripReceiptModal({ visible, trip, onClose }) {
       console.warn('Share/copy error:', e);
     }
   };
+
+  if (colors.apple) {
+    const metrics = [
+      [t('receipt.duration'), formatDuration(durationSec, lang)],
+      [t('home.statCheckins'), t('receipt.stops', { n: stops.length })],
+      [t('travel_mode'), t('mode.' + mode)],
+    ];
+    return (
+      <Modal visible={visible} transparent onRequestClose={onClose}>
+        <View style={{ flex: 1, backgroundColor: colors.scrim, justifyContent: 'center', padding: 16 }}>
+          <Pressable accessible={false} style={StyleSheet.absoluteFill} onPress={onClose} />
+          <ScrollView showsVerticalScrollIndicator style={{ maxHeight: '92%', flexGrow: 0, width: '100%', maxWidth: 500, alignSelf: 'center' }}
+            contentContainerStyle={{ gap: 12, padding: 6 }}>
+            <View ref={cardRef} collapsable={false} style={[colors.panel, { borderRadius: radius.ticket, overflow: 'hidden' }]}>
+              <View style={{ padding: 20, gap: 14 }}>
+                <Gradient stops={colors.wash} diagonal />
+                <Text style={{ color: colors.ink2, fontSize: 12, fontWeight: '700', letterSpacing: 1 }}>{serialNo} · {dateStr}</Text>
+                <View style={{ flexDirection: stack ? 'column' : 'row', alignItems: 'center', gap: 8 }}>
+                  {[firstName, lastName].map((name, i) => (
+                    <React.Fragment key={i}>
+                      {i === 1 && <ModeIcon mode={mode} size={24} color={colors.primary} />}
+                      <View style={{ flex: stack ? undefined : 1, alignItems: stack ? 'center' : i ? 'flex-end' : 'flex-start' }}>
+                        <Text style={{ color: colors.ink, fontSize: 20, fontWeight: '700' }}>{name}</Text>
+                        <Text style={{ color: colors.ink2, fontVariant: ['tabular-nums'] }}>{stops[i ? stops.length - 1 : 0]?.time}</Text>
+                      </View>
+                    </React.Fragment>
+                  ))}
+                </View>
+                <Svg width="100%" height={58} viewBox="0 0 320 64">
+                  <Path d="M18 48 C95 48 110 14 175 26 S250 48 302 16" fill="none" stroke={colors.blue} strokeWidth={3.5} strokeLinecap="round" strokeDasharray="2 7" />
+                  <Circle cx={18} cy={48} r={5} fill={colors.blue} />
+                  <Circle cx={302} cy={16} r={6} fill={colors.accent} />
+                </Svg>
+              </View>
+              <Svg height={22} width="100%">
+                <Line x1={0} y1={11} x2="100%" y2={11} stroke={colors.divider} strokeDasharray="5 4" strokeWidth={1.5} />
+                <Circle cx={0} cy={11} r={10} fill={colors.divider} />
+                <Circle cx="100%" cy={11} r={10} fill={colors.divider} />
+              </Svg>
+              <View style={{ flexDirection: stack ? 'column' : 'row', padding: 16, gap: 8 }}>
+                {metrics.map(([title, value]) => <View key={title} style={{ flex: stack ? undefined : 1, gap: 4 }}>
+                  <Text style={{ fontSize: 12, color: colors.ink2 }}>{title}</Text>
+                  <Text style={{ fontSize: 15, fontWeight: '700', color: colors.ink, fontVariant: ['tabular-nums'] }}>{value}</Text>
+                </View>)}
+              </View>
+              <View style={{ paddingHorizontal: 16, gap: 8 }}>
+                {stops.map((stop, i) => <Text key={stop.id || i} style={{ color: colors.ink2, fontVariant: ['tabular-nums'] }}>
+                  {stop.time} · {stop.placeName}{stop.legSec != null && ' · ' + t('mode.' + stop.mode) + ' · ' + formatDuration(stop.legSec, lang)}
+                </Text>)}
+              </View>
+              <View style={{ margin: 20, flexDirection: 'row', gap: 3, alignItems: 'center' }}>
+                {[45,80,35,95,60,40,85,70,30,90,55,75,50,95,40,65,85,45,75,60,90,35,70,50].map((h,i) =>
+                  <View key={i} style={{ flex: 1, height: h * 0.28, backgroundColor: colors.ink2, opacity: 0.6, borderRadius: 2 }} />)}
+              </View>
+            </View>
+            <Btn label={t('receipt.saveLocal')} loading={saving} onPress={handleSaveLocal} />
+            <View style={{ flexDirection: 'row', gap: 10 }}>
+              <Btn variant="ghost" label={t('receipt.close')} onPress={onClose} />
+              <Btn variant="ghost" label={t('receipt.share')} onPress={handleShare} />
+            </View>
+          </ScrollView>
+        </View>
+      </Modal>
+    );
+  }
 
   return (
     <Modal visible={visible} transparent animationType="fade" onRequestClose={onClose} statusBarTranslucent>

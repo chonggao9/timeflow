@@ -1,10 +1,10 @@
+import { Touch } from './Surface';
 import React, { useMemo, useState } from 'react';
 import {
   View,
   Text,
   StyleSheet,
   Modal,
-  TouchableOpacity,
   FlatList,
   Alert,
 } from 'react-native';
@@ -32,7 +32,7 @@ export default function FocusHistoryModal({
   onUpdateFocusSession,
   onDeleteFocusSession,
 }) {
-  const { colors } = useTheme();
+  const { reduced, colors } = useTheme();
   const { t, lang, formatDate } = useI18n();
   const styles = useMemo(() => makeStyles(colors), [colors]);
 
@@ -134,7 +134,7 @@ export default function FocusHistoryModal({
   };
 
   return (
-    <Modal visible animationType="slide" onRequestClose={editItem ? closeEdit : close}>
+    <Modal visible animationType={reduced ? 'none' : 'slide'} onRequestClose={editItem ? closeEdit : close}>
       <View style={{ flex: 1, backgroundColor: colors.bg, paddingTop: insets.top, paddingBottom: insets.bottom }}>
         <HistoryFilters state={state} allKinds={t('history_allCategories')} title={t('focusHistory.title')} onClose={close}
           placeholder={t('history_focusSearch')}
@@ -206,7 +206,7 @@ export default function FocusHistoryModal({
                 <Text style={{ color: colors.ink2, marginVertical: 4 }}>{formatDate(new Date(r.timestamp))}</Text>
                 <View style={styles.recordRow}>
                   <Text style={styles.recordTime}>{formatLocalTime(r.timestamp)}</Text>
-                  <TouchableOpacity
+                  <Touch
                     style={[
                       styles.recordCard,
                       isPending ? styles.recordCardPending : styles.recordCardNormal,
@@ -259,7 +259,7 @@ export default function FocusHistoryModal({
                         ]}
                       />
                     </View>
-                  </TouchableOpacity>
+                  </Touch>
                 </View>
               </View>
             );
@@ -274,7 +274,7 @@ export default function FocusHistoryModal({
             {FOCUS_CATEGORIES.map(c => {
               const isCur = normalizeCategory(draftCat) === c.key;
               return (
-                <TouchableOpacity
+                <Touch
                   key={'edit-cat-' + c.key}
                   style={[
                     styles.catBtn,
@@ -289,7 +289,7 @@ export default function FocusHistoryModal({
                     {t(c.i18nKey)}
                   </Text>
                   {isCur && <Ionicons name="checkmark" size={14} color={c.color} />}
-                </TouchableOpacity>
+                </Touch>
               );
             })}
           </View>
