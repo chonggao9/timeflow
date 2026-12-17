@@ -147,7 +147,7 @@ async function gh(url, opts = {}) {
 
 (async () => {
   try {
-    const defaultNotes = `TimeFlow v${next}\n\n### 🚀 更新与优化内容\n- 修复小组件专注统计与自定义时长展示\n- 优化离线恢复与合并导入事务稳定性\n- 统一高德与系统定位坐标系，消除轨迹与反查偏移\n- 优化小组件与首页数据加载性能，杜绝全表扫描\n- 优化通知权限申请时机与版本更新检测合规分流\n\n安装：下载下方 APK 即可直接安装。`;
+    const defaultNotes = `TimeFlow v${next}\n\n### 🚀 更新与优化内容\n- 优化离线恢复与合并导入事务稳定性\n- 统一高德与系统定位坐标系，消除轨迹与反查偏移\n- 优化首页数据加载性能，杜绝全表扫描\n- 优化通知权限申请时机与版本更新检测合规分流\n\n安装：下载下方 APK 即可直接安装。`;
     const releaseBody = notesArg || (notesFileArg && fs.existsSync(notesFileArg) ? fs.readFileSync(notesFileArg, 'utf8') : defaultNotes);
 
     step(`创建 GitHub Release v${next}`);

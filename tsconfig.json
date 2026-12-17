@@ -12,7 +12,6 @@
   },
   "include": [
     "src",
-    "widget",
     "modules",
     "App.js",
     "index.js",

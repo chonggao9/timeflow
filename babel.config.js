@@ -10,8 +10,7 @@ module.exports = function(api) {
             return Boolean(
               filename &&
               filename.includes('src') &&
-              !filename.includes('node_modules') &&
-              !filename.includes('widget')
+              !filename.includes('node_modules')
             );
           },
         },

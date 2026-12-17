@@ -36,7 +36,6 @@ const targetDirs = [
   path.resolve(__dirname, '../App.js'),
   path.resolve(__dirname, '../index.js'),
   path.resolve(__dirname, '../src'),
-  path.resolve(__dirname, '../widget'),
 ];
 
 const allFiles = [];

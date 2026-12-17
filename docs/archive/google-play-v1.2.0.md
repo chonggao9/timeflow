@@ -88,9 +88,8 @@ Whether it’s your daily transit to work, an intercity bullet train trip, or an
 • Military-Grade AES-256 Encryption: Backups are derived from your master passphrase via PBKDF2 and encrypted locally before leaving your device.
 • Easy one-tap data export and restore.
 
-🎨 REFINED AESTHETICS & DESKTOP WIDGET
+🎨 REFINED AESTHETICS
 • Warm, eye-friendly design palette tailored for both bright daylight and sleek dark mode.
-• Android home-screen widget support for instantaneous, frictionless logging on the go.
 • Multilingual support: seamlessly toggle between English and Simplified Chinese.
 
 ━━━━━━━━━━━━━━━━━━━━━━━━━━
@@ -141,9 +140,8 @@ TimeFlow（时光流）是一款精致、优雅且绝对尊重隐私的每日通
 • AES-256 强加密防线：备份文件在离开手机前均基于您的私密主口令完成 PBKDF2 密钥派生与 AES-256 本地加密，即使云盘泄漏他人也无法破解。
 • 支持一键完整备份与无缝换机迁移。
 
-🎨 优雅视效与桌面小组件
+🎨 优雅视效
 • 细腻温暖的纸墨质感调色，完美自适应深色与浅色外观。
-• 便捷桌面 Widget 支持：无需打开 App 即可在手机主屏一触即达完成打卡。
 • 中英双语全覆盖：国际化丝滑切换。
 
 ━━━━━━━━━━━━━━━━━━━━━━━━━━

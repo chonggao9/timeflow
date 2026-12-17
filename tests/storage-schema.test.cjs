@@ -70,10 +70,6 @@ function openFixture(t, sql = '', hooks = {}) {
     '../utils/focusRules': require('../src/utils/focusRules.js'),
     '../utils/travelRules': require('../src/utils/travelRules.js'),
     './preferenceKeys': require('../src/storage/preferenceKeys.js'),
-    '../../widget/snapshotStorage': {
-      saveWidgetSnapshot: async (snapshot) => hooks.saveWidgetSnapshot?.(snapshot),
-      saveLegacyFocusWeek: async () => {},
-    },
   };
   const store = loadWithAdapters('src/storage/store.js', adapters);
   return { db, store, filename };
@@ -143,7 +139,7 @@ test('SQLite V2 早期结构补齐 partial 并读取原有行', options, async (
   assert.equal(db.prepare('PRAGMA user_version').get().user_version, 2);
 });
 
-test('SQLite 今日查询与 Widget 投影按本地午夜处理 23 小时和 25 小时的日期', options, async (t) => {
+test('SQLite 今日查询按本地午夜处理 23 小时和 25 小时的日期', options, async (t) => {
   const previous = process.env.TZ;
   process.env.TZ = 'America/Los_Angeles';
   t.after(() => {
@@ -170,10 +166,6 @@ test('SQLite 今日查询与 Widget 投影按本地午夜处理 23 小时和 25 
 
       assert.deepEqual((await store.getTodayRecords()).map((r) => r.id), ['today']);
       assert.deepEqual((await store.getTodayFocusSessions()).map((r) => r.id), ['today']);
-      const snapshot = await store.syncWidgetSnapshot();
-      assert.deepEqual(snapshot.travel.todayRecords.map((r) => r.id), ['today']);
-      assert.equal(snapshot.focus.todayCompletedMinutes, 10);
-      assert.deepEqual(snapshot.focus.past6DaysMinutes, [0, 0, 0, 0, 0, 3]);
     });
   }
 });
@@ -255,35 +247,6 @@ test('清空数据和本地同步游标在同一个事务提交', options, async
   assert.deepEqual(await store.getSyncMeta(), { ...before, lastSyncAt: null, syncToken: null });
 });
 
-test('Widget 打卡与专注统计来自同一个 SQLite 快照', options, async (t) => {
-  const now = new Date(2026, 0, 2, 12).getTime();
-  let afterToday;
-  const { db, store } = openFixture(t, '', {
-    afterRead(statement) {
-      if (afterToday && statement.includes('FROM records WHERE timestamp >= ? AND timestamp < ?')) {
-        const write = afterToday;
-        afterToday = null;
-        write();
-      }
-    },
-  });
-  await store.getDataCounts();
-  afterToday = () => {
-    db.exec('BEGIN');
-    db.prepare('INSERT INTO trips (id, start_ts, created_at) VALUES (?, ?, ?)').run('trip', now, now);
-    db.prepare('INSERT INTO records (id, timestamp, mode, trip_id) VALUES (?, ?, ?, ?)').run('record', now, 'walk', 'trip');
-    db.prepare('INSERT INTO focus_sessions (id, timestamp, duration) VALUES (?, ?, ?)').run('focus', now, 60);
-    db.exec('COMMIT');
-  };
-  const before = await store.syncWidgetSnapshot(now);
-  assert.deepEqual(before.travel, { count: 0, todayRecords: [], recentTimestamps: [] });
-  assert.equal(before.focus.todayCompletedMinutes, 0);
-  const after = await store.syncWidgetSnapshot(now);
-  assert.equal(after.travel.count, 1);
-  assert.deepEqual(after.travel.recentTimestamps, [now]);
-  assert.equal(after.focus.todayCompletedMinutes, 1);
-});
-
 test('旧缓存清理失败时，已提交的替换和清空仍更新页面指纹', options, async (t) => {
   const { store } = openFixture(t, '', {
     async removeLegacy() {
@@ -327,30 +290,6 @@ test('业务数据版本跨连接可见，未提交的编辑和回滚不会推�
   } finally {
     writer.close();
   }
-});
-
-test('并发 Widget 刷新按次序发布，旧快照不会在最后落盘', options, async (t) => {
-  const now = new Date(2026, 0, 2, 12).getTime();
-  const started = Promise.withResolvers();
-  const release = Promise.withResolvers();
-  const published = [];
-  const { db, store } = openFixture(t, '', {
-    async saveWidgetSnapshot(snapshot) {
-      if (snapshot.focus.todayCompletedMinutes === 0) {
-        started.resolve();
-        await release.promise;
-      }
-      published.push(snapshot.focus.todayCompletedMinutes);
-    },
-  });
-  const first = store.syncWidgetSnapshot(now);
-  await started.promise;
-  db.prepare('INSERT INTO focus_sessions (id, timestamp, duration) VALUES (?, ?, ?)').run('focus', now, 60);
-  const second = store.syncWidgetSnapshot(now);
-  await new Promise(setImmediate);
-  release.resolve();
-  await Promise.all([first, second]);
-  assert.deepEqual(published, [0, 1]);
 });
 
 test('洞察历史和缓存版本来自同一快照，读取失败后可重试', options, async (t) => {
@@ -521,7 +460,7 @@ test('单条专注写入等待同一运行时的打卡事务退出', options, as
   assert.deepEqual({ ...await store.getDataCounts() }, { records: 0, focus: 1, trips: 0 });
 });
 
-test('个人页签到只读取出行时间，累计超过 Widget 的 60 天范围', options, async (t) => {
+test('个人页签到只读取出行时间，累计超过 60 天', options, async (t) => {
   const now = new Date(2026, 3, 2, 12).getTime();
   const reads = [];
   const { db, store } = openFixture(t, '', {

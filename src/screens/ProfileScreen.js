@@ -29,7 +29,6 @@ import PrivacyAgreement from './PrivacyAgreement';
 import { useBackupOverview } from '../backup/useBackupOverview';
 import BackupStatusCard from '../components/backup/BackupStatusCard';
 import DataBackupScreen from './DataBackupScreen';
-import WidgetGuideModal from '../components/WidgetGuideModal';
 
 // 统一列表 Row 项：默认统一暖色调图标风格
 function Row({ icon, label, value, onPress, danger, iconColor, iconBg }) {
@@ -72,7 +71,7 @@ const THEME_OPTIONS = [
   { key: 'dark', labelKey: 'theme.dark' },
 ];
 
-export default function ProfileScreen({ route }) {
+export default function ProfileScreen() {
   const insets = useSafeAreaInsets();
   const { t, lang, isSystem, setLang } = useI18n();
   const { colors, theme, skin, skins, isSystem: themeIsSystem, isDark, setTheme, setSkin } = useTheme();
@@ -98,15 +97,7 @@ export default function ProfileScreen({ route }) {
   const [showTheme, setShowTheme] = useState(false);
 
   const [showLocationDebug, setShowLocationDebug] = useState(false);
-  const [showWidgetGuide, setShowWidgetGuide] = useState(false);
   const [diagRunning, setDiagRunning] = useState(false);
-
-  // 处理深链参数：timeflow://widgets → 打开小组件说明页
-  React.useEffect(() => {
-    if (route?.params?.openWidgets) {
-      setShowWidgetGuide(true);
-    }
-  }, [route?.params?.openWidgets]);
 
   const [streakDays, setStreakDays] = useState(0);
   const [showEditNickname, setShowEditNickname] = useState(false);
@@ -230,13 +221,6 @@ export default function ProfileScreen({ route }) {
         {/* 4. 分组二：打卡 */}
         <Text style={styles.sectionHeader}>{t('profile.sectionCheckin', '打卡')}</Text>
         <View style={styles.card}>
-          <Row
-            icon="shapes-outline"
-            label={t('profile.sectionWidget')}
-            value={t('profile.widgetGuideAction')}
-            onPress={() => setShowWidgetGuide(true)}
-          />
-          <View style={styles.divider} />
           <Row
             icon="locate-outline"
             label={t('profile.locationDebug')}
@@ -393,9 +377,6 @@ export default function ProfileScreen({ route }) {
 
         <Btn label={t('common.done')} onPress={() => setShowTheme(false)} />
       </Dialog>
-
-      {/* 桌面小组件指南 Modal */}
-      <WidgetGuideModal visible={showWidgetGuide} onClose={() => setShowWidgetGuide(false)} />
 
       {/* 昵称编辑 Modal */}
       <Dialog visible={showEditNickname} onClose={() => setShowEditNickname(false)}>

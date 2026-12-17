@@ -1,6 +1,6 @@
 import React, { createContext, useCallback, useContext, useRef, useState } from 'react';
 import { useFocusEffect } from '@react-navigation/native';
-import { getCurrentTripId, readHomeSnapshot, syncWidgetSnapshot } from '../../storage/store';
+import { getCurrentTripId, readHomeSnapshot } from '../../storage/store';
 
 const HomeData = createContext(null);
 
@@ -19,7 +19,6 @@ export function HomeDataProvider({ children, tipsEnabled }) {
     if (request === latestLoad.current) {
       loadedRevision.current = revision;
       setHomeData((current) => ({ today, focus, trips, history: history ?? current.history, loadedAt }));
-      syncWidgetSnapshot().catch(() => {});
     }
     return { today, focus, trips };
   }, []);

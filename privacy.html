@@ -50,7 +50,7 @@
       <h2>一、我们处理的信息（最小必要原则）</h2>
       <p>TimeFlow 坚持「数据本地优先与最小必要」原则，仅在实现核心行程打卡功能时处理极简信息：</p>
       <ul>
-        <li><b>位置信息（敏感个人信息，ACCESS_FINE_LOCATION / ACCESS_COARSE_LOCATION）</b>：前台打卡、近期打卡补位或定位排查时获取位置。桌面打卡仅尝试读取近期缓存。<b>TimeFlow 绝不在后台静默追踪您的实时位置，不使用后台定位权限（ACCESS_BACKGROUND_LOCATION）。</b>若您拒绝授予位置权限，您仍可正常使用本应用进行无坐标的手动打卡。</li>
+        <li><b>位置信息（敏感个人信息，ACCESS_FINE_LOCATION / ACCESS_COARSE_LOCATION）</b>：前台打卡、近期打卡补位或定位排查时获取位置。<b>TimeFlow 绝不在后台静默追踪您的实时位置，不使用后台定位权限（ACCESS_BACKGROUND_LOCATION）。</b>若您拒绝授予位置权限，您仍可正常使用本应用进行无坐标的手动打卡。</li>
         <li><b>时间信息</b>：打卡操作发生的时间戳。</li>
         <li><b>出行方式与标签</b>：您自主选择的出行方式（步行、骑行、自驾、打车、地铁、公交、高铁、飞机、轮渡）及您填写的地点别名（如「家」「公司」）或打卡备注。</li>
         <li><b>应用偏好与配置</b>：您自设的应用语言、外观色彩模式、打卡偏好及 WebDAV 备份配置参数（如有）。</li>
@@ -120,7 +120,7 @@
       <h2>1. Information We Process (Data Minimization)</h2>
       <p>TimeFlow strictly adheres to the "local-first" and data minimization principles. We only process minimal data strictly necessary for milestone tracking:</p>
       <ul>
-        <li><b>Location Data (Sensitive Personal Information, ACCESS_FINE_LOCATION / ACCESS_COARSE_LOCATION)</b>: Location is used for foreground check-ins, completing recent check-ins and diagnostics. Widget check-ins only attempt to read a recent cached fix. <b>TimeFlow NEVER tracks your location silently in the background, and does NOT request or use background location permission (ACCESS_BACKGROUND_LOCATION).</b> If you deny location permission, you can still use the app with manual place names.</li>
+        <li><b>Location Data (Sensitive Personal Information, ACCESS_FINE_LOCATION / ACCESS_COARSE_LOCATION)</b>: Location is used for foreground check-ins, completing recent check-ins and diagnostics. <b>TimeFlow NEVER tracks your location silently in the background, and does NOT request or use background location permission (ACCESS_BACKGROUND_LOCATION).</b> If you deny location permission, you can still use the app with manual place names.</li>
         <li><b>Timestamp</b>: The exact date and time of each check-in event.</li>
         <li><b>Transport Mode &amp; Custom Labels</b>: Your selected transport mode (Walk, Bike, Drive, Taxi, Subway, Transit, Train, Flight, Boat), place aliases (such as "Home" or "Office"), and custom notes.</li>
         <li><b>Preferences &amp; Configuration</b>: Language selection, theme appearance, and optional WebDAV sync settings.</li>

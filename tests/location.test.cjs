@@ -43,7 +43,7 @@ test('关闭定位、原生异常、无效坐标和地址不可用分别降级',
   assert.equal(await service.resolveAddress(1, 2), null);
 });
 
-test('小组件先保存打卡与原始坐标，再反查，失败仍保留记录', async () => {
+test('近期打卡补位先保存打卡与原始坐标，再反查，失败仍保留记录', async () => {
   const actions = [];
   const service = loadWithAdapters('src/services/quickCheckIn.js', {
     '../storage/store': {
@@ -60,7 +60,8 @@ test('小组件先保存打卡与原始坐标，再反查，失败仍保留记�
       resolveAddress: async () => { actions.push('lookup'); return null; },
     },
   });
-  assert.ok(await service.checkInHeadless({ mode: 'walk' }));
+  const { id } = await service.quickCheckIn({ mode: 'walk' });
+  await service.fillCheckInLocation(id, true);
   assert.deepEqual(actions, ['record', { cacheOnly: true, requestPermission: false },
     [fix.latitude, fix.longitude, 'google'], 'lookup']);
 });

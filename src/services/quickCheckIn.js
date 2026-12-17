@@ -1,7 +1,4 @@
 // @ts-check
-// 「一键打卡」共享数据层：App 首页与桌面小组件 headless 调同一函数（验收硬性要求）。
-// 只负责数据写入与位置补位，不含任何 UI（振动/提示/刷新由调用方处理）。
-// 流程与现网一致：立即乐观落库（地名占位）→ 后台用最近已知坐标补位 + 反查地名。
 import { saveRecord, saveCheckInPosition, saveCheckInAddress, getRecordById, getLastMode } from '../storage/store';
 import { UNNAMED, isPlaceholderName } from '../utils/stats';
 import { getPosition, resolveAddress } from '../utils/location';
@@ -22,7 +19,7 @@ export async function quickCheckIn({ mode, timestamp = Date.now(), endTripId = n
   return { id, tripId, record: { ...record, tripId } };
 }
 
-// 桌面与自动补位只读缓存，不请求授权或启动实时定位。
+// 自动补位只读缓存，不请求授权或启动实时定位。
 async function fillAddress(id, lat, lng, name) {
   if (!isPlaceholderName(name)) return null;
   const address = await resolveAddress(lat, lng);
@@ -51,14 +48,4 @@ export async function retryCheckInLocation(id) {
   // 历史坐标系不明确，不将其作为 WGS-84 发送给反查服务。
   if (!['google-wgs84', 'android-wgs84'].includes(record.locationSource)) return null;
   return fillAddress(id, record.lat, record.lng, record.locationName);
-}
-
-export async function checkInHeadless(options = {}) {
-  try {
-    const { id } = await quickCheckIn(options);
-    await fillCheckInLocation(id, true).catch(() => {});
-    return id;
-  } catch {
-    return null;
-  }
 }

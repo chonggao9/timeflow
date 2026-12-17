@@ -17,12 +17,10 @@ import { collectData } from '../backup/backup';
 import { buildCsv } from '../backup/csv';
 import { updateBackupState } from '../backup/state';
 import { clearWithBackup } from '../backup/restore';
-import { refreshAllWidgets } from '../utils/widgetRefresh';
 import HeroCard from '../components/backup/HeroCard';
 import VersionList from '../components/backup/VersionList';
 import VersionDetailSheet from '../components/backup/VersionDetailSheet';
 import RestoreSheet from '../components/backup/RestoreSheet';
-import { syncWidgetSnapshot } from '../storage/store';
 import ImportSheet from '../components/backup/ImportSheet';
 import ClearConfirmModal from '../components/backup/ClearConfirmModal';
 import { useToast } from '../components/Feedback';
@@ -57,8 +55,7 @@ export default function DataBackupScreen({ overview, visible, onReload, onClose 
 
   const refreshAfterChange = async () => {
     try {
-      const [snapshot] = await Promise.all([syncWidgetSnapshot(), onReload(), reloadLanguage(), reloadTheme()]);
-      if (!snapshot || !await refreshAllWidgets()) throw new Error('REFRESH');
+      await Promise.all([onReload(), reloadLanguage(), reloadTheme()]);
       setRefreshFailed(false);
     } catch {
       setRefreshFailed(true);

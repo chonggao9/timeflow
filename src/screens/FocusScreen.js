@@ -5,7 +5,6 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { saveFocusSession, updateFocusSession, deleteFocusSession } from '../storage/store';
 import { useTheme } from '../theme/ThemeContext';
 import { useI18n } from '../i18n/LanguageContext';
-import { refreshPomodoroWidgets } from '../utils/widgetRefresh';
 import { notifyDataChanged } from '../backup/schedule';
 import PomodoroTimer from '../components/PomodoroTimer';
 import FirstUseTip from './home/FirstUseTip';
@@ -40,7 +39,6 @@ export default function FocusScreen({ navigation, route }) {
       });
       Vibration.vibrate(40);
       await loadToday();
-      refreshPomodoroWidgets();
       notifyDataChanged();
       return true;
     } catch (e) {
@@ -52,13 +50,11 @@ export default function FocusScreen({ navigation, route }) {
   const handleUpdateFocusSession = async (id, patch) => {
     await updateFocusSession(id, patch);
     await loadToday();
-    refreshPomodoroWidgets();
   };
 
   const handleDeleteFocusSession = async (id) => {
     await deleteFocusSession(id);
     await loadToday();
-    refreshPomodoroWidgets();
   };
 
   return (
@@ -69,7 +65,6 @@ export default function FocusScreen({ navigation, route }) {
         </View>
       )}
       <PomodoroTimer
-        onStartFocus={refreshPomodoroWidgets}
         onSaveFocus={handleSaveFocus}
         todayFocusRecords={focus}
         onUpdateFocusSession={handleUpdateFocusSession}

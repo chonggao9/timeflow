@@ -17,7 +17,6 @@ import {
   getTodayRecords,
 } from '../../storage/store';
 import { hasPermission, requestForegroundPermission, servicesEnabled } from '../../utils/location';
-import { refreshTravelWidgets } from '../../utils/widgetRefresh';
 import { quickCheckIn, fillCheckInLocation, retryCheckInLocation } from '../../services/quickCheckIn';
 import { notifyDataChanged } from '../../backup/schedule';
 import { scheduleTripReminder, cancelTripReminder, REMINDER_DELAY_SEC } from '../../services/tripNotifications';
@@ -71,7 +70,6 @@ export function useTripCheckIn({ mode, activeTripId, loadToday, t }) {
       setLocStatus(reason || null);
       if (!reason || reason === 'no-address') {
         await loadToday();
-        refreshTravelWidgets();
       }
     } catch {
       if (seq === fillSeqRef.current) setLocStatus('unavailable');
@@ -79,10 +77,6 @@ export function useTripCheckIn({ mode, activeTripId, loadToday, t }) {
   }, [loadToday]);
 
   // ---- 行程提醒对账逻辑 ----
-  // 残留缺口说明：
-  // 由于桌面小组件运行在独立进程（Android AppWidgetProvider），无法直接调用 Expo Notifications 调度原生提醒；
-  // 当用户在桌面小组件打卡顺延行程后，若 App 一直未打开，此前在 App 进程排期的旧提醒仍会误弹。
-  // 只有当用户打开或切回 App 时，此处的对账逻辑才会触发，读取最新打卡时间并重新校准/顺延定时提醒。
   const reconcileTripReminder = useCallback(async () => {
     try {
       const activeTripId = await getCurrentTripId();
@@ -170,7 +164,6 @@ export function useTripCheckIn({ mode, activeTripId, loadToday, t }) {
         Vibration.vibrate(15);
       }
 
-      refreshTravelWidgets();
       notifyDataChanged();
       setTimeout(() => setSuccess(false), didEndTrip ? 1500 : 1200);
 
@@ -292,7 +285,6 @@ export function useTripCheckIn({ mode, activeTripId, loadToday, t }) {
               message: t('trip.undoEnded'),
             });
             await loadToday();
-            refreshTravelWidgets();
             notifyDataChanged();
           } catch {
             Alert.alert(t('trip.end'), t('trip.refreshHint'));
@@ -321,7 +313,6 @@ export function useTripCheckIn({ mode, activeTripId, loadToday, t }) {
       Vibration.vibrate(20);
       await reconcileTripReminder();
       await loadToday();
-      refreshTravelWidgets();
       notifyDataChanged();
     } catch {
       Alert.alert(t('trip.undoUnavailable'), t('trip.refreshHint'));

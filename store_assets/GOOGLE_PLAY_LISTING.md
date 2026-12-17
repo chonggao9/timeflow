@@ -62,10 +62,6 @@ TimeFlow（时光流）是一款专为追求高效、注重生活节奏与专注
 • 专注趋势与高效黄金时段：日均专注时长、完成率、分类占比多维图表呈现，智能识别你的高效时段（晨间/午后/傍晚/深夜）。
 • 全局里程碑：打卡总数、常去地点、探明路线与累计专注番茄钟一览无余。
 
-【桌面灵动小组件】
-• 桌面一键打卡：无需打开 App，在 Android 桌面上轻触小组件即可即刻打卡。
-• 状态实时呈现：内嵌流体卡片，实时映射出行方式 Emoji 与最新打卡地点。
-
 【隐私至上 · 本地安全】
 • 本机存储：打卡、行程和专注记录保存在手机上，无需注册 TimeFlow 账号。
 • 导出与恢复：备份采用可直接阅读的明文 JSON，导入前可预览合并与覆盖的影响。
@@ -131,10 +127,6 @@ With zero ads, zero accounts, and 100% local-first data storage, TimeFlow turns 
 • Commute Patterns: Query Point A → Point B typical travel times, historical variations, and high-frequency corridors.
 • Focus Habits & Golden Hours: Track daily/weekly focus trends, completion rates, category distributions, and discover your peak productive hours (Morning, Afternoon, Evening, Night).
 • Milestone Totals: Comprehensive overview of total check-ins, visited places, completed Pomodoros, and daily focus averages.
-
-【Desktop Android Widget】
-• Instant Widget Check-In: Log your current location directly from your home screen without opening the app.
-• Live Glanceable Status: Fluid in-card design showcasing transport emoji, latest place, and time.
 
 【Privacy by Design & Local Storage】
 • Local storage: Your check-ins, trips and focus sessions are stored on your device. No TimeFlow account is required.

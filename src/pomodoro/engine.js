@@ -4,7 +4,6 @@ import { formatLocalTime } from '../utils/dateUtils.js';
 export { formatLocalTime as fmtHHMM } from '../utils/dateUtils.js';
 
 // 番茄专注状态机（纯函数）。
-// App（PomodoroTimer）与桌面小组件 headless 任务共用同一份状态：
 // 持久化于 AsyncStorage（见 stateStore.js），以 endAt 时间戳为准，杀进程可恢复。
 // 结算（settle）只推进状态机，不写 focus_sessions——落库仍由 App 收获页手动保存
 // （pendingHarvests 队列保留未保存会话，App 打开后补显收获页）。
@@ -275,7 +274,7 @@ export function deriveDisplay(state, now) {
   const running = !!s.running && !ended;
   const remainingMs = ended ? 0 : running ? Math.max(0, (s.endAt || now) - now) : Math.max(0, s.remainingMs);
   const progress = total > 0 ? clamp(1 - remainingMs / total, 0, 1) : 0;
-  let status; // 枚举，文案由 App/widget 两侧各自映射（engine 无 i18n）
+  let status; // 枚举，文案由 界面映射（engine 无 i18n）
   if (ended) status = 'idle';
   else if (!running && remainingMs < total) status = 'paused';
   else if (!running) status = 'idle';

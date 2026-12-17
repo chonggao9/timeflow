@@ -48,9 +48,8 @@ test('法语和巴西葡萄牙语的零计数使用单数，德语和西班牙�
   }
 });
 
-test('手动选择写入原偏好键，恢复跟随系统后移除偏好并刷新小组件', async () => {
+test('手动选择写入原偏好键，恢复跟随系统后移除偏好', async () => {
   let saved = 'zh-TW';
-  let refreshes = 0;
   let mounted = false;
   const state = [];
   let index;
@@ -74,7 +73,6 @@ test('手动选择写入原偏好键，恢复跟随系统后移除偏好并刷�
     './languages': { languages, systemLang: () => 'fr-FR' },
     './translations': { translate },
     '../storage/preferenceKeys': { LANG_KEY },
-    '../utils/widgetRefresh': { refreshAllWidgets: async () => { refreshes++; } },
   });
   const render = () => { index = 0; return LanguageProvider({}); };
   render();
@@ -91,20 +89,14 @@ test('手动选择写入原偏好键，恢复跟随系统后移除偏好并刷�
   await value.setLang('system');
   assert.equal(saved, null);
   assert.deepEqual(state, ['fr-FR', true]);
-  assert.equal(refreshes, languages.length + 1);
 });
 
-test('桌面组件、番茄结束和暂停提醒使用同一语言偏好，未保存时跟随系统', async () => {
+test('番茄结束和暂停提醒使用同一语言偏好，未保存时跟随系统', async () => {
   let saved;
   const config = loadWithAdapters('src/i18n/languages.js', {
     'expo-localization': { getLocales: () => [{ languageTag: 'zh-Hant-HK' }] },
   });
   const storage = { getItem: async key => key === LANG_KEY ? saved : null };
-  const widget = loadWithAdapters('widget/widgetStrings.js', {
-    '@react-native-async-storage/async-storage': storage,
-    '../src/i18n/languages': config,
-    '../src/storage/preferenceKeys': { LANG_KEY },
-  });
   const notifications = loadWithAdapters('src/pomodoro/notifications.js', {
     '@react-native-async-storage/async-storage': storage,
     '../i18n/languages': config,
@@ -114,22 +106,13 @@ test('桌面组件、番茄结束和暂停提醒使用同一语言偏好，未�
       scheduleNotificationAsync: async ({ content }) => content,
     },
   });
-  assert.equal(await widget.getWidgetLang(), 'zh-TW');
   const titles = new Set();
   const pauses = new Set();
   for (const lang of languages) {
     saved = lang;
-    assert.equal(await widget.getWidgetLang(), lang);
-    const strings = widget.makeStrings(lang);
-    assert.deepEqual(Object.keys(strings).sort(), Object.keys(widget.makeStrings('en')).sort());
-    assert.equal(strings.weekdays.length, 7);
-    for (const key of ['endsAt', 'nthWithEnd', 'timesCount', 'justChecked', 'checkedCount']) {
-      assert.deepEqual(placeholders(strings[key]), placeholders(widget.makeStrings('en')[key]));
-    }
     const state = { running: true, mode: 'focus', endAt: Date.now() + 60000 };
     const end = await notifications.scheduleEndNotification(state);
     assert.ok(end.title && end.body);
-    if (lang.includes('-')) assert.equal(end.title, widget.makeNotifTexts(strings, 'focus').title);
     titles.add(end.title);
     pauses.add((await notifications.schedulePauseReminder()).title);
   }

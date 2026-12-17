@@ -22,7 +22,6 @@ import { groupTripRecords } from '../utils/travelRules';
 import { getTimeContextPlaceOptions } from '../utils/travelInsights';
 import { useTheme } from '../theme/ThemeContext';
 import { useI18n } from '../i18n/LanguageContext';
-import { refreshTravelWidgets } from '../utils/widgetRefresh';
 import { notifyDataChanged } from '../backup/schedule';
 import RouteMapScreen from './RouteMapScreen';
 import TripReceiptModal from '../components/TripReceiptModal';
@@ -127,7 +126,6 @@ export default function TravelScreen() {
     setRenameTarget(null);
     if (changedTime) await reconcileTripReminder();
     await loadToday();
-    refreshTravelWidgets();
   };
 
   const handleDeletePoint = async (id) => {
@@ -136,7 +134,6 @@ export default function TravelScreen() {
     clearLocation(id);
     setRenameTarget(null);
     await loadToday();
-    refreshTravelWidgets();
   };
 
   const handleModalEndTrip = () => {
@@ -149,7 +146,6 @@ export default function TravelScreen() {
     await updateRecord(recordId, { locationName: placeName });
     if (locStatus === 'no-address') clearLocation(recordId);
     await loadToday();
-    refreshTravelWidgets();
   };
 
   // ---- 行程重命名 ----
@@ -175,7 +171,6 @@ export default function TravelScreen() {
       Vibration.vibrate(25);
       setBackfill(null);
       await loadToday();
-      refreshTravelWidgets();
       notifyDataChanged();
     } catch (e) {
       Alert.alert(t('home.failTitle'), t('home.failBody'));
@@ -188,7 +183,6 @@ export default function TravelScreen() {
     await updateRecord(segmentTarget.id, { mode: newMode });
     setSegmentTarget(null);
     await loadToday();
-    refreshTravelWidgets();
   };
 
   // ---- 统计计算 ----

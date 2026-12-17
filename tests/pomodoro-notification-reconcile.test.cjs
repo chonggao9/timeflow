@@ -34,33 +34,14 @@ test('通知排期晚返回时保留较新状态，并取消本次失效的通�
   assert.deepEqual(fx.cancelled, ['late']);
 });
 
-test('Widget 的过期暂停操作不会取消仍有效的通知', async (t) => {
-  const fx = fixture(t, async (state, _texts, prev) => {
-    await fx.notifications.cancelEndNotification(prev);
-    return state;
-  });
-  const base = await store.saveState({ ...engine.start(engine.createState(), Date.now()), notifId: 'valid' });
-  await store.saveState({ ...base, goalName: '更新目标' });
-  const widget = loadWithAdapters('widget/pomodoroActions.js', {
-    '../src/pomodoro/engine': engine,
-    '../src/pomodoro/stateStore': store,
-    '../src/pomodoro/settle': { ...fx.api, settleAndPersist: async () => ({ state: base }) },
-    '../src/pomodoro/notifications': fx.notifications,
-    './widgetStrings': { getWidgetLang: async () => 'zh', makeStrings: () => ({}), makeNotifTexts: () => ({}) },
-  });
-  const shown = await widget.handlePomodoroAction('pomo.toggle');
-  assert.equal(shown.running, true);
-  assert.equal(shown.notifId, 'valid');
-  assert.deepEqual(fx.cancelled, []);
-});
-
 test('有效变换先持久化计时状态，再登记结束通知', async (t) => {
   const fx = fixture(t, async (state) => {
     assert.equal((await store.loadState()).running, true);
     return { ...state, notifId: 'scheduled' };
   });
   const base = await store.saveState(engine.createState());
-  const shown = await fx.api.commitPomodoroTransition(base, engine.start(base, Date.now()));
+  const running = await store.saveState(engine.start(base, Date.now()));
+  const shown = await fx.api.reconcileEndNotification(running, undefined, base);
   assert.equal(shown.notifId, 'scheduled');
   assert.equal((await store.loadState()).notifId, 'scheduled');
 });

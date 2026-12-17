@@ -30,7 +30,6 @@ function mount(activeTripId, requestForegroundPermission = async () => false) {
       cancelTripReminder: async () => calls.push('cancel'),
     },
     '../../utils/location': { requestForegroundPermission },
-    '../../utils/widgetRefresh': { refreshTravelWidgets() {} },
     '../../backup/schedule': { notifyDataChanged() {} },
   });
   const actions = useTripCheckIn({ activeTripId, mode: 'walk', t: key => key, loadToday: async () => {} });

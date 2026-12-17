@@ -1,8 +1,6 @@
 // 番茄结束通知的唯一封装：expo-notifications 只在这里 import。
-// App 前台与 widget headless 任务共用（headless 可调度已验证：模块图随 index.js 加载，
-// 到点弹出由系统 AlarmManager 完成，无需 JS 存活）。
 // 原则：通知只是提醒通道，状态正确性从不依赖它——所有调用 try-catch 吞错。
-// 用 state.notifId 精确取消，不用 cancelAll（防止误删 headless 排期的通知）。
+// 用 state.notifId 精确取消，不用 cancelAll。
 import * as Notifications from 'expo-notifications';
 import { languages, systemLang } from '../i18n/languages';
 import AsyncStorage from '@react-native-async-storage/async-storage';
@@ -247,7 +245,7 @@ export async function cancelEndNotification(state) {
   await cancelById(state && state.notifId);
 }
 
-// 对账：running 且 endAt 在未来 → 确保有排期（notifId 缺失则补排，兜住 headless 排期失败/OEM 清理）；
+// 对账：running 且 endAt 在未来 → 确保有排期（notifId 缺失则补排，兜住 排期失败/OEM 清理）；
 // 非 running → 取消残留排期。返回带最新 notifId 的 state（调用方负责落盘）。
 // prev = 变换前的旧 state：engine 的 pause/reset/switchMode 会把 notifId 清成 null，
 // 取消残留排期必须用旧 state 上的 id（否则暂停/切模式后旧结束通知仍会在 endAt 弹出）。

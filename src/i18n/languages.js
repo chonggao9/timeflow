@@ -1,5 +1,5 @@
 // @ts-check
-// App、通知与桌面任务共用语言标识，不加载界面词典。
+// App 与通知共用语言标识，不加载界面词典。
 export const languages = ['zh', 'zh-TW', 'en', 'ja-JP', 'ko-KR', 'de-DE', 'fr-FR', 'es-ES', 'pt-BR'];
 
 /** @param {string} tag */

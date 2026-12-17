@@ -176,30 +176,6 @@ export interface BackupPackage {
   };
 }
 
-/** 桌面小组件最近一次错误的本地诊断记录。 */
-export interface WidgetDiagnostic {
-  widgetName: string;
-  name: string;
-  code: string;
-  message: string;
-  ts: number;
-}
-
-/** 桌面小组件快照通道数据结构 (存放在 AsyncStorage: timeflow_widget_snapshot_v1) */
-export interface WidgetSnapshot {
-  v: 1;
-  updatedAt: number;
-  travel: {
-    todayRecords: TravelRecord[];
-    recentTimestamps: number[];
-    count: number;
-  };
-  focus: {
-    todayCompletedMinutes: number;
-    past6DaysMinutes: number[];
-  };
-}
-
 /* =========================================================
  * 导入边界原始输入类型 (允许 camelCase 与 snake_case 并存)
  * 仅用于 SQLite 原始游标解析、V1/V2 备份文件读取及外部导入处

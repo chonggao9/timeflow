@@ -30,13 +30,12 @@ function tap(identifier, destination, channelId) {
   return { notification: { request: { identifier, content: { data: { destination } }, trigger: { channelId } } } };
 }
 
-test('widget and legacy routes select a tab without triggering a write', () => {
+test('App routes select a tab without triggering a write', () => {
   const { linking } = setup();
   for (const [path, name] of [['focus', 'Home'], ['/checkin', 'Travel'], ['Home?scene=travel', 'Travel'],
     ['Home?scene=focus', 'Home'], ['travel', 'Travel'], ['other', 'Home']]) {
     assert.deepEqual(linking.getStateFromPath(path).routes, [{ name }]);
   }
-  assert.deepEqual(linking.getStateFromPath('widgets').routes, [{ name: 'Profile', params: { openWidgets: true } }]);
 });
 
 test('cold and warm notifications navigate once, with fallback for old channels', async () => {
@@ -50,13 +49,13 @@ test('cold and warm notifications navigate once, with fallback for old channels'
   events.tap(tap('c', null, 'trip-reminder-silent'));
   events.tap(tap('d', 'focus'));
   events.tap(tap('e', 'unknown'));
-  events.url({ url: 'timeflow://widgets' });
+  events.url({ url: 'timeflow://travel' });
   unsubscribe();
-  assert.deepEqual(urls, ['timeflow://focus', 'timeflow://checkin', 'timeflow://focus', 'timeflow://widgets']);
+  assert.deepEqual(urls, ['timeflow://focus', 'timeflow://checkin', 'timeflow://focus', 'timeflow://travel']);
   assert.deepEqual(events.slice(), ['clear', 'clear', 'clear', 'clear', 'url', 'tap']);
 });
 
 test('an explicit deep link takes priority over a retained notification', async () => {
-  const { linking } = setup('timeflow://widgets', tap('a', 'focus'));
-  assert.equal(await linking.getInitialURL(), 'timeflow://widgets');
+  const { linking } = setup('timeflow://travel', tap('a', 'focus'));
+  assert.equal(await linking.getInitialURL(), 'timeflow://travel');
 });

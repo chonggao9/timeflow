@@ -4,7 +4,6 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
 import { languages, systemLang } from './languages';
 import { translate } from './translations';
 import { LANG_KEY } from '../storage/preferenceKeys';
-import { refreshAllWidgets } from '../utils/widgetRefresh';
 
 const LangContext = createContext(null);
 
@@ -56,7 +55,6 @@ export function LanguageProvider({ children }) {
       setLangState(value);
       try { await AsyncStorage.setItem(LANG_KEY, value); } catch (e) {}
     }
-    refreshAllWidgets().catch(() => {});
   }, []);
 
   const t = useCallback((key, params) => translate(lang, key, params), [lang]);

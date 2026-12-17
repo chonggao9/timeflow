@@ -22,7 +22,7 @@ function runtimeFiles() {
   return new Set([
     path.join(ROOT, 'App.js'),
     path.join(ROOT, 'index.js'),
-    ...['src', 'widget', 'modules'].flatMap((dir) => runtimeSources(path.join(ROOT, dir))),
+    ...['src', 'modules'].flatMap((dir) => runtimeSources(path.join(ROOT, dir))),
   ]);
 }
 
@@ -64,7 +64,7 @@ function runtimeImports(file, files, includeLazy = true) {
   return dependencies;
 }
 
-test('App 和 Widget 的运行时模块依赖无循环', () => {
+test('App 的运行时模块依赖无循环', () => {
   const files = runtimeFiles();
   const dependencies = new Map([...files].map((file) => [file, runtimeImports(file, files)]));
   const visiting = new Set();
@@ -88,39 +88,11 @@ test('App 和 Widget 的运行时模块依赖无循环', () => {
   for (const file of files) visit(file);
 });
 
-test('Widget 展示的数据入口静态依赖图隔离 SQLite 仓储', () => {
-  const files = new Set(['src', 'widget', 'modules']
-    .flatMap((dir) => runtimeSources(path.join(ROOT, dir))));
-  const store = path.join(ROOT, 'src/storage/store.js');
-  const visited = new Set();
-
-  function visit(file) {
-    assert.notEqual(file, store, 'Widget 展示数据通过快照读取，旧番茄迁移保留按需访问');
-    if (visited.has(file)) return;
-    visited.add(file);
-    for (const dependency of runtimeImports(file, files, false)) {
-      if (files.has(dependency)) visit(dependency);
-    }
-  }
-
-  visit(path.join(ROOT, 'widget/widgetData.js'));
-});
-
 test('SQLite 原生包只由仓储持有', () => {
   const files = runtimeFiles();
   const owners = [...files].filter((file) => [...runtimeImports(file, files)]
     .some((dependency) => dependency === 'expo-sqlite' || dependency.startsWith('expo-sqlite/')));
   assert.deepEqual(owners, [path.join(ROOT, 'src/storage/store.js')]);
-});
-
-test('Android 注册名称覆盖核心与已有 Widget，且与路由表一致', () => {
-  const { ALL_WIDGETS } = require('../widget/widgetNames.js');
-  const { expo } = require('../app.json');
-  const [, plugin] = expo.plugins.find((item) =>
-    Array.isArray(item) && item[0] === 'react-native-android-widget');
-  const names = plugin.widgets.map((widget) => widget.name);
-  assert.equal(new Set(names).size, names.length);
-  assert.deepEqual(names.sort(), [...ALL_WIDGETS].sort());
 });
 
 test('共享偏好键有唯一来源且备份白名单兼容既有文件', () => {
@@ -132,7 +104,7 @@ test('共享偏好键有唯一来源且备份白名单兼容既有文件', () =>
     'timeflow_profile', 'timeflow_lang', 'timeflow_theme', 'timeflow_skin', 'timeflow_mode',
   ]);
 
-  const files = ['src', 'widget'].flatMap((dir) => runtimeSources(path.join(ROOT, dir)));
+  const files = runtimeSources(path.join(ROOT, 'src'));
   for (const file of files) {
     if (file === owner) continue;
     const source = ts.createSourceFile(

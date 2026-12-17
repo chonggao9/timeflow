@@ -26,7 +26,7 @@
 
 - 用 bundletool 的 validate 和 dump manifest 核对 AAB 结构、包名、版本与目标 SDK。检查 ABI 和原生库，记录成品 SHA-256。
 - 用 `jarsigner -verify` 验签，用 `keytool -printcert -jarfile` 读取证书，与 Play Console **上传证书**比对。设备覆盖测试另核对已安装应用的签名。遇到警告保留输出并复核。
-- 在测试轨道验证旧版本升级、数据保留、专注通知、打卡、桌面小组件和恢复。未通过项记录到[任务池](../backlog.md)。
+- 在测试轨道验证旧版本升级、数据保留、专注通知、打卡和恢复。未通过项记录到[任务池](../backlog.md)。
 
 ## 发布前
 

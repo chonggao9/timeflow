@@ -52,7 +52,6 @@ import FocusRunningView from './pomodoro/FocusRunningView';
 import FocusHarvestView from './pomodoro/FocusHarvestView';
 import FocusRestView from './pomodoro/FocusRestView';
 import { FOCUS_AMBIENT_KEY, FOCUS_HOLD_START_KEY, FOCUS_FEEDBACK_KEY } from '../storage/preferenceKeys';
-// 番茄引擎：App 与桌面小组件共用同一份状态（AsyncStorage timeflow_pomodoro_state）。
 // UI/动画不动，只把计时真值从组件内 refs 换成 engine 派生（deriveDisplay）。
 import {
   FOCUS_DEFAULT_MIN as DEFAULT_DURATION_MIN,
@@ -80,8 +79,6 @@ import {
   schedulePauseReminder,
   cancelPauseReminder,
 } from '../pomodoro/notifications';
-import { schedulePomodoroEndRefresh } from '../pomodoro/scheduler';
-import { refreshPomodoroWidgets } from '../utils/widgetRefresh';
 
 // 时长与手势参数
 const STEP_MIN = 5;
@@ -228,7 +225,6 @@ function CategoryChip({ item, isSelected, onSelect, onLayout, t }) {
 }
 
 export default function PomodoroTimer({
-  onStartFocus,
   onSaveFocus,
   todayFocusRecords = [],
   onUpdateFocusSession,
@@ -264,7 +260,6 @@ export default function PomodoroTimer({
   const [hasSlidAdjust, setHasSlidAdjust] = useState(false);
   const [isSavingRecord, setIsSavingRecord] = useState(false);
 
-  // 引擎真值：计时状态不再存组件 refs，统一读写 engine（App 与小组件同源）
   const engineRef = useRef(null);
   const harvestedRef = useRef(null); // 收获页待手动保存的已结束 focus 会话
   const timerRef = useRef(null);
@@ -463,8 +458,7 @@ export default function PomodoroTimer({
     ensureNotificationSetup(); // handler + Android channel（结束通知唯一封装，仅配置通道不弹窗）
   }, []);
 
-  // 首次挂载同步（修复旧版「首挂载不恢复」缺口）：补结算 + 通知对账 + UI 相位恢复，
-  // 含小组件发起、App 全程未打开的会话 → pendingHarvests 补显收获页。
+  // 首次挂载同步（修复旧版「首挂载不恢复」缺口）：补结算 + 通知对账 + UI 相位恢复。
   useEffect(() => {
     syncEngineToUiRef.current?.();
   }, []);
@@ -506,7 +500,6 @@ export default function PomodoroTimer({
     };
   }, []);
 
-  // AppState 回前台：统一同步（放宽旧条件——无论当前相位都对账，杀进程结束/小组件操作都能恢复）
   const syncEngineToUiRef = useRef(null);
   useEffect(() => {
     const sub = AppState.addEventListener('change', async (nextState) => {
@@ -711,7 +704,7 @@ export default function PomodoroTimer({
     return engineRef.current;
   }, [durationMin]);
 
-  // 空闲态调时长 → 防抖写入 engine.focusMin（组件与 App 同源共享时长设置）
+  // 空闲态调时长 → 防抖写入 engine.focusMin
   useEffect(() => {
     if (!durationChosen.current || phase !== 'idle') return undefined;
     const id = setTimeout(async () => {
@@ -721,7 +714,6 @@ export default function PomodoroTimer({
           const next = engineSetFocusMin(st, durationMin, Date.now());
           engineRef.current = next;
           await saveState(next);
-          refreshPomodoroWidgets();
         }
       } catch (e) {}
     }, 400);
@@ -740,21 +732,15 @@ export default function PomodoroTimer({
         }
   ), [t]);
 
-  const refreshEngineView = useCallback((state) => {
-    engineRef.current = state;
-    schedulePomodoroEndRefresh(state);
-    refreshPomodoroWidgets();
-  }, []);
-
   const persistEngine = useCallback(async (next, prev = null) => {
     let saved = next;
     try {
       const committed = await saveState(next);
       saved = await reconcileEndNotification(committed, endNotificationTexts(committed.mode), prev);
     } catch (e) {}
-    refreshEngineView(saved);
+    engineRef.current = saved;
     return saved;
-  }, [endNotificationTexts, refreshEngineView]);
+  }, [endNotificationTexts]);
 
   const showPendingHarvest = useCallback(harvest => {
     harvestedRef.current = harvest;
@@ -769,14 +755,13 @@ export default function PomodoroTimer({
   }, [setPhaseAndRef]);
 
   // 统一同步（首次挂载 / AppState 回前台共用）：
-  // 补结算（杀进程/小组件侧错过的结束迁移）→ 通知对账 → engine 真值恢复 UI 相位。
   const syncEngineToUi = useCallback(async () => {
     if (phaseRef.current === 'holding') return; // 长按开始中不打断
     let state = await ensureEngine();
     try {
       const settled = await settleAndPersist(Date.now()); // 含惰性结算 + CAS 防双写
       state = await reconcileEndNotification(settled.state, endNotificationTexts(settled.state.mode));
-      refreshEngineView(state);
+      engineRef.current = state;
     } catch (e) { /* 用内存态兜底 */ }
 
     const now = Date.now();
@@ -799,7 +784,7 @@ export default function PomodoroTimer({
     }
 
     if (hasPending && phaseRef.current !== 'done') {
-      // 补显收获页（含从组件发起、App 未打开时结束的会话）；手动保存才落库
+      // 补显收获页；手动保存才落库
       showPendingHarvest(state.pendingHarvests[0]);
       if (onRunningChange) onRunningChange(false);
       return;
@@ -817,7 +802,7 @@ export default function PomodoroTimer({
       // idle：不覆盖收获页（收获页由保存/关闭流程退出）
       setPhaseAndRef('idle');
     }
-  }, [ensureEngine, endNotificationTexts, refreshEngineView, durationMin, onRunningChange, showPendingHarvest]);
+  }, [ensureEngine, endNotificationTexts, durationMin, onRunningChange, showPendingHarvest]);
 
   syncEngineToUiRef.current = syncEngineToUi;
 
@@ -973,21 +958,13 @@ export default function PomodoroTimer({
     startUndoTimer();
     checkPermStatusOnRun();
 
-    if (onStartFocus) {
-      onStartFocus({
-        durationSec: totalSec,
-        goalName: resolvedGoal,
-        category: st.category,
-      });
-    }
-
     const persistPromise = persistEngine(st, prev);
     startPersistPromiseRef.current = persistPromise;
-    await persistPromise; // 落盘 + 排期结束通知 + 刷新组件
+    await persistPromise; // 落盘 + 排期结束通知
     if (ambient !== 'none') {
       await playAmbientSound(ambient);
     }
-  }, [durationMin, goalName, t, ambient, onStartFocus, ensureEngine, persistEngine, playAmbientSound, startUndoTimer, checkPermStatusOnRun, showPendingHarvest, showToast]);
+  }, [durationMin, goalName, t, ambient, ensureEngine, persistEngine, playAmbientSound, startUndoTimer, checkPermStatusOnRun, showPendingHarvest, showToast]);
 
   const handleStartPress = useCallback(async () => {
     if (Platform.OS === 'android' || Platform.OS === 'ios') {
@@ -1043,7 +1020,6 @@ export default function PomodoroTimer({
       state = settled.state;
       harvested = settled.harvested;
       engineRef.current = state;
-      refreshPomodoroWidgets();
     } catch (e) {}
     const pending = harvested || (state && state.pendingHarvests || [])[0] || null;
     harvestedRef.current = pending;
@@ -1056,7 +1032,7 @@ export default function PomodoroTimer({
     }
   }, [stopAmbientSound, onRunningChange, clearPauseReminder]);
 
-  // 休息到点：结算落盘（回 focus 待开始），刷新组件
+  // 休息到点：结算落盘（回 focus 待开始）
   const handleRestDone = useCallback(async () => {
     if (phaseRef.current !== 'rest' && phaseRef.current !== 'resting') return;
     if (restDoneHandlingRef.current) return;
@@ -1075,7 +1051,6 @@ export default function PomodoroTimer({
     } finally {
       restDoneHandlingRef.current = false;
     }
-    refreshPomodoroWidgets();
     if (onRunningChange) onRunningChange(false);
   }, [onRunningChange]);
 
@@ -1132,7 +1107,7 @@ export default function PomodoroTimer({
     setPhaseAndRef('idle');
     setTimeLeftSec(next.focusMin * 60);
     engineRef.current = next;
-    await persistEngine(next, prev); // 取消结束通知 + 落盘 + 刷新组件
+    await persistEngine(next, prev); // 取消结束通知 + 落盘
   }, [stopAmbientSound, durationMin, persistEngine, clearPauseReminder]);
 
   const handleModalEarlyFinish = useCallback(async () => {
@@ -1269,7 +1244,6 @@ export default function PomodoroTimer({
       try {
         await saveState(next);
       } catch (e) {}
-      refreshPomodoroWidgets();
     }
   }, []);
 
@@ -1402,7 +1376,7 @@ export default function PomodoroTimer({
     setRestTimeLeftSec(deriveDisplay(next, now).remainingSec);
     setPhaseAndRef('rest');
     if (onRunningChange) onRunningChange(true);
-    await persistEngine(next, prev); // 排期休息结束通知 + 刷新组件
+    await persistEngine(next, prev); // 排期休息结束通知
   }, [saveFocusRecord, onRunningChange, persistEngine]);
 
   // ==================== 按住开始 (Hold to Start) ====================

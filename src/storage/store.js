@@ -1,15 +1,12 @@
 // @ts-check
 // 数据存储层：trips + records + focus_sessions + sync_meta。
-// 存储边界说明：
-// 1. Expo SQLite 仅限 App 进程使用，桌面小组件进程唯一数据通道为 AsyncStorage/SharedPreferences 快照。
-// 2. 业务数据必须走已封装的 store 函数，禁止在业务与 UI 组件层拼接执行裸 SQL。
+// 业务数据必须走已封装的 store 函数，禁止在业务与 UI 组件层拼接执行裸 SQL。
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import * as SQLite from 'expo-sqlite';
 import { dayStart } from '../utils/dateUtils';
 import { focusGoalGroup } from '../utils/focusRules';
 import { calculateCheckInStreak, TRIP_TIMEOUT_MS } from '../utils/travelRules';
 import { TRANSPORT_MODE_KEY } from './preferenceKeys';
-import { saveWidgetSnapshot, saveLegacyFocusWeek } from '../../widget/snapshotStorage';
 
 // 旧缓存仅在提交后清理，业务记录以 SQLite 为准。
 const RECORDS_KEY = 'timeflow_records';
@@ -567,7 +564,6 @@ export async function saveRecord(record, { attachToCurrentTrip = false, endTripI
     if (endTripId && !await closeActiveTrip(db, id, now)) throw new Error('Trip already closed');
     return id;
   });
-  await syncWidgetSnapshot().catch(() => {});
   return tripId;
 }
 
@@ -577,17 +573,15 @@ export async function saveCheckInPosition(id, lat, lng, provider) {
     'UPDATE records SET lat = ?, lng = ?, location_source = ? WHERE id = ? AND trip_id IS NOT NULL AND (lat IS NULL OR lng IS NULL)',
     lat, lng, provider + '-wgs84', id
   );
-  if (result.changes) await syncWidgetSnapshot().catch(() => {});
   return result.changes > 0;
 }
 
 // 用同一条 SQL 检查旧值并更新，避免反查完成时覆盖用户刚输入的地名。
 export async function saveCheckInAddress(id, lat, lng, previous, address) {
-  const result = await runWrite(
+  await runWrite(
     'UPDATE records SET location_name = ? WHERE id = ? AND lat = ? AND lng = ? AND location_name IS ?',
     address, id, lat, lng, previous
   );
-  if (result.changes) await syncWidgetSnapshot().catch(() => {});
 }
 
 /** @param {string} id @param {Partial<import('../types').TravelRecord>} patch */
@@ -617,7 +611,6 @@ export async function updateRecord(id, patch) {
   } else {
     await runWrite(sql, ...values, id);
   }
-  await syncWidgetSnapshot().catch(() => {});
 }
 
 // 行程状态和末点必须仍属于本次操作。定位更新不改变插入顺序。
@@ -642,7 +635,6 @@ export async function undoTripAction({ tripId, recordId, type }) {
     }
     return true;
   });
-  if (changed) await syncWidgetSnapshot().catch(() => {});
   return changed;
 }
 
@@ -660,7 +652,6 @@ export async function deleteRecord(id) {
     const record = await db.getFirstAsync('SELECT trip_id FROM records WHERE id = ?', id);
     if (record) await removeRecord(db, id, record.trip_id);
   });
-  await syncWidgetSnapshot().catch(() => {});
 }
 
 // ---------------- focus_sessions ----------------
@@ -704,64 +695,6 @@ export async function getFocusSessionById(id) {
   return db.getFirstAsync(`SELECT ${FOCUS_COLS} FROM focus_sessions WHERE id = ?`, id);
 }
 
-let pendingWidgetSnapshot = Promise.resolve();
-
-export function syncWidgetSnapshot(now = Date.now()) {
-  const result = pendingWidgetSnapshot.then(() => publishWidgetSnapshot(now));
-  pendingWidgetSnapshot = result.then(() => {});
-  return result;
-}
-
-async function publishWidgetSnapshot(now) {
-  try {
-    const today0 = dayStart(now);
-    const todayEnd = dayStart(now, 1);
-    const sixtyDaysAgo = dayStart(now, -60);
-    const focusDays = Array.from({ length: 8 }, (_, i) => dayStart(now, i - 6));
-    const { todayRecords, recentRows, focusRows } = await withIsolatedTransaction('read', async (db) => {
-      const todayRecords = await readRecordsBetween(db, today0, todayEnd);
-      /** @type {{timestamp: number}[]} */
-      const recentRows = await db.getAllAsync(
-        'SELECT timestamp FROM records WHERE timestamp >= ? ORDER BY timestamp ASC',
-        sixtyDaysAgo
-      );
-      /** @type {{timestamp: number, duration: number}[]} */
-      const focusRows = await db.getAllAsync(
-        'SELECT timestamp, duration FROM focus_sessions WHERE timestamp >= ? ORDER BY timestamp ASC',
-        focusDays[0]
-      );
-      return { todayRecords, recentRows, focusRows };
-    });
-    const focusMinutes = Array(7).fill(0);
-    for (const r of focusRows || []) {
-      if (!r || !r.timestamp) continue;
-      const slot = focusDays.findIndex((start, i) =>
-        i < 7 && r.timestamp >= start && r.timestamp < focusDays[i + 1]);
-      if (slot >= 0) focusMinutes[slot] += Math.round((Number(r.duration) || 0) / 60);
-    }
-
-    const snapshot = {
-      v: 1,
-      updatedAt: now,
-      travel: {
-        todayRecords: todayRecords || [],
-        recentTimestamps: (recentRows || []).map((r) => r.timestamp).filter(Boolean),
-        count: (todayRecords || []).length,
-      },
-      focus: {
-        todayCompletedMinutes: focusMinutes[6] || 0,
-        past6DaysMinutes: focusMinutes.slice(0, 6),
-      },
-    };
-
-    await saveWidgetSnapshot(snapshot);
-    await saveLegacyFocusWeek(today0, focusMinutes);
-
-    return snapshot;
-  } catch (e) {
-    return null;
-  }
-}
 
 /**
  * @param {import('../types').FocusSession & { locationName?: string | null }} record
@@ -772,7 +705,6 @@ export async function saveFocusSession(record) {
     'INSERT INTO focus_sessions (id, timestamp, goal_name, duration, category, note, partial) VALUES (?, ?, ?, ?, ?, ?, ?) ON CONFLICT(id) DO NOTHING',
     record.id, record.timestamp, record.goalName ?? record.locationName ?? null, record.duration ?? 0, record.category ?? null, record.note ?? null, record.partial ? 1 : 0
   );
-  await syncWidgetSnapshot(Date.now()).catch(() => {});
 }
 
 export async function updateFocusSession(id, patch) {
@@ -787,7 +719,6 @@ export async function updateFocusSession(id, patch) {
   const sets = keys.map(k => `${colMap[k]} = ?`).join(', ');
   const values = keys.map(k => normalized[k] ?? null);
   await runWrite(`UPDATE focus_sessions SET ${sets} WHERE id = ?`, ...values, id);
-  await syncWidgetSnapshot().catch(() => {});
 }
 
 /**
@@ -808,7 +739,6 @@ export async function renameFocusTask(group, goalName) {
 
 export async function deleteFocusSession(id) {
   await runWrite('DELETE FROM focus_sessions WHERE id = ?', id);
-  await syncWidgetSnapshot().catch(() => {});
 }
 
 // ---------------- sync_meta ----------------
@@ -942,7 +872,6 @@ export async function clearAll(expected = undefined) {
     await db.runAsync("UPDATE sync_meta SET last_sync_at = NULL, sync_token = NULL WHERE user_id = 'local'");
   });
   await AsyncStorage.removeItem(RECORDS_KEY).catch(() => {});
-  await syncWidgetSnapshot().catch(() => {});
   return revision;
 }
 
@@ -1046,7 +975,6 @@ export async function replaceAllData(payload, expected = undefined) {
     await insertPayloadRows(db, payload);
   });
   await AsyncStorage.removeItem(RECORDS_KEY).catch(() => {});
-  await syncWidgetSnapshot().catch(() => {});
   return revision;
 }
 
@@ -1055,6 +983,5 @@ export async function importRecords(payload, expected = undefined) {
   const revision = await commitBackupChange(expected, async (db) => {
     await insertPayloadRows(db, payload, true);
   });
-  await syncWidgetSnapshot().catch(() => {});
   return revision;
 }

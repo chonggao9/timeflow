@@ -605,10 +605,6 @@
 • 常见路段盘点：自动汇总你最常跑的高频通勤路线，出门前精准预估到达时间。
 • 数据总览：打卡总数、已探明路线与常去地点多维统计，掌控你的出行全貌。
 
-【桌面灵动小组件】
-• 桌面一键打卡：无需打开 App，在 Android 桌面上轻触小组件即可即刻打卡。
-• 状态实时呈现：内嵌流体卡片，实时映射出行方式 Emoji 与最新打卡地点。
-
 【隐私至上 · 本地安全】
 • 本机存储：打卡、行程和专注记录保存在手机上，无需注册 TimeFlow 账号。
 • 导出与恢复：备份采用可直接阅读的明文 JSON，导入前可预览合并与覆盖的影响。
@@ -651,10 +647,6 @@ With zero ads, zero accounts, and 100% local-first data storage, TimeFlow turns 
 • Point A → Point B Analysis: Query typical travel times, historical patterns, and rush-hour variations.
 • Frequent Routes: Discover your most frequent commuting corridors and predict arrival times accurately.
 • Milestone Stats: Comprehensive overview of total check-ins, unique places, and discovered paths.
-
-【Desktop Android Widget】
-• Instant Widget Check-In: Log your current location directly from your home screen without opening the app.
-• Live Glanceable Status: Fluid in-card design showcasing transport emoji, latest place, and time.
 
 【Privacy by Design & Local Storage】
 • Local storage: Your check-ins, trips and focus sessions are stored on your device. No TimeFlow account is required.
@@ -754,9 +746,6 @@ With zero ads, zero accounts, and 100% local-first data storage, TimeFlow turns 
       } else if (idx === 3) {
         title = "通勤规律与深度洞察";
         sub = "A→B路段耗时分析 · 历史规律智能预估";
-      } else if (idx === 4) {
-        title = "桌面灵动小组件";
-        sub = "无需进入应用 · 桌面即时打卡与状态速览";
       } else if (idx === 5) {
         title = "补记打卡与弱网快选";
         sub = "时间偏移自如调节 · 历史常去地点一触即录";
@@ -825,7 +814,7 @@ With zero ads, zero accounts, and 100% local-first data storage, TimeFlow turns 
       ctx.fillStyle = '#2B231E';
       ctx.font = '800 42px "Plus Jakarta Sans", sans-serif';
       ctx.textAlign = 'left';
-      ctx.fillText(idx === 3 ? "洞察" : (idx === 4 ? "TimeFlow Widget" : "今天"), x + 48, y + 140);
+      ctx.fillText(idx === 3 ? "洞察" : "今天", x + 48, y + 140);
 
       if (idx === 2) {
         // 时间轴绘制
@@ -880,31 +869,6 @@ With zero ads, zero accounts, and 100% local-first data storage, TimeFlow turns 
         ctx.fillText("家 ➔ 科技园公司", x + 70, y + 470);
         ctx.fillStyle = '#FF6B6B';
         ctx.fillText("32 分钟", x + w - 240, y + 470);
-      } else if (idx === 4) {
-        // 小组件居中卡片
-        drawCard(ctx, x + 50, y + 300, w - 100, 480, '#FBF5EF');
-        ctx.strokeStyle = '#E3D8CC';
-        ctx.lineWidth = 2;
-        ctx.stroke();
-
-        ctx.fillStyle = '#2B231E';
-        ctx.font = '800 34px sans-serif';
-        ctx.fillText("✦ TimeFlow", x + 90, y + 380);
-
-        drawCard(ctx, x + 90, y + 430, w - 180, 170, '#FFFFFF');
-        ctx.fillStyle = '#7A6F66';
-        ctx.font = '600 22px sans-serif';
-        ctx.fillText("🚇 最近地点 · 14:32", x + 120, y + 480);
-        ctx.fillStyle = '#2B231E';
-        ctx.font = '800 32px sans-serif';
-        ctx.fillText("南山万象天地咖啡馆", x + 120, y + 540);
-
-        // 按钮
-        drawCard(ctx, x + 90, y + 640, w - 180, 90, '#FF6B6B');
-        ctx.fillStyle = '#FFFFFF';
-        ctx.textAlign = 'center';
-        ctx.font = '800 30px sans-serif';
-        ctx.fillText("⚡ 一 键 打 卡", x + w/2, y + 698);
       } else if (idx === 5) {
         // 补卡弹层
         drawCard(ctx, x + 40, y + 380, w - 80, 520, '#FFFFFF');

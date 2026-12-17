@@ -418,45 +418,7 @@
     width: 28px; height: 28px; border-radius: 8px; background: var(--tf-chip); display: flex; align-items: center; justify-content: center; font-size: 14px; color: var(--tf-primary);
   }
 
-  /* Widget & Backfill Showcase */
-  .desktop-preview-card {
-    background: #181D24;
-    border-radius: 20px;
-    padding: 16px;
-    border: 1px solid rgba(255,255,255,0.08);
-    box-shadow: 0 8px 24px rgba(0,0,0,0.3);
-    margin-bottom: 16px;
-  }
-  .desktop-preview-title {
-    font-size: 11px;
-    font-weight: 700;
-    color: var(--text-muted);
-    text-transform: uppercase;
-    letter-spacing: 0.5px;
-    margin-bottom: 10px;
-    display: flex;
-    align-items: center;
-    gap: 6px;
-  }
-  .old-widget-box {
-    background: #FFFFFF;
-    border-radius: 12px;
-    padding: 14px 16px;
-    display: flex;
-    flex-direction: column;
-    gap: 10px;
-    border: 1px solid #E0D5CA;
-  }
-  .new-widget-box {
-    background: #FFFFFF;
-    border-radius: 22px;
-    padding: 14px 16px;
-    display: flex;
-    flex-direction: column;
-    gap: 12px;
-    box-shadow: 0 8px 20px rgba(0,0,0,0.06);
-    border: 1.5px solid #F1E7DD;
-  }
+  /* Backfill Showcase */
   .backfill-preview-card {
     background: #FFFFFF;
     border-radius: 18px;
@@ -517,7 +479,7 @@
   <button class="switcher-btn active" onclick="switchPage('home')">⏱ 首页打卡</button>
   <button class="switcher-btn" onclick="switchPage('insights')">📊 洞察分析</button>
   <button class="switcher-btn" onclick="switchPage('profile')">👤 我的设置</button>
-  <button class="switcher-btn" onclick="switchPage('widget')">⚡ 桌面插件与补卡</button>
+  <button class="switcher-btn" onclick="switchPage('backfill')">⚡ 补卡</button>
 </div>
 
 <div class="comparison-stage">
@@ -922,30 +884,13 @@
       `
     },
 
-    // 4. 桌面小组件与补卡
-    widget: {
+    // 4. 补卡
+    backfill: {
       before: `
         <div class="screen-header">
-          <div><div class="screen-title">桌面插件与补卡</div><div class="screen-subtitle">旧版桌面插件 & 缺失补卡容错</div></div>
+          <div><div class="screen-title">补卡</div><div class="screen-subtitle">旧版补卡</div></div>
         </div>
         <div class="screen-content">
-          <div style="font-size: 12px; color: var(--tf-ink-2); font-weight: 700; margin-bottom: 6px;">Android 桌面小组件 (旧版)</div>
-          <div class="desktop-preview-card">
-            <div class="desktop-preview-title">📱 模拟 Android 桌面环境</div>
-            <div class="old-widget-box">
-              <div style="display: flex; justify-content: space-between; align-items: center;">
-                <span style="font-size: 13px; font-weight: 700; color: #2B231E;">TimeFlow</span>
-                <span style="font-size: 11px; color: #8C7E74;">今日 3 次</span>
-              </div>
-              <div style="font-size: 12px; color: #574D45; line-height: 1.4;">
-                已打卡 · 20:25 · 公司
-              </div>
-              <button style="width: 100%; height: 36px; background: #FF6B6B; border: none; border-radius: 8px; color: #fff; font-size: 13px; font-weight: 700;">
-                打卡
-              </button>
-            </div>
-          </div>
-
           <div style="font-size: 12px; color: var(--tf-ink-2); font-weight: 700; margin: 16px 0 6px;">打卡异常与容错体验 (旧版)</div>
           <div style="background: var(--tf-surface); border-radius: 14px; padding: 14px; border: 1px solid var(--tf-line); font-size: 12.5px; color: var(--tf-ink-2); line-height: 1.6;">
             <div style="font-weight: 700; color: var(--tf-danger); margin-bottom: 4px;">❌ 痛点 1：遗漏打卡无法补记</div>
@@ -957,37 +902,10 @@
       `,
       after: `
         <div class="screen-header">
-          <div><div class="screen-title" style="font-size: 24px;">桌面插件与补卡</div><div class="screen-subtitle" style="font-weight: 600;">方向 A：全链路容错与高质感小组件</div></div>
+          <div><div class="screen-title" style="font-size: 24px;">补卡</div><div class="screen-subtitle" style="font-weight: 600;">方向 A：全链路容错</div></div>
           <div class="screen-badge" style="background: var(--tf-primary-soft); color: var(--tf-primary-strong); font-size: 12px;">方向 A 已落地</div>
         </div>
         <div class="screen-content">
-          <div style="font-size: 12px; color: var(--tf-ink-2); font-weight: 700; margin-bottom: 6px;">Android 桌面小组件 (全新流体卡片)</div>
-          <div class="desktop-preview-card">
-            <div class="desktop-preview-title">📱 模拟 Android 桌面环境</div>
-            <div class="new-widget-box">
-              <div style="display: flex; justify-content: space-between; align-items: center;">
-                <div style="display: flex; align-items: center; gap: 6px;">
-                  <span style="font-size: 13px;">⏱</span>
-                  <span style="font-size: 13px; font-weight: 800; color: #2B231E; letter-spacing: 0.2px;">TimeFlow</span>
-                </div>
-                <span style="background: #FFE9E4; color: #F24E4E; font-size: 11px; font-weight: 700; padding: 3px 8px; border-radius: 999px;">
-                  今日 3 次
-                </span>
-              </div>
-              <div style="display: flex; align-items: center; gap: 8px; background: #FAF6F1; padding: 10px 12px; border-radius: 12px; border: 1px solid #F1E7DD;">
-                <span style="font-size: 18px;">🚇</span>
-                <div style="flex: 1;">
-                  <div style="font-size: 14px; font-weight: 800; color: #2B231E;">公司</div>
-                  <div style="font-size: 11px; color: #7A6F66; font-variant-numeric: tabular-nums;">20:25 · 刚刚已记录</div>
-                </div>
-                <span style="font-size: 11px; color: #4CAE7F; font-weight: 700;">✓ 最新</span>
-              </div>
-              <button style="width: 100%; height: 42px; background: #FF6B6B; border: none; border-radius: 21px; color: #fff; font-size: 13px; font-weight: 800; letter-spacing: 1px; box-shadow: 0 4px 12px rgba(255, 107, 107, 0.35); cursor: pointer;">
-                ⚡ 一 键 打 卡
-              </button>
-            </div>
-          </div>
-
           <div style="font-size: 12px; color: var(--tf-ink-2); font-weight: 700; margin: 16px 0 6px;">方向 A：补记打卡弹窗 (Backfill Modal)</div>
           <div class="backfill-preview-card">
             <div style="font-size: 15px; font-weight: 800; color: var(--tf-ink);">补记打卡</div>
@@ -1025,7 +943,7 @@
 
     // 更新顶栏 Switcher 按钮状态
     const btns = document.querySelectorAll('.switcher-btn');
-    const keys = ['home', 'insights', 'profile', 'widget'];
+    const keys = ['home', 'insights', 'profile', 'backfill'];
     btns.forEach((b, i) => {
       if (keys[i] === pageKey) b.classList.add('active');
       else b.classList.remove('active');

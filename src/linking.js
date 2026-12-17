@@ -37,7 +37,6 @@ export const linking = {
   },
   getStateFromPath(path) {
     const [target, query] = String(path || '').replace(/^\/+/, '').split('?');
-    if (target === 'widgets') return { routes: [{ name: 'Profile', params: { openWidgets: true } }] };
     const travel = target === 'checkin' || target === 'travel' ||
       (target === 'Home' && new URLSearchParams(query).get('scene') === 'travel');
     return { routes: [{ name: travel ? 'Travel' : 'Home' }] };

@@ -25,7 +25,7 @@ function fakeStorage(t) {
   return adapter;
 }
 
-test('首次读取所得版本跨时钟变化，仍可由 Widget 比较后首次写入', async (t) => {
+test('首次读取所得版本跨时钟变化，仍可比较后首次写入', async (t) => {
   fakeStorage(t);
   const clock = t.mock.method(Date, 'now', () => 1_798_000_000_000);
   const original = await loadState();

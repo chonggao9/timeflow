@@ -8,7 +8,6 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
 import { createThemeColors } from '../theme';
 import { THEME_KEY, SKIN_KEY } from '../storage/preferenceKeys';
 import { SKINS, SKIN_LIST, DEFAULT_SKIN } from './skins';
-import { refreshAllWidgets } from '../utils/widgetRefresh';
 
 const ThemeContext = createContext(null);
 
@@ -52,20 +51,6 @@ export function ThemeProvider({ children }) {
     return () => { cancelled = true; clearTimeout(t); };
   }, []);
 
-  // 监听外观变化（包含系统深浅色自动切换与手动切换）：触发小组件刷新
-  const lastDarkRef = React.useRef(null);
-  useEffect(() => {
-    if (!hydrated) return;
-    if (lastDarkRef.current === null) {
-      lastDarkRef.current = isDark;
-      return;
-    }
-    if (lastDarkRef.current !== isDark) {
-      lastDarkRef.current = isDark;
-      refreshAllWidgets().catch(() => {});
-    }
-  }, [isDark, hydrated]);
-
   // 切换外观：value: 'system' | 'light' | 'dark'
   const setTheme = useCallback(async (value) => {
     if (value === 'light' || value === 'dark') {
@@ -75,7 +60,6 @@ export function ThemeProvider({ children }) {
       setMode('system');
       try { await AsyncStorage.removeItem(THEME_KEY); } catch (e) {}
     }
-    refreshAllWidgets().catch(() => {});
   }, []);
 
   // 切换皮肤：skinId: string
@@ -83,7 +67,6 @@ export function ThemeProvider({ children }) {
     if (SKINS[skinId]) {
       setSkinState(skinId);
       try { await AsyncStorage.setItem(SKIN_KEY, skinId); } catch (e) {}
-      refreshAllWidgets().catch(() => {});
     }
   }, []);
 
