@@ -1,3 +1,4 @@
+import { translate } from '../../i18n/translations';
 import { STALE_MS } from '../../backup/state';
 import { DAY_MS, formatLocalTime } from '../../utils/dateUtils';
 
@@ -15,15 +16,9 @@ export function formatTime(ts, lang) {
   const now = new Date();
   const startOf = (x) => new Date(x.getFullYear(), x.getMonth(), x.getDate()).getTime();
   const dayDiff = Math.round((startOf(now) - startOf(d)) / DAY_MS);
-  const EN_MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
-  if (lang === 'en') {
-    if (dayDiff === 0) return `Today ${time}`;
-    if (dayDiff === 1) return `Yesterday ${time}`;
-    return `${EN_MONTHS[d.getMonth()]} ${d.getDate()}, ${time}`;
-  }
-  if (dayDiff === 0) return `今天 ${time}`;
-  if (dayDiff === 1) return `昨天 ${time}`;
-  return `${d.getMonth() + 1}月${d.getDate()}日 ${time}`;
+  if (dayDiff === 0) return `${translate(lang, 'home.today')} ${time}`;
+  if (dayDiff === 1) return `${translate(lang, 'date_yesterday')} ${time}`;
+  return d.toLocaleString(lang, { month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit', hourCycle: 'h23' });
 }
 
 export function staleDays(lastSuccessAt) {

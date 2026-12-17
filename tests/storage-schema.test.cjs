@@ -619,6 +619,35 @@ test('旧坐标不换算，新增定位可备份恢复，迟到的地址不能�
   assert.equal(await restored.saveCheckInPosition('new', 1, 2, 'google'), false);
 });
 
+test('同日改时可重排站点，保留归属并联动进行中和已结束的行程边界', options, async t => {
+  const { store } = openFixture(t);
+  const noon = new Date().setHours(12, 0, 0, 0);
+  t.mock.timers.enable({ apis: ['Date'], now: noon });
+  const tripId = await store.saveRecord({ id: 'a', timestamp: noon });
+  await store.saveRecord({ id: 'b', timestamp: noon + 60000 });
+  await store.updateRecord('b', { timestamp: noon - 60000 });
+  assert.equal((await store.getRecordById('b')).tripId, tripId);
+  const active = await store.getTripById(tripId);
+  assert.deepEqual([active.startTs, active.endTs], [noon - 60000, null]);
+  await store.saveRecord({ id: 'c', timestamp: noon + 120000 }, { endTripId: tripId });
+  await store.updateRecord('b', { timestamp: noon + 180000 });
+  const closed = await store.getTripById(tripId);
+  assert.deepEqual([closed.startTs, closed.endTs], [noon, noon + 180000]);
+  assert.deepEqual((await store.getTodayRecords()).map(r => r.id), ['a', 'c', 'b']);
+});
+
+test('跨日或行程更新失败时，时间和名称均不落库', options, async t => {
+  const { store, db } = openFixture(t);
+  const noon = new Date().setHours(12, 0, 0, 0);
+  await store.saveRecord({ id: 'a', timestamp: noon, locationName: 'old' });
+  const edit = timestamp => store.updateRecord('a', { timestamp, locationName: 'new' });
+  await assert.rejects(edit(noon + 86400000), /POINT_DATE/);
+  db.exec("CREATE TRIGGER fail_time BEFORE UPDATE OF start_ts ON trips BEGIN SELECT RAISE(ABORT, 'blocked'); END");
+  await assert.rejects(edit(noon + 60000), /blocked/);
+  const record = await store.getRecordById('a');
+  assert.deepEqual([record.timestamp, record.locationName], [noon, 'old']);
+});
+
 test('终点与结束原子提交，撤销恢复行程并保留原记录，迟到定位无效', options, async t => {
   const { store, db } = openFixture(t);
   const now = Date.now();

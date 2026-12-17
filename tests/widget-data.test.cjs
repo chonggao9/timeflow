@@ -18,7 +18,7 @@ test('专注、打卡与过渡组件只读取各自需要的数据', async () =>
         return { travel: { todayRecords: [{ timestamp: now, locationName: '车站' }] } };
       },
     },
-    '../src/utils/stats': require('../src/utils/stats.js'),
+    '../src/utils/travelRules': require('../src/utils/travelRules.js'),
     '../src/pomodoro/settle': {
       async settleAndPersist(at) {
         events.push(['settle', at]);

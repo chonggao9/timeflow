@@ -99,7 +99,7 @@ const SHORT_REST_MIN = SHORT_MS / 60000;
 const LONG_REST_MIN = LONG_MS / 60000;
 
 const formatOrdinal = (num, currentLang) => {
-  if (currentLang === 'zh') return String(num);
+  if (currentLang !== 'en') return String(num);
   const s = ['th', 'st', 'nd', 'rd'];
   const v = num % 100;
   return num + (s[(v - 20) % 10] || s[v] || s[0]);

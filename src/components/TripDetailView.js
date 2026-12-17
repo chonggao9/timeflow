@@ -67,9 +67,7 @@ export default function TripDetailView({
   // 日期格式化：10月12日
   const formatMonthDay = (ts) => {
     const d = new Date(ts);
-    if (lang === 'zh') return `${d.getMonth() + 1}月${d.getDate()}日`;
-    const moEn = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
-    return `${moEn[d.getMonth()]} ${d.getDate()}`;
+    return d.toLocaleDateString(lang, { month: 'short', day: 'numeric' });
   };
 
   return (

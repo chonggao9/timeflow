@@ -12,7 +12,7 @@ import { useTheme } from '../../theme/ThemeContext';
 import { useI18n } from '../../i18n/LanguageContext';
 import { Btn, Dialog, Field } from '../Controls';
 import { isPlaceholderName } from '../../utils/stats';
-import { formatLocalTime } from '../../utils/dateUtils';
+import { dayStart, formatLocalTime } from '../../utils/dateUtils';
 import { TRANSPORT_MODES } from '../../utils/travelRules';
 import ModeIcon from '../ModeIcon';
 
@@ -144,7 +144,14 @@ export default function PointEditSheet({
                 <TouchableOpacity
                   key={'time-adj-' + delta}
                   style={styles.timeOffsetBtn}
-                  onPress={() => setDraftTimestamp((prev) => prev + delta * 60 * 1000)}
+                  onPress={() => {
+                    const next = draftTimestamp + delta * 60 * 1000;
+                    if (dayStart(next) !== dayStart(record.timestamp)) {
+                      Alert.alert(t('travel_sameDayOnly'));
+                      return;
+                    }
+                    setDraftTimestamp(next);
+                  }}
                   activeOpacity={0.7}
                 >
                   <Text style={styles.timeOffsetBtnText}>

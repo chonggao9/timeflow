@@ -21,6 +21,7 @@ import { getCheckInStreak } from '../storage/store';
 import { getProfile, saveProfile } from '../storage/profile';
 import { checkForUpdate, openUpdateUrl } from '../utils/updater';
 import { diagnoseLocation } from '../utils/location';
+import { languages } from '../i18n/languages';
 import { useI18n } from '../i18n/LanguageContext';
 import { radius } from '../theme';
 import { useTheme } from '../theme/ThemeContext';
@@ -59,10 +60,10 @@ function Row({ icon, label, value, onPress, danger, iconColor, iconBg }) {
   );
 }
 
+const languageKey = key => key.includes('-') ? 'language_' + key.replace('-', '') : 'language.' + key;
 const LANG_OPTIONS = [
   { key: 'system', labelKey: 'language.system' },
-  { key: 'zh', labelKey: 'language.zh' },
-  { key: 'en', labelKey: 'language.en' },
+  ...languages.map(key => ({ key, labelKey: languageKey(key) })),
 ];
 
 const THEME_OPTIONS = [
@@ -154,7 +155,7 @@ export default function ProfileScreen({ route }) {
     ]);
   };
 
-  const languageValue = isSystem ? t('language.system') : (lang === 'zh' ? t('language.zh') : t('language.en'));
+  const languageValue = isSystem ? t('language.system') : t(languageKey(lang));
   const currentSkinConf = (skins || []).find((s) => s.id === skin);
   const themeValue = `${themeIsSystem ? t('theme.system') : (theme === 'dark' ? t('theme.dark') : t('theme.light'))} · ${currentSkinConf ? t(currentSkinConf.nameKey) : t('theme.skinCoral')}`;
 
@@ -547,7 +548,7 @@ const makeStyles = (colors) => StyleSheet.create({
     borderRadius: 12,
   },
   langOptionActive: { backgroundColor: colors.primarySofter },
-  langOptionText: { fontSize: 15, color: colors.ink },
+  langOptionText: { flexShrink: 1, fontSize: 15, color: colors.ink },
   langOptionTextActive: { color: colors.primaryStrong, fontWeight: '700' },
 
   themeSectionTitle: {

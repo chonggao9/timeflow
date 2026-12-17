@@ -1,10 +1,6 @@
 // @ts-check
 import { DAY_MS, addDays, startOfDay, startOfWeek } from './dateUtils.js';
-
-const WEEKDAYS = {
-  zh: ['周一', '周二', '周三', '周四', '周五', '周六', '周日'],
-  en: ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'],
-};
+import { translate } from '../i18n/translations.js';
 
 /**
  * @template {{ timestamp?: number, startTime?: number }} T
@@ -18,7 +14,7 @@ export function buildTrendBuckets(records, range, nowInput, lang, adaptiveHistor
   const list = Array.isArray(records) ? records : [];
   const getTimestamp = (row) => row ? Number(row.timestamp || row.startTime) || 0 : 0;
   const now = new Date(nowInput);
-  const zh = lang === 'zh';
+  const t = (key, params = {}) => translate(lang, key, params);
 
   function bucket(label, startTs, endTs, isToday, isPast = true) {
     const records = list.filter((row) => {
@@ -44,7 +40,7 @@ export function buildTrendBuckets(records, range, nowInput, lang, adaptiveHistor
     return Array.from({ length: 7 }, (_, index) => {
       const start = addDays(weekStart, index);
       const current = index === day;
-      const label = current ? (zh ? '今天' : 'Today') : WEEKDAYS[zh ? 'zh' : 'en'][index];
+      const label = current ? t('home.today') : new Date(start).toLocaleDateString(lang, { weekday: 'short' });
       return bucket(label, start, addDays(start, 1), current, index <= day);
     });
   }
@@ -66,8 +62,8 @@ export function buildTrendBuckets(records, range, nowInput, lang, adaptiveHistor
         const offset = count - index - 1;
         const start = addDays(weekStart, -offset * 7);
         const label = offset === 0
-          ? (zh ? '本周' : 'This week')
-          : (zh ? `${offset}周前` : `${offset}w ago`);
+          ? t('trend_thisWeek')
+          : t('trend_weeksAgo', { n: offset });
         return bucket(label, start, addDays(start, 7), offset === 0);
       });
     }
@@ -84,7 +80,7 @@ export function buildTrendBuckets(records, range, nowInput, lang, adaptiveHistor
       const last = new Date(year, month, 1);
       return { ...bucket(stamp(last), +start, +end, offset === 0), fullLabel: `${stamp(start)} – ${stamp(last)}` };
     }
-    const label = zh ? `${start.getMonth() + 1}月` : start.toLocaleString('en', { month: 'short' });
+    const label = start.toLocaleString(lang, { month: 'short' });
     return bucket(label, Number(start), Number(end), offset === 0);
   });
 }

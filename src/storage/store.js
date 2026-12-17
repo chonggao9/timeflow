@@ -590,13 +590,33 @@ export async function saveCheckInAddress(id, lat, lng, previous, address) {
   if (result.changes) await syncWidgetSnapshot().catch(() => {});
 }
 
+/** @param {string} id @param {Partial<import('../types').TravelRecord>} patch */
 export async function updateRecord(id, patch) {
-  const colMap = { locationName: 'location_name', lat: 'lat', lng: 'lng', mode: 'mode', tripId: 'trip_id' };
+  const colMap = { locationName: 'location_name', lat: 'lat', lng: 'lng', mode: 'mode', tripId: 'trip_id', timestamp: 'timestamp' };
   const validKeys = Object.keys(patch || {}).filter(k => k in colMap);
   if (!validKeys.length) return;
   const sets = validKeys.map(k => `${colMap[k]} = ?`).join(', ');
   const values = validKeys.map(k => patch[k] ?? null);
-  await runWrite(`UPDATE records SET ${sets} WHERE id = ?`, ...values, id);
+  const sql = `UPDATE records SET ${sets} WHERE id = ?`;
+  if ('timestamp' in patch) {
+    await withWriteTransaction(async db => {
+      const row = await db.getFirstAsync('SELECT timestamp, trip_id FROM records WHERE id = ?', id);
+      if (!row || 'tripId' in patch) throw new Error('POINT_CHANGED');
+      if (!Number.isSafeInteger(patch.timestamp) || dayStart(row.timestamp) !== dayStart(patch.timestamp)) {
+        throw new Error('POINT_DATE');
+      }
+      await db.runAsync(sql, ...values, id);
+      if (row.trip_id && row.timestamp !== patch.timestamp) {
+        await db.runAsync(`UPDATE trips SET
+          start_ts = (SELECT MIN(timestamp) FROM records WHERE trip_id = trips.id),
+          end_ts = CASE WHEN is_active = 1 THEN NULL ELSE
+            (SELECT MAX(timestamp) FROM records WHERE trip_id = trips.id) END
+          WHERE id = ?`, row.trip_id);
+      }
+    });
+  } else {
+    await runWrite(sql, ...values, id);
+  }
   await syncWidgetSnapshot().catch(() => {});
 }
 

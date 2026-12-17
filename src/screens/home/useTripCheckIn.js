@@ -339,6 +339,7 @@ export function useTripCheckIn({ mode, activeTripId, loadToday, t }) {
     handleLocBarPress,
     undoAction,
     dismissUndo,
+    reconcileTripReminder,
     handleUndo,
     checkinScale,
     chargeProgress,

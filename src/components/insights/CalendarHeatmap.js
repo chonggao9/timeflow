@@ -18,9 +18,8 @@ export default function CalendarHeatmap({
     return null;
   }
 
-  const weekHeaders = lang === 'en'
-    ? ['M', 'T', 'W', 'T', 'F', 'S', 'S']
-    : ['一', '二', '三', '四', '五', '六', '日'];
+  const weekHeaders = Array.from({ length: 7 }, (_, i) =>
+    new Date(2024, 0, 1 + i).toLocaleDateString(lang, { weekday: 'narrow' }));
 
   // 根据 level 和主题色计算格子背景
   const getCellBg = (level, isCurrentMonth) => {

@@ -16,6 +16,9 @@ import { linking } from './src/linking';
 import InsightsScreen from './src/screens/InsightsScreen';
 import ProfileScreen from './src/screens/ProfileScreen';
 import PrivacyAgreement from './src/screens/PrivacyAgreement';
+import { translate } from './src/i18n/translations';
+import { languages, systemLang } from './src/i18n/languages';
+import { LANG_KEY } from './src/storage/preferenceKeys';
 import { LanguageProvider, useI18n } from './src/i18n/LanguageContext';
 import { ThemeProvider, useTheme } from './src/theme/ThemeContext';
 import { checkForUpdate, openUpdateUrl } from './src/utils/updater';
@@ -116,9 +119,8 @@ const PRIVACY_KEY = 'timeflow_privacy_agreed';
 
 function PrivacyModal({ visible, onAgree }) {
   const { colors } = useTheme();
-  const { lang } = useI18n();
+  const { t } = useI18n();
   const [showDoc, setShowDoc] = useState(false);
-  const isZh = lang === 'zh';
 
   if (!visible) return null;
 
@@ -127,18 +129,10 @@ function PrivacyModal({ visible, onAgree }) {
       <View style={[privacyStyles.overlay, { backgroundColor: colors.scrim }]}>
         <ScrollView style={[privacyStyles.box, { backgroundColor: colors.surface }]} contentContainerStyle={privacyStyles.body}>
             <Text style={[privacyStyles.title, { color: colors.ink }]}>
-              {isZh ? '隐私政策与权限提示' : 'Privacy & Permissions Notice'}
+              {t('privacy_noticeTitle')}
             </Text>
             <Text style={[privacyStyles.content, { color: colors.ink2 }]}>
-              {isZh
-                ? '欢迎使用 TimeFlow（时光流）！在您使用前，请充分阅读并理解相关条款：\n\n' +
-                  '1. 前台打卡、近期打卡补位或定位排查时获取位置。桌面打卡仅尝试读取近期缓存。打卡记录默认保存在本机。\n' +
-                  '2. 优先使用 Google Play 服务融合定位，不可用时尝试 Android 系统定位。系统地名解析可能将坐标发送至设备的地名服务提供方。\n' +
-                  '3. 自主备份：备份文件是明文 JSON，只保存在本机；若开启云端副本，将传输至您自有的 WebDAV 空间，请使用只有您自己能访问的账号。'
-                : 'Welcome to TimeFlow! Please read and understand our terms before use:\n\n' +
-                  '1. Location is used for foreground check-ins, completing recent check-ins and diagnostics. Widget check-ins only attempt to read a recent cached fix. Records are stored locally by default.\n' +
-                  '2. We use Google Play services for fused location with Android location providers as fallback. Android Geocoder may send coordinates to the device’s geocoding provider.\n' +
-                  '3. Self-hosted Backup: Backup files are plain JSON stored on this device. If cloud copy is enabled, they are uploaded to your own WebDAV space — please use an account only you can access.'}
+              {t('privacy_notice')}
             </Text>
 
             <TouchableOpacity
@@ -147,7 +141,7 @@ function PrivacyModal({ visible, onAgree }) {
               activeOpacity={0.7}
             >
               <Text style={[privacyStyles.link, { color: colors.primary }]}>
-                {isZh ? '查看完整《隐私政策》 >' : 'View Full Privacy Policy >'}
+                {t('privacy_view')}
               </Text>
             </TouchableOpacity>
 
@@ -160,7 +154,7 @@ function PrivacyModal({ visible, onAgree }) {
                 activeOpacity={0.7}
               >
                 <Text style={[privacyStyles.btnText, { color: colors.ink3 }]}>
-                  {isZh ? '不同意并退出' : 'Disagree & Exit'}
+                  {t('privacy_exit')}
                 </Text>
               </TouchableOpacity>
 
@@ -170,7 +164,7 @@ function PrivacyModal({ visible, onAgree }) {
                 activeOpacity={0.8}
               >
                 <Text style={[privacyStyles.btnText, { color: '#FFFFFF', fontWeight: '700' }]}>
-                  {isZh ? '同意并继续' : 'Agree & Continue'}
+                  {t('privacy_agree')}
                 </Text>
               </TouchableOpacity>
             </View>
@@ -378,25 +372,30 @@ class ErrorBoundary extends React.Component {
   componentDidCatch(error, errorInfo) {
     console.error('[ErrorBoundary caught error]', error, errorInfo);
     this.setState({ errorInfo });
+    AsyncStorage.getItem(LANG_KEY).then(lang => {
+      if (languages.includes(lang)) this.setState({ lang });
+    }).catch(() => {});
   }
+
+  errorText = key => translate(this.state.lang || systemLang(), key);
 
   handleCopy = async () => {
     try {
       const err = this.state.error;
       const text = `Error: ${err?.name || 'Error'}: ${err?.message || 'unknown'}\n\nStack:\n${err?.stack || 'no stack'}\n\nComponentStack:\n${this.state.errorInfo?.componentStack || 'none'}`;
       await Clipboard.setStringAsync(text);
-      Alert.alert('已复制', '异常详细信息已复制到剪贴板');
+      Alert.alert(this.errorText('error_copied'), this.errorText('error_clipboard'));
     } catch (e) {}
   };
 
   render() {
     if (this.state.hasError) {
-      const errorMsg = this.state.error?.message || '组件渲染发生未知错误';
+      const errorMsg = this.state.error?.message || this.errorText('error_unknown');
       const stack = this.state.error?.stack || '';
       return (
         <View style={errStyles.container}>
           <Ionicons name="alert-circle" size={54} color="#FF6B6B" style={errStyles.icon} />
-          <Text style={errStyles.title}>界面加载异常</Text>
+          <Text style={errStyles.title}>{this.errorText('error_screen')}</Text>
           <Text style={errStyles.msg}>{errorMsg}</Text>
           {!!stack && (
             <ScrollView style={errStyles.stackBox} contentContainerStyle={errStyles.stackBoxContent}>
@@ -409,14 +408,14 @@ class ErrorBoundary extends React.Component {
               onPress={this.handleCopy}
               activeOpacity={0.8}
             >
-              <Text style={errStyles.btnSecondaryText}>复制错误信息</Text>
+              <Text style={errStyles.btnSecondaryText}>{this.errorText('error_copy')}</Text>
             </TouchableOpacity>
             <TouchableOpacity
               style={errStyles.btn}
               onPress={() => this.setState({ hasError: false, error: null, errorInfo: null })}
               activeOpacity={0.8}
             >
-              <Text style={errStyles.btnText}>重新加载</Text>
+              <Text style={errStyles.btnText}>{this.errorText('error_reload')}</Text>
             </TouchableOpacity>
           </View>
         </View>

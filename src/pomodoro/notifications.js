@@ -4,6 +4,7 @@
 // 原则：通知只是提醒通道，状态正确性从不依赖它——所有调用 try-catch 吞错。
 // 用 state.notifId 精确取消，不用 cancelAll（防止误删 headless 排期的通知）。
 import * as Notifications from 'expo-notifications';
+import { languages, systemLang } from '../i18n/languages';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { LANG_KEY, FOCUS_FEEDBACK_KEY } from '../storage/preferenceKeys';
 
@@ -13,6 +14,90 @@ export const CHANNEL_VIBRATE = 'pomodoro-end-vibrate';
 export const CHANNEL_SILENT = 'pomodoro-end-silent';
 
 const NOTIF_STRINGS = {
+  'zh-TW': {
+    channelName: "番茄鐘提醒",
+    channelSoundName: "番茄鐘（音效和震動）",
+    channelVibrateName: "番茄鐘（僅震動）",
+    channelSilentName: "番茄鐘（靜音）",
+    focusTitle: "完成一個番茄",
+    focusBody: "時間到了，輕觸記錄這次專注",
+    restTitle: "休息結束",
+    restBody: "準備好開始下一個番茄了嗎？",
+    pauseTitle: "專注已暫停",
+    pauseBody: "已暫停 10 分鐘，要繼續專注嗎？",
+  },
+  'ja-JP': {
+    channelName: "ポモドーロ通知",
+    channelSoundName: "ポモドーロ（音と振動）",
+    channelVibrateName: "ポモドーロ（振動のみ）",
+    channelSilentName: "ポモドーロ（消音）",
+    focusTitle: "ポモドーロ完了",
+    focusBody: "時間です。タップして集中時間を記録しましょう",
+    restTitle: "休憩終了",
+    restBody: "次のポモドーロを始めましょう",
+    pauseTitle: "集中を一時停止中",
+    pauseBody: "10 分経ちました。再開しますか？",
+  },
+  'ko-KR': {
+    channelName: "뽀모도로 알림",
+    channelSoundName: "뽀모도로(소리 및 진동)",
+    channelVibrateName: "뽀모도로(진동만)",
+    channelSilentName: "뽀모도로(무음)",
+    focusTitle: "뽀모도로 완료",
+    focusBody: "시간이 다 됐어요. 눌러서 집중 시간을 기록하세요.",
+    restTitle: "휴식 종료",
+    restBody: "다음 뽀모도로를 시작하세요.",
+    pauseTitle: "집중 일시 정지",
+    pauseBody: "멈춘 지 10분이 됐어요. 계속할까요?",
+  },
+  'de-DE': {
+    channelName: "Pomodoro-Erinnerung",
+    channelSoundName: "Pomodoro (Ton und Vibration)",
+    channelVibrateName: "Pomodoro (nur Vibration)",
+    channelSilentName: "Pomodoro (lautlos)",
+    focusTitle: "Pomodoro beendet",
+    focusBody: "Die Zeit ist um. Tippe, um die Fokuszeit zu speichern.",
+    restTitle: "Pause vorbei",
+    restBody: "Bereit für das nächste Pomodoro?",
+    pauseTitle: "Fokus pausiert",
+    pauseBody: "Seit 10 Minuten pausiert. Weitermachen?",
+  },
+  'fr-FR': {
+    channelName: "Alerte Pomodoro",
+    channelSoundName: "Pomodoro (son et vibration)",
+    channelVibrateName: "Pomodoro (vibration seule)",
+    channelSilentName: "Pomodoro (silencieux)",
+    focusTitle: "Pomodoro terminé",
+    focusBody: "Temps écoulé. Touchez pour enregistrer la séance.",
+    restTitle: "Fin de la pause",
+    restBody: "Prêt pour le prochain pomodoro ?",
+    pauseTitle: "Séance en pause",
+    pauseBody: "La pause dure depuis 10 minutes. Reprendre ?",
+  },
+  'es-ES': {
+    channelName: "Aviso Pomodoro",
+    channelSoundName: "Pomodoro (sonido y vibración)",
+    channelVibrateName: "Pomodoro (solo vibración)",
+    channelSilentName: "Pomodoro (silencio)",
+    focusTitle: "Pomodoro completado",
+    focusBody: "Se acabó el tiempo. Toca para registrar la sesión.",
+    restTitle: "Fin del descanso",
+    restBody: "¿Empezamos el siguiente pomodoro?",
+    pauseTitle: "Sesión en pausa",
+    pauseBody: "Llevas 10 minutos en pausa. ¿Continuamos?",
+  },
+  'pt-BR': {
+    channelName: "Alerta Pomodoro",
+    channelSoundName: "Pomodoro (som e vibração)",
+    channelVibrateName: "Pomodoro (só vibração)",
+    channelSilentName: "Pomodoro (silencioso)",
+    focusTitle: "Pomodoro concluído",
+    focusBody: "O tempo acabou. Toque para registrar a sessão.",
+    restTitle: "Fim da pausa",
+    restBody: "Vamos começar o próximo pomodoro?",
+    pauseTitle: "Foco pausado",
+    pauseBody: "Já se passaram 10 minutos. Quer retomar?",
+  },
   zh: {
     channelName: '番茄钟结束提醒',
     channelSoundName: '番茄钟提醒（声音+震动）',
@@ -39,22 +124,12 @@ const NOTIF_STRINGS = {
   },
 };
 
-function inferLang() {
-  try {
-    const Localization = require('expo-localization');
-    const code = Localization.getLocales?.()?.[0]?.languageCode;
-    return code && code.toLowerCase().startsWith('zh') ? 'zh' : 'en';
-  } catch (e) {
-    return 'zh';
-  }
-}
-
 async function getLang() {
   try {
     const saved = await AsyncStorage.getItem(LANG_KEY);
-    return saved === 'zh' || saved === 'en' ? saved : inferLang();
+    return languages.includes(saved) ? saved : systemLang();
   } catch (e) {
-    return inferLang();
+    return systemLang();
   }
 }
 

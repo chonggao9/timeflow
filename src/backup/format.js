@@ -6,7 +6,7 @@
 // { app:'timeflow', v:1, createdAt, device, counts:{records,focus,trips},
 //   data:{ records:[], trips:[], focusSessions:[], prefs:{} } }
 //
-// 文件名：timeflow-YYYYMMDD-HHmm-{kind}-{records}.json
+// 文件名：timeflow-YYYYMMDD-HHmm-{kind}-{records}.json，安全副本重名时追加 -序号。
 // kind ∈ auto | manual | safe，条数直接写在文件名里 —— 列表页扫描目录即可渲染，无需索引文件。
 
 import { PROFILE_KEY, LANG_KEY, THEME_KEY, SKIN_KEY, TRANSPORT_MODE_KEY } from '../storage/preferenceKeys.js';
@@ -37,14 +37,29 @@ export function makeBackupFilename(kind, date, recordCount) {
   return `timeflow-${formatStamp(date)}-${kind}-${Math.max(0, recordCount | 0)}.json`;
 }
 
-const NAME_RE = /^timeflow-(\d{4})(\d{2})(\d{2})-(\d{2})(\d{2})-(auto|manual|safe)-(\d+)\.json$/;
+// 同分钟同条数的安全副本按序号区分，旧文件排在新副本之前。
+export function nextSafeFilename(name, versions) {
+  const stem = name.slice(0, -'.json'.length);
+  let sequence = -1;
+  for (const version of versions) {
+    if (version.name === name || version.name.startsWith(stem + '-')) {
+      sequence = Math.max(sequence, Number(NAME_RE.exec(version.name)?.[8] || 0));
+    }
+  }
+  if (sequence < 0) return name;
+  if (sequence >= 59999) throw new Error('SAFE_NAME_LIMIT');
+  return `${stem}-${sequence + 1}.json`;
+}
+
+const NAME_RE = /^timeflow-(\d{4})(\d{2})(\d{2})-(\d{2})(\d{2})-(auto|manual|safe)-(\d+)(?:-([1-9]\d{0,4}))?\.json$/;
 
 // 解析文件名 → { at(ms), kind, records }；不匹配返回 null
 export function parseBackupFilename(name) {
   const m = NAME_RE.exec(name || '');
   if (!m) return null;
-  const [, y, mo, d, h, mi, kind, records] = m;
-  const at = new Date(+y, +mo - 1, +d, +h, +mi).getTime();
+  const [, y, mo, d, h, mi, kind, records, sequence] = m;
+  if (sequence && (kind !== 'safe' || +sequence >= 60000)) return null;
+  const at = new Date(+y, +mo - 1, +d, +h, +mi).getTime() + Number(sequence || 0);
   if (Number.isNaN(at)) return null;
   return { name, at, kind, records: +records };
 }

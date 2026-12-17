@@ -1,6 +1,12 @@
 // @ts-check
 import { dayStart } from './dateUtils.js';
 
+export const UNNAMED = '未命名';
+
+export function isPlaceholderName(name) {
+  return !name || name === UNNAMED || name === '未知位置' || name === 'Unnamed' || name === 'Unknown';
+}
+
 export const TRIP_TIMEOUT_MS = 90 * 60 * 1000;
 export const LEGACY_TRIP_ID = 'legacy';
 export const TRANSPORT_MODES = Object.freeze(/** @type {const} */ ([

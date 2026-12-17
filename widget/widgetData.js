@@ -1,7 +1,7 @@
 // @ts-check
 import { formatLocalTime } from '../src/utils/dateUtils';
 import { loadWidgetSnapshot } from './snapshotStorage';
-import { isPlaceholderName } from '../src/utils/stats';
+import { isPlaceholderName } from '../src/utils/travelRules';
 import { settleAndPersist } from '../src/pomodoro/settle';
 import { deriveDisplay } from '../src/pomodoro/engine';
 import { getWidgetLang, getWidgetTheme, makeStrings, fmtWeekday } from './widgetStrings';

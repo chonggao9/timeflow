@@ -1,5 +1,6 @@
 // @ts-check
-import { LEGACY_TRIP_ID, TRIP_TIMEOUT_MS } from './travelRules.js';
+import { translate } from '../i18n/translations.js';
+import { LEGACY_TRIP_ID, TRIP_TIMEOUT_MS, UNNAMED, isPlaceholderName } from './travelRules.js';
 
 // ---- 基础统计 ----
 export function median(arr) {
@@ -21,11 +22,7 @@ export function filterOutliers(arr) {
 }
 
 // ---- 地名占位与业务常量 ----
-export const UNNAMED = '未命名';
-
-export function isPlaceholderName(name) {
-  return !name || name === UNNAMED || name === '未知位置' || name === 'Unnamed' || name === 'Unknown';
-}
+export { UNNAMED, isPlaceholderName };
 
 // ---- 地点聚类 ----
 // 有真名优先按名字归并（改地名立即生效、一个点多个名字各自成条）；占位名（未命名）且
@@ -142,9 +139,8 @@ export function computePathStats(allRecords) {
 export function formatDuration(sec, lang = 'zh') {
   if (!sec) return '--';
   const m = Math.round(sec / 60);
-  if (m < 1) return lang === 'en' ? '<1 min' : '不到1分钟';
-  if (m < 60) return lang === 'en' ? `${m} min` : `${m}分钟`;
-  const h = Math.floor(m / 60), r = m % 60;
-  if (lang === 'en') return r ? `${h}h ${r}m` : `${h}h`;
-  return r ? `${h}小时${r}分` : `${h}小时`;
+  if (m < 1) return translate(lang, 'duration_underMinute');
+  if (m < 60) return translate(lang, 'duration_minutes', { m });
+  const h = Math.floor(m / 60);
+  return translate(lang, m % 60 ? 'duration_mixed' : 'duration_hours', { h, m: m % 60 });
 }

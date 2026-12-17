@@ -31,8 +31,7 @@ import {
   TravelWidget2x2,
 } from '../../widget/widgets/TravelWidgets';
 
-// 双语示例数据生成器
-function makeSampleData(isZh) {
+function makeSampleData(t, strings) {
   return {
     pomo: {
       mode: 'focus',
@@ -43,21 +42,21 @@ function makeSampleData(isZh) {
       totalMs: 25 * 60 * 1000,
       completedToday: 2,
       endsAtHHMM: '12:45',
-      categoryName: isZh ? '深度工作' : 'Deep Work',
+      categoryName: strings.pomoTitle.focus,
     },
     timeline: {
       empty: false,
-      latestName: isZh ? '老街面馆午餐' : 'Noodle House',
+      latestName: t('sample_lunch'),
       latestTime: '12:30',
-      countText: isZh ? '1/4' : '1/4',
-      weekday: isZh ? '周五' : 'Fri',
+      countText: '1/4',
+      weekday: strings.weekdayPrefix + strings.weekdays[5],
       count: 1,
-      checkedCountText: isZh ? '已打卡 1/4' : 'Checked 1/4',
+      checkedCountText: strings.checkedCount.replace('{n}', '1/4'),
       rows: [
-        { done: true, cur: false, name: isZh ? '到达公司' : 'Arrive Office', time: '09:02' },
-        { done: false, cur: true, name: isZh ? '老街面馆午餐' : 'Noodle House', time: isZh ? '待打卡' : 'Pending' },
-        { done: false, cur: false, name: isZh ? '健身房' : 'Gym Workout', time: '18:30' },
-        { done: false, cur: false, name: isZh ? '回家' : 'Return Home', time: '21:00' },
+        { done: true, cur: false, name: t('sample_office'), time: '09:02' },
+        { done: false, cur: true, name: t('sample_lunch'), time: t('sample_pending') },
+        { done: false, cur: false, name: t('sample_gym'), time: '18:30' },
+        { done: false, cur: false, name: t('sample_home'), time: '21:00' },
       ],
     },
   };
@@ -131,7 +130,6 @@ function getWidgetGroups(t, s) {
 
 export default function WidgetGuideModal({ visible, onClose }) {
   const { t, lang } = useI18n();
-  const isZh = lang === 'zh';
   const { isDark } = useTheme();
   const { width: windowWidth } = useWindowDimensions();
 
@@ -167,7 +165,8 @@ export default function WidgetGuideModal({ visible, onClose }) {
   // 舞台滑动手势检测
   const touchStartXRef = useRef(null);
 
-  const sampleData = React.useMemo(() => makeSampleData(isZh), [isZh]);
+  const widgetStrings = React.useMemo(() => makeStrings(lang), [lang]);
+  const sampleData = React.useMemo(() => makeSampleData(t, widgetStrings), [t, widgetStrings]);
   const groups = React.useMemo(() => getWidgetGroups(t, sampleData), [t, sampleData]);
   const currentList = groups[group];
   const currentItem = currentList[idx] || currentList[0];
@@ -176,9 +175,6 @@ export default function WidgetGuideModal({ visible, onClose }) {
   // 调色板
   const pomoPal = modePalette('focus', isDark);
   const tripPal = tripPalette(isDark);
-
-  // 小组件多语言字典与 App 语言动态一致
-  const widgetStrings = React.useMemo(() => makeStrings(lang), [lang]);
 
   // 切换分组
   const handleSwitchGroup = useCallback((targetGroup) => {
@@ -234,11 +230,11 @@ export default function WidgetGuideModal({ visible, onClose }) {
             style={styles.backButton}
             onPress={onClose}
             accessibilityRole="button"
-            accessibilityLabel={isZh ? '返回' : 'Back'}
+            accessibilityLabel={t('common_back')}
           >
             <Ionicons name="chevron-back" size={24} color={isDark ? '#FBEFE4' : '#2A211B'} />
           </TouchableOpacity>
-          <Text style={styles.pageTitle}>{t('widget.guideTitle', '桌面小组件')}</Text>
+          <Text style={styles.pageTitle}>{t('widget.guideTitle')}</Text>
           <View style={styles.backButtonPlaceholder} />
         </View>
 
@@ -249,7 +245,7 @@ export default function WidgetGuideModal({ visible, onClose }) {
         >
           {/* 说明文字 */}
           <Text style={styles.introText}>
-            {t('widget.guideSubtitle', '两个独立的小组件，挑顺手的尺寸放到桌面。')}
+            {t('widget.guideSubtitle')}
           </Text>
 
           {/* 2. 顶部分段滑块切换 */}
@@ -288,7 +284,7 @@ export default function WidgetGuideModal({ visible, onClose }) {
                 style={{ marginRight: 6 }}
               />
               <Text style={[styles.segTabText, group === 'pomo' && styles.segTabTextPomoActive]}>
-                {t('widget.tabPomodoro', '番茄专注')}
+                {t('widget.tabPomodoro')}
               </Text>
             </TouchableOpacity>
 
@@ -304,7 +300,7 @@ export default function WidgetGuideModal({ visible, onClose }) {
                 style={{ marginRight: 6 }}
               />
               <Text style={[styles.segTabText, group === 'trip' && styles.segTabTextTripActive]}>
-                {t('widget.tabTravel', '行程打卡')}
+                {t('widget.tabTravel')}
               </Text>
             </TouchableOpacity>
           </View>
@@ -464,7 +460,7 @@ export default function WidgetGuideModal({ visible, onClose }) {
 
           {/* 7. 添加到桌面（三步连线串联） */}
           <Text style={styles.sectionHeaderTitle}>
-            {t('widget.howToAdd', '添加到桌面')}
+            {t('widget.howToAdd')}
           </Text>
           <View style={styles.stepsCard}>
             <View style={styles.stepItem}>
@@ -514,7 +510,7 @@ export default function WidgetGuideModal({ visible, onClose }) {
                 style={{ marginRight: 8 }}
               />
               <Text style={styles.tipTitle}>
-                {t('widget.batteryTipTitle', '倒计时不准时怎么办')}
+                {t('widget.batteryTipTitle')}
               </Text>
               <Ionicons
                 name={tipOpen ? 'chevron-down' : 'chevron-forward'}
@@ -524,10 +520,7 @@ export default function WidgetGuideModal({ visible, onClose }) {
             </View>
             {tipOpen && (
               <Text style={styles.tipBody}>
-                {t(
-                  'widget.batteryTipBody',
-                  '部分手机系统会清理后台。请在「设置 → 应用管理 → TimeFlow」里开启「允许自启动」，并关闭电池优化，番茄结束提醒才会准时。'
-                )}
+                {t('widget.batteryTipBody')}
               </Text>
             )}
           </TouchableOpacity>
@@ -562,7 +555,7 @@ export default function WidgetGuideModal({ visible, onClose }) {
                   {t('widget.diagCode').replace('{c}', lastError.code || 'ERR_RENDER')}
                 </Text>
                 <Text style={styles.diagText}>
-                  {t('widget.diagTime').replace('{t}', new Date(lastError.ts).toLocaleString())}
+                  {t('widget.diagTime').replace('{t}', new Date(lastError.ts).toLocaleString(lang))}
                 </Text>
                 {lastError.message ? (
                   <Text style={[styles.diagText, { marginTop: 4, opacity: 0.8 }]}>

@@ -82,6 +82,7 @@ export default function TravelScreen() {
     handleLocBarPress,
     undoAction,
     dismissUndo,
+    reconcileTripReminder,
     handleUndo,
     checkinScale,
     chargeProgress,
@@ -103,15 +104,28 @@ export default function TravelScreen() {
   }, []);
 
   // ---- 打卡点编辑抽屉 ----
+  const savingPoint = React.useRef(false);
   const handleSavePointEdit = async (data) => {
-    if (!data || !data.id) return;
-    await updateRecord(data.id, {
-      locationName: data.locationName,
-      mode: data.mode,
-      timestamp: data.timestamp,
-    });
+    if (!data?.id || savingPoint.current) return;
+    const changedTime = data.timestamp !== renameTarget?.timestamp;
+    savingPoint.current = true;
+    try {
+      await updateRecord(data.id, {
+        locationName: data.locationName,
+        mode: data.mode,
+        ...(changedTime ? { timestamp: data.timestamp } : {}),
+      });
+    } catch (error) {
+      Alert.alert(t(error.message === 'POINT_DATE' ? 'travel_sameDayOnly' : 'home.failBody'));
+      return;
+    } finally {
+      savingPoint.current = false;
+    }
+    if (changedTime) dismissUndo();
+    notifyDataChanged();
     if (locStatus === 'no-address' && data.locationName) clearLocation(data.id);
     setRenameTarget(null);
+    if (changedTime) await reconcileTripReminder();
     await loadToday();
     refreshTravelWidgets();
   };

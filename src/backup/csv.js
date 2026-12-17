@@ -2,6 +2,8 @@
 // 真 CSV 导出（可用 Excel 打开）：纯字符串构建，不依赖 RN/expo，可 node 测试。
 // 写入文件时由调用方在最前面加 UTF-8 BOM（﻿），保证 Excel 中文不乱码。
 
+import { translate } from '../i18n/translations.js';
+
 function esc(v) {
   if (v == null) return '';
   let s = String(v);
@@ -25,37 +27,33 @@ function row(cells) {
 
 /**
  * data: { trips, records, focusSessions }（collectData() 的输出子集）。
- * opts: { lang: 'zh'|'en', now: Date }
+ * opts: { lang: string, now: Date }
  * 三段结构：打卡 / 专注 / 行程，段间空行分隔。
  * @param {{ records?: import('../types').TravelRecord[], trips?: import('../types').Trip[], focusSessions?: import('../types').FocusSession[] }} [data]
- * @param {{ lang?: 'zh'|'en', now?: Date }} [opts]
+ * @param {{ lang?: string, now?: Date }} [opts]
  * @returns {string}
  */
 export function buildCsv(data, opts = {}) {
-  const zh = (opts.lang || 'zh') !== 'en';
+  const t = key => translate(opts.lang || 'zh', key);
   const now = ts(opts.now ? opts.now.getTime() : Date.now());
   const records = Array.isArray(data?.records) ? data.records : [];
   const focus = Array.isArray(data?.focusSessions) ? data.focusSessions : [];
   const trips = Array.isArray(data?.trips) ? data.trips : [];
 
   const L = [];
-  L.push(row([zh ? 'TimeFlow 数据导出' : 'TimeFlow data export']));
-  L.push(row([zh ? '生成时间' : 'Generated at', now]));
+  L.push(row([t('csv_title')]));
+  L.push(row([t('csv_created'), now]));
   L.push('');
 
-  L.push(row([zh ? '【打卡】' : '[Check-ins]']));
-  L.push(row(zh
-    ? ['ID', '时间', '地点名称', '纬度', '经度', '出行方式', '行程ID']
-    : ['ID', 'Time', 'Location', 'Latitude', 'Longitude', 'Mode', 'Trip ID']));
+  L.push(row([t('csv_checkins')]));
+  L.push(row(['ID', t('csv_time'), t('csv_place'), t('csv_lat'), t('csv_lng'), t('csv_mode'), t('csv_tripId')]));
   for (const r of records) {
     L.push(row([r.id, ts(r.timestamp), r.locationName, r.lat, r.lng, r.mode, r.tripId]));
   }
   L.push('');
 
-  L.push(row([zh ? '【专注】' : '[Focus sessions]']));
-  L.push(row(zh
-    ? ['ID', '时间', '目标', '时长（秒）', '分类', '备注', '提前结束']
-    : ['ID', 'Time', 'Goal', 'Duration (s)', 'Category', 'Note', 'Partial']));
+  L.push(row([t('csv_focus')]));
+  L.push(row(['ID', t('csv_time'), t('csv_goal'), t('csv_seconds'), t('csv_category'), t('csv_note'), t('csv_partial')]));
   for (const f of focus) {
     L.push(row([
       f.id,
@@ -64,15 +62,13 @@ export function buildCsv(data, opts = {}) {
       f.duration,
       f.category,
       f.note,
-      f.partial ? (zh ? '是' : 'Yes') : (zh ? '否' : 'No')
+      f.partial ? t('csv_yes') : t('csv_no')
     ]));
   }
   L.push('');
 
-  L.push(row([zh ? '【行程】' : '[Trips]']));
-  L.push(row(zh
-    ? ['ID', '开始时间', '结束时间', '名称']
-    : ['ID', 'Start', 'End', 'Name']));
+  L.push(row([t('csv_trips')]));
+  L.push(row(['ID', t('csv_start'), t('csv_end'), t('csv_name')]));
   for (const t of trips) {
     L.push(row([t.id, ts(t.startTs), t.endTs ? ts(t.endTs) : '', t.name]));
   }

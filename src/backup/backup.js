@@ -3,7 +3,7 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import Constants from 'expo-constants';
 import { readBackupTables } from '../storage/store';
-import { PREF_KEYS, buildPackage, makeBackupFilename, extractCounts } from './format';
+import { PREF_KEYS, buildPackage, makeBackupFilename, nextSafeFilename, extractCounts } from './format';
 import { computeBackupFingerprint, computeContentHash } from './hash';
 import { listVersions, readPackage, writeBackupAtomic, removeBackup } from './files';
 import { planPrune } from './plan';
@@ -114,11 +114,12 @@ async function performBackup(kind, force) {
     const now = new Date();
     const pkg = buildPackage(data, data.prefs, { device, createdAt: now.toISOString() });
     const counts = pkg.counts;
-    const name = makeBackupFilename(kind, now, counts.records);
+    const baseName = makeBackupFilename(kind, now, counts.records);
     const fingerprint = kind === 'safe' ? computeBackupFingerprint(pkg) : undefined;
 
     let written;
     try {
+      const name = kind === 'safe' ? nextSafeFilename(baseName, await listVersions()) : baseName;
       written = await writeBackupAtomic(name, JSON.stringify(pkg, null, 2));
     } catch (e) {
       const code = classifyWriteError(e);

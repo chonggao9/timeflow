@@ -9,6 +9,7 @@
 | 分享文件或取消分享 | 显示打开系统面板的时间与所选版本，提示到目标位置确认。旧 savedToFileAt 不作保存证明 | [分享入口](../../src/screens/DataBackupScreen.js) |
 | 不同表中存在相同标识 | 恢复预览按各表主键分别统计，避免漏算 | [预览测试](../../tests/restore-preview.test.cjs) |
 | 清空前安全副本写入失败 | 停止修改，原数据保留 | [撤销测试](../../tests/backup-undo.test.cjs) |
+| 同分钟、相同打卡条数连续恢复 | 首份沿用旧名，后续在扩展名前追加递增序号，如 `safe-0-1.json`。两份均可单独撤销。新版本列表和云端轮转识别两种名称，旧版本需手动导入带序号的 JSON | [重名与轮转测试](../../tests/backup-undo.test.cjs) |
 | 同名安全副本已被替换 | 拒绝使用旧凭据撤销，不能回写另一份快照 | [撤销测试](../../tests/backup-undo.test.cjs) |
 | WebDAV 未确认上传 | 报告上传失败 | [协议测试](../../tests/cloud-upload.test.cjs) |
 | 上传已成功，随后列目录超时 | 仍显示上传成功，后续上传再尝试轮转 | [协议测试](../../tests/cloud-upload.test.cjs) |

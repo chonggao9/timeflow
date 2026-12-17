@@ -93,7 +93,7 @@ export default function FocusInsights({
     const peakStr = metrics.peakPeriods.map(peak => t('insights.summaryPeakSpan', {
       label: getPeriodLabel(peak.key, t),
       span: getPeriodSpan(peak.key, t),
-    })).join(lang === 'zh' ? '、' : ', ');
+    })).join(['zh', 'zh-TW', 'ja-JP'].includes(lang) ? '、' : ', ');
     const [topCat, secondCat] = metrics.categories;
 
     let s = t('insights.summaryBase', {

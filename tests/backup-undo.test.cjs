@@ -74,21 +74,43 @@ function fixture() {
   };
 }
 
-test('同名安全备份被另一份恢复替换后，旧撤销不会读入错误的专注数据', async (t) => {
+test('同一毫秒连续恢复保留独立安全副本，旧名和新名均可撤销', async (t) => {
   t.mock.timers.enable({ apis: ['Date'], now: new Date(2026, 11, 15, 12) });
   const io = fixture();
   const source = format.buildPackage({ focusSessions: [{ id: 'focus', timestamp: 1, duration: 120, partial: false }] });
   const first = await io.restoreFromPackage(source);
   io.setPartial(true);
   const second = await io.restoreFromPackage(source);
-  assert.equal(first.safeName, second.safeName);
+  assert.equal(first.safeName, 'timeflow-20261215-1200-safe-0.json');
+  assert.notEqual(first.safeName, second.safeName);
+  const versions = [...io.files.keys()].map(format.parseBackupFilename);
+  assert.ok(versions[1].at > versions[0].at);
+  assert.equal(versions[1].records, 0);
+  assert.deepEqual(plan.planCloudPrune([versions[1], versions[0],
+    { name: 'later', at: versions[1].at + 1 }, { name: 'last', at: versions[1].at + 2 }]), [first.safeName]);
 
-  assert.deepEqual(await io.undoRestore(first.safeName, first.safeFingerprint), { ok: false, code: 'SAFE_GONE' });
-  assert.equal(io.replacements(), 2);
-  assert.equal(io.files.has(first.safeName), true);
   assert.deepEqual(await io.undoRestore(second.safeName, second.safeFingerprint), { ok: true });
-  assert.equal(io.replacements(), 3);
   assert.equal(io.files.has(second.safeName), false);
+  assert.deepEqual(await io.undoRestore(first.safeName, first.safeFingerprint), { ok: true });
+  assert.equal(io.replacements(), 4);
+});
+
+test('安全副本序号不回填空缺，其他备份类型不接受序号', () => {
+  const base = 'timeflow-20261215-1200-safe-0.json';
+  const versions = [base, 'timeflow-20261215-1200-safe-0-2.json'].map(format.parseBackupFilename);
+  assert.equal(format.nextSafeFilename(base, versions), 'timeflow-20261215-1200-safe-0-3.json');
+  assert.equal(format.parseBackupFilename('timeflow-20261215-1200-auto-0-2.json'), null);
+  assert.equal(format.parseBackupFilename('timeflow-20261215-1200-manual-0-2.json'), null);
+});
+
+test('安全副本被外部替换后，旧撤销不会读入错误的专注数据', async () => {
+  const io = fixture();
+  const source = format.buildPackage({ focusSessions: [] });
+  const first = await io.restoreFromPackage(source);
+  io.files.set(first.safeName, JSON.stringify(source));
+  assert.deepEqual(await io.undoRestore(first.safeName, first.safeFingerprint), { ok: false, code: 'SAFE_GONE' });
+  assert.equal(io.replacements(), 1);
+  assert.equal(io.files.has(first.safeName), true);
 });
 
 test('撤销已验证的快照时，同一运行时不能并发落位新的安全备份', async () => {

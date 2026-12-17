@@ -128,7 +128,7 @@ export default function TravelInsights({
         <View style={{ padding: 14, borderRadius: 16, gap: 4, backgroundColor: colors.primarySoft }}>
           <Text style={{ fontSize: 13, color: colors.primaryStrong }}>{t('insights_modes')}</Text>
           <Text style={{ fontSize: 18, fontWeight: '700', color: colors.ink }}>
-            {topModes.map(mode => t('mode.' + mode)).join(lang === 'zh' ? '、' : ', ') || t('insights_noMode')}
+            {topModes.map(mode => t('mode.' + mode)).join(['zh', 'zh-TW', 'ja-JP'].includes(lang) ? '、' : ', ') || t('insights_noMode')}
           </Text>
         </View>
       )}
