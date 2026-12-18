@@ -6,9 +6,9 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import Svg, { Rect, Path, Circle, Text as SvgText } from 'react-native-svg';
 import { useTheme } from '../theme/ThemeContext';
 import { useI18n } from '../i18n/LanguageContext';
-import { formatDuration, isPlaceholderName, placeKey } from '../utils/stats';
+import { isPlaceholderName, placeKey } from '../utils/stats';
 import { formatLocalTime } from '../utils/dateUtils';
-import { shadow, radius } from '../theme';
+import { radius, shadow, typography } from '../theme';
 
 export default function TripDetailView({
   trip,
@@ -81,7 +81,7 @@ export default function TripDetailView({
           activeOpacity={0.7}
           accessibilityLabel={t('common.cancel')}
         >
-          <Ionicons name="chevron-back" size={24} color={colors.ink} />
+          <Ionicons name="chevron-back" size={24} color={colors.textPrimary} />
         </Touch>
         <Text style={styles.topTitle}>{t('insights.tripDetail')}</Text>
       </View>
@@ -122,13 +122,13 @@ export default function TripDetailView({
               <Circle cx="244" cy="70" r="6" fill="#fff" stroke="#EF5350" strokeWidth="3" />
             )}
             <Circle cx="316" cy="40" r="8" fill="#EF4444" stroke="#fff" strokeWidth="3" />
-            <SvgText x="44" y="152" fontSize="11" fill={colors.ink2} textAnchor="middle">
+            <SvgText x="44" y="152" fontSize="11" fill={colors.textSecondary} textAnchor="middle">
               {fromName}
             </SvgText>
-            <SvgText x="316" y="58" fontSize="11" fill={colors.ink2} textAnchor="middle">
+            <SvgText x="316" y="58" fontSize="11" fill={colors.textSecondary} textAnchor="middle">
               {toName}
             </SvgText>
-            <SvgText x="344" y="20" fontSize="10" fill={colors.ink3} textAnchor="end">
+            <SvgText x="344" y="20" fontSize="11" fill={colors.textSecondary} textAnchor="end">
               {t('insights.schematicRoute')}
             </SvgText>
           </Svg>
@@ -144,7 +144,7 @@ export default function TripDetailView({
               </Text>
             </View>
             <View style={styles.durCol}>
-              <Text style={styles.durLabel}>{t('insights.duration', '耗时')}</Text>
+              <Text style={styles.durLabel}>{t('insights.duration')}</Text>
               <Text style={styles.durBig}>
                 {durationMins}
                 <Text style={styles.durUnit}> {t('insights.min')}</Text>
@@ -327,7 +327,7 @@ export default function TripDetailView({
 const makeStyles = (colors) => StyleSheet.create({
   container: {
     flex: 1,
-    backgroundColor: colors.bg,
+    backgroundColor: colors.background,
   },
   topBar: {
     flexDirection: 'row',
@@ -335,7 +335,7 @@ const makeStyles = (colors) => StyleSheet.create({
     gap: 8,
     paddingHorizontal: 16,
     paddingBottom: 10,
-    backgroundColor: colors.bg,
+    backgroundColor: colors.background,
   },
   backBtn: {
     width: 48,
@@ -346,36 +346,35 @@ const makeStyles = (colors) => StyleSheet.create({
   },
   topTitle: {
     flexShrink: 1,
-    fontSize: 18,
-    fontWeight: '700',
-    color: colors.ink,
+    ...typography.heading,
+    color: colors.textPrimary,
   },
   scroll: {
     flex: 1,
   },
   scrollContent: {
-    padding: 16,
+    padding: 14,
     paddingTop: 4,
     paddingBottom: 40,
-    gap: 14,
+    gap: 10,
   },
 
   mapCard: {
-    backgroundColor: colors.surface,
-    borderRadius: 20,
+    backgroundColor: colors.card,
+    borderRadius: radius.lg,
     overflow: 'hidden',
     ...shadow.card,
     borderWidth: 1,
-    borderColor: colors.line,
+    borderColor: colors.hairline,
   },
 
   card: {
-    backgroundColor: colors.surface,
-    borderRadius: 20,
-    padding: 16,
+    backgroundColor: colors.card,
+    borderRadius: radius.lg,
+    padding: 14,
     ...shadow.card,
     borderWidth: 1,
-    borderColor: colors.line,
+    borderColor: colors.hairline,
     gap: 12,
   },
   rowTop: {
@@ -388,13 +387,13 @@ const makeStyles = (colors) => StyleSheet.create({
     paddingRight: 10,
   },
   mainTitle: {
-    fontSize: 20,
-    fontWeight: '800',
-    color: colors.ink,
+    fontSize: 17,
+    fontWeight: '600',
+    color: colors.textPrimary,
   },
   subtitle: {
     fontSize: 12,
-    color: colors.ink2,
+    color: colors.textSecondary,
     marginTop: 4,
   },
   durCol: {
@@ -402,18 +401,18 @@ const makeStyles = (colors) => StyleSheet.create({
   },
   durLabel: {
     fontSize: 11,
-    color: colors.ink2,
+    color: colors.textSecondary,
   },
   durBig: {
-    fontSize: 28,
-    fontWeight: '800',
+    fontSize: 24,
+    fontWeight: '600',
     color: colors.primaryStrong,
     lineHeight: 32,
     fontVariant: ['tabular-nums'],
   },
   durUnit: {
     fontSize: 13,
-    fontWeight: '700',
+    fontWeight: '500',
     color: colors.primaryStrong,
   },
 
@@ -435,21 +434,20 @@ const makeStyles = (colors) => StyleSheet.create({
   },
 
   tipBox: {
-    backgroundColor: colors.chip,
+    backgroundColor: colors.surfaceSecondary,
     borderRadius: 12,
     paddingVertical: 10,
     paddingHorizontal: 12,
   },
   tipText: {
     fontSize: 13,
-    color: colors.ink2,
+    color: colors.textSecondary,
     lineHeight: 18,
   },
 
   cardSectionTitle: {
-    fontSize: 15,
-    fontWeight: '700',
-    color: colors.ink,
+    ...typography.section,
+    color: colors.textPrimary,
   },
   cardHeaderRow: {
     flexDirection: 'row',
@@ -458,7 +456,7 @@ const makeStyles = (colors) => StyleSheet.create({
   },
   compareCountText: {
     fontSize: 12,
-    color: colors.ink2,
+    color: colors.textSecondary,
   },
 
   timeline: {
@@ -482,7 +480,7 @@ const makeStyles = (colors) => StyleSheet.create({
     backgroundColor: colors.primaryStrong,
   },
   dotLast: {
-    backgroundColor: colors.ink,
+    backgroundColor: colors.textPrimary,
   },
   dotMid: {
     backgroundColor: '#fff',
@@ -506,15 +504,15 @@ const makeStyles = (colors) => StyleSheet.create({
   },
   stopName: {
     fontSize: 14,
-    fontWeight: '700',
-    color: colors.ink,
+    fontWeight: '600',
+    color: colors.textPrimary,
     flex: 1,
     marginRight: 8,
   },
   stopTime: {
     maxWidth: '46%',
     fontSize: 13,
-    color: colors.ink2,
+    color: colors.textSecondary,
   },
   segmentRow: {
     flexWrap: 'wrap',
@@ -525,7 +523,7 @@ const makeStyles = (colors) => StyleSheet.create({
   },
   segmentText: {
     fontSize: 12,
-    color: colors.ink2,
+    color: colors.textSecondary,
   },
   renameLinkBtn: {
     minHeight: 48, minWidth: 48,
@@ -533,8 +531,7 @@ const makeStyles = (colors) => StyleSheet.create({
     paddingHorizontal: 4,
   },
   renameLinkText: {
-    fontSize: 12,
-    fontWeight: '600',
+    ...typography.label,
     color: colors.primaryStrong,
   },
 
@@ -549,16 +546,16 @@ const makeStyles = (colors) => StyleSheet.create({
   compareDate: {
     width: 58,
     fontSize: 12,
-    color: colors.ink2,
+    color: colors.textSecondary,
   },
   compareDateCur: {
-    color: colors.ink,
-    fontWeight: '700',
+    color: colors.textPrimary,
+    fontWeight: '600',
   },
   compareBarTrack: {
     flex: 1,
     height: 12,
-    backgroundColor: colors.chip,
+    backgroundColor: colors.surfaceSecondary,
     borderRadius: 6,
     overflow: 'hidden',
   },
@@ -570,12 +567,12 @@ const makeStyles = (colors) => StyleSheet.create({
     width: 48,
     textAlign: 'right',
     fontSize: 12,
-    color: colors.ink2,
+    color: colors.textSecondary,
     fontVariant: ['tabular-nums'],
   },
   compareValCur: {
-    color: colors.ink,
-    fontWeight: '700',
+    color: colors.textPrimary,
+    fontWeight: '600',
   },
 
   actionsRow: {
@@ -597,7 +594,7 @@ const makeStyles = (colors) => StyleSheet.create({
   actionPrimaryText: {
     color: '#FFFFFF',
     fontSize: 14,
-    fontWeight: '700',
+    fontWeight: '600',
   },
   actionRenamePink: {
     backgroundColor: '#FDE8E8',
@@ -605,15 +602,15 @@ const makeStyles = (colors) => StyleSheet.create({
   actionRenamePinkText: {
     color: '#E02424',
     fontSize: 14,
-    fontWeight: '700',
+    fontWeight: '600',
   },
   actionSecondary: {
-    backgroundColor: colors.surface,
+    backgroundColor: colors.card,
     borderWidth: 1.5,
     borderColor: '#EADFD7',
   },
   actionSecondaryText: {
-    color: colors.ink,
+    color: colors.textPrimary,
     fontSize: 14,
     fontWeight: '600',
   },

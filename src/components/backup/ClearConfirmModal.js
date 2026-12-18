@@ -19,8 +19,8 @@ export default function ClearConfirmModal({ visible, totalCount, busy, onClose, 
 
   return (
     <Dialog visible={visible} busy={busy} onClose={onClose}>
-      <Text style={[styles.title, { color: colors.ink }]}>{t('clear.title')}</Text>
-      <Text style={[styles.body, { color: colors.ink2 }]}>{t('clear.body', { n: totalCount })}</Text>
+      <Text style={[styles.title, { color: colors.textPrimary }]}>{t('clear.title')}</Text>
+      <Text style={[styles.body, { color: colors.textSecondary }]}>{t('clear.body', { n: totalCount })}</Text>
       <SafeNote text={t('clear.safeNote')} />
       <Field label={t('clear.inputHint')}
         value={input}
@@ -39,7 +39,7 @@ export default function ClearConfirmModal({ visible, totalCount, busy, onClose, 
 }
 
 const styles = StyleSheet.create({
-  title: { fontSize: 17, fontWeight: '800', textAlign: 'center' },
+  title: { fontSize: 16, fontWeight: '600', textAlign: 'center' },
   body: { fontSize: 13, lineHeight: 19, textAlign: 'center' },
   btnRow: { flexDirection: 'row', gap: 10 },
 });

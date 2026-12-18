@@ -30,3 +30,20 @@ test('单点行程计次，方式仅统计已知值并保留并列', () => {
   assert.deepEqual(result.modeStats.map(item => item.percent), [50, 50]);
   assert.deepEqual(summarizeTrips(groupTrips(rows.slice(0, 1))).topModes, []);
 });
+
+test('专注明细和统计使用相同分类键，旧标签和未分类均有本地化名称', () => {
+  const { getCategoryMeta, UNCATEGORIZED } = require('../src/utils/focusCategories.js');
+  const { translate } = require('../src/i18n/translations.js');
+  const records = [{ category: '💼 工作', duration: 120 }, { category: null, duration: 60 }];
+  const { categories } = computeFocusMetrics(records);
+  assert.deepEqual(categories.map(c => c.key), ['work', UNCATEGORIZED.key]);
+  for (const lang of ['zh', 'en']) {
+    const t = key => translate(lang, key);
+    for (const [i, record] of records.entries()) {
+      const meta = getCategoryMeta(record.category, t);
+      assert.equal(meta.key, categories[i].key);
+      assert.equal(meta.name, t(i ? 'insights.uncategorized' : 'pomodoro.helpWork'));
+      assert.equal(meta.color, categories[i].color);
+    }
+  }
+});

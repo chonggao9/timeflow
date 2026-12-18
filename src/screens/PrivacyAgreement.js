@@ -15,7 +15,7 @@ export default function PrivacyAgreement({ onClose }) {
     <View style={styles.screen}>
       <View style={[styles.nav, { paddingTop: insets.top }]}>
         <TouchableOpacity style={styles.back} onPress={onClose}>
-          <Ionicons name="chevron-back" size={26} color={colors.ink} />
+          <Ionicons name="chevron-back" size={26} color={colors.textPrimary} />
         </TouchableOpacity>
         <Text style={styles.navTitle}>{t('privacy_title')}</Text>
         <View style={styles.back} />
@@ -37,19 +37,19 @@ export default function PrivacyAgreement({ onClose }) {
 }
 
 const makeStyles = (colors) => StyleSheet.create({
-  screen: { flex: 1, backgroundColor: colors.bg },
+  screen: { flex: 1, backgroundColor: colors.background },
   nav: {
     flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between',
     paddingHorizontal: 10, paddingBottom: 10,
   },
   back: { width: 48, height: 48, alignItems: 'center', justifyContent: 'center' },
-  navTitle: { flexShrink: 1, textAlign: 'center', fontSize: 17, fontWeight: '700', color: colors.ink },
-  content: { padding: 20, paddingBottom: 48 },
-  h1: { fontSize: 22, fontWeight: '800', color: colors.ink },
-  date: { fontSize: 13, color: colors.ink3, marginTop: 4, marginBottom: 12 },
-  p: { fontSize: 14, color: colors.ink2, lineHeight: 22, marginBottom: 4 },
+  navTitle: { flexShrink: 1, textAlign: 'center', fontSize: 16, fontWeight: '600', color: colors.textPrimary },
+  content: { padding: 16, paddingBottom: 48 },
+  h1: { fontSize: 22, fontWeight: '600', color: colors.textPrimary },
+  date: { fontSize: 13, color: colors.textSecondary, marginTop: 4, marginBottom: 12 },
+  p: { fontSize: 14, color: colors.textSecondary, lineHeight: 22, marginBottom: 4 },
   block: { marginTop: 22 },
-  h2: { fontSize: 15, fontWeight: '700', color: colors.ink, marginBottom: 8 },
-  pBody: { fontSize: 14, color: colors.ink2, lineHeight: 23 },
-  footer: { marginTop: 32, fontSize: 13, color: colors.ink3, textAlign: 'center' },
+  h2: { fontSize: 15, fontWeight: '600', color: colors.textPrimary, marginBottom: 8 },
+  pBody: { fontSize: 14, color: colors.textSecondary, lineHeight: 23 },
+  footer: { marginTop: 32, fontSize: 13, color: colors.textSecondary, textAlign: 'center' },
 });

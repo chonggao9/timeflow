@@ -6,7 +6,6 @@ import { useI18n } from '../i18n/LanguageContext';
 
 export default function AbandonActionModal({
   visible,
-  onClose,
   onContinue,
   onEarlyFinish,
   onAbandon,
@@ -19,8 +18,8 @@ export default function AbandonActionModal({
   const canEarlyFinish = focusedSec >= 60;
 
   return (
-    <Dialog sheet visible={visible} onClose={onClose}>
-      <Text style={{ fontSize: 18, fontWeight: '700', color: colors.ink, textAlign: 'center' }}>
+    <Dialog sheet visible={visible} onClose={onContinue}>
+      <Text style={{ fontSize: 16, fontWeight: '600', color: colors.textPrimary, textAlign: 'center' }}>
         {t('pomodoro.abandonModalTitle')}
       </Text>
       <Btn label={t('pomodoro.continueFocus')} onPress={onContinue} />

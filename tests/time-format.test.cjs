@@ -1,12 +1,14 @@
 const assert = require('node:assert/strict');
 const test = require('node:test');
-const { formatLocalTime } = require('../src/utils/dateUtils.js');
-const { fmtHHMM } = require('../src/pomodoro/engine.js');
+const { formatLocalTime, localDateKey } = require('../src/utils/dateUtils.js');
+const { fmtHHMM, todayKey } = require('../src/pomodoro/engine.js');
 const { formatShortDuration } = require('../src/utils/analytics.js');
 const { formatDuration } = require('../src/utils/stats.js');
 
 test('本地时刻固定为 HH:mm，番茄旧导出指向同一实现', () => {
   assert.equal(fmtHHMM, formatLocalTime);
+  assert.equal(todayKey, localDateKey);
+  assert.equal(localDateKey(+new Date(2026, 0, 2, 0, 5)), '2026-01-02');
   assert.equal(formatLocalTime(new Date(2026, 0, 2, 0, 5)), '00:05');
   assert.equal(formatLocalTime(new Date(2026, 0, 2, 9, 7).getTime()), '09:07');
   assert.equal(formatLocalTime(new Date(2026, 0, 2, 23, 59).getTime()), '23:59');

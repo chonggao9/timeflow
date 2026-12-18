@@ -20,5 +20,3 @@ export default function ModeIcon({ mode, size = 20, color }) {
   const { colors } = useTheme();
   return <Ionicons name={ICONS[mode] || ICONS.unknown} size={size} color={color || colors.primaryStrong} />;
 }
-
-export const MODE_ICON_NAME = ICONS;

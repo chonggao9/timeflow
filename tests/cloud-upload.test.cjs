@@ -23,7 +23,6 @@ function openClient(respond) {
     },
     './format': require('../src/backup/format.js'),
     './plan': require('../src/backup/plan.js'),
-    './files': { BACKUP_DIR: 'file:///test/' },
   });
   return { client, requests };
 }

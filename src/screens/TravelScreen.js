@@ -1,7 +1,6 @@
 import { Scene, Touch } from '../components/Surface';
 import React, { useState, useEffect, useMemo } from 'react';
 import {
-  View,
   Text,
   StyleSheet,
   Alert,
@@ -17,7 +16,6 @@ import {
   updateTripName,
   getLastMode,
 } from '../storage/store';
-import { computePathStats, placeKey } from '../utils/stats';
 import { groupTripRecords } from '../utils/travelRules';
 import { getTimeContextPlaceOptions } from '../utils/travelInsights';
 import { useTheme } from '../theme/ThemeContext';
@@ -47,20 +45,12 @@ const LOCATION_MESSAGES = {
 export default function TravelScreen() {
   const focused = useIsFocused();
   const insets = useSafeAreaInsets();
-  const { t, formatDate } = useI18n();
+  const { t } = useI18n();
   const { colors } = useTheme();
   const styles = useMemo(() => makeStyles(colors), [colors]);
   const { today: records, trips, history, loadedAt, loadToday, tipsEnabled } = useHomeData();
   const activeTripId = trips.find((trip) => trip.isActive)?.id ?? null;
   const commonPlaces = useMemo(() => getTimeContextPlaceOptions(history.records, 6, loadedAt), [history.records, loadedAt]);
-  const pathStats = useMemo(() => computePathStats(history.records), [history.records]);
-  const estimate = useMemo(() => {
-    const last = records[records.length - 1];
-    if (!last) return null;
-    const key = placeKey(last);
-    const match = pathStats.find((path) => path.fromKey === key);
-    return match ? { locationName: match.toName, estimatedSec: match.medianSec } : null;
-  }, [records, pathStats]);
   const [mode, setMode] = useState('walk');
 
   // 弹窗与抽屉状态
@@ -96,6 +86,16 @@ export default function TravelScreen() {
     loadToday,
     t,
   });
+
+  // 定位状态提示条稳定后 3 秒自动收起（站点卡片仍保留无定位标记）
+  useEffect(() => {
+    if (!locStatus || !locationRecordId) return undefined;
+    const timer = setTimeout(() => {
+      clearLocation(locationRecordId);
+    }, 3000);
+    timer?.unref?.();
+    return () => clearTimeout(timer);
+  }, [locStatus, locationRecordId, clearLocation]);
 
   // 初始化上次出行方式
   useEffect(() => {
@@ -186,7 +186,6 @@ export default function TravelScreen() {
   };
 
   // ---- 统计计算 ----
-  const dateStr = formatDate(new Date());
 
   const travelRecords = records;
   const travelCount = travelRecords.length;
@@ -207,17 +206,14 @@ export default function TravelScreen() {
 
   return (
     <Scene style={styles.screen}>
-      {!colors.apple && <View style={[styles.header, { paddingTop: insets.top + 10 }]}>
-        <Text style={styles.title}>{t('tab_travel')}</Text>
-        <Text style={styles.date}>{dateStr}</Text>
-      </View>}
       {locStatus && records.some(record => record.id === locationRecordId) && (
-        <Touch style={[styles.location, colors.apple && { marginTop: insets.top }, { backgroundColor: locStatus === 'pending' ? colors.chip : colors.warnBg }]}
+        <Touch style={[styles.location, { marginTop: insets.top + 4 }, { backgroundColor: locStatus === 'pending' ? colors.surfaceSecondary : colors.warnBg }]}
+          hitSlop={{ top: 6, bottom: 6 }}
           accessibilityRole={locStatus === 'pending' ? 'text' : 'button'}
           disabled={locStatus === 'pending'} onPress={handleLocBarPress}>
-          {locStatus === 'pending' && <ActivityIndicator color={colors.primary} />}
+          {locStatus === 'pending' && <ActivityIndicator size="small" color={colors.primary} />}
           <Text accessibilityLiveRegion="polite" style={{
-            color: locStatus === 'pending' ? colors.ink : colors.warn, fontSize: 14, flex: 1,
+            color: locStatus === 'pending' ? colors.textSecondary : colors.warn, fontSize: 12, lineHeight: 16, flex: 1,
           }}>
             {t('travel_saved')} · {t(LOCATION_MESSAGES[locStatus] || 'travel_unavailable')}
           </Text>
@@ -227,7 +223,6 @@ export default function TravelScreen() {
       <TravelScene
         tip={tipsEnabled && !history.records.length && <FirstUseTip task="travel" />}
         tripGroups={tripGroups}
-        estimate={estimate}
         travelCount={travelCount}
         travelDurationSec={travelDurationSec}
         mode={mode}
@@ -251,7 +246,6 @@ export default function TravelScreen() {
         onRenameTrip={setRenameTripTarget}
         onAddStopBetween={setBackfill}
         onQuickName={handleQuickName}
-        onDeleteRecord={handleDeletePoint}
       >
         <UndoBar
           visible={!!undoAction}
@@ -325,30 +319,10 @@ const makeStyles = (colors) =>
   StyleSheet.create({
     screen: {
       flex: 1,
-      backgroundColor: colors.bg,
-    },
-    header: {
-      flexWrap: 'wrap',
-      flexDirection: 'row',
-      alignItems: 'center',
-      justifyContent: 'space-between',
-      paddingHorizontal: 16,
-      paddingBottom: 8,
-    },
-    title: {
-      fontSize: 26,
-      fontWeight: '800',
-      color: colors.ink,
-      lineHeight: 32,
-    },
-    date: {
-      fontSize: 13,
-      fontWeight: '500',
-      color: colors.ink3,
-      marginTop: 2,
+      backgroundColor: colors.background,
     },
     location: {
-      flexDirection: 'row', alignItems: 'center', gap: 10, minHeight: 48,
-      marginHorizontal: 16, marginBottom: 8, padding: 12, borderRadius: 14,
+      flexDirection: 'row', alignItems: 'center', gap: 8, minHeight: 34,
+      marginHorizontal: 16, marginBottom: 4, paddingHorizontal: 12, paddingVertical: 6, borderRadius: 99,
     },
   });

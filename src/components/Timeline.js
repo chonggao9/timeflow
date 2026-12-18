@@ -1,10 +1,11 @@
 import { Touch } from './Surface';
 import React, { useMemo, useState } from 'react';
-import { View, Text, StyleSheet, Alert } from 'react-native';
+import { View, Text, StyleSheet, useWindowDimensions } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
-import { formatDuration, isPlaceholderName, UNNAMED } from '../utils/stats';
+import { formatDuration, isPlaceholderName } from '../utils/stats';
 import { formatLocalTime } from '../utils/dateUtils';
 import { LEGACY_TRIP_ID } from '../utils/travelRules';
+import { radius, typography } from '../theme';
 import { useTheme } from '../theme/ThemeContext';
 import { useI18n } from '../i18n/LanguageContext';
 import ModeIcon from './ModeIcon';
@@ -15,25 +16,32 @@ const countCoords = (records) =>
 
 export default function Timeline({
   groups = [],
-  estimate,
   onRename,
   onShowMap,
   onShowReceipt,
   onChangeSegmentMode,
-  onEndTrip,
   onRenameTrip,
   onAddStopBetween,
   onQuickName,
-  onDeleteRecord,
   commonPlaces = [],
   activeTripId = null,
 }) {
   const { t, lang } = useI18n();
   const { colors } = useTheme();
+  const { width, fontScale } = useWindowDimensions();
   const styles = useMemo(() => makeStyles(colors), [colors]);
 
   // 折叠状态记录：key 为 tripId，true 代表折叠，false 代表展开
   const [collapsedMap, setCollapsedMap] = useState({});
+  const [showOngoingTip, setShowOngoingTip] = useState(true);
+
+  React.useEffect?.(() => {
+    if (!activeTripId) return undefined;
+    setShowOngoingTip(true);
+    const timer = setTimeout(() => setShowOngoingTip(false), 3000);
+    timer?.unref?.();
+    return () => clearTimeout(timer);
+  }, [activeTripId]);
 
   if (!groups.length) {
     return (
@@ -84,6 +92,7 @@ export default function Timeline({
               {/* 行程标题：点击可重命名 */}
               <Touch
                 accessibilityRole="button" style={styles.tripTitleBtn}
+                hitSlop={{ top: 8, bottom: 8, left: 4, right: 8 }}
                 onPress={() => onRenameTrip && onRenameTrip(g)}
                 activeOpacity={0.7}
                 disabled={!onRenameTrip}
@@ -92,18 +101,18 @@ export default function Timeline({
                   {g.name || (g.tripId === LEGACY_TRIP_ID ? t('timeline.legacy') : `${t('timeline.trip')} ${tripNumber}`)}
                 </Text>
                 {onRenameTrip && (
-                  <Ionicons name="pencil-sharp" size={11} color={colors.ink3} style={{ marginLeft: 3 }} />
+                  <Ionicons name="pencil-sharp" size={11} color={colors.textSecondary} style={{ marginLeft: 3 }} />
                 )}
               </Touch>
 
               {isOngoing ? (
                 <View style={styles.badgeOngoing}>
                   <View style={styles.badgeDotRed} />
-                  <Text style={styles.badgeOngoingText}>{t('home.tripOngoing', '进行中')}</Text>
+                  <Text style={styles.badgeOngoingText}>{t('home.tripOngoing')}</Text>
                 </View>
               ) : (
                 <View style={styles.badgeEnded}>
-                  <Text style={styles.badgeEndedText}>{t('home.tripEnded', '已结束')}</Text>
+                  <Text style={styles.badgeEndedText}>{t('home.tripEnded')}</Text>
                 </View>
               )}
             </View>
@@ -124,55 +133,46 @@ export default function Timeline({
           </View>
 
           <Touch style={styles.expandTrigger} onPress={toggle}
+            hitSlop={{ top: 8, bottom: 8, left: 6, right: 6 }}
             accessibilityRole="button" accessibilityState={{ expanded: !isCollapsed }}>
             <Text style={styles.expandTriggerText}>{t(isCollapsed ? 'home.tripExpand' : 'home.tripCollapse')}</Text>
-            <Ionicons name={isCollapsed ? 'chevron-down' : 'chevron-up'} size={15} color={colors.primaryStrong} />
+            <Ionicons name={isCollapsed ? 'chevron-down' : 'chevron-up'} size={14} color={colors.primaryStrong} />
           </Touch>
         </View>
         {!isCollapsed && (
           <View style={styles.tripActionsRow}>
-            {/* 进行中显式结束行程按钮 */}
-            {isOngoing && onEndTrip && (
-              <Touch
-                accessibilityRole="button" style={styles.endTripBtn}
-                onPress={() => onEndTrip(g.tripId)}
-                activeOpacity={0.7}
-              >
-                <Ionicons name="stop-circle-outline" size={13} color={colors.err} />
-                <Text style={styles.endTripBtnText}>{t('trip.end', '结束行程')}</Text>
-              </Touch>
-            )}
-
-            {onShowReceipt && g.records.length > 0 && !(colors.apple && (isOngoing || (!activeTripId && gi === 0))) && (
+            {onShowReceipt && g.records.length > 0 && !isOngoing && (activeTripId || gi !== 0) && (
               <Touch
                 accessibilityRole="button" style={styles.ghostBtn}
+                hitSlop={{ top: 6, bottom: 6, left: 4, right: 4 }}
                 onPress={() => onShowReceipt(g)}
                 activeOpacity={0.7}
               >
                 <Ionicons name="receipt-outline" size={13} color={colors.primaryStrong} />
-                <Text style={styles.ghostBtnText}>{t('receipt.btn', '小票')}</Text>
+                <Text style={styles.ghostBtnText}>{t('receipt.btn')}</Text>
               </Touch>
             )}
 
             <Touch
               accessibilityRole="button" accessibilityState={{ disabled: coordsCount < 2 }}
+              hitSlop={{ top: 6, bottom: 6, left: 4, right: 4 }}
               style={[styles.ghostBtn, coordsCount < 2 && styles.ghostBtnDisabled]}
               onPress={() => handleMapPress(g)}
               activeOpacity={coordsCount < 2 ? 1 : 0.7}
               disabled={coordsCount < 2}
             >
-              <Ionicons name="map-outline" size={13} color={coordsCount < 2 ? colors.ink3 : colors.primaryStrong} />
+              <Ionicons name="map-outline" size={13} color={coordsCount < 2 ? colors.textSecondary : colors.primaryStrong} />
               <Text style={[styles.ghostBtnText, coordsCount < 2 && styles.ghostBtnTextDisabled]}>
-                {t('timeline.mapBtn', '轨迹')}
+                {t('timeline.mapBtn')}
               </Text>
             </Touch>
           </View>
         )}
 
-        {/* 进行中行程规则提示条 */}
-        {isOngoing && !isCollapsed && (
+        {/* 进行中行程规则提示条（3 秒自动收起） */}
+        {isOngoing && !isCollapsed && showOngoingTip && (
           <View style={styles.ongoingBanner}>
-            <Ionicons name="information-circle-outline" size={13} color={colors.primaryStrong} />
+            <Ionicons name="information-circle-outline" size={12} color={colors.primaryStrong} />
             <Text style={styles.ongoingBannerText}>
               {t('trip.runningDuration', { min: ongoingMin })} · {t('trip.autoEndRule')}
             </Text>
@@ -238,7 +238,7 @@ export default function Timeline({
                                 isCurrent && styles.pointNameCurrent,
                                 isStart && styles.pointNameStart,
                               ]}
-                              numberOfLines={2}
+                              numberOfLines={width < 360 || fontScale > 1.15 ? undefined : 2}
                             >
                               {displayName}
                             </Text>
@@ -246,8 +246,20 @@ export default function Timeline({
                             {/* 定位状态指示 */}
                             {r.lat == null && (
                               <View style={styles.locBadge}>
-                                <Ionicons name="navigate-outline" size={10} color={colors.ink3} />
-                                <Text style={styles.locBadgeText}>{t('timeline.noLocation', '未定位')}</Text>
+                                <Ionicons name="navigate-outline" size={10} color={colors.textSecondary} />
+                                <Text style={styles.locBadgeText}>{t('timeline.noLocation')}</Text>
+                              </View>
+                            )}
+
+                            {isCurrent && (
+                              <View style={styles.pillCurrent}>
+                                <Text style={styles.pillCurrentText}>{t('home.tripCurrent')}</Text>
+                              </View>
+                            )}
+
+                            {isStart && (
+                              <View style={styles.pillStart}>
+                                <Text style={styles.pillStartText}>{t('home.tripStart')}</Text>
                               </View>
                             )}
                           </View>
@@ -255,7 +267,7 @@ export default function Timeline({
                           {/* 无名点直接外露常用地点快捷芯片 */}
                           {isUnnamed && commonPlaces && commonPlaces.length > 0 && onQuickName && (
                             <View style={styles.quickChipRow}>
-                              <Text style={styles.quickChipLabel}>{t('timeline.quickName', '设为:')}</Text>
+                              <Text style={styles.quickChipLabel}>{t('timeline.quickName')}</Text>
                               {commonPlaces.slice(0, 3).map((place, pIdx) => (
                                 <Touch
                                   key={'quick-node-' + r.id + '-' + pIdx}
@@ -270,22 +282,10 @@ export default function Timeline({
                           )}
                         </View>
 
-                        {isCurrent && (
-                          <View style={styles.pillCurrent}>
-                            <Text style={styles.pillCurrentText}>{t('home.tripCurrent', '当前')}</Text>
-                          </View>
-                        )}
-
-                        {isStart && (
-                          <View style={styles.pillStart}>
-                            <Text style={styles.pillStartText}>{t('home.tripStart', '起点')}</Text>
-                          </View>
-                        )}
-
                         <Ionicons
                           name="chevron-forward"
                           size={14}
-                          color={isCurrent ? colors.primaryStrong : colors.ink3}
+                          color={isCurrent ? colors.primaryStrong : colors.textSecondary}
                         />
                       </Touch>
                     </View>
@@ -296,11 +296,12 @@ export default function Timeline({
                     <View style={styles.segmentRow}>
                       <View style={{ width: 42 }} />
                       <View style={styles.segmentLineCol}>
-                        <View style={colors.apple ? { flex: 1, borderLeftWidth: 2, borderStyle: 'dashed', borderColor: colors.ink2 } : styles.segmentVerticalLine} />
+                        <View style={{ flex: 1, borderLeftWidth: 2, borderStyle: 'dashed', borderColor: colors.textSecondary }} />
                       </View>
                       <View style={styles.segmentContent}>
                         <Touch
                           accessibilityRole="button" style={styles.segmentPill}
+                          hitSlop={{ top: 8, bottom: 8, left: 4, right: 4 }}
                           onPress={() => onChangeSegmentMode && onChangeSegmentMode(r)}
                           activeOpacity={0.7}
                         >
@@ -315,6 +316,7 @@ export default function Timeline({
                         {onAddStopBetween && (
                           <Touch
                             accessibilityRole="button" style={styles.addStopBtn}
+                            hitSlop={{ top: 8, bottom: 8, left: 4, right: 4 }}
                             onPress={() => {
                               const middleTs = Math.round((r.timestamp + rev[j + 1].timestamp) / 2);
                               onAddStopBetween({ timestamp: middleTs, tripId: g.tripId, mode: r.mode || 'walk' });
@@ -322,7 +324,7 @@ export default function Timeline({
                             activeOpacity={0.7}
                           >
                             <Ionicons name="add" size={12} color={colors.primaryStrong} />
-                            <Text style={styles.addStopBtnText}>{t('timeline.addStopBetween', '补一站')}</Text>
+                            <Text style={styles.addStopBtnText}>{t('timeline.addStopBetween')}</Text>
                           </Touch>
                         )}
                       </View>
@@ -354,63 +356,66 @@ const makeStyles = (colors) =>
       width: 64,
       height: 64,
       borderRadius: 32,
-      backgroundColor: colors.primarySoft,
+      backgroundColor: colors.primaryTint,
       alignItems: 'center',
       justifyContent: 'center',
       marginBottom: 14,
     },
     emptyText: {
-      fontSize: 16,
-      fontWeight: '700',
-      color: colors.ink,
+      ...typography.section,
+      color: colors.textPrimary,
       marginBottom: 6,
     },
     emptyHint: {
       fontSize: 13,
-      color: colors.ink2,
+      color: colors.textSecondary,
     },
     tripCard: {
-      backgroundColor: colors.surface,
-      borderWidth: 1,
-      borderColor: colors.line,
-      borderRadius: 20,
+      backgroundColor: colors.card,
+      borderWidth: 0.5,
+      borderColor: colors.hairline,
+      borderRadius: radius.lg,
       overflow: 'hidden',
-      marginBottom: 10,
+      marginBottom: 12,
     },
     tripHeader: {
       flexDirection: 'row',
       alignItems: 'center',
       justifyContent: 'space-between',
-      paddingHorizontal: 14,
-      paddingVertical: 10,
-      borderBottomWidth: 1,
-      borderBottomColor: colors.line,
+      paddingHorizontal: 15,
+      paddingTop: 13,
+      paddingBottom: 10,
+      gap: 8,
     },
     tripHeaderLeft: {
       flex: 1,
       minWidth: 0,
+      gap: 3,
     },
     tripBadgeRow: {
       flexDirection: 'row',
+      flexWrap: 'wrap',
       alignItems: 'center',
       gap: 8,
     },
     tripTitleBtn: {
-      minWidth: 48, minHeight: 48,
+      paddingVertical: 2,
       flexDirection: 'row',
       alignItems: 'center',
-      maxWidth: '65%',
+      maxWidth: '68%',
     },
     tripTitleText: {
-      fontSize: 15,
-      fontWeight: '800',
-      color: colors.ink,
+      flexShrink: 1,
+      fontSize: 14,
+      fontWeight: '600',
+      color: colors.textPrimary,
     },
     badgeOngoing: {
+      maxWidth: '100%',
       flexDirection: 'row',
       alignItems: 'center',
       gap: 4,
-      backgroundColor: colors.primarySoft,
+      backgroundColor: colors.primaryTint,
       borderRadius: 8,
       paddingHorizontal: 7,
       paddingVertical: 2,
@@ -422,124 +427,120 @@ const makeStyles = (colors) =>
       backgroundColor: colors.primary,
     },
     badgeOngoingText: {
+      flexShrink: 1,
       fontSize: 11,
-      fontWeight: '700',
+      fontWeight: '500',
       color: colors.primaryStrong,
     },
     badgeEnded: {
-      backgroundColor: colors.chip,
+      maxWidth: '100%',
+      backgroundColor: colors.surfaceSecondary,
       borderRadius: 8,
       paddingHorizontal: 7,
       paddingVertical: 2,
     },
     badgeEndedText: {
       fontSize: 11,
-      fontWeight: '600',
-      color: colors.ink2,
+      fontWeight: '500',
+      color: colors.textSecondary,
     },
     tripSubCollapsed: {
       fontSize: 12,
-      color: colors.ink2,
+      color: colors.textSecondary,
       marginTop: 2,
     },
     tripSubExpanded: {
       fontSize: 13,
-      fontWeight: '700',
-      color: colors.ink2,
+      fontWeight: '500',
+      color: colors.textSecondary,
       marginTop: 2,
     },
     tripSubDur: {
       fontWeight: '500',
-      color: colors.ink2,
+      color: colors.textSecondary,
     },
     expandTrigger: {
-      minWidth: 48, minHeight: 48,
+      maxWidth: '45%',
+      minHeight: 32,
+      paddingHorizontal: 10,
+      paddingVertical: 5,
+      borderRadius: 99,
+      backgroundColor: colors.surfaceSecondary,
       flexDirection: 'row',
       alignItems: 'center',
       gap: 4,
     },
     expandTriggerText: {
-      fontSize: 13,
-      fontWeight: '700',
+      flexShrink: 1,
+      fontSize: 12,
+      fontWeight: '600',
       color: colors.primaryStrong,
     },
     tripActionsRow: {
-      paddingHorizontal: 12, paddingVertical: 10, flexWrap: 'wrap',
+      paddingHorizontal: 15, paddingBottom: 10, paddingTop: 0, flexWrap: 'wrap',
       flexDirection: 'row',
       alignItems: 'center',
-      gap: 6,
-    },
-    endTripBtn: {
-      minWidth: 48, minHeight: 48,
-      paddingHorizontal: 9,
-      borderRadius: 9,
-      backgroundColor: colors.errBg,
-      flexDirection: 'row',
-      alignItems: 'center',
-      gap: 4,
-    },
-    endTripBtnText: {
-      fontSize: 12,
-      fontWeight: '700',
-      color: colors.err,
+      gap: 8,
     },
     ghostBtn: {
-      minWidth: 48, minHeight: 48,
-      paddingHorizontal: 9,
-      borderRadius: 9,
-      backgroundColor: colors.primarySoft,
+      minHeight: 30,
+      paddingHorizontal: 11,
+      paddingVertical: 5,
+      borderRadius: 99,
+      backgroundColor: colors.primaryTint,
       flexDirection: 'row',
       alignItems: 'center',
       gap: 4,
     },
     ghostBtnDisabled: {
       opacity: 0.5,
-      backgroundColor: colors.chip,
+      backgroundColor: colors.surfaceSecondary,
     },
     ghostBtnText: {
-      fontSize: 12,
-      fontWeight: '700',
+      ...typography.label,
       color: colors.primaryStrong,
     },
     ghostBtnTextDisabled: {
-      color: colors.ink3,
+      color: colors.textSecondary,
     },
     ongoingBanner: {
       flexDirection: 'row',
       alignItems: 'center',
-      backgroundColor: colors.primarySoft,
-      paddingHorizontal: 14,
-      paddingVertical: 6,
-      gap: 6,
-      borderBottomWidth: 1,
-      borderBottomColor: colors.line,
+      backgroundColor: colors.primaryTint,
+      marginHorizontal: 14,
+      marginBottom: 4,
+      paddingHorizontal: 10,
+      paddingVertical: 5,
+      borderRadius: 9,
+      gap: 5,
     },
     ongoingBannerText: {
-      fontSize: 12,
-      fontWeight: '600',
+      fontSize: 11.5,
+      fontWeight: '500',
       color: colors.primaryStrong,
       flex: 1,
     },
     trackContainer: {
-      paddingHorizontal: 12,
-      paddingVertical: 12,
+      paddingHorizontal: 14,
+      paddingTop: 8,
+      paddingBottom: 14,
     },
     nodeRow: {
       flexDirection: 'row',
       alignItems: 'flex-start',
-      gap: 8,
-      marginVertical: 4,
+      gap: 10,
+      marginVertical: 3,
     },
     nodeTime: {
       minWidth: 42,
       textAlign: 'right',
       fontSize: 13,
-      fontWeight: '600',
-      color: colors.ink2,
+      fontWeight: '500',
+      color: colors.textSecondary,
       paddingTop: 12,
     },
     nodeTimeCurrent: {
-      fontWeight: '800',
+      fontWeight: '600',
       color: colors.primaryStrong,
     },
     lineCol: {
@@ -553,7 +554,7 @@ const makeStyles = (colors) =>
       width: 16,
       height: 16,
       borderRadius: 8,
-      backgroundColor: colors.primarySoft,
+      backgroundColor: colors.primaryTint,
       alignItems: 'center',
       justifyContent: 'center',
     },
@@ -567,22 +568,22 @@ const makeStyles = (colors) =>
       width: 10,
       height: 10,
       borderRadius: 5,
-      backgroundColor: colors.surface,
+      backgroundColor: colors.card,
       borderWidth: 2,
-      borderColor: colors.ink3,
+      borderColor: colors.textSecondary,
     },
     normalDot: {
       width: 8,
       height: 8,
       borderRadius: 4,
-      backgroundColor: colors.ink3,
+      backgroundColor: colors.textSecondary,
     },
     verticalLine: {
       position: 'absolute',
       top: 28,
       bottom: -4,
       width: 2,
-      backgroundColor: colors.line2,
+      backgroundColor: colors.divider,
     },
     pointCardWrap: {
       flex: 1,
@@ -592,21 +593,22 @@ const makeStyles = (colors) =>
       minHeight: 48,
       flexDirection: 'row',
       alignItems: 'center',
-      paddingHorizontal: 12,
-      paddingVertical: 8,
+      paddingHorizontal: 14,
+      paddingVertical: 10,
       gap: 8,
-      backgroundColor: colors.surface,
-      borderWidth: 1.5,
-      borderColor: colors.line,
-      borderRadius: 14,
+      backgroundColor: colors.surfaceSecondary,
+      borderWidth: 1,
+      borderColor: colors.hairline,
+      borderRadius: radius.md,
     },
     pointCardCurrent: {
-      backgroundColor: colors.primarySoft,
+      backgroundColor: colors.primaryTint,
+      borderWidth: 1.5,
       borderColor: colors.primaryStrong,
     },
     pointCardStart: {
-      backgroundColor: colors.chip,
-      borderColor: colors.line2,
+      backgroundColor: colors.surfaceSecondary,
+      borderColor: colors.divider,
     },
     pointInfoCol: {
       flex: 1,
@@ -619,31 +621,29 @@ const makeStyles = (colors) =>
       gap: 6,
     },
     pointName: {
-      fontSize: 15,
-      fontWeight: '700',
-      color: colors.ink,
+      ...typography.row,
+      color: colors.textPrimary,
       flexShrink: 1,
     },
     pointNameCurrent: {
-      fontSize: 16,
-      fontWeight: '800',
+      ...typography.section,
       color: colors.primaryStrong,
     },
     pointNameStart: {
-      color: colors.ink,
+      color: colors.textPrimary,
     },
     locBadge: {
       flexDirection: 'row',
       alignItems: 'center',
       gap: 2,
-      backgroundColor: colors.surface2,
+      backgroundColor: colors.surfaceSecondary,
       paddingHorizontal: 5,
       paddingVertical: 1,
       borderRadius: 4,
     },
     locBadgeText: {
-      fontSize: 10,
-      color: colors.ink3,
+      fontSize: 11,
+      color: colors.textSecondary,
     },
     quickChipRow: {
       flexDirection: 'row',
@@ -653,26 +653,26 @@ const makeStyles = (colors) =>
       marginTop: 4,
     },
     quickChipLabel: {
-      fontSize: 10,
-      color: colors.ink3,
+      fontSize: 11,
+      color: colors.textSecondary,
       fontWeight: '600',
     },
     quickChipItem: {
-      maxWidth: '100%', minHeight: 48, minWidth: 48, justifyContent: 'center',
-      backgroundColor: colors.surface2,
-      paddingHorizontal: 6,
-      paddingVertical: 2,
-      borderRadius: 6,
+      maxWidth: '100%', minHeight: 30, justifyContent: 'center',
+      backgroundColor: colors.card,
+      paddingHorizontal: 8,
+      paddingVertical: 4,
+      borderRadius: 8,
       borderWidth: 1,
-      borderColor: colors.line,
+      borderColor: colors.hairline,
     },
     quickChipItemText: {
-      fontSize: 12,
-      fontWeight: '600',
+      ...typography.label,
       color: colors.primaryStrong,
     },
     pillCurrent: {
-      maxWidth: '40%',
+      maxWidth: '100%',
+      marginLeft: 'auto',
       backgroundColor: colors.primary,
       borderRadius: 8,
       paddingHorizontal: 8,
@@ -680,38 +680,34 @@ const makeStyles = (colors) =>
     },
     pillCurrentText: {
       fontSize: 11,
-      fontWeight: '700',
-      color: colors.surface,
+      fontWeight: '500',
+      color: colors.card,
     },
     pillStart: {
-      maxWidth: '40%',
-      backgroundColor: colors.line2,
+      maxWidth: '100%',
+      marginLeft: 'auto',
+      backgroundColor: colors.divider,
       borderRadius: 8,
       paddingHorizontal: 8,
       paddingVertical: 3,
     },
     pillStartText: {
       fontSize: 11,
-      fontWeight: '700',
-      color: colors.ink2,
+      fontWeight: '500',
+      color: colors.textSecondary,
     },
     segmentRow: {
       flexDirection: 'row',
       alignItems: 'center',
-      gap: 8,
-      paddingVertical: 4,
+      gap: 10,
+      paddingVertical: 6,
     },
     segmentLineCol: {
       width: 16,
       alignItems: 'center',
       alignSelf: 'stretch',
-      marginTop: -4,
-      marginBottom: -22,
-    },
-    segmentVerticalLine: {
-      flex: 1,
-      width: 2,
-      backgroundColor: colors.line2,
+      marginTop: -3,
+      marginBottom: -20,
     },
     segmentContent: {
       flexWrap: 'wrap',
@@ -722,34 +718,34 @@ const makeStyles = (colors) =>
     },
     segmentPill: {
       maxWidth: '100%',
-      minWidth: 48, minHeight: 48,
+      minHeight: 30,
       alignSelf: 'flex-start',
-      paddingHorizontal: 9,
-      borderRadius: colors.apple ? 99 : 10,
-      backgroundColor: colors.primarySoft,
+      paddingHorizontal: 11,
+      paddingVertical: 5,
+      borderRadius: 99,
+      backgroundColor: colors.primaryTint,
       flexDirection: 'row',
       alignItems: 'center',
       gap: 5,
     },
     segmentPillText: {
       flexShrink: 1,
-      fontSize: 12,
-      fontWeight: '700',
+      ...typography.label,
       color: colors.primaryStrong,
     },
     addStopBtn: {
       maxWidth: '100%',
-      minWidth: 48, minHeight: 48,
+      minHeight: 30,
       flexDirection: 'row',
       alignItems: 'center',
-      gap: 2,
-      paddingHorizontal: 7,
-      paddingVertical: 4,
-      borderRadius: 8,
+      gap: 3,
+      paddingHorizontal: 9,
+      paddingVertical: 5,
+      borderRadius: 99,
     },
     addStopBtnText: {
       flexShrink: 1,
-      fontSize: 13,
+      fontSize: 12,
       fontWeight: '600',
       color: colors.primaryStrong,
     },

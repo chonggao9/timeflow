@@ -1,5 +1,23 @@
-// TimeFlow 设计令牌 —— 统一语义 Token + 多皮肤适配
-import { SKINS, getSkinTokens, DEFAULT_SKIN } from './theme/skins.js';
+// Apple 浅色、深色与专注沉浸模式
+const palette = {
+  light: {
+    background: '#F5F6FA', card: '#FFFFFF', surfaceSecondary: '#EEF1F7',
+    hairline: 'rgba(15,23,42,0.075)', divider: '#DFE4EF', glass: 'rgba(255,255,255,0.92)',
+    textPrimary: '#0F172A', textSecondary: '#526077',
+    blue: '#3B63FB', primary2: '#6366F1', primaryTint: '#E8EDFF',
+    primary: '#294ACA', primaryStrong: '#243EAC', onPrimary: '#FFFFFF', accent: '#10B981',
+    land: '#E8EEF5', water: '#CBDDF2', park: '#D6EBDD', road: '#FFFFFF',
+  },
+  dark: {
+    background: '#090B10', card: '#131620', surfaceSecondary: '#1B2030',
+    hairline: 'rgba(255,255,255,0.08)', divider: '#303646', glass: 'rgba(24,28,40,0.94)',
+    textPrimary: '#F8FAFC', textSecondary: '#9AA6BC',
+    blue: '#5B82FF', primary2: '#818CF8', primaryTint: '#202D52',
+    primary: '#A1B8FF', primaryStrong: '#B3C6FF', onPrimary: '#090B10', accent: '#34D399',
+    land: '#111824', water: '#0B2239', park: '#0F2922', road: '#1F2B3D',
+  },
+  immersive: { background: '#070911', card: '#111524', surfaceSecondary: '#171D2F', glass: 'rgba(20,25,40,0.92)' },
+};
 
 function hexToRgb(hex) {
   const n = parseInt(hex.replace('#', ''), 16);
@@ -14,22 +32,18 @@ function rgbToHex(r, g, b) {
 }
 
 function mix(hexA, hexB, weight = 0.5) {
-  try {
-    const [r1, g1, b1] = hexToRgb(hexA);
-    const [r2, g2, b2] = hexToRgb(hexB);
-    return rgbToHex(
-      r1 * weight + r2 * (1 - weight),
-      g1 * weight + g2 * (1 - weight),
-      b1 * weight + b2 * (1 - weight)
-    );
-  } catch (e) {
-    return hexA;
-  }
+  const [r1, g1, b1] = hexToRgb(hexA);
+  const [r2, g2, b2] = hexToRgb(hexB);
+  return rgbToHex(
+    r1 * weight + r2 * (1 - weight),
+    g1 * weight + g2 * (1 - weight),
+    b1 * weight + b2 * (1 - weight)
+  );
 }
 
-export function makeShadows(colors, isDark = false) {
-  const baseColor = isDark ? '#000000' : (colors?.textPrimary || '#121212');
-  const priColor = colors?.primary || '#E5484D';
+function makeShadows(colors, isDark = false) {
+  const baseColor = isDark ? '#000000' : colors.textPrimary;
+  const priColor = colors.primary;
   return {
     sm: {
       shadowColor: baseColor,
@@ -76,109 +90,68 @@ export function makeShadows(colors, isDark = false) {
   };
 }
 
-/**
- * 构造完整语义颜色字典（10个标准核心 Token + 派生别名）
- */
-export function createThemeColors(skinId = DEFAULT_SKIN, isDark = false, immersive = false) {
-  const apple = skinId === 'apple';
-  immersive = apple && immersive;
+export function createThemeColors(isDark = false, immersive = false) {
   isDark = isDark || immersive;
-  const t = immersive ? { ...SKINS.apple.dark, ...SKINS.apple.immersive } : getSkinTokens(skinId, isDark);
-
-  // 基于当前皮肤派生次级/背景辅助色，彻底消除不同皮肤下的暖棕残留
-  const derivedPast = mix(t.divider, t.textSecondary, 0.7);
-  const derivedChip = mix(t.primaryTint, t.card, 0.4);
-  const derivedIdleBg = mix(t.divider, t.card, 0.6);
-
+  const t = immersive ? { ...palette.dark, ...palette.immersive } : isDark ? palette.dark : palette.light;
   const colors = {
     ...t,
     white: '#FFFFFF',
-    blue: t.blue || t.primary,
     heat: isDark ? ['#1B2030', '#243660', '#30477F', '#A1B8FF', '#C2CDFF'] : ['#EEF1F7', '#DFE6FF', '#ABBCFF', '#3655CA', '#203B9B'],
-    apple,
-    immersive,
-    // 1. 标准统一核心语义 Token
-    primary: t.primary,
-    primary2: t.primary2,
-    primaryStrong: t.primaryStrong,
-    primaryTint: t.primaryTint,
-    background: t.background,
-    card: t.card,
-    textPrimary: t.textPrimary,
-    textSecondary: t.textSecondary,
-    divider: t.divider,
-    accent: t.accent,
-    onPrimary: t.onPrimary,
-
-    // 2. 向后兼容现有页面的语义别名（完全由皮肤 Token 派生）
-    bg: t.background,
-    surface: t.card,
-    primarySoft: t.primaryTint,
-    primarySofter: t.primaryTint,
-    ink: t.textPrimary,
-    ink2: t.textSecondary,
-    ink3: t.textSecondary,
-    line: t.divider,
-    line2: t.divider,
-    border: t.divider,
-    canvas: t.background,
-    past: derivedPast,
-    chip: t.surfaceSecondary || derivedChip,
     scrim: isDark ? 'rgba(0,0,0,0.7)' : 'rgba(15,20,25,0.36)',
-
-    // 3. 业务状态语义色（保持固定，不随皮肤漂移）
-    feedback: isDark ? '#40332E' : '#322824',
-    onFeedback: '#FFFFFF',
-    feedbackAction: '#FFBEAB',
     onError: isDark ? '#2A1210' : '#FFFFFF',
     success: isDark ? '#5CC08F' : '#207148',
-    danger: isDark ? '#F08A7A' : '#B02D32',
-    ok: isDark ? '#5CC08F' : '#207148',
-    okBg: isDark ? '#1E3227' : '#E5F4EA',
+    successBg: isDark ? '#1E3227' : '#E5F4EA',
     warn: isDark ? '#E0A94E' : '#895309',
     warnBg: isDark ? '#33291A' : '#FCF1D9',
     err: isDark ? '#F27D72' : '#B02D32',
     errBg: isDark ? '#3A2320' : '#FDE7E4',
-    idle: t.textSecondary,
-    idleBg: derivedIdleBg,
-    ico: t.primary,
-    icoBg: t.primaryTint,
     info: isDark ? '#7FA8DC' : '#315E99',
     infoBg: isDark ? '#22303F' : '#E7EFFB',
-  };
-
-  if (apple) Object.assign(colors, {
     feedback: t.textPrimary, onFeedback: t.background,
     feedbackAction: isDark ? '#243EAC' : '#A1B8FF',
     buttonShade: 'rgba(0,0,45,0.14)', violet: '#8B5CF6',
     gradient: ['#3B63FB', '#6366F1'],
     wash: [mix('#3B63FB', t.card, 0.125), mix('#10B981', t.card, 0.1)],
-    line: t.hairline, idleBg: t.surfaceSecondary,
-  });
+  };
   const shadow = makeShadows(colors, isDark);
   const panel = {
-    ...shadow.card, backgroundColor: colors.surface, borderRadius: radius.lg,
-    borderWidth: 0.5, borderTopWidth: isDark ? 1 : 0.5, borderColor: colors.line,
+    ...shadow.card, backgroundColor: colors.card, borderRadius: radius.lg,
+    borderWidth: 0.5, borderTopWidth: isDark ? 1 : 0.5, borderColor: colors.hairline,
   };
   return { ...colors, panel, shadow };
 }
 
+const compact = { inset: 12, gap: 10 };
+const standard = { inset: 16, gap: 12 };
+const spacious = { inset: 18, gap: 14 };
+
+/** @param {number} width 可用窗口宽度（dp） */
+export function layoutForWidth(width) {
+  return width < 360 ? compact : width < 400 ? standard : spacious;
+}
+
+export const typography = /** @type {const} */ ({
+  pageTitle: { fontSize: 22, fontWeight: '600' },
+  heading: { fontSize: 16, fontWeight: '600' },
+  section: { fontSize: 15, fontWeight: '600' },
+  row: { fontSize: 14, fontWeight: '500' },
+  label: { fontSize: 12, fontWeight: '500' },
+});
+
 export const radius = {
-  sheet: 30, ticket: 26, stage: 24, tile: 20, mini: 18, action: 17,
+  sheet: 24, ticket: 20, stage: 20, tile: 16, action: 14,
   full: 999,
-  xl: 28,
-  lg: 22,
-  md: 16,
+  xl: 22,
+  lg: 18,
+  md: 14,
   sm: 12,
   xs: 8,
 };
 
 export const motion = {
   press: 0.965, duration: 140, breathe: 2200, sheetOffset: 180, dialHold: 220,
-  drawerOpen: 0.84, drawerRest: 0.64,
+  drawerOpen: 0.86, drawerRest: 0.66,
   spring: { stiffness: 324, damping: 36, mass: 1, overshootClamping: true },
 };
 
-export const lightColors = createThemeColors(DEFAULT_SKIN, false);
-export const darkColors = createThemeColors(DEFAULT_SKIN, true);
-export const shadow = makeShadows(lightColors, false);
+export const shadow = makeShadows(palette.light);

@@ -26,7 +26,7 @@ export default function PointEditSheet({
   onEndTrip,
   onClose,
 }) {
-  const { colors, isDark } = useTheme();
+  const { colors } = useTheme();
   const { t } = useI18n();
 
   const [draftName, setDraftName] = useState('');
@@ -70,10 +70,10 @@ export default function PointEditSheet({
     ]);
   };
 
-  const styles = makeStyles(colors, isDark);
+  const styles = makeStyles(colors);
 
   return (
-    <Dialog sheet={colors.apple} visible={visible} onClose={onClose}>
+    <Dialog sheet visible={visible} onClose={onClose}>
       <Text style={styles.dialogTitle}>{t('home.renameTitle')}</Text>
       <Text style={styles.dialogSub}>{t('home.renameSub')}</Text>
       <Field label={t('home.renameTitle')}
@@ -101,7 +101,7 @@ export default function PointEditSheet({
                   <Ionicons
                     name="location-outline"
                     size={12}
-                    color={isSelected ? colors.primaryStrong : colors.ink2}
+                    color={isSelected ? colors.primaryStrong : colors.textSecondary}
                   />
                   <Text style={[styles.quickChipText, isSelected && styles.quickChipTextActive]}>
                     {place}
@@ -120,7 +120,7 @@ export default function PointEditSheet({
         activeOpacity={0.7}
       >
         <Text style={styles.toggleMoreText}>
-          {showMore ? t('home.editLess', '收起选项') : t('home.editMore', '更多选项')}
+          {showMore ? t('home.editLess') : t('home.editMore')}
         </Text>
         <Ionicons
           name={showMore ? 'chevron-up' : 'chevron-down'}
@@ -178,7 +178,7 @@ export default function PointEditSheet({
                   onPress={() => setDraftMode(m)}
                   activeOpacity={0.7}
                 >
-                  <ModeIcon mode={m} size={14} color={isSelected ? colors.primaryStrong : colors.ink2} />
+                  <ModeIcon mode={m} size={14} color={isSelected ? colors.primaryStrong : colors.textSecondary} />
                   <Text style={[styles.dialogModeChipText, isSelected && styles.dialogModeChipTextActive]}>
                     {t('mode.' + m)}
                   </Text>
@@ -191,7 +191,7 @@ export default function PointEditSheet({
           <View style={styles.dialogActionRow}>
             {hasActiveTrip && onEndTrip && (
               <Touch accessibilityRole="button" style={styles.endTripBtn} onPress={onEndTrip} activeOpacity={0.7}>
-                <Ionicons name="flag-outline" size={13} color={colors.ink2} />
+                <Ionicons name="flag-outline" size={13} color={colors.textSecondary} />
                 <Text style={styles.endTripBtnText}>{t('trip.markAsEnd')}</Text>
               </Touch>
             )}
@@ -211,16 +211,16 @@ export default function PointEditSheet({
   );
 }
 
-const makeStyles = (colors, isDark) =>
+const makeStyles = (colors) =>
   StyleSheet.create({
     dialogTitle: {
       fontSize: 16,
-      fontWeight: '800',
-      color: colors.ink,
+      fontWeight: '600',
+      color: colors.textPrimary,
     },
     dialogSub: {
       fontSize: 12,
-      color: colors.ink2,
+      color: colors.textSecondary,
       marginTop: 2,
     },
     quickPlaceWrap: {
@@ -235,26 +235,26 @@ const makeStyles = (colors, isDark) =>
       minHeight: 48,
       flexDirection: 'row',
       alignItems: 'center',
-      backgroundColor: colors.chip,
+      backgroundColor: colors.surfaceSecondary,
       paddingHorizontal: 9,
       paddingVertical: 5,
       borderRadius: 8,
       borderWidth: 1,
-      borderColor: colors.line,
+      borderColor: colors.hairline,
       gap: 4,
     },
     quickChipActive: {
-      backgroundColor: colors.primarySoft,
+      backgroundColor: colors.primaryTint,
       borderColor: colors.primary,
     },
     quickChipText: {
       fontSize: 12,
-      color: colors.ink2,
+      color: colors.textSecondary,
       fontWeight: '500',
     },
     quickChipTextActive: {
       color: colors.primaryStrong,
-      fontWeight: '700',
+      fontWeight: '600',
     },
     toggleMoreBtn: {
       minHeight: 48,
@@ -274,12 +274,12 @@ const makeStyles = (colors, isDark) =>
       marginTop: 6,
       paddingTop: 10,
       borderTopWidth: 1,
-      borderTopColor: colors.line,
+      borderTopColor: colors.hairline,
     },
     dialogSectionLabel: {
       fontSize: 12,
-      fontWeight: '700',
-      color: colors.ink2,
+      fontWeight: '600',
+      color: colors.textSecondary,
       marginBottom: 6,
       marginTop: 4,
     },
@@ -292,7 +292,7 @@ const makeStyles = (colors, isDark) =>
     timeDisplayPill: {
       flexDirection: 'row',
       alignItems: 'center',
-      backgroundColor: colors.primarySoft,
+      backgroundColor: colors.primaryTint,
       paddingHorizontal: 10,
       paddingVertical: 6,
       borderRadius: 8,
@@ -300,25 +300,25 @@ const makeStyles = (colors, isDark) =>
     },
     timeDisplayText: {
       fontSize: 13,
-      fontWeight: '700',
-      color: colors.ink,
+      fontWeight: '600',
+      color: colors.textPrimary,
     },
     timeOffsetBtns: {
       flexDirection: 'row',
       gap: 4,
     },
     timeOffsetBtn: {
-      backgroundColor: colors.chip,
+      backgroundColor: colors.surfaceSecondary,
       paddingHorizontal: 7,
       paddingVertical: 5,
       borderRadius: 6,
       borderWidth: 1,
-      borderColor: colors.line,
+      borderColor: colors.hairline,
     },
     timeOffsetBtnText: {
       fontSize: 11,
       fontWeight: '600',
-      color: colors.ink2,
+      color: colors.textSecondary,
     },
     dialogModeScroll: {
       flexDirection: 'row',
@@ -332,23 +332,23 @@ const makeStyles = (colors, isDark) =>
       paddingHorizontal: 10,
       paddingVertical: 6,
       borderRadius: 8,
-      backgroundColor: colors.chip,
+      backgroundColor: colors.surfaceSecondary,
       borderWidth: 1,
-      borderColor: colors.line,
+      borderColor: colors.hairline,
       gap: 4,
     },
     dialogModeChipActive: {
-      backgroundColor: colors.primarySoft,
+      backgroundColor: colors.primaryTint,
       borderColor: colors.primary,
     },
     dialogModeChipText: {
       fontSize: 12,
-      color: colors.ink2,
+      color: colors.textSecondary,
       fontWeight: '500',
     },
     dialogModeChipTextActive: {
       color: colors.primaryStrong,
-      fontWeight: '700',
+      fontWeight: '600',
     },
     dialogActionRow: {
       flexDirection: 'row',
@@ -365,7 +365,7 @@ const makeStyles = (colors, isDark) =>
     endTripBtnText: {
       fontSize: 12,
       fontWeight: '600',
-      color: colors.ink2,
+      color: colors.textSecondary,
     },
     deleteLink: {
       flexDirection: 'row',

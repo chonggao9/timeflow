@@ -241,7 +241,7 @@ export default function RouteMapScreen({ visible, onClose, tripRecords }) {
             style={styles.back}
             onPress={onClose}
           >
-            <Ionicons name="chevron-back" size={26} color={colors.ink} />
+            <Ionicons name="chevron-back" size={26} color={colors.textPrimary} />
           </Touch>
 
           {/* 顶栏切换胶囊：探索拓扑 / 高精底图 */}
@@ -254,7 +254,7 @@ export default function RouteMapScreen({ visible, onClose, tripRecords }) {
               <Ionicons
                 name="git-network-outline"
                 size={14}
-                color={viewMode === 'trajectory' ? colors.primaryStrong : colors.ink2}
+                color={viewMode === 'trajectory' ? colors.primaryStrong : colors.textSecondary}
               />
               <Text style={[styles.tabText, viewMode === 'trajectory' && styles.tabTextActive]}>
                 {t('map.trajectory')}
@@ -269,7 +269,7 @@ export default function RouteMapScreen({ visible, onClose, tripRecords }) {
               <Ionicons
                 name="map-outline"
                 size={14}
-                color={viewMode === 'map' ? colors.primaryStrong : colors.ink2}
+                color={viewMode === 'map' ? colors.primaryStrong : colors.textSecondary}
               />
               <Text style={[styles.tabText, viewMode === 'map' && styles.tabTextActive]}>
                 {t('map.satellite')}
@@ -303,7 +303,7 @@ export default function RouteMapScreen({ visible, onClose, tripRecords }) {
                   <Defs>
                     {/* 渐变流体主轨道：翡翠绿起点 -> 珊瑚橙品牌色 -> 亮橙红终点 */}
                     <LinearGradient id="trackGrad" x1="0%" y1="0%" x2="0%" y2="100%">
-                      <Stop offset="0%" stopColor={colors.success || '#4CAE7F'} />
+                      <Stop offset="0%" stopColor={colors.success} />
                       <Stop offset="55%" stopColor={colors.primary} />
                       <Stop offset="100%" stopColor={colors.primaryStrong} />
                     </LinearGradient>
@@ -317,7 +317,7 @@ export default function RouteMapScreen({ visible, onClose, tripRecords }) {
                       y1={y}
                       x2={canvasSize.width}
                       y2={y}
-                      stroke={colors.line}
+                      stroke={colors.hairline}
                       strokeWidth={1}
                       strokeDasharray="2, 4"
                       opacity={isDark ? 0.35 : 0.6}
@@ -330,7 +330,7 @@ export default function RouteMapScreen({ visible, onClose, tripRecords }) {
                       y1={0}
                       x2={x}
                       y2={canvasSize.height}
-                      stroke={colors.line}
+                      stroke={colors.hairline}
                       strokeWidth={1}
                       strokeDasharray="2, 4"
                       opacity={isDark ? 0.35 : 0.6}
@@ -343,7 +343,7 @@ export default function RouteMapScreen({ visible, onClose, tripRecords }) {
                       cx={dot.x}
                       cy={dot.y}
                       r={1.5}
-                      fill={colors.ink3}
+                      fill={colors.textSecondary}
                       opacity={0.3}
                     />
                   ))}
@@ -383,7 +383,7 @@ export default function RouteMapScreen({ visible, onClose, tripRecords }) {
                         cx={p.x}
                         cy={p.y}
                         r={20}
-                        fill={colors.primarySoft}
+                        fill={colors.primaryTint}
                         opacity={0.7}
                       />
                     ) : null;
@@ -466,7 +466,7 @@ export default function RouteMapScreen({ visible, onClose, tripRecords }) {
                       },
                     ]}
                   >
-                    <ModeIcon mode={leg.mode} size={11} color={colors.ink2} />
+                    <ModeIcon mode={leg.mode} size={11} color={colors.textSecondary} />
                     <Text style={styles.legCapsuleText}>+{durText}</Text>
                   </View>
                 );
@@ -574,7 +574,7 @@ export default function RouteMapScreen({ visible, onClose, tripRecords }) {
                           </Text>
                           {legSec > 0 && (
                             <View style={styles.stopMiniSubRow}>
-                              <ModeIcon mode={p.mode || 'walk'} size={11} color={colors.ink3} />
+                              <ModeIcon mode={p.mode || 'walk'} size={11} color={colors.textSecondary} />
                               <Text style={styles.stopMiniLegText}>
                                 +{formatDuration(legSec, lang)}
                               </Text>
@@ -597,7 +597,7 @@ export default function RouteMapScreen({ visible, onClose, tripRecords }) {
           /* 模式 B：Google 原生底图模式（具备 GMS 框架时使用） */
           <View style={styles.mapWrap}>
             <View style={styles.gmsBanner}>
-              <Ionicons name="information-circle-outline" size={14} color={colors.ink2} />
+              <Ionicons name="information-circle-outline" size={14} color={colors.textSecondary} />
               <Text style={styles.gmsBannerText} numberOfLines={1}>
                 {t('map.gmsNotice')}
               </Text>
@@ -619,7 +619,7 @@ export default function RouteMapScreen({ visible, onClose, tripRecords }) {
                 const label = isPlaceholderName(p.locationName) ? t('common.unnamed') : p.locationName;
                 const pinColor =
                   i === 0
-                    ? colors.success || '#4CAE7F'
+                    ? colors.success
                     : i === pts.length - 1
                     ? colors.primaryStrong
                     : colors.primary;
@@ -653,7 +653,7 @@ const makeStyles = (colors, isDark) =>
   StyleSheet.create({
     screen: {
       flex: 1,
-      backgroundColor: colors.bg,
+      backgroundColor: colors.background,
     },
 
     // 顶部沉浸导航栏
@@ -663,9 +663,9 @@ const makeStyles = (colors, isDark) =>
       justifyContent: 'space-between',
       paddingHorizontal: 12,
       paddingBottom: 8,
-      backgroundColor: colors.surface,
+      backgroundColor: colors.card,
       borderBottomWidth: 1,
-      borderBottomColor: colors.line,
+      borderBottomColor: colors.hairline,
       zIndex: 30,
     },
     back: {
@@ -679,7 +679,7 @@ const makeStyles = (colors, isDark) =>
     tabToggle: {
       flexShrink: 1,
       flexDirection: 'row',
-      backgroundColor: colors.chip,
+      backgroundColor: colors.surfaceSecondary,
       borderRadius: radius.sm,
       padding: 3,
       gap: 4,
@@ -694,18 +694,18 @@ const makeStyles = (colors, isDark) =>
       borderRadius: radius.sm - 3,
     },
     tabBtnActive: {
-      backgroundColor: colors.surface,
+      backgroundColor: colors.card,
       ...shadow.sm,
     },
     tabText: {
       flexShrink: 1, textAlign: 'center',
       fontSize: 12,
-      fontWeight: '600',
-      color: colors.ink2,
+      fontWeight: '500',
+      color: colors.textSecondary,
     },
     tabTextActive: {
       color: colors.primaryStrong,
-      fontWeight: '700',
+      fontWeight: '600',
     },
 
     // 主容器：划分 6:4 黄金分割
@@ -716,7 +716,7 @@ const makeStyles = (colors, isDark) =>
     // 上半部分：SVG 拓扑探索舞台（占约 58% 高度）
     canvasContainer: {
       flex: 1.4,
-      backgroundColor: colors.bg,
+      backgroundColor: colors.background,
       position: 'relative',
       overflow: 'hidden',
     },
@@ -727,25 +727,25 @@ const makeStyles = (colors, isDark) =>
       flexDirection: 'row',
       alignItems: 'center',
       gap: 6,
-      backgroundColor: colors.surface,
+      backgroundColor: colors.card,
       borderRadius: 12,
       paddingHorizontal: 9,
       paddingVertical: 6,
       borderWidth: 1,
-      borderColor: colors.line,
+      borderColor: colors.hairline,
       ...shadow.md,
       zIndex: 10,
       maxWidth: 140,
     },
     stopBubbleStart: {
-      borderColor: colors.success || '#4CAE7F',
+      borderColor: colors.success,
       borderWidth: 1.5,
       backgroundColor: isDark ? 'rgba(76, 174, 127, 0.14)' : '#F2FAF6',
     },
     stopBubbleEnd: {
       borderColor: colors.primaryStrong,
       borderWidth: 1.5,
-      backgroundColor: isDark ? 'rgba(242, 78, 78, 0.14)' : colors.primarySofter || '#FFF5F2',
+      backgroundColor: isDark ? 'rgba(242, 78, 78, 0.14)' : colors.primaryTint,
     },
     stopBubbleActive: {
       borderColor: colors.primaryStrong,
@@ -764,18 +764,18 @@ const makeStyles = (colors, isDark) =>
       flex: 1,
     },
     bubbleName: {
-      fontSize: 11.5,
-      fontWeight: '700',
-      color: colors.ink,
+      fontSize: 12,
+      fontWeight: '500',
+      color: colors.textPrimary,
     },
     bubbleNameBold: {
-      fontWeight: '800',
-      color: colors.ink,
+      fontWeight: '600',
+      color: colors.textPrimary,
     },
     bubbleTime: {
-      fontSize: 9.5,
-      fontWeight: '600',
-      color: colors.ink3,
+      fontSize: 11,
+      fontWeight: '500',
+      color: colors.textSecondary,
       marginTop: 1,
     },
 
@@ -785,19 +785,19 @@ const makeStyles = (colors, isDark) =>
       flexDirection: 'row',
       alignItems: 'center',
       gap: 4,
-      backgroundColor: colors.surface,
+      backgroundColor: colors.card,
       borderRadius: 999,
       paddingHorizontal: 7,
       paddingVertical: 2.5,
       borderWidth: 1,
-      borderColor: colors.line,
+      borderColor: colors.hairline,
       transform: [{ translateX: -28 }, { translateY: -12 }],
       ...shadow.sm,
       zIndex: 8,
     },
     legCapsuleText: {
-      fontSize: 10,
-      fontWeight: '700',
+      fontSize: 11,
+      fontWeight: '500',
       color: colors.primaryStrong,
     },
 
@@ -814,13 +814,13 @@ const makeStyles = (colors, isDark) =>
       borderRadius: 8,
       backgroundColor: isDark ? 'rgba(38, 32, 25, 0.85)' : 'rgba(255, 255, 255, 0.88)',
       borderWidth: 1,
-      borderColor: colors.line,
+      borderColor: colors.hairline,
       ...shadow.sm,
     },
     compassText: {
-      fontSize: 10.5,
-      fontWeight: '800',
-      color: colors.ink2,
+      fontSize: 11,
+      fontWeight: '500',
+      color: colors.textSecondary,
     },
 
     // 比例尺
@@ -837,26 +837,26 @@ const makeStyles = (colors, isDark) =>
     scaleLine: {
       width: 44,
       height: 2,
-      backgroundColor: colors.ink3,
+      backgroundColor: colors.textSecondary,
       borderLeftWidth: 2,
       borderRightWidth: 2,
-      borderLeftColor: colors.ink2,
-      borderRightColor: colors.ink2,
+      borderLeftColor: colors.textSecondary,
+      borderRightColor: colors.textSecondary,
     },
     scaleText: {
-      fontSize: 9,
-      fontWeight: '700',
-      color: colors.ink3,
+      fontSize: 11,
+      fontWeight: '500',
+      color: colors.textSecondary,
     },
 
     // 下半部分：现代流体抽屉 (BottomSheet)
     bottomSheet: {
       flex: 1,
-      backgroundColor: colors.surface,
+      backgroundColor: colors.card,
       borderTopLeftRadius: 24,
       borderTopRightRadius: 24,
       borderTopWidth: 1,
-      borderTopColor: colors.line,
+      borderTopColor: colors.hairline,
       paddingHorizontal: 16,
       paddingTop: 10,
       ...shadow.md,
@@ -866,7 +866,7 @@ const makeStyles = (colors, isDark) =>
       width: 38,
       height: 4,
       borderRadius: 2,
-      backgroundColor: colors.line,
+      backgroundColor: colors.hairline,
       alignSelf: 'center',
       marginBottom: 10,
     },
@@ -875,10 +875,10 @@ const makeStyles = (colors, isDark) =>
     tripSummaryCard: {
       flexDirection: 'row',
       alignItems: 'center',
-      backgroundColor: colors.chip,
+      backgroundColor: colors.surfaceSecondary,
       borderRadius: 14,
       borderWidth: 1,
-      borderColor: colors.line,
+      borderColor: colors.hairline,
       paddingVertical: 9,
       paddingHorizontal: 6,
       marginBottom: 10,
@@ -891,26 +891,26 @@ const makeStyles = (colors, isDark) =>
     summaryColDivider: {
       width: 1,
       height: 22,
-      backgroundColor: colors.line,
+      backgroundColor: colors.hairline,
     },
     sumValAccent: {
-      fontSize: 15,
-      fontWeight: '800',
+      fontSize: 14,
+      fontWeight: '600',
       color: colors.primaryStrong,
     },
     sumVal: {
-      fontSize: 15,
-      fontWeight: '800',
-      color: colors.ink,
+      fontSize: 14,
+      fontWeight: '600',
+      color: colors.textPrimary,
     },
     sumUnit: {
-      fontSize: 10.5,
-      fontWeight: '600',
+      fontSize: 11,
+      fontWeight: '500',
     },
     sumLabel: {
-      fontSize: 10,
-      fontWeight: '600',
-      color: colors.ink3,
+      fontSize: 11,
+      fontWeight: '500',
+      color: colors.textSecondary,
       marginTop: 2,
     },
 
@@ -926,12 +926,12 @@ const makeStyles = (colors, isDark) =>
       paddingVertical: 7,
       paddingHorizontal: 10,
       borderRadius: 10,
-      backgroundColor: colors.bg,
+      backgroundColor: colors.background,
       borderWidth: 1,
-      borderColor: colors.line,
+      borderColor: colors.hairline,
     },
     stopRowMiniSelected: {
-      backgroundColor: colors.primarySoft,
+      backgroundColor: colors.primaryTint,
       borderColor: colors.primary,
     },
     stopMiniLeft: {
@@ -943,15 +943,15 @@ const makeStyles = (colors, isDark) =>
     stopNumBadge: {
       minWidth: 20, minHeight: 20, paddingHorizontal: 3,
       borderRadius: 10,
-      backgroundColor: colors.chip,
+      backgroundColor: colors.surfaceSecondary,
       alignItems: 'center',
       justifyContent: 'center',
       borderWidth: 1,
-      borderColor: colors.line,
+      borderColor: colors.hairline,
     },
     stopNumBadgeStart: {
-      backgroundColor: colors.success || '#4CAE7F',
-      borderColor: colors.success || '#4CAE7F',
+      backgroundColor: colors.success,
+      borderColor: colors.success,
     },
     stopNumBadgeEnd: {
       backgroundColor: colors.primaryStrong,
@@ -962,9 +962,9 @@ const makeStyles = (colors, isDark) =>
       borderColor: colors.primary,
     },
     stopNumText: {
-      fontSize: 10,
-      fontWeight: '700',
-      color: colors.ink2,
+      fontSize: 11,
+      fontWeight: '500',
+      color: colors.textSecondary,
     },
     stopNumTextWhite: {
       color: '#FFFFFF',
@@ -973,12 +973,12 @@ const makeStyles = (colors, isDark) =>
       flex: 1,
     },
     stopMiniName: {
-      fontSize: 12.5,
-      fontWeight: '600',
-      color: colors.ink,
+      fontSize: 13,
+      fontWeight: '500',
+      color: colors.textPrimary,
     },
     stopMiniNameBold: {
-      fontWeight: '800',
+      fontWeight: '600',
     },
     stopMiniSubRow: {
       flexDirection: 'row',
@@ -987,14 +987,14 @@ const makeStyles = (colors, isDark) =>
       marginTop: 2,
     },
     stopMiniLegText: {
-      fontSize: 10,
-      color: colors.ink3,
+      fontSize: 11,
+      color: colors.textSecondary,
       fontWeight: '500',
     },
     stopMiniTime: {
       fontSize: 11,
-      fontWeight: '600',
-      color: colors.ink3,
+      fontWeight: '500',
+      color: colors.textSecondary,
       marginLeft: 8,
     },
 
@@ -1007,17 +1007,17 @@ const makeStyles = (colors, isDark) =>
       justifyContent: 'space-between',
       paddingHorizontal: 12,
       paddingVertical: 6,
-      backgroundColor: colors.primarySoft,
+      backgroundColor: colors.primaryTint,
       gap: 6,
     },
     gmsBannerText: {
       fontSize: 11,
-      color: colors.ink2,
+      color: colors.textSecondary,
       flex: 1,
     },
     gmsBannerAction: {
       fontSize: 11,
-      fontWeight: '700',
+      fontWeight: '500',
       color: colors.primaryStrong,
     },
     gmsSummary: {
@@ -1027,15 +1027,15 @@ const makeStyles = (colors, isDark) =>
       bottom: 0,
       paddingHorizontal: 16,
       paddingTop: 10,
-      backgroundColor: colors.surface,
+      backgroundColor: colors.card,
       borderTopWidth: 1,
-      borderTopColor: colors.line,
+      borderTopColor: colors.hairline,
       ...shadow.sm,
     },
     gmsSummaryText: {
-      fontSize: 12.5,
-      fontWeight: '700',
-      color: colors.ink,
+      fontSize: 13,
+      fontWeight: '600',
+      color: colors.textPrimary,
       textAlign: 'center',
     },
 
@@ -1051,13 +1051,13 @@ const makeStyles = (colors, isDark) =>
       height: 76,
       borderRadius: 38,
       marginBottom: 18,
-      backgroundColor: colors.primarySoft,
+      backgroundColor: colors.primaryTint,
       alignItems: 'center',
       justifyContent: 'center',
     },
     emptyText: {
-      fontSize: 14.5,
-      color: colors.ink2,
+      fontSize: 14,
+      color: colors.textSecondary,
       textAlign: 'center',
       lineHeight: 22,
     },

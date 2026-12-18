@@ -9,7 +9,7 @@ import { parseBackupFilename } from './format';
 import { planCloudPrune } from './plan';
 
 const SLOT = 'timeflow_webdav_config_';
-export const REMOTE_FOLDER = 'timeflow';
+const REMOTE_FOLDER = 'timeflow';
 const TIMEOUT_MS = 15000;         // 探测/小请求
 const UPLOAD_TIMEOUT_MS = 60000;  // PUT 大文件（蜂窝网络下留足余量，避免假失败）
 

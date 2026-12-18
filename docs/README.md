@@ -7,7 +7,7 @@
 | 如何安装和运行？ | [项目说明](../README.md) |
 | Agent 可以改哪些文件，交付前要做什么？ | [开发规则](../AGENTS.md) |
 | 数据归谁管理，哪些决策仍有影响？ | [架构地图](architecture.md)、[架构决策](decisions/README.md) |
-| 新增界面如何设计与验收？ | [界面与交互规范](specs/ui-ux.md)、[分批修复计划](changes/ui-ux/proposal.md) |
+| 新增界面如何设计与验收？ | [界面与交互规范](specs/ui-ux.md)、[Apple 皮肤验收记录](changes/apple-design/verification.md) |
 | 打卡如何获取位置？ | [定位规格](specs/location.md) |
 | 如何换机、重传、恢复或撤销？ | [备份规格与验收用例](specs/backup.md) |
 | 备份重写验证了什么？ | [变更与设备验收](changes/backup/proposal.md)、[性能基线与复测方法](changes/backup/measurements.md) |
@@ -15,7 +15,7 @@
 | 构建版本、依赖和命令在哪里维护？ | [Expo 配置](../app.json)、[包清单](../package.json)、[依赖锁](../package-lock.json) |
 | 怎样构建、验签和更新？ | [Android 与 Google Play](guides/google-play.md) |
 | 去哪里找原型？ | [设计索引](design-index.md) |
-| 本次更新写什么？ | [发布说明](../release_notes.txt)，上架状态以 Play Console 为准 |
+| 如何核对商店文案？ | [商店预览](../store_assets/store_listing_preview.html)和[发布说明](../release_notes.txt)需按候选提交复核，上架状态以 Play Console 为准 |
 | 隐私说明在哪里？ | [隐私政策](../privacy.html) |
 
 ## 如何维护
@@ -34,4 +34,4 @@
 
 ## 历史资料
 
-[旧版本记录](archive/releases.md) · [治理过程](archive/architecture-governance.md) · [旧发布文案](archive/google-play-v1.2.0.md) · [历史商店素材](../store_assets/GOOGLE_PLAY_LISTING.md)
+[旧版本记录](archive/releases.md) · [治理过程](archive/architecture-governance.md) · [四阶段界面验收](changes/ui-ux/verification.md)

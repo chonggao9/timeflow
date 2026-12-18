@@ -13,6 +13,7 @@
   "include": [
     "src",
     "modules",
+    "tools/build-release.cjs",
     "App.js",
     "index.js",
     "src/types.d.ts"

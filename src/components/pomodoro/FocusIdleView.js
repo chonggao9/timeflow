@@ -1,3 +1,4 @@
+import { layoutForWidth, typography } from '../../theme';
 import React, { useState } from 'react';
 import {
   View,
@@ -15,7 +16,6 @@ import { FOCUS_CATEGORIES } from '../../utils/focusCategories';
 import { FOCUS_MIN_LIMIT, FOCUS_MAX_LIMIT } from '../../pomodoro/engine';
 import FocusDial from './FocusDial';
 import { Touch } from '../Surface';
-import TomatoVisual from './TomatoVisual';
 
 const QUICK_MINUTES = [5, 15, 25, 45];
 const MORE_MINUTES = [FOCUS_MIN_LIMIT, 10, 20, 30, 60, 90, FOCUS_MAX_LIMIT];
@@ -27,8 +27,6 @@ export default function FocusIdleView({
   durationMin,
   onSelectDuration,
   panGesture,
-  animatedTomatoStyle,
-  stageHintText,
   todayCount,
   todayDuration,
   category,
@@ -42,9 +40,8 @@ export default function FocusIdleView({
   onOpenHistory,
 }) {
   // P1-1 折叠「这次做什么」，默认折叠
-  const { height, width } = useWindowDimensions();
-  const tomatoSize = Math.min(324, width - 48, Math.max(146, height * 0.36 - 62));
-  const [more, setMore] = useState(false);
+  const { height, width, fontScale = 1 } = useWindowDimensions();
+  const layout = layoutForWidth(width);
   const hint = t('pomodoro.customDurHint', { min: FOCUS_MIN_LIMIT, max: FOCUS_MAX_LIMIT });
   const [isTaskExpanded, setIsTaskExpanded] = useState(false);
 
@@ -76,10 +73,10 @@ export default function FocusIdleView({
     return (
       <Touch key={minutes} accessibilityRole="button" accessibilityState={{ selected }}
         accessibilityLabel={minutes + ' ' + t('common.minutes')}
-        style={[styles.presetChip, colors.apple && { width: '30%', flexGrow: 0 },
-          { backgroundColor: selected ? colors.primary : colors.apple ? colors.chip : colors.surface }]}
+        style={[styles.presetChip, { width: '30%', flexGrow: 0 },
+          { backgroundColor: selected ? colors.primary : colors.surfaceSecondary }]}
         onPress={() => { onSelectDuration(minutes); setShowCustomModal(false); }}>
-        <Text style={[styles.presetText, { color: selected ? colors.onPrimary : colors.ink }]}>{minutes}</Text>
+        <Text style={[styles.presetText, { color: selected ? colors.onPrimary : colors.textPrimary }]}>{minutes}</Text>
       </Touch>
     );
   }
@@ -91,31 +88,31 @@ export default function FocusIdleView({
         style={[
           styles.goalInputWrap,
           {
-            backgroundColor: colors.bg,
-            borderColor: colors.ink2,
+            backgroundColor: colors.background,
+            borderColor: colors.textSecondary,
           },
         ]}
       >
         <Ionicons
           name="bookmark-outline"
           size={15}
-          color={colors.ink3}
+          color={colors.textSecondary}
           style={{ marginRight: 8 }}
         />
         <TextInput
-          style={[styles.goalInput, { color: colors.ink }]}
+          style={[styles.goalInput, { color: colors.textPrimary }]}
           accessibilityLabel={t('pomodoro.notePlaceholder')}
           value={goalName}
           onChangeText={onChangeGoal}
-          placeholder={t('pomodoro.notePlaceholder', '具体做什么？（选填）')}
-          placeholderTextColor={colors.ink2}
+          placeholder={t('pomodoro.notePlaceholder')}
+          placeholderTextColor={colors.textSecondary}
           maxLength={40}
           returnKeyType="done"
         />
         {goalName.length > 0 && (
           <Touch accessibilityRole="button" accessibilityLabel={t('pomodoro_clearGoal')}
             onPress={() => onChangeGoal('')} style={{ width: 48, minHeight: 48, alignItems: 'center', justifyContent: 'center' }}>
-            <Ionicons name="close-circle" size={16} color={colors.ink3} />
+            <Ionicons name="close-circle" size={16} color={colors.textSecondary} />
           </Touch>
         )}
       </View>
@@ -123,8 +120,8 @@ export default function FocusIdleView({
       {/* 最近任务 Chip */}
       {recentGoals && recentGoals.length > 0 && (
         <View style={styles.recentWrap}>
-          <Text style={[styles.recentLabel, { color: colors.ink3 }]}>
-            {t('pomodoro.recentGoals', '最近：')}
+          <Text style={[styles.recentLabel, { color: colors.textSecondary }]}>
+            {t('pomodoro.recentGoals')}
           </Text>
           <ScrollView horizontal showsHorizontalScrollIndicator={false}>
             {recentGoals.map((rg, idx) => (
@@ -133,8 +130,8 @@ export default function FocusIdleView({
                 style={[
                   styles.recentChip,
                   {
-                    backgroundColor: colors.chip,
-                    borderColor: colors.line,
+                    backgroundColor: colors.surfaceSecondary,
+                    borderColor: colors.hairline,
                   },
                 ]}
                 accessibilityRole="button"
@@ -142,7 +139,7 @@ export default function FocusIdleView({
                 activeOpacity={0.7}
               >
                 <Text
-                  style={[styles.recentChipText, { color: colors.ink2 }]}
+                  style={[styles.recentChipText, { color: colors.textSecondary }]}
                   numberOfLines={1}
                 >
                   {rg}
@@ -155,15 +152,15 @@ export default function FocusIdleView({
     </>
   );
   const customDialog = (
-    <Dialog sheet={colors.apple} visible={showCustomModal} onClose={() => setShowCustomModal(false)}>
-      <Text style={[styles.modalTitle, { color: colors.ink }]}>
-        {t('pomodoro.customDuration', '自定义专注时长')}
+    <Dialog sheet visible={showCustomModal} onClose={() => setShowCustomModal(false)}>
+      <Text style={[styles.modalTitle, { color: colors.textPrimary }]}>
+        {t('pomodoro.customDuration')}
       </Text>
-      <Text style={[styles.modalHint, { color: colors.ink2 }]}>
+      <Text style={[styles.modalHint, { color: colors.textSecondary }]}>
         {hint}
       </Text>
 
-      {colors.apple && <View style={styles.presets}>{MORE_MINUTES.map(renderPreset)}</View>}
+      <View style={styles.presets}>{MORE_MINUTES.map(renderPreset)}</View>
       <Field label={t('pomodoro.customDuration') + ' · ' + t('common.minutes')}
         value={customInput}
         onChangeText={(val) => {
@@ -186,335 +183,95 @@ export default function FocusIdleView({
     </Dialog>
   );
 
-  if (colors.apple) {
-    const edit = () => setIsTaskExpanded(true);
-    const close = () => setIsTaskExpanded(false);
-    const pill = [colors.panel, { borderRadius: 99, paddingHorizontal: 12, justifyContent: 'center', minHeight: 48, flexShrink: 1 }];
-    const goal = currentGoalTrimmed || t('pomodoro.foldGoalSummaryEmpty');
-    return (
-      <View style={{ flex: 1, width: '100%', maxWidth: 540, alignSelf: 'center' }}>
-        <ScrollView style={{ flexGrow: 0 }} contentContainerStyle={{ paddingHorizontal: 18, paddingVertical: 8, gap: height < 740 ? 8 : 14 }}>
+  const edit = () => setIsTaskExpanded(true);
+  const close = () => setIsTaskExpanded(false);
+  const pill = [colors.panel, { borderRadius: 99, paddingHorizontal: 14, paddingVertical: 6, justifyContent: 'center', minHeight: 38, flexShrink: 1 }];
+  const pillHitSlop = { top: 6, bottom: 6, left: 4, right: 4 };
+  const goal = currentGoalTrimmed || t('pomodoro.foldGoalSummaryEmpty');
+  return (
+    <View style={{ flex: 1, width: '100%', maxWidth: 540, alignSelf: 'center' }}>
+      <ScrollView
+        style={{ flex: 1 }}
+        showsVerticalScrollIndicator={false}
+        contentContainerStyle={{
+          flexGrow: 1,
+          justifyContent: 'space-between',
+          paddingHorizontal: layout.inset,
+          paddingTop: 6,
+          paddingBottom: 8,
+          gap: height < 740 ? 10 : layout.gap + 2,
+        }}
+      >
+        <View style={{ gap: 8 }}>
           {tip}
-          <View style={{ flexDirection: 'row', gap: 8, justifyContent: 'space-between' }}>
-            <Touch style={pill} accessibilityRole="button" onPress={onOpenHistory}>
-              <Text style={{ fontSize: 13, color: colors.ink }}>{t('focus_today')} <Text style={{ color: colors.primary, fontWeight: '700' }}>{todayDuration}</Text></Text>
-              <Text style={{ fontSize: 12, color: colors.ink2 }}>{t('insights.rangeTotalPomodoros', { n: todayCount })}</Text>
+          <View style={{ flexDirection: 'row', gap: 8, alignItems: 'center', justifyContent: 'space-between' }}>
+            <Touch style={pill} hitSlop={pillHitSlop} accessibilityRole="button" onPress={onOpenHistory}>
+              <Text numberOfLines={2} style={{ fontSize: 13, color: colors.textPrimary }}>
+                {t('focus_today')} <Text style={{ color: colors.primary, fontWeight: '600' }}>{todayDuration}</Text>
+                <Text style={{ fontSize: 12, color: colors.textSecondary }}>{' · ' + t('insights.rangeTotalPomodoros', { n: todayCount })}</Text>
+              </Text>
             </Touch>
-            <Touch style={pill} accessibilityRole="button" onPress={onOpenHistory}>
-              <Text style={{ color: colors.ink, fontWeight: '600' }}><Ionicons name="time-outline" size={15} /> {t('pomodoro.historyTitle')}</Text>
+            <Touch style={pill} hitSlop={pillHitSlop} accessibilityRole="button" onPress={onOpenHistory}>
+              <Text style={{ fontSize: 13, color: colors.textPrimary, fontWeight: '600' }}><Ionicons name="time-outline" size={14} /> {t('pomodoro.historyTitle')}</Text>
             </Touch>
           </View>
-          <GestureDetector gesture={panGesture}>
-            <Reanimated.View collapsable={false}>
-              <FocusDial compact={height < 740} ratio={durationMin / 60} color={selectedCategoryMeta.color} label={selectedCategoryMeta.name}
-                goal={goal} time={String(durationMin).padStart(2, '0') + ':00'} onEdit={edit} />
-            </Reanimated.View>
-          </GestureDetector>
-          <View style={{ flexDirection: 'row', backgroundColor: colors.chip, padding: 4, gap: 4, borderRadius: 16 }}>
+        </View>
+        <GestureDetector gesture={panGesture}>
+          <Reanimated.View collapsable={false} style={{ paddingVertical: 4 }}>
+            <FocusDial compact={height < 740} ratio={durationMin / 60} color={selectedCategoryMeta.color} label={selectedCategoryMeta.name}
+              goal={goal} time={String(durationMin).padStart(2, '0') + ':00'} onEdit={edit} />
+          </Reanimated.View>
+        </GestureDetector>
+        <View style={{ gap: layout.gap }}>
+          <View style={{ flexDirection: 'row', backgroundColor: colors.surfaceSecondary, padding: 4, gap: 4, borderRadius: 16 }}>
             {[...QUICK_MINUTES, null].map(min => {
               const selected = min ? min === durationMin : !QUICK_MINUTES.includes(durationMin);
               return (
                 <Touch key={min || 'more'} accessibilityRole="button" accessibilityState={{ selected }}
+                  hitSlop={{ top: 4, bottom: 4 }}
                   onPress={min ? () => onSelectDuration(min) : handleOpenCustom}
-                  style={[styles.presetChip, { flex: 1, paddingHorizontal: 0, borderRadius: 12 }, selected && colors.panel]}>
-                  <Text style={{ fontWeight: '700', color: colors.ink }}>{min || (selected ? durationMin : '•••')}</Text>
-                  <Text style={{ textAlign: 'center', fontSize: 12, color: colors.ink2 }}>{t(min ? 'common.minutes' : 'focus_more')}</Text>
+                  style={[styles.quickPresetChip, selected && colors.panel]}>
+                  <Text style={{ fontSize: 15, fontWeight: '600', color: selected ? colors.primaryStrong : colors.textPrimary }}>{min || (selected ? durationMin : '•••')}</Text>
+                  <Text style={{ textAlign: 'center', fontSize: 11, color: colors.textSecondary }}>{t(min ? 'common.minutes' : 'focus_more')}</Text>
                 </Touch>
               );
             })}
           </View>
-          <View style={{ flexDirection: 'row', gap: 10 }}>
-            <Touch accessibilityRole="button" onPress={edit} style={[colors.panel, { flex: 1.25, flexDirection: 'row', alignItems: 'center', gap: 8, padding: 12 }]}>
-              <Ionicons name="bookmark-outline" size={22} color={selectedCategoryMeta.color} />
-              <View style={{ flex: 1 }}>
-                <Text style={{ color: colors.ink2, fontSize: 12 }}>{t('csv_goal')} · {selectedCategoryMeta.name}</Text>
-                <Text numberOfLines={2} style={{ color: colors.ink, fontSize: 14, fontWeight: '700' }}>{goal}</Text>
+          <View style={{ flexDirection: 'row', gap: layout.gap }}>
+            <Touch accessibilityRole="button" onPress={edit} style={[colors.panel, { flex: 1.2, minHeight: 58, flexDirection: 'row', alignItems: 'center', gap: 10, paddingHorizontal: 14, paddingVertical: 11 }]}>
+              <Ionicons name="bookmark-outline" size={20} color={selectedCategoryMeta.color} />
+              <View style={{ flex: 1, gap: 2 }}>
+                <Text numberOfLines={1} style={{ color: colors.textSecondary, fontSize: 12 }}>{t('csv_goal')} · {selectedCategoryMeta.name}</Text>
+                <Text numberOfLines={fontScale > 1.15 ? 2 : 1} style={{ color: colors.textPrimary, ...typography.row }}>{goal}</Text>
               </View>
             </Touch>
             {ambientPicker}
           </View>
-        </ScrollView>
-        <View style={{ paddingHorizontal: 18, paddingVertical: 8 }}>
-          <Btn label={t('pomodoro.startFocus')} onPress={onStartFocus} />
         </View>
-        <Dialog sheet visible={isTaskExpanded} onClose={close}>
-          <Text accessibilityRole="header" style={{ color: colors.ink, fontSize: 17, fontWeight: '700' }}>{t('home.renameFocusTitle')}</Text>
-          {goalFields}
-          <View style={[styles.presets, { marginVertical: 16 }]}>
-            {FOCUS_CATEGORIES.map(item => (
-              <Touch key={item.key} accessibilityRole="radio" accessibilityState={{ checked: category === item.key }}
-                style={[styles.presetChip, { width: '30%', backgroundColor: category === item.key ? colors.primaryTint : colors.chip }]}
-                onPress={() => onSelectCategory(item.key)}>
-                <Text style={{ color: colors.ink }}>{category === item.key && '✓ '}{t(item.i18nKey)}</Text>
-              </Touch>
-            ))}
-          </View>
-          <Btn label={t('common.done')} onPress={close} />
-        </Dialog>
-        {customDialog}
-      </View>
-    );
-  }
-
-  return (
-    <View style={{ flex: 1 }}>
-      <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={styles.idleContainer}>
-        {tip}
-        <View style={styles.topSummaryRow}>
-          <View style={{ flex: 1 }}>
-            <Text style={{ color: colors.ink2, fontSize: 14 }}>{t('focus_today')}</Text>
-            <Text style={[styles.todaySummaryText, { color: colors.ink }]}>{todayDuration}</Text>
-            <Text style={{ color: colors.ink2, fontSize: 13 }}>
-              {t('insights.rangeTotalPomodoros', { n: todayCount })}
-            </Text>
-          </View>
-          {ambientPicker}
-          <Touch
-            style={styles.historyBtn}
-            accessibilityRole="button"
-            accessibilityLabel={t('pomodoro.historyTitle')}
-            onPress={onOpenHistory}
-            activeOpacity={0.7}
-          >
-            <Ionicons name="time-outline" size={15} color={colors.ink2} />
-            <Text style={[styles.historyBtnText, { color: colors.ink2 }]}>
-              {t('pomodoro.historyTitle', '记录')}
-            </Text>
-          </Touch>
-        </View>
-
-        {/* P1-1: 折叠式「这次做什么」摘要胶囊 */}
-        <View style={styles.taskSectionWrap}>
-          <Touch
-            style={[
-              styles.foldedCapsule,
-              {
-                backgroundColor: colors.surface,
-                borderColor: colors.line,
-              },
-            ]}
-            accessibilityRole="button"
-            accessibilityState={{ expanded: isTaskExpanded }}
-            accessibilityLabel={[selectedCategoryMeta?.name, currentGoalTrimmed || t('pomodoro.foldGoalSummaryEmpty')].join(', ')}
-            onPress={() => setIsTaskExpanded((prev) => !prev)}
-            activeOpacity={0.7}
-          >
-            <View style={[styles.catChipDot, { backgroundColor: selectedCategoryMeta?.color || colors.primary }]} />
-            <Text style={[styles.foldedCatName, { color: colors.ink }]}>
-              {selectedCategoryMeta?.name}
-            </Text>
-            <Text style={{ color: colors.ink2, marginHorizontal: 6 }}>·</Text>
-            <Text
-              style={[
-                styles.foldedGoalText,
-                {
-                  color: currentGoalTrimmed
-                    ? colors.ink2
-                    : colors.ink3,
-                },
-              ]}
-              numberOfLines={1}
-            >
-              {currentGoalTrimmed || t('pomodoro.foldGoalSummaryEmpty', '点击设定专注目标')}
-            </Text>
-            <Ionicons
-              name={isTaskExpanded ? 'chevron-up' : 'chevron-down'}
-              size={14}
-              color={colors.ink2}
-              style={{ marginLeft: 6 }}
-            />
-          </Touch>
-
-          {/* 展开的分类、历史任务与输入框卡片 */}
-          {isTaskExpanded && (
-            <View
-              style={[
-                styles.expandedCard,
-                {
-                  backgroundColor: colors.surface,
-                  borderColor: colors.line,
-                },
-              ]}
-            >
-              {/* 分类横滑 */}
-              <ScrollView
-                horizontal
-                showsHorizontalScrollIndicator={false}
-                contentContainerStyle={{ paddingHorizontal: 4, paddingVertical: 4 }}
-              >
-                {FOCUS_CATEGORIES.map((item) => {
-                  const isSelected = category === item.key;
-                  return (
-                    <Touch
-                      key={`idle-cat-${item.key}`}
-                      style={[
-                        styles.catChip,
-                        {
-                          backgroundColor: isSelected ? colors.primaryTint : colors.bg,
-                          borderColor: isSelected ? colors.primary : colors.line,
-                        },
-                      ]}
-                      accessibilityRole="button" accessibilityState={{ selected: isSelected }}
-                      onPress={() => onSelectCategory(item.key)}
-                      activeOpacity={0.7}
-                    >
-                      <View style={[styles.catChipDot, { backgroundColor: item.color }]} />
-                      <Text
-                        style={[
-                          styles.catChipText,
-                          {
-                            color: isSelected
-                              ? colors.primaryStrong
-                              : colors.ink2,
-                            fontWeight: isSelected ? '700' : '500',
-                          },
-                        ]}
-                      >
-                        {t(item.i18nKey).replace(/^[^\w一-龥]+\s*/, '')}
-                      </Text>
-                    </Touch>
-                  );
-                })}
-              </ScrollView>
-
-              {goalFields}
-            </View>
-          )}
-        </View>
-
-        {/* 中部核心主角：大番茄 + 上下滑动调节手势 */}
-        <View style={styles.tomatoCenterWrap}>
-          <GestureDetector gesture={panGesture}>
-            <Reanimated.View style={[{ width: tomatoSize, height: tomatoSize }, animatedTomatoStyle]}>
-              <TomatoVisual fillColor="#8DB255" showCheckmark={false} />
-            </Reanimated.View>
-          </GestureDetector>
-          <Text style={[styles.time, { color: colors.ink }]} accessibilityLabel={durationMin + ' ' + t('common.minutes')}>
-            {String(durationMin).padStart(2, '0') + ':00'}
-          </Text>
-          <View style={styles.slideHintRow}>
-            <Ionicons name="swap-vertical-outline" size={14} color={colors.ink3} />
-            <Text style={[styles.slideHintText, { color: colors.ink3 }]}>{stageHintText}</Text>
-          </View>
-        </View>
-
-        <View style={styles.presets}>
-          {QUICK_MINUTES.map(renderPreset)}
-          <Touch accessibilityRole="button" accessibilityState={{ expanded: more }}
-            style={[styles.presetChip, { backgroundColor: colors.chip }]} onPress={() => setMore(!more)}>
-            <Text style={[styles.presetText, { color: colors.primaryStrong }]}>{t(more ? 'focus_less' : 'focus_more')}</Text>
-          </Touch>
-        </View>
-        {more && (
-          <View style={styles.presets}>
-            {MORE_MINUTES.map(renderPreset)}
-            <Touch accessibilityRole="button" onPress={handleOpenCustom}
-              style={[styles.presetChip, { backgroundColor: colors.chip }]}>
-              <Text style={[styles.presetText, { color: colors.primaryStrong }]}>{t('pomodoro.custom')}</Text>
-            </Touch>
-          </View>
-        )}
       </ScrollView>
-
-      <View style={styles.startBtnWrap}>
-        <Btn label={t('pomodoro.startFocus') + ' · ' + durationMin + ' ' + t('common.minutes')} onPress={onStartFocus} />
+      <View style={{ paddingHorizontal: layout.inset, paddingTop: 4, paddingBottom: 10 }}>
+        <Btn label={t('pomodoro.startFocus')} onPress={onStartFocus} />
       </View>
-
-      {/* 自定义时长弹窗 */}
+      <Dialog sheet visible={isTaskExpanded} onClose={close}>
+        <Text accessibilityRole="header" style={{ color: colors.textPrimary, ...typography.heading }}>{t('home.renameFocusTitle')}</Text>
+        {goalFields}
+        <View style={[styles.presets, { marginVertical: 8 }]}>
+          {FOCUS_CATEGORIES.map(item => (
+            <Touch key={item.key} accessibilityRole="radio" accessibilityState={{ checked: category === item.key }}
+              style={[styles.presetChip, { width: '30%', backgroundColor: category === item.key ? colors.primaryTint : colors.surfaceSecondary }]}
+              onPress={() => onSelectCategory(item.key)}>
+              <Text style={{ color: colors.textPrimary }}>{category === item.key && '✓ '}{t(item.i18nKey)}</Text>
+            </Touch>
+          ))}
+        </View>
+        <Btn label={t('common.done')} onPress={close} />
+      </Dialog>
       {customDialog}
     </View>
   );
 }
 
 const styles = StyleSheet.create({
-  idleContainer: {
-    flexGrow: 1,
-    alignItems: 'center',
-    paddingHorizontal: 20,
-    paddingTop: 8,
-  },
-  topSummaryRow: {
-    width: '100%',
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    alignItems: 'center',
-    marginBottom: 8,
-    paddingHorizontal: 4,
-  },
-  time: { fontSize: 52, fontWeight: '800', fontVariant: ['tabular-nums'], textAlign: 'center' },
-  todaySummaryText: {
-    fontWeight: '800',
-    fontSize: 28,
-  },
-  historyBtn: {
-    maxWidth: '45%',
-    minHeight: 48, minWidth: 48,
-    flexDirection: 'row',
-    alignItems: 'center',
-    paddingHorizontal: 8,
-    paddingVertical: 4,
-  },
-  historyBtnText: {
-    flexShrink: 1,
-    fontSize: 13,
-    marginLeft: 4,
-    fontWeight: '500',
-  },
-  taskSectionWrap: {
-    width: '100%',
-    alignItems: 'center',
-    marginBottom: 12,
-  },
-  foldedCapsule: {
-    minHeight: 48, minWidth: 48,
-    flexDirection: 'row',
-    alignItems: 'center',
-    paddingHorizontal: 14,
-    paddingVertical: 8,
-    borderRadius: 20,
-    borderWidth: 1,
-    maxWidth: 320,
-  },
-  catChipDot: {
-    width: 6,
-    height: 6,
-    borderRadius: 3,
-    marginRight: 6,
-  },
-  foldedCatName: {
-    fontSize: 13,
-    fontWeight: '700',
-  },
-  foldedGoalText: {
-    fontSize: 13,
-    maxWidth: 160,
-  },
-  expandedCard: {
-    width: '100%',
-    maxWidth: 340,
-    borderRadius: 16,
-    borderWidth: 1,
-    padding: 12,
-    marginTop: 8,
-    shadowColor: '#000',
-    shadowOffset: { width: 0, height: 2 },
-    shadowOpacity: 0.08,
-    shadowRadius: 6,
-    elevation: 2,
-  },
-  catChip: {
-    minHeight: 48, minWidth: 48,
-    flexDirection: 'row',
-    alignItems: 'center',
-    paddingHorizontal: 10,
-    paddingVertical: 5,
-    borderRadius: 14,
-    borderWidth: 1,
-    marginRight: 6,
-  },
-  catChipText: {
-    fontSize: 13,
-  },
   goalInputWrap: {
     minHeight: 48, minWidth: 48,
     flexDirection: 'row',
@@ -554,41 +311,21 @@ const styles = StyleSheet.create({
   recentChipText: {
     fontSize: 13,
   },
-  tomatoCenterWrap: {
-    flexGrow: 1,
-    alignItems: 'center',
-    justifyContent: 'center',
-    marginVertical: 4,
-  },
-  slideHintRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    marginTop: 10,
-  },
-  slideHintText: {
-    fontSize: 13,
-    marginLeft: 4,
-    fontWeight: '500',
-  },
   presets: {
     width: '100%', maxWidth: 390, flexDirection: 'row', flexWrap: 'wrap',
     justifyContent: 'center', gap: 6, marginVertical: 5,
   },
   presetChip: {
-    minWidth: 48, minHeight: 48, paddingHorizontal: 5, borderRadius: 16,
+    minWidth: 48, minHeight: 44, paddingHorizontal: 5, borderRadius: 16,
     alignItems: 'center', justifyContent: 'center', flexGrow: 1,
   },
-  presetText: { fontSize: 15, fontWeight: '600' },
-  startBtnWrap: {
-    alignSelf: 'center',
-    width: '90%',
-    maxWidth: 320,
-    marginTop: 8,
-    marginBottom: 20,
+  quickPresetChip: {
+    flex: 1, minHeight: 44, paddingVertical: 5, paddingHorizontal: 0, borderRadius: 12,
+    alignItems: 'center', justifyContent: 'center', gap: 1,
   },
+  presetText: { ...typography.row },
   modalTitle: {
-    fontSize: 17,
-    fontWeight: '700',
+    ...typography.heading,
     marginBottom: 4,
   },
   modalHint: {

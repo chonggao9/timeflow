@@ -29,7 +29,7 @@ export function addDays(ts, days) {
 
 /** @param {number | Date} date */
 export function startOfDay(date) {
-  return new Date(dayStart(new Date(date)));
+  return new Date(dayStart(date));
 }
 
 /** @param {number | Date} date */
@@ -66,4 +66,11 @@ export function formatLocalTime(value) {
   const hours = String(date.getHours()).padStart(2, '0');
   const minutes = String(date.getMinutes()).padStart(2, '0');
   return `${hours}:${minutes}`;
+}
+
+/** @param {number | Date} value */
+export function localDateKey(value) {
+  const d = value instanceof Date ? value : new Date(value);
+  const pad = n => String(n).padStart(2, '0');
+  return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
 }

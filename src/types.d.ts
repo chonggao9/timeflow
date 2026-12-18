@@ -2,26 +2,16 @@
  * TimeFlow 核心业务数据类型声明
  * 规则：
  * 1. 业务逻辑与内存状态一律使用 camelCase 规范字段。
- * 2. snake_case 只允许出现在 Raw*Row 导入/历史备份读取边界。
+ * 2. snake_case 只允许出现在 SQLite 和历史备份读取边界。
  * 3. 时间戳一律为毫秒 (ms)；FocusSession.duration 与 Harvest.durationSec 为秒 (s)；PomodoroState.focusMin 为分钟 (min)。
  */
 
 /** 9 大标准交通方式 */
 export type TransportMode = (typeof import('./utils/travelRules').TRANSPORT_MODES)[number];
 
-/** 6 大标准专注分类 + 未分类 */
-export type FocusCategoryKey =
-  | 'work'
-  | 'study'
-  | 'create'
-  | 'wellbeing'
-  | 'life'
-  | 'review'
-  | 'insights.uncategorized';
-
 /** 单次出行打卡记录 (对应 store.js 的 RECORD_COLS 映射后) */
 export interface TravelRecord {
-  /** 记录唯一 ID，由 makeId() 生成的字符串 */
+  /** 记录唯一 ID */
   id: string;
   /** 打卡发生时刻的时间戳 (毫秒) */
   timestamp: number;
@@ -39,7 +29,7 @@ export interface TravelRecord {
   tripId: string | null;
 }
 
-/** 连续行程记录 (对应 store.js 的 getTrips) */
+/** 连续行程记录 (对应 store.js 的 readTrips) */
 export interface Trip {
   /** 行程唯一 ID (tripId) */
   id: string;
@@ -66,7 +56,7 @@ export interface FocusSession {
   /** 专注累计时长 (秒) */
   duration: number;
   /** 专注分类 key */
-  category: FocusCategoryKey | string | null;
+  category: string | null;
   /** 专注备注 */
   note: string | null;
   /** 是否为提前结束 (决策 1：内存与业务中为布尔值，入库按 0/1 转换) */
@@ -174,50 +164,6 @@ export interface BackupPackage {
     focusSessions: FocusSession[];
     prefs: Record<string, string | null>;
   };
-}
-
-/* =========================================================
- * 导入边界原始输入类型 (允许 camelCase 与 snake_case 并存)
- * 仅用于 SQLite 原始游标解析、V1/V2 备份文件读取及外部导入处
- * ========================================================= */
-
-export interface RawRecordRow {
-  id?: string | number;
-  timestamp?: number;
-  locationName?: string | null;
-  location_name?: string | null;
-  lat?: number | null;
-  lng?: number | null;
-  mode?: string;
-  tripId?: string | null;
-  trip_id?: string | null;
-  [key: string]: any;
-}
-
-export interface RawTripRow {
-  id?: string;
-  startTs?: number;
-  start_ts?: number;
-  endTs?: number | null;
-  end_ts?: number | null;
-  name?: string;
-  isActive?: number | boolean;
-  is_active?: number | boolean;
-  createdAt?: number;
-  created_at?: number;
-  [key: string]: any;
-}
-
-export interface RawFocusRow {
-  id?: string | number;
-  timestamp?: number;
-  goalName?: string | null;
-  goal_name?: string | null;
-  duration?: number;
-  category?: string | null;
-  note?: string | null;
-  partial?: 0 | 1 | boolean;
-  [key: string]: any;
 }
 
 /** 撤销操作状态 */

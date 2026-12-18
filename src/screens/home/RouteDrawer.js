@@ -6,7 +6,7 @@ import Animated, { useAnimatedStyle, useSharedValue, withSpring } from 'react-na
 import Svg, { Circle, Ellipse, Path, Polyline } from 'react-native-svg';
 import { Ionicons } from '@expo/vector-icons';
 import { useTheme } from '../../theme/ThemeContext';
-import { motion, radius } from '../../theme';
+import { motion, radius, typography } from '../../theme';
 import { Touch } from '../../components/Surface';
 import ModeIcon from '../../components/ModeIcon';
 
@@ -44,7 +44,7 @@ function RouteBackdrop({ records, colors }) {
 }
 
 export default function RouteDrawer({ t, trip, active, mode, openModes, onShowMap, onShowReceipt, onEndTrip, summary, notice, actions, tip, children }) {
-  const { colors } = useTheme();
+  const { colors, layout } = useTheme();
   const { top } = useSafeAreaInsets();
   const [height, setHeight] = useState(0);
   const [header, setHeader] = useState(0);
@@ -65,48 +65,58 @@ export default function RouteDrawer({ t, trip, active, mode, openModes, onShowMa
     onPanResponderRelease: (_, g) => snap(g.dy < 0, -g.vy * 1000 / height),
     onPanResponderTerminate: () => snap(expanded),
   });
-  const pill = [colors.panel, { flexShrink: 1, minHeight: 48, paddingHorizontal: 12, borderRadius: radius.full,
+  /** @type {import('react-native').ViewStyle[]} */
+  const mapPill = [colors.panel, { flexShrink: 1, minHeight: 38, paddingHorizontal: 14, paddingVertical: 6, borderRadius: radius.full,
     flexDirection: 'row', alignItems: 'center', gap: 6 }];
+  /** @type {import('react-native').ViewStyle[]} */
+  const actionPill = [colors.panel, { minHeight: 34, paddingHorizontal: 12, paddingVertical: 5, borderRadius: radius.full,
+    flexDirection: 'row', alignItems: 'center', gap: 5 }];
+  const pillHit = { top: 6, bottom: 6, left: 4, right: 4 };
+  const summaryLine = `${summary[0]} ${t('home.statCheckins')} · ${summary[1]} ${t('home.statTrips')} · ${t('home.statElapsed')} ${summary[2]}`;
   return (
     <View style={{ flex: 1, justifyContent: 'space-between' }} onLayout={e => setHeight(e.nativeEvent.layout.height)}>
       <RouteBackdrop records={trip?.records || []} colors={colors} />
       <View onLayout={e => setHeader(e.nativeEvent.layout.height)}
-        style={{ paddingTop: top + 8, paddingHorizontal: 16, paddingBottom: 6, flexDirection: 'row', justifyContent: 'space-between', gap: 8 }}>
-        <Touch style={pill} disabled={!canMap} accessibilityRole={canMap ? 'button' : 'text'} onPress={() => onShowMap(trip)}>
-          <Ionicons name="location" size={18} color={active ? colors.ok : colors.ink2} />
-          <Text style={{ color: colors.ink, flexShrink: 1, fontWeight: '600' }}>
+        style={{ paddingTop: top + 8, paddingHorizontal: layout.inset, paddingBottom: 6, flexDirection: 'row', justifyContent: 'space-between', gap: 8 }}>
+        <Touch style={mapPill} hitSlop={pillHit} disabled={!canMap} accessibilityRole={canMap ? 'button' : 'text'} onPress={() => onShowMap(trip)}>
+          <Ionicons name="location" size={16} color={active ? colors.success : colors.textSecondary} />
+          <Text style={{ color: colors.textPrimary, flexShrink: 1, fontSize: 13, fontWeight: '600' }}>
             {active ? t('home.tripOngoing') : t('tab_travel')}{trip ? ' · ' + t('map.stops', { n: trip.records.length }) : ''}
           </Text>
         </Touch>
-        <Touch style={[...pill, { maxWidth: '48%', flexShrink: 0 }]} accessibilityRole="button" onPress={openModes}>
-          <ModeIcon mode={mode} size={20} color={colors.primary} />
-          <Text style={{ color: colors.ink, flexShrink: 1 }}>{t('mode.' + mode)}</Text>
+        <Touch style={[...mapPill, { maxWidth: '48%', flexShrink: 0 }]} hitSlop={pillHit} accessibilityRole="button" onPress={openModes}>
+          <ModeIcon mode={mode} size={18} color={colors.primary} />
+          <Text style={{ color: colors.textPrimary, flexShrink: 1, fontSize: 13, fontWeight: '500' }}>{t('mode.' + mode)}</Text>
         </Touch>
       </View>
       <Animated.View style={[drawer, colors.shadow.float, { backgroundColor: colors.glass, borderTopLeftRadius: radius.sheet,
-        borderTopRightRadius: radius.sheet, borderTopColor: colors.line, borderTopWidth: 1 }]}>
+        borderTopRightRadius: radius.sheet, borderTopColor: colors.hairline, borderTopWidth: 1 }]}>
         <View {...pan.panHandlers}>
           <Touch accessibilityRole="button" accessibilityState={{ expanded }} onPress={() => snap(!expanded)}
+            hitSlop={{ top: 10, bottom: 10, left: 40, right: 40 }}
             accessibilityLabel={t(expanded ? 'home.tripCollapse' : 'home.tripExpand')}
-            style={{ minHeight: 48, alignItems: 'center', justifyContent: 'center' }}>
-            <View style={{ backgroundColor: colors.ink2, width: 38, height: 5, borderRadius: radius.full }} />
+            style={{ paddingTop: 10, paddingBottom: 6, alignItems: 'center', justifyContent: 'center' }}>
+            <View style={{ backgroundColor: colors.divider, width: 36, height: 5, borderRadius: radius.full }} />
           </Touch>
         </View>
-        <ScrollView contentContainerStyle={{ paddingBottom: 20, paddingHorizontal: 16, gap: 12 }}>
+        <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={{ paddingBottom: 24, paddingTop: 2, paddingHorizontal: layout.inset, gap: layout.gap }}>
           <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
-            <View style={{ flex: 1, minWidth: 118 }}>
-              <Text accessibilityRole="header" style={{ color: colors.ink, fontSize: 19, fontWeight: '700' }}>{trip?.name || t('timeline.title')}</Text>
-              <Text style={{ color: colors.ink2, fontSize: 13 }}>{['home.statCheckins','home.statTrips','home.statElapsed'].map((key, i) => t(key) + ' ' + summary[i]).join(' · ')}</Text>
+            <View style={{ flex: 1, minWidth: 140, gap: 2 }}>
+              <Text accessibilityRole="header" style={{ color: colors.textPrimary, ...typography.heading }}>{trip?.name || t('timeline.title')}</Text>
+              <Text style={{ color: colors.textSecondary, fontSize: 12 }}>{summaryLine}</Text>
             </View>
-            {trip && <Touch style={pill} accessibilityRole="button" onPress={() => onShowReceipt(trip)}>
-              <Ionicons name="ticket-outline" size={18} color={colors.primary} />
-              <Text style={{ color: colors.ink }}>{t('receipt.btn')}</Text>
-            </Touch>}
+            <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6, flexWrap: 'wrap' }}>
+              {active && <Touch hitSlop={pillHit} accessibilityRole="button" onPress={onEndTrip}
+                style={{ minHeight: 34, paddingHorizontal: 11, paddingVertical: 5, borderRadius: radius.full, backgroundColor: colors.errBg, justifyContent: 'center' }}>
+                <Text style={{ color: colors.err, fontSize: 12, fontWeight: '600' }}>{t('trip.end')}</Text>
+              </Touch>}
+              {trip && <Touch style={actionPill} hitSlop={pillHit} accessibilityRole="button" onPress={() => onShowReceipt(trip)}>
+                <Ionicons name="ticket-outline" size={15} color={colors.primary} />
+                <Text style={{ color: colors.textPrimary, fontSize: 13, fontWeight: '500' }}>{t('receipt.btn')}</Text>
+              </Touch>}
+            </View>
           </View>
           {actions}
-          {active && <Touch accessibilityRole="button" onPress={onEndTrip} style={{ minHeight: 48, justifyContent: 'center' }}>
-            <Text style={{ textAlign: 'center', color: colors.err, fontWeight: '600' }}>{t('trip.end')}</Text>
-          </Touch>}
           {tip}
           {children}
         </ScrollView>

@@ -6,7 +6,7 @@ import Constants from 'expo-constants';
 const REPO = 'chonggao9/timeflow';
 
 // App 当前版本号（构建时注入到 expoConfig）
-export function getAppVersion() {
+function getAppVersion() {
   return Constants?.expoConfig?.version || '1.0.0';
 }
 

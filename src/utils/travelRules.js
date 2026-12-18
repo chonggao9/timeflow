@@ -1,5 +1,5 @@
 // @ts-check
-import { dayStart } from './dateUtils.js';
+import { dayStart, localDateKey } from './dateUtils.js';
 
 export const UNNAMED = '未命名';
 
@@ -21,20 +21,19 @@ export const TRANSPORT_MODES = Object.freeze(/** @type {const} */ ([
 export function calculateCheckInStreak(records, now = Date.now()) {
   if (!Array.isArray(records) || records.length === 0) return 0;
 
-  const dayKey = (date) => `${date.getFullYear()}-${date.getMonth()}-${date.getDate()}`;
   const days = new Set();
   for (const record of records) {
     if (!record?.timestamp) continue;
     const date = new Date(record.timestamp);
-    if (!Number.isNaN(date.getTime())) days.add(dayKey(date));
+    if (!Number.isNaN(date.getTime())) days.add(localDateKey(date));
   }
 
   const day = new Date(now);
   day.setHours(0, 0, 0, 0);
-  if (!days.has(dayKey(day))) day.setDate(day.getDate() - 1);
+  if (!days.has(localDateKey(day))) day.setDate(day.getDate() - 1);
 
   let streak = 0;
-  while (days.has(dayKey(day))) {
+  while (days.has(localDateKey(day))) {
     streak++;
     day.setDate(day.getDate() - 1);
   }

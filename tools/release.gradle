@@ -1,0 +1,15 @@
+// Apply Expo metadata to the local build without rewriting the native project.
+gradle.beforeProject { project ->
+    if (project.path != ':app' || project.gradle.parent != null) return
+    project.pluginManager.withPlugin('com.android.application') {
+        project.androidComponents.finalizeDsl { android ->
+            def expo = new groovy.json.JsonSlurper().parse(project.rootProject.file('../app.json')).expo
+            def signing = android.buildTypes.release.signingConfig
+            if (!signing || signing.name == 'debug' || signing.storeFile?.name == 'debug.keystore') {
+                throw new GradleException('Configure release signing before building.')
+            }
+            android.defaultConfig.versionName = expo.version
+            android.defaultConfig.versionCode = expo.android.versionCode
+        }
+    }
+}

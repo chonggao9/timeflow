@@ -263,10 +263,10 @@ export function useTripCheckIn({ mode, activeTripId, loadToday, t }) {
   // 显式结束当前行程
   const handleDirectEndTrip = useCallback((tripId) => {
     if (loading || success) return;
-    Alert.alert(t('trip.endConfirmTitle', '结束当前行程？'), t('trip.endConfirmBody', '结束后，下次打卡将开启新的行程'), [
+    Alert.alert(t('trip.endConfirmTitle'), t('trip.endConfirmBody'), [
       { text: t('common.cancel'), style: 'cancel' },
       {
-        text: t('trip.end', '结束行程'),
+        text: t('trip.end'),
         style: 'destructive',
         onPress: async () => {
           if (checkingInRef.current || undoing.current) return;

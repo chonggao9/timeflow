@@ -11,10 +11,10 @@ export default function CalendarHeatmap({
   onSelectDay,        // (dayObj) => void
   type = 'focus',     // 'focus' (分钟) | 'travel' (打卡数)
 }) {
-  const { colors, isDark } = useTheme();
+  const { colors } = useTheme();
   const { t, lang } = useI18n();
 
-  const daysGrid = data?.days || data?.rows || [];
+  const daysGrid = data?.rows || [];
   if (daysGrid.length === 0) {
     return null;
   }
@@ -24,35 +24,25 @@ export default function CalendarHeatmap({
 
   // 根据 level 和主题色计算格子背景
   const getCellBg = (level, isCurrentMonth) => {
-    if (colors.apple) return isCurrentMonth ? colors.heat[level] : colors.bg;
-    if (!isCurrentMonth) {
-      return isDark ? 'rgba(255, 255, 255, 0.03)' : 'rgba(0, 0, 0, 0.03)';
-    }
-    if (level === 0) {
-      return isDark ? 'rgba(255, 255, 255, 0.06)' : 'rgba(0, 0, 0, 0.05)';
-    }
-    if (level === 1) return isDark ? 'rgba(52, 199, 89, 0.28)' : 'rgba(52, 199, 89, 0.24)';
-    if (level === 2) return isDark ? 'rgba(52, 199, 89, 0.50)' : 'rgba(52, 199, 89, 0.45)';
-    if (level === 3) return isDark ? 'rgba(52, 199, 89, 0.75)' : 'rgba(52, 199, 89, 0.70)';
-    return colors.primary; // level 4
+    return isCurrentMonth ? colors.heat[level] : colors.background;
   };
 
   const getCellTextColor = (level, isCurrentMonth, isSelected) => {
     if (isSelected) return colors.card;
-    if (!isCurrentMonth) return colors.ink3;
-    if (level >= 3) return colors.apple ? colors.onPrimary : '#FFFFFF';
-    return colors.ink;
+    if (!isCurrentMonth) return colors.textSecondary;
+    if (level >= 3) return colors.onPrimary;
+    return colors.textPrimary;
   };
 
   return (
-    <View style={[styles.container, { backgroundColor: colors.surface, borderColor: colors.line }]}>
+    <View style={[styles.container, { backgroundColor: colors.card, borderColor: colors.hairline }]}>
       <ScrollView horizontal contentContainerStyle={styles.calendar}>
         <View style={styles.weeks}>
           {/* 星期表头 */}
           <View style={styles.headerRow}>
             {weekHeaders.map((header, idx) => (
               <View key={`header-${idx}`} style={styles.headerCell}>
-                <Text style={[styles.headerText, { color: colors.ink3 }]}>{header}</Text>
+                <Text style={[styles.headerText, { color: colors.textSecondary }]}>{header}</Text>
               </View>
             ))}
           </View>
@@ -73,7 +63,7 @@ export default function CalendarHeatmap({
                       accessibilityState={{ selected: isSelected }}
                       accessibilityLabel={day.dateStr + ', ' + (type === 'focus' ? day.value + ' ' + t('common.minutes') : t('insights.recordsCount', { n: day.value }))}
                       style={[
-                        styles.dayCell, colors.apple && { borderRadius: radius.xs },
+                        styles.dayCell, { borderRadius: radius.xs },
                         { backgroundColor: bg },
                         day.isToday && !isSelected && {
                           borderWidth: 1.5,
@@ -81,7 +71,7 @@ export default function CalendarHeatmap({
                         },
                         isSelected && {
                           borderWidth: 2,
-                          borderColor: colors.apple ? colors.ink : colors.card,
+                          borderColor: colors.textPrimary,
                           elevation: 4,
                           shadowColor: colors.primaryStrong,
                           shadowOffset: { width: 0, height: 2 },
@@ -92,7 +82,7 @@ export default function CalendarHeatmap({
                       activeOpacity={0.7}
                       onPress={() => onSelectDay && onSelectDay(day)}
                     >
-                      <Text style={[styles.dayText, { color: txtColor, fontWeight: day.isToday || isSelected ? '700' : '500' }]}>
+                      <Text style={[styles.dayText, { color: txtColor, fontWeight: day.isToday || isSelected ? '600' : '500' }]}>
                         {day.dayOfMonth}
                       </Text>
                       {day.value > 0 && day.isCurrentMonth && (
@@ -100,11 +90,7 @@ export default function CalendarHeatmap({
                           style={[
                             styles.dot,
                             {
-                              backgroundColor: colors.apple ? txtColor : isSelected
-                                ? colors.card
-                                : day.level >= 3
-                                ? '#FFFFFF'
-                                : colors.primary,
+                              backgroundColor: txtColor,
                             },
                           ]}
                         />
@@ -121,7 +107,7 @@ export default function CalendarHeatmap({
 
       {/* 底部图例 */}
       <View style={styles.legendRow}>
-        <Text style={[styles.legendLabel, { color: colors.ink3 }]}>
+        <Text style={[styles.legendLabel, { color: colors.textSecondary }]}>
           {type === 'focus' ? t('insights.heatmapMin') : t('insights.heatmapTripsMin')}
         </Text>
         <View style={styles.legendBoxes}>
@@ -135,7 +121,7 @@ export default function CalendarHeatmap({
             />
           ))}
         </View>
-        <Text style={[styles.legendLabel, { color: colors.ink3 }]}>
+        <Text style={[styles.legendLabel, { color: colors.textSecondary }]}>
           {type === 'focus' ? t('insights.heatmapMax') : t('insights.heatmapTripsMax')}
         </Text>
       </View>
@@ -213,6 +199,6 @@ const styles = StyleSheet.create({
     borderRadius: 2.5,
   },
   legendLabel: {
-    fontSize: 10,
+    fontSize: 11,
   },
 });

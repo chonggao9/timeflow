@@ -78,7 +78,6 @@ const SCHEMA_SQL = `
 
 // 旧数据无 tripId，统一归为该值（一条历史行程）
 const makeTripId = () => `${Date.now().toString(36)}${Math.random().toString(36).slice(2, 7)}`;
-const makeId = () => `${Date.now()}-${Math.random().toString(36).slice(2, 7)}`;
 
 // SQLite 单例：打开 + 建表 + 一次性迁移。所有读写先 await 它。
 let dbPromise = null;
@@ -354,20 +353,6 @@ async function readTrips(db) {
   return rows.map(r => ({ ...r, isActive: !!r.isActive }));
 }
 
-export async function getTrips() {
-  return readTrips(await getDb());
-}
-
-export async function getTripById(id) {
-  if (!id) return null;
-  const db = await getDb();
-  const row = await db.getFirstAsync(
-    'SELECT id, start_ts AS startTs, end_ts AS endTs, name, is_active AS isActive, created_at AS createdAt FROM trips WHERE id = ?',
-    id
-  );
-  if (!row) return null;
-  return { ...row, isActive: !!row.isActive };
-}
 
 export async function updateTripName(id, name) {
   if (!id) return;
@@ -433,15 +418,6 @@ async function ensureTrip(db, now) {
 /** @param {string} tripId */
 export function endTrip(tripId) {
   return withWriteTransaction((db) => closeActiveTrip(db, tripId, Date.now()));
-}
-
-export async function setCurrentTripId(id) {
-  await withWriteTransaction(async (db) => {
-    await db.runAsync('UPDATE trips SET is_active = 0');
-    if (id) {
-      await db.runAsync('UPDATE trips SET is_active = 1 WHERE id = ?', id);
-    }
-  });
 }
 
 // 根据 timestamp 查找所属 trip（用于补记/导入）。
@@ -666,10 +642,6 @@ function readFocusSessions(db) {
   return db.getAllAsync(`SELECT ${FOCUS_COLS} FROM focus_sessions ORDER BY timestamp ASC`);
 }
 
-export async function getFocusSessions() {
-  return readFocusSessions(await getDb());
-}
-
 /**
  * @param {SQLite.SQLiteDatabase} db
  * @param {number} start
@@ -688,13 +660,6 @@ export async function getTodayFocusSessions() {
   const now = Date.now();
   return readFocusSessionsBetween(db, dayStart(now), dayStart(now, 1));
 }
-
-export async function getFocusSessionById(id) {
-  if (!id) return null;
-  const db = await getDb();
-  return db.getFirstAsync(`SELECT ${FOCUS_COLS} FROM focus_sessions WHERE id = ?`, id);
-}
-
 
 /**
  * @param {import('../types').FocusSession & { locationName?: string | null }} record
@@ -739,25 +704,6 @@ export async function renameFocusTask(group, goalName) {
 
 export async function deleteFocusSession(id) {
   await runWrite('DELETE FROM focus_sessions WHERE id = ?', id);
-}
-
-// ---------------- sync_meta ----------------
-
-export async function getSyncMeta() {
-  const db = await getDb();
-  const row = await db.getFirstAsync('SELECT user_id AS userId, device_id AS deviceId, last_sync_at AS lastSyncAt, sync_token AS syncToken, schema_version AS schemaVersion FROM sync_meta WHERE user_id = ?', 'local');
-  if (!row) return null;
-  return { ...row, schemaVersion: row.schemaVersion || DB_VERSION };
-}
-
-export async function setSyncMeta(patch) {
-  const updates = [];
-  const values = [];
-  if ('lastSyncAt' in patch) { updates.push('last_sync_at = ?'); values.push(patch.lastSyncAt); }
-  if ('syncToken' in patch) { updates.push('sync_token = ?'); values.push(patch.syncToken); }
-  if ('schemaVersion' in patch) { updates.push('schema_version = ?'); values.push(patch.schemaVersion); }
-  if (!updates.length) return;
-  await runWrite(`UPDATE sync_meta SET ${updates.join(', ')} WHERE user_id = 'local'`, ...values);
 }
 
 // ---------------- 全局工具 ----------------

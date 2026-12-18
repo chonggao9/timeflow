@@ -10,7 +10,7 @@ import { useI18n } from '../../i18n/LanguageContext';
 import { groupTrips, groupTripsByDate, tripTitle } from '../../utils/travelInsights';
 import { formatDuration } from '../../utils/stats';
 import { formatLocalTime, startOfCalendarRange } from '../../utils/dateUtils';
-import { radius, shadow } from '../../theme';
+import { shadow } from '../../theme';
 import ModeIcon from '../ModeIcon';
 import { TRANSPORT_MODES } from '../../utils/travelRules';
 import TripDetailView from '../TripDetailView';
@@ -70,10 +70,10 @@ export default function TravelHistoryModal({
     if (item.type === 'header') {
       return (
         <View style={styles.dateHeader}>
-          <Text style={[styles.dateHeaderText, { color: colors.ink3 }]}>
+          <Text style={[styles.dateHeaderText, { color: colors.textSecondary }]}>
             {formatDate(new Date(item.ts))}
           </Text>
-          <Text style={[styles.dateHeaderCount, { color: colors.ink3 }]}>
+          <Text style={[styles.dateHeaderCount, { color: colors.textSecondary }]}>
             {item.count}
           </Text>
         </View>
@@ -87,22 +87,22 @@ export default function TravelHistoryModal({
 
     return (
       <Touch
-        style={[styles.tripCard, { backgroundColor: colors.surface, borderColor: colors.line }]}
+        style={[styles.tripCard, { backgroundColor: colors.card, borderColor: colors.hairline }]}
         accessibilityRole="button" onPress={() => setSelectedTrip(trip)}
         activeOpacity={0.7}
       >
         <View style={styles.tripHead}>
-          <View style={[styles.modeWrap, { backgroundColor: colors.chip }]}>
+          <View style={[styles.modeWrap, { backgroundColor: colors.surfaceSecondary }]}>
             <ModeIcon mode={trip.mode} size={16} color={colors.primary} />
           </View>
-          <Text style={[styles.tripTitle, { color: colors.ink }]} numberOfLines={1}>
+          <Text style={[styles.tripTitle, { color: colors.textPrimary }]} numberOfLines={1}>
             {title}
           </Text>
-          <Text style={[styles.tripDur, { color: colors.ink }]}>{dur}</Text>
+          <Text style={[styles.tripDur, { color: colors.textPrimary }]}>{dur}</Text>
         </View>
 
         <View style={styles.tripMeta}>
-          <Text style={[styles.tripMetaText, { color: colors.ink3 }]}>
+          <Text style={[styles.tripMetaText, { color: colors.textSecondary }]}>
             {formatLocalTime(trip.startTs)} · {t('history.stops', { n: trip.count })}
           </Text>
           <View style={styles.metaActions}>
@@ -112,7 +112,7 @@ export default function TravelHistoryModal({
                 accessibilityRole="button" accessibilityLabel={t('receipt.btn')}
                 onPress={() => onShowReceipt(trip)}
               >
-                <Ionicons name="receipt-outline" size={15} color={colors.ink2} />
+                <Ionicons name="receipt-outline" size={15} color={colors.textSecondary} />
               </Touch>
             )}
             {canShowMap && (
@@ -124,7 +124,7 @@ export default function TravelHistoryModal({
                 <Ionicons name="map-outline" size={15} color={colors.primary} />
               </Touch>
             )}
-            <Ionicons name="chevron-forward" size={14} color={colors.ink3} />
+            <Ionicons name="chevron-forward" size={14} color={colors.textSecondary} />
           </View>
         </View>
       </Touch>
@@ -135,7 +135,7 @@ export default function TravelHistoryModal({
 
   return (
     <Modal visible={visible} animationType={reduced ? 'none' : 'slide'} onRequestClose={selectedTrip ? () => setSelectedTrip(null) : close}>
-      <View style={[styles.modalRoot, { backgroundColor: colors.bg, paddingTop: insets.top, paddingBottom: insets.bottom }]}>
+      <View style={[styles.modalRoot, { backgroundColor: colors.background, paddingTop: insets.top, paddingBottom: insets.bottom }]}>
         {selectedTrip ? (
           // 详情视图：内联切换，不新建 Modal
           <TripDetailView

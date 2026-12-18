@@ -33,13 +33,13 @@ export default function ImportSheet({ visible, picked, invalid, onClose, onPickF
       ) : (
         <>
           <SheetTitle title={t('import.found')} />
-          <View style={[styles.fileCard, { backgroundColor: colors.chip }]}>
-            <View style={[styles.fileIcon, { backgroundColor: colors.okBg }]}>
-              <Ionicons name="checkmark-circle" size={20} color={colors.ok} />
+          <View style={[styles.fileCard, { backgroundColor: colors.surfaceSecondary }]}>
+            <View style={[styles.fileIcon, { backgroundColor: colors.successBg }]}>
+              <Ionicons name="checkmark-circle" size={20} color={colors.success} />
             </View>
             <View style={styles.fileText}>
-              <Text style={[styles.fileName, { color: colors.ink }]} numberOfLines={1}>{picked.name}</Text>
-              <Text style={[styles.fileSub, { color: colors.ink2 }]}>
+              <Text style={[styles.fileName, { color: colors.textPrimary }]} numberOfLines={1}>{picked.name}</Text>
+              <Text style={[styles.fileSub, { color: colors.textSecondary }]}>
                 {t('import.createdOn', {
                   time: formatTime(picked.pkg?.createdAt ? Date.parse(picked.pkg.createdAt) : null, lang),
                   device: picked.pkg?.device || '?',
@@ -67,7 +67,7 @@ const styles = StyleSheet.create({
   fileCard: { flexDirection: 'row', alignItems: 'center', gap: 12, borderRadius: 14, padding: 13 },
   fileIcon: { width: 40, height: 40, borderRadius: 12, alignItems: 'center', justifyContent: 'center' },
   fileText: { flex: 1, minWidth: 0 },
-  fileName: { fontSize: 13.5, fontWeight: '700' },
+  fileName: { fontSize: 13.5, fontWeight: '600' },
   fileSub: { fontSize: 11.5, marginTop: 2, lineHeight: 16 },
   tiles: { marginTop: 12 },
 });

@@ -63,12 +63,11 @@ test('系统专注占位名随语言展示，保留用户自己的任务名', ()
   assert.equal(isUnnamedFocus('Unnamed Focus notes'), false);
 });
 
-test('减少动效时仍通过文字提供完成结果和四种保存操作', () => {
+test('收获界面通过文字提供完成结果和四种保存操作', () => {
   const adapters = harness();
-  adapters['react-native'].Animated = {};
   const { default: Harvest } = loadWithAdapters('src/components/pomodoro/FocusHarvestView.js', {
-    ...adapters, 'react-native-reanimated': {}, '../Controls': { Btn: 'button' },
-    '../../utils/focusCategories': { FOCUS_CATEGORIES: [] }, './TomatoVisual': {}, './FocusDial': {},
+    ...adapters, '../Controls': { Btn: 'button' },
+    '../../utils/focusCategories': { FOCUS_CATEGORIES: [] }, './FocusDial': {},
   });
   for (const lang of ['en', 'zh']) {
     const t = (key, params) => translate(lang, key, params);
@@ -79,7 +78,7 @@ test('减少动效时仍通过文字提供完成结果和四种保存操作', ()
       nodes.push(node);
       visit(node.props.children);
     }
-    visit(Harvest({ t, reduceMotion: true, colors: {}, durationMin: 25, harvestDurationSec: 300,
+    visit(Harvest({ t, colors: {}, durationMin: 25, harvestDurationSec: 300,
       todayCount: 1, shortRestMin: 5, isSavingRecord: false }));
     assert.ok(nodes.some(node => node.props.children === t('pomodoro.harvestTitle')));
     assert.ok(nodes.some(node => node.props.children === t('pomodoro.harvestSub', { n: 2, min: 5, cat: '' })));

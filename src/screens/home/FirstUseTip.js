@@ -18,23 +18,28 @@ export default function FirstUseTip({ task }) {
       return;
     }
     let active = true;
+    let timer;
     const key = 'timeflow_tip_' + task;
     AsyncStorage.getItem(key).then(seen => {
       if (!active || seen) return;
       setVisible(true);
+      timer = setTimeout(() => {
+        if (active) setVisible(false);
+      }, 3000);
+      timer?.unref?.();
       return AsyncStorage.setItem(key, '1');
     }).catch(() => {});
-    return () => { active = false; };
+    return () => { active = false; if (timer) clearTimeout(timer); };
   }, [focused, task]);
 
   if (!visible || !focused) return null;
   return (
-    <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8, paddingHorizontal: 14,
-      paddingVertical: 8, marginBottom: 12, borderRadius: 16, backgroundColor: colors.primarySoft }}>
-      <Text style={{ flex: 1, color: colors.ink, fontSize: 14 }}>{task === 'focus' ? t('guide_focus') : t('guide_travel')}</Text>
-      <Touch accessibilityRole="button" onPress={() => setVisible(false)}
-        style={{ minWidth: 48, minHeight: 48, justifyContent: 'center', alignItems: 'center' }}>
-        <Text style={{ color: colors.primaryStrong, fontWeight: '700' }}>{t('guide_skip')}</Text>
+    <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6, paddingHorizontal: 12,
+      paddingVertical: 5, marginBottom: 6, borderRadius: 12, backgroundColor: colors.primaryTint }}>
+      <Text style={{ flex: 1, color: colors.textPrimary, fontSize: 12, lineHeight: 17 }}>{task === 'focus' ? t('guide_focus') : t('guide_travel')}</Text>
+      <Touch accessibilityRole="button" hitSlop={{ top: 8, bottom: 8, left: 6, right: 6 }} onPress={() => setVisible(false)}
+        style={{ minHeight: 28, paddingHorizontal: 6, justifyContent: 'center', alignItems: 'center' }}>
+        <Text style={{ color: colors.primaryStrong, fontSize: 12, fontWeight: '600' }}>{t('guide_skip')}</Text>
       </Touch>
     </View>
   );

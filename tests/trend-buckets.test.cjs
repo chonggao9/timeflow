@@ -16,7 +16,7 @@ test('专注和出行趋势共用半开分桶，跨夏令时自然日保持完�
     const atThree = new Date(2026, month, day, 3).getTime();
     const records = [
       { id: 'before', timestamp: atThree - 1, duration: 30 },
-      { id: 'on', startTime: atThree, duration: 61 },
+      { id: 'on', timestamp: atThree, duration: 61 },
       { id: 'next', timestamp: Number(nextDay), duration: 120 },
     ];
     for (const range of ['today', 'week']) {
@@ -51,7 +51,6 @@ test('历史跨度保留专注自适应分桶和出行按历史跨度分桶', ()
     assert.equal(focus.at(-1).mins, 3);
     assert.equal(travel.length, range === 'all' ? 4 : 8);
     assert.equal(travel.at(-1).label, range === 'all' ? 'This week' : 'Oct');
-    assert.equal(travel.at(-1).mins, travel.at(-1).count);
     assert.equal(travel.at(-1).count, 1);
     assert.equal(computeTrendBars([older, record], range, now, 'en').at(-1).label, 'Oct');
   }

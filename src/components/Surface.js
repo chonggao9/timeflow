@@ -9,17 +9,17 @@ import { useTheme } from '../theme/ThemeContext';
 
 /** @param {{children: React.ReactNode, style: import('react-native').StyleProp<import('react-native').ViewStyle>, aura?: string}} props */
 export function Scene({ children, style, aura }) {
-  const { colors, reduced } = useTheme();
+  const { reduced } = useTheme();
   const focused = useIsFocused();
   const y = useSharedValue(0);
   React.useEffect(() => {
-    if (reduced || !colors.apple) y.value = 0;
+    if (reduced) y.value = 0;
     else y.value = focused ? withSpring(0, motion.spring) : 6;
-  }, [colors.apple, focused, reduced, y]);
+  }, [focused, reduced, y]);
   const slide = useAnimatedStyle(() => ({ transform: [{ translateY: y.value }] }));
   return (
     <Animated.View style={[style, slide]}>
-      {colors.apple && aura && <View pointerEvents="none" style={{ position: 'absolute', width: '100%', height: 220 }}>
+      {aura && <View pointerEvents="none" style={{ position: 'absolute', width: '100%', height: 220 }}>
         <Svg width="100%" height="100%">
           <Defs><RadialGradient id="aura" cx="50%" cy="8%" rx="65%" ry="82%">
             <Stop offset="0" stopColor={aura} stopOpacity={0.16} />
@@ -53,10 +53,10 @@ const AnimatedTouch = Animated.createAnimatedComponent(TouchableOpacity);
 
 /** @param {import('react-native').TouchableOpacityProps} props */
 export function Touch({ style, onPressIn, onPressOut, accessibilityRole = 'button', ...props }) {
-  const { colors, reduced } = useTheme();
+  const { reduced } = useTheme();
   const scale = useSharedValue(1);
   const feedback = useAnimatedStyle(() => ({ transform: [{ scale: scale.value }] }));
-  if (!colors.apple || reduced) {
+  if (reduced) {
     return <TouchableOpacity accessibilityRole={accessibilityRole} {...props} style={style} onPressIn={onPressIn} onPressOut={onPressOut} />;
   }
   return <AnimatedTouch accessibilityRole={accessibilityRole} activeOpacity={0.88} {...props} style={[style, feedback]}
@@ -87,7 +87,7 @@ export function Sheet({ children, onDismiss, busy, style }) {
   return (
     <Animated.View accessibilityViewIsModal style={[style, colors.shadow.float, animated,
       { maxHeight: '82%', borderTopLeftRadius: radius.sheet, borderTopRightRadius: radius.sheet }]}>
-      <View {...pan.panHandlers} style={{ paddingVertical: 12, alignItems: 'center' }}>
+      <View {...pan.panHandlers} style={{ paddingVertical: 8, alignItems: 'center' }}>
         <View style={{ width: 38, height: 5, borderRadius: radius.full, backgroundColor: colors.divider }} />
       </View>
       {children}

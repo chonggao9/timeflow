@@ -29,9 +29,9 @@ export function HistoryFilters({ state, title, placeholder, allKinds, options, o
           return (
             <Touch key={key ?? 'any'} accessibilityRole="button" accessibilityState={{ selected }}
               onPress={() => set({ ...filters, [field]: key })}
-              style={[styles.chip, { backgroundColor: selected ? colors.primarySoft : colors.surface,
-                borderColor: selected ? colors.primaryStrong : colors.line }]}>
-              <Text style={{ fontWeight: selected ? '700' : '500', color: selected ? colors.primaryStrong : colors.ink }}>
+              style={[styles.chip, { backgroundColor: selected ? colors.primaryTint : colors.card,
+                borderColor: selected ? colors.primaryStrong : colors.hairline }]}>
+              <Text style={{ fontWeight: selected ? '600' : '500', color: selected ? colors.primaryStrong : colors.textPrimary }}>
                 {label}
               </Text>
             </Touch>
@@ -44,14 +44,14 @@ export function HistoryFilters({ state, title, placeholder, allKinds, options, o
   return (
     <View style={{ gap: 8, paddingHorizontal: 16, paddingBottom: 12 }}>
       <View style={styles.row}>
-        <Text accessibilityRole="header" style={{ flex: 1, color: colors.ink, fontSize: 21, fontWeight: '800' }}>{title}</Text>
+        <Text accessibilityRole="header" style={{ flex: 1, color: colors.textPrimary, fontSize: 18, fontWeight: '600' }}>{title}</Text>
         {active && (
           <Touch style={styles.action} accessibilityRole="button" onPress={reset}>
-            <Text style={{ color: colors.primaryStrong, fontWeight: '700' }}>{t('history_reset')}</Text>
+            <Text style={{ color: colors.primaryStrong, fontWeight: '600' }}>{t('history_reset')}</Text>
           </Touch>
         )}
         <Touch style={styles.action} accessibilityRole="button" accessibilityLabel={t('common_close')} onPress={onClose}>
-          <Ionicons name="close" color={colors.ink} size={24} />
+          <Ionicons name="close" color={colors.textPrimary} size={24} />
         </Touch>
       </View>
       <Field label={placeholder} placeholder={placeholder} returnKeyType="search" value={filters.query}
@@ -71,7 +71,7 @@ export function HistoryEmpty({ hasRecords, label }) {
   const { colors } = useTheme();
   const { t } = useI18n();
   return (
-    <Text accessibilityLiveRegion="polite" style={{ padding: 24, textAlign: 'center', color: colors.ink2 }}>
+    <Text accessibilityLiveRegion="polite" style={{ padding: 16, textAlign: 'center', color: colors.textSecondary }}>
       {hasRecords ? t('history.noMatch') : label}
     </Text>
   );

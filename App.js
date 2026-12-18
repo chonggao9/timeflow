@@ -5,7 +5,7 @@ import { SafeAreaProvider, useSafeAreaInsets } from 'react-native-safe-area-cont
 import { GestureHandlerRootView } from 'react-native-gesture-handler';
 import { Ionicons } from '@expo/vector-icons';
 import { StatusBar } from 'expo-status-bar';
-import { Alert, Platform, View, Text, Modal, TouchableOpacity, StyleSheet, BackHandler, ScrollView, useWindowDimensions } from 'react-native';
+import { Alert, Platform, View, Text, Modal, TouchableOpacity, StyleSheet, BackHandler, ScrollView } from 'react-native';
 import * as Clipboard from 'expo-clipboard';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import * as NavigationBar from 'expo-navigation-bar';
@@ -36,25 +36,26 @@ function Dock({ state, descriptors, navigation }) {
   const [width, setWidth] = React.useState(0);
   const slide = useAnimatedStyle(() => ({ transform: [{ translateX: width * index.value }] }));
   return (
-    <View style={{ backgroundColor: colors.bg, paddingBottom: insets.bottom + 10, paddingHorizontal: 16, paddingTop: 6 }}>
-      <View style={[colors.panel, colors.shadow.float, { padding: 5, borderRadius: radius.xl, backgroundColor: colors.glass, width: '100%', maxWidth: 640, alignSelf: 'center' }]}>
+    <View style={{ backgroundColor: colors.background, paddingBottom: Math.max(insets.bottom, 6) + 4, paddingHorizontal: 16, paddingTop: 4 }}>
+      <View style={[colors.panel, colors.shadow.float, { padding: 4, borderRadius: 24, backgroundColor: colors.glass, width: '100%', maxWidth: 640, alignSelf: 'center' }]}>
         <View style={{ flexDirection: 'row' }} onLayout={e => setWidth(e.nativeEvent.layout.width / state.routes.length)}>
-          <Animated.View pointerEvents="none" style={[slide, { position: 'absolute', top: 0, bottom: 0, width, borderRadius: 23, backgroundColor: colors.primaryTint }]} />
+          <Animated.View pointerEvents="none" style={[slide, { position: 'absolute', top: 0, bottom: 0, width, borderRadius: 20, backgroundColor: colors.primaryTint }]} />
           {state.routes.map((route, i) => {
             const { options } = descriptors[route.key];
             const focused = state.index === i;
-            const color = focused ? colors.primaryStrong : colors.ink2;
+            const color = focused ? colors.primaryStrong : colors.textSecondary;
             return (
               <Touch key={route.key} accessibilityRole="tab" accessibilityState={{ selected: focused }}
-                accessibilityLabel={options.tabBarAccessibilityLabel}
-                style={{ flex: 1, alignItems: 'center', justifyContent: 'center', minHeight: 50 }}
+                accessibilityLabel={options.tabBarLabel}
+                hitSlop={{ top: 4, bottom: 4, left: 2, right: 2 }}
+                style={{ flex: 1, alignItems: 'center', justifyContent: 'center', minHeight: 44, paddingVertical: 2, gap: 1 }}
                 onLongPress={() => navigation.emit({ type: 'tabLongPress', target: route.key })}
                 onPress={() => {
                   const event = navigation.emit({ type: 'tabPress', target: route.key, canPreventDefault: true });
                   if (!focused && !event.defaultPrevented) navigation.navigate(route.name);
                 }}>
                 {options.tabBarIcon({ focused, color })}
-                <Text style={{ color, fontWeight: '600', fontSize: 12, textAlign: 'center' }}>{options.tabBarLabel}</Text>
+                <Text style={{ color, fontWeight: focused ? '600' : '500', fontSize: 11, textAlign: 'center' }}>{options.tabBarLabel}</Text>
               </Touch>
             );
           })}
@@ -67,37 +68,13 @@ function Dock({ state, descriptors, navigation }) {
 const Tab = createBottomTabNavigator();
 
 function TabNavigator() {
-  const { fontScale } = useWindowDimensions();
-  const insets = useSafeAreaInsets();
   const { t } = useI18n();
   const { colors } = useTheme();
   return (
-    <Tab.Navigator backBehavior="history" tabBar={colors.apple ? props => <Dock {...props} /> : undefined}
+    <Tab.Navigator backBehavior="history" tabBar={props => <Dock {...props} />}
       screenOptions={{
         headerShown: false,
-        tabBarShowLabel: true,
-        tabBarActiveTintColor: colors.primaryStrong,
-        tabBarInactiveTintColor: colors.ink2,
-        tabBarLabelStyle: { fontSize: 12, fontWeight: '600', marginTop: -3 },
-        tabBarStyle: {
-          backgroundColor: colors.surface,
-          borderTopColor: colors.line,
-          borderTopWidth: 1,
-          height: 60 + Math.max(0, fontScale - 1) * 16 + insets.bottom,
-          paddingTop: 0,
-          paddingBottom: insets.bottom,
-          elevation: 4,
-          shadowColor: colors.ink,
-          shadowOffset: { width: 0, height: -2 },
-          shadowOpacity: 0.04,
-          shadowRadius: 6,
-        },
-        tabBarItemStyle: {
-          justifyContent: 'center',
-          alignItems: 'center',
-          paddingVertical: 0,
-        },
-        sceneStyle: { backgroundColor: colors.bg },
+        sceneStyle: { backgroundColor: colors.background },
       }}
     >
       <Tab.Screen
@@ -106,9 +83,8 @@ function TabNavigator() {
         options={{
           lazy: false,
           tabBarLabel: t('tab_focus'),
-          tabBarAccessibilityLabel: t('tab_focus'),
-          tabBarIcon: ({ focused }) => (
-            <Ionicons name={focused ? 'time' : 'time-outline'} size={25} color={focused ? colors.primaryStrong : colors.ink2} />
+          tabBarIcon: ({ focused, color }) => (
+            <Ionicons name={focused ? 'time' : 'time-outline'} size={22} color={color} />
           ),
         }}
       />
@@ -118,9 +94,8 @@ function TabNavigator() {
         options={{
           lazy: false,
           tabBarLabel: t('tab_travel'),
-          tabBarAccessibilityLabel: t('tab_travel'),
           tabBarIcon: ({ focused, color }) => (
-            <Ionicons name={focused ? 'car' : 'car-outline'} size={25} color={color} />
+            <Ionicons name={focused ? 'car' : 'car-outline'} size={22} color={color} />
           ),
         }}
       />
@@ -129,9 +104,8 @@ function TabNavigator() {
         component={InsightsScreen}
         options={{
           tabBarLabel: t('tab.insights'),
-          tabBarAccessibilityLabel: t('tab.insights'),
-          tabBarIcon: ({ focused }) => (
-            <Ionicons name={focused ? 'stats-chart' : 'stats-chart-outline'} size={25} color={focused ? colors.primaryStrong : colors.ink2} />
+          tabBarIcon: ({ focused, color }) => (
+            <Ionicons name={focused ? 'stats-chart' : 'stats-chart-outline'} size={22} color={color} />
           ),
         }}
       />
@@ -140,9 +114,8 @@ function TabNavigator() {
         component={ProfileScreen}
         options={{
           tabBarLabel: t('tab.profile'),
-          tabBarAccessibilityLabel: t('tab.profile'),
-          tabBarIcon: ({ focused }) => (
-            <Ionicons name={focused ? 'person' : 'person-outline'} size={25} color={focused ? colors.primaryStrong : colors.ink2} />
+          tabBarIcon: ({ focused, color }) => (
+            <Ionicons name={focused ? 'person' : 'person-outline'} size={22} color={color} />
           ),
         }}
       />
@@ -162,11 +135,11 @@ function PrivacyModal({ visible, onAgree }) {
   return (
     <Modal visible={visible} transparent animationType="fade" statusBarTranslucent>
       <View style={[privacyStyles.overlay, { backgroundColor: colors.scrim }]}>
-        <ScrollView style={[privacyStyles.box, { backgroundColor: colors.surface }]} contentContainerStyle={privacyStyles.body}>
-            <Text style={[privacyStyles.title, { color: colors.ink }]}>
+        <ScrollView style={[privacyStyles.box, { backgroundColor: colors.card }]} contentContainerStyle={privacyStyles.body}>
+            <Text style={[privacyStyles.title, { color: colors.textPrimary }]}>
               {t('privacy_noticeTitle')}
             </Text>
-            <Text style={[privacyStyles.content, { color: colors.ink2 }]}>
+            <Text style={[privacyStyles.content, { color: colors.textSecondary }]}>
               {t('privacy_notice')}
             </Text>
 
@@ -182,13 +155,13 @@ function PrivacyModal({ visible, onAgree }) {
 
             <View style={privacyStyles.btnRow}>
               <TouchableOpacity
-                style={[privacyStyles.btn, { backgroundColor: colors.chip }]}
+                style={[privacyStyles.btn, { backgroundColor: colors.surfaceSecondary }]}
                 onPress={() => {
                   if (Platform.OS === 'android') BackHandler.exitApp();
                 }}
                 activeOpacity={0.7}
               >
-                <Text style={[privacyStyles.btnText, { color: colors.ink3 }]}>
+                <Text style={[privacyStyles.btnText, { color: colors.textSecondary }]}>
                   {t('privacy_exit')}
                 </Text>
               </TouchableOpacity>
@@ -198,7 +171,7 @@ function PrivacyModal({ visible, onAgree }) {
                 onPress={onAgree}
                 activeOpacity={0.8}
               >
-                <Text style={[privacyStyles.btnText, { color: '#FFFFFF', fontWeight: '700' }]}>
+                <Text style={[privacyStyles.btnText, { color: '#FFFFFF', fontWeight: '600' }]}>
                   {t('privacy_agree')}
                 </Text>
               </TouchableOpacity>
@@ -224,15 +197,15 @@ const privacyStyles = StyleSheet.create({
     width: '100%',
     borderRadius: 20,
     flexGrow: 0,
-    maxHeight: '100%',
+    maxHeight: '85%',
     maxWidth: 400,
   },
   body: {
-    padding: 20,
+    padding: 16,
   },
   title: {
-    fontSize: 18,
-    fontWeight: '700',
+    fontSize: 16,
+    fontWeight: '600',
     textAlign: 'center',
     marginBottom: 14,
   },
@@ -324,10 +297,10 @@ function AppInner() {
       ...base,
       colors: {
         ...base.colors,
-        background: colors.bg,
-        card: colors.surface,
-        text: colors.ink,
-        border: colors.line,
+        background: colors.background,
+        card: colors.card,
+        text: colors.textPrimary,
+        border: colors.hairline,
         primary: colors.primary,
       },
     };
@@ -349,17 +322,17 @@ function Root() {
     if (!hydrated) return; // 水合前不写系统导航栏，避免闪色
     if (Platform.OS === 'android') {
       try {
-        NavigationBar.setBackgroundColorAsync(colors.bg);
+        NavigationBar.setBackgroundColorAsync(colors.background);
         NavigationBar.setButtonStyleAsync(isDark ? 'light' : 'dark');
       } catch (e) { /* 忽略 */ }
     }
-  }, [colors.bg, isDark, hydrated]);
+  }, [colors.background, isDark, hydrated]);
 
   if (!hydrated) return null;
 
   return (
-    <View style={{ flex: 1, backgroundColor: colors.bg }}>
-      <StatusBar style={isDark ? 'light' : 'dark'} backgroundColor={colors.bg} />
+    <View style={{ flex: 1, backgroundColor: colors.background }}>
+      <StatusBar style={isDark ? 'light' : 'dark'} backgroundColor={colors.background} />
       <AppInner />
     </View>
   );
@@ -444,8 +417,8 @@ const errStyles = StyleSheet.create({
     marginBottom: 14,
   },
   title: {
-    fontSize: 18,
-    fontWeight: '700',
+    fontSize: 16,
+    fontWeight: '600',
     color: '#1C1917',
     marginBottom: 8,
   },
@@ -497,7 +470,7 @@ const errStyles = StyleSheet.create({
   },
   btnText: {
     color: '#FFFFFF',
-    fontWeight: '700',
+    fontWeight: '600',
     fontSize: 14,
   },
 });

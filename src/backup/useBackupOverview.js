@@ -1,14 +1,16 @@
-import { useCallback, useRef, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { AppState } from 'react-native';
 import { useFocusEffect } from '@react-navigation/native';
 import { useBackupState } from './state';
 import { readBackupOverview, runBackup } from './backup';
 
 // 个人页和备份弹层共享同一份校验结果，异步扫描晚到不能覆盖新结果。
-export function useBackupOverview(visible, nickname, lang, theme, skin) {
+export function useBackupOverview(visible, nickname, lang, theme) {
   const state = useBackupState();
   const [running, setRunning] = useState(false);
   const [feedback, setFeedback] = useState(null);
+  const feedbackTimer = useRef(null);
+  useEffect(() => () => { if (feedbackTimer.current) clearTimeout(feedbackTimer.current); }, []);
   const [overview, setOverview] = useState({
     versions: [], counts: null, local: 'checking', cloud: 'pending',
   });
@@ -30,7 +32,7 @@ export function useBackupOverview(visible, nickname, lang, theme, skin) {
       if (value === 'active') refresh();
     });
     return () => { request.current++; sub.remove(); };
-  }, [refresh, visible, nickname, lang, theme, skin, state.lastSuccessAt, state.lastCloudAt, state.lastCloudError, state.lastFingerprint, state.cloudEnabled, state.pendingUpload, state.cloudRevision]));
+  }, [refresh, visible, nickname, lang, theme, state.lastSuccessAt, state.lastCloudAt, state.lastCloudError, state.lastFingerprint, state.cloudEnabled, state.pendingUpload, state.cloudRevision]));
 
   const start = useCallback(async () => {
     if (running) return;
@@ -38,12 +40,18 @@ export function useBackupOverview(visible, nickname, lang, theme, skin) {
     setFeedback(null);
     try {
       const result = await runBackup();
-      setFeedback(result.warning ? 'backup_stateFailed'
+      const nextFeedback = result.warning ? 'backup_stateFailed'
         : result.status === 'done' ? 'dataBackup.toastDone'
         : result.status === 'skipped' ? 'dataBackup.toastSame'
         : result.status === 'busy' ? 'restore.busy'
         : result.status === 'retry' ? null
-        : result.code === 'NO_SPACE' ? 'dataBackup.errNoSpace' : 'dataBackup.errWriteFail');
+        : result.code === 'NO_SPACE' ? 'dataBackup.errNoSpace' : 'dataBackup.errWriteFail';
+      setFeedback(nextFeedback);
+      if (feedbackTimer.current) clearTimeout(feedbackTimer.current);
+      if (nextFeedback) {
+        feedbackTimer.current = setTimeout(() => setFeedback(null), 3000);
+        feedbackTimer.current?.unref?.();
+      }
       refresh();
       result.upload?.then(refresh);
     } finally {

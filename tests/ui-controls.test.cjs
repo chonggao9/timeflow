@@ -1,7 +1,6 @@
 const test = require('node:test');
 const assert = require('node:assert/strict');
-const { createThemeColors } = require('../src/theme.js');
-const { SKIN_LIST } = require('../src/theme/skins.js');
+const { createThemeColors, layoutForWidth } = require('../src/theme.js');
 
 function luminance(hex) {
   assert.match(hex, /^#[0-9a-f]{6}$/i);
@@ -16,38 +15,44 @@ function checkContrast(fg, bg) {
   assert.ok((high + 0.05) / (low + 0.05) >= 4.5, `low contrast: ${fg} / ${bg}`);
 }
 
-for (const { id } of SKIN_LIST) {
-  for (const dark of [false, true]) {
-    test(`text contrast: ${id} / ${dark ? 'dark' : 'light'}`, () => {
-      const c = createThemeColors(id, dark);
-      for (const bg of [c.surface, c.bg, c.chip, c.primaryTint]) {
-        for (const fg of [c.ink, c.ink2, c.ink3, c.primaryStrong, c.primary]) checkContrast(fg, bg);
-      }
-      checkContrast(c.onPrimary, c.primary);
-      checkContrast(c.onPrimary, c.primaryStrong);
-      checkContrast(c.onError, c.err);
-      checkContrast(c.onFeedback, c.feedback);
-      checkContrast(c.feedbackAction, c.feedback);
-      for (const key of ['ok', 'err', 'warn', 'info', 'idle']) {
-        checkContrast(c[key], c[key + 'Bg']);
-        checkContrast(c[key], c.surface);
-      }
-    });
-  }
+for (const dark of [false, true]) {
+  test(`text contrast: Apple / ${dark ? 'dark' : 'light'}`, () => {
+    const c = createThemeColors(dark);
+    for (const bg of [c.card, c.background, c.surfaceSecondary, c.primaryTint]) {
+      for (const fg of [c.textPrimary, c.textSecondary, c.primaryStrong, c.primary]) checkContrast(fg, bg);
+    }
+    checkContrast(c.onPrimary, c.primary);
+    checkContrast(c.onPrimary, c.primaryStrong);
+    checkContrast(c.onError, c.err);
+    checkContrast(c.onFeedback, c.feedback);
+    checkContrast(c.feedbackAction, c.feedback);
+    for (const key of ['success', 'err', 'warn', 'info']) {
+      checkContrast(c[key], c[key + 'Bg']);
+      checkContrast(c[key], c.card);
+    }
+  });
 }
 
 test('Apple defaults, immersive colors and accessible heat levels', () => {
   const light = createThemeColors();
-  const dark = createThemeColors('apple', true);
-  const running = createThemeColors('apple', true, true);
-  assert.deepEqual([light.bg, dark.bg, running.bg], ['#F5F6FA', '#090B10', '#070911']);
-  assert.equal(createThemeColors('coral').apple, false);
+  const dark = createThemeColors(true);
+  const running = createThemeColors(true, true);
+  assert.deepEqual([light.background, dark.background, running.background], ['#F5F6FA', '#090B10', '#070911']);
   for (const c of [light, dark, running]) {
-    c.heat.forEach((bg, level) => checkContrast(level >= 3 ? c.onPrimary : c.ink, bg));
-    for (const bg of [c.bg, c.surface, c.chip, c.primaryTint]) {
-      for (const fg of [c.ink, c.ink2, c.primaryStrong]) checkContrast(fg, bg);
+    c.heat.forEach((bg, level) => checkContrast(level >= 3 ? c.onPrimary : c.textPrimary, bg));
+    for (const bg of [c.background, c.card, c.surfaceSecondary, c.primaryTint]) {
+      for (const fg of [c.textPrimary, c.textSecondary, c.primaryStrong]) checkContrast(fg, bg);
     }
   }
+});
+
+test('旧皮肤值可随备份往返，不再提供界面切换标志', () => {
+  const { buildPackage, validatePackage } = require('../src/backup/format.js');
+  const { SKIN_KEY, THEME_KEY } = require('../src/storage/preferenceKeys.js');
+  const prefs = { [SKIN_KEY]: 'coral', [THEME_KEY]: 'dark' };
+  const result = validatePackage(JSON.stringify(buildPackage({}, prefs)));
+  assert.deepEqual(result.pkg.data.prefs, prefs);
+  assert.equal('apple' in createThemeColors(), false);
 });
 
 // Transpile the real JSX. Only native hosts and context hooks are replaced.
@@ -60,7 +65,7 @@ function controls(file, dark = false) {
   const { outputText } = ts.transpileModule(source, {
     compilerOptions: { jsx: ts.JsxEmit.React, module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022, esModuleInterop: true },
   });
-  const colors = createThemeColors('coral', dark);
+  const colors = createThemeColors(dark);
   const modules = {
     react: { ...require('react'), useRef: current => ({ current }) },
     'react-native': {
@@ -69,11 +74,12 @@ function controls(file, dark = false) {
       TouchableOpacity: 'TouchableOpacity', Text: 'Text', TextInput: 'TextInput',
       View: 'View', ActivityIndicator: 'ActivityIndicator', Pressable: 'Pressable',
     },
-    './Surface': { Touch: 'TouchableOpacity' },
+    '../Surface': { Touch: 'TouchableOpacity', Gradient: 'Gradient' },
+    './Surface': { Touch: 'TouchableOpacity', Gradient: 'Gradient', Sheet: 'Sheet' },
     '../theme': { radius },
-    '../../theme/ThemeContext': { useTheme: () => ({ colors }) },
+    '../../theme/ThemeContext': { useTheme: () => ({ colors, layout: layoutForWidth(375) }) },
     '../../i18n/LanguageContext': { useI18n: () => ({ t: (key, params) => params ? params.n + ' check-ins' : 'min' }) },
-    '../theme/ThemeContext': { useTheme: () => ({ colors }) },
+    '../theme/ThemeContext': { useTheme: () => ({ colors, layout: layoutForWidth(375) }) },
     '../i18n/LanguageContext': { useI18n: () => ({ t: key => key }) },
   };
   const exports = {};
@@ -95,15 +101,29 @@ test('shared buttons retain contrast, labels, touch size and loading state', () 
     for (const variant of ['primary', 'ghost', 'danger', 'dangerFill']) {
       for (const disabled of [false, true]) {
         const { props } = Btn({ label: 'Save', variant, disabled });
-        checkButton(props, 'Save', 56);
+        checkButton(props, 'Save', 48);
+        assert.equal(Object.assign({}, ...props.style).minHeight, 48);
         assert.equal(props.accessibilityState.disabled, disabled);
         const bg = Object.assign({}, ...props.style).backgroundColor;
-        const fg = Object.assign({}, ...props.children.props.style).color;
-        checkContrast(fg, bg === 'transparent' ? createThemeColors('coral', dark).surface : bg);
+        const layers = props.children.props.children;
+        if (Array.isArray(layers)) {
+          const [gradient, shade, text] = layers;
+          const fg = Object.assign({}, ...text.props.style).color;
+          const rgba = shade.props.style[1].backgroundColor.match(/[\d.]+/g).map(Number);
+          for (const stop of gradient.props.stops) {
+            const mixed = stop.slice(1).replace(/../g, (hex, i) =>
+              Math.round(parseInt(hex, 16) * (1 - rgba[3]) + rgba[i / 2] * rgba[3]).toString(16).padStart(2, '0'));
+            checkContrast(fg, '#' + mixed);
+          }
+        } else {
+          const fg = Object.assign({}, ...props.children.props.style).color;
+          checkContrast(fg, bg === 'transparent' ? createThemeColors(dark).card : bg);
+        }
       }
     }
     const loading = Btn({ label: 'Save', loading: true }).props;
-    checkButton(loading, 'Save', 56);
+    checkButton(loading, 'Save', 48);
+    assert.equal(Object.assign({}, ...loading.style).minHeight, 48);
     assert.equal(loading.disabled, true);
     assert.deepEqual(loading.accessibilityState, { disabled: true, busy: true });
   }
@@ -125,6 +145,8 @@ test('text fields preserve native editing options and modal back respects busy s
       assert.equal(mask.props.disabled, busy);
       assert.equal(mask.props.accessible, false);
       assert.equal(panel.props.children.type, 'ScrollView');
+      assert.equal(panel.props.children.props.contentContainerStyle.padding, 16);
+      if (!sheet) assert.equal(panel.props.style[0].maxHeight, '85%');
     }
   }
 });
@@ -147,10 +169,12 @@ test('trend columns report units, selection and drilldown index for both metrics
   const TrendBars = controls('insights/TrendBars').default;
   for (const metric of ['mins', 'count']) {
     const selections = [];
-    const row = TrendBars({
+    const chart = TrendBars({
       metric, selected: 0, onSelect: index => selections.push(index),
       bars: [{ label: 'Mon', count: 2, mins: 25 }, { label: 'Tue', count: 0, mins: 0 }],
     });
+    const [summary, row] = chart.props.children;
+    assert.equal(summary.props.accessibilityLiveRegion, 'polite');
     const [first, next] = row.props.children;
     const offsets = [];
     row.props.ref.current = { scrollTo: ({ x }) => offsets.push(x) };
@@ -163,5 +187,16 @@ test('trend columns report units, selection and drilldown index for both metrics
     first.props.onPress();
     next.props.onPress();
     assert.deepEqual(selections, [null, 1]);
+  }
+});
+
+test('窗口宽度跨过 360 和 400 dp 时调整间距，标题与列表字号保持一致', () => {
+  const { typography } = require('../src/theme.js');
+  assert.deepEqual(typography.pageTitle, { fontSize: 22, fontWeight: '600' });
+  assert.deepEqual(typography.row, { fontSize: 14, fontWeight: '500' });
+  for (const [width, inset, gap] of [
+    [320, 12, 10], [359, 12, 10], [360, 16, 12], [399, 16, 12], [400, 18, 14],
+  ]) {
+    assert.deepEqual(layoutForWidth(width), { inset, gap });
   }
 });

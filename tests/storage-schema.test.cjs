@@ -78,7 +78,7 @@ function openFixture(t, sql = '', hooks = {}) {
 test('SQLite 空库使用当前结构并初始化本地设备行', options, async (t) => {
   const { db, store } = openFixture(t);
   assert.deepEqual((await store.readBackupTables()).records, []);
-  assert.deepEqual(await store.getFocusSessions(), []);
+  assert.deepEqual((await store.readBackupTables()).focusSessions, []);
   assert.equal(db.prepare('PRAGMA user_version').get().user_version, 2);
   assert.equal(db.prepare('SELECT COUNT(*) AS count FROM sync_meta').get().count, 1);
   assert.equal(db.prepare("SELECT COUNT(*) AS count FROM sqlite_master WHERE name = 'idx_trips_one_active'").get().count, 1);
@@ -114,7 +114,7 @@ test('SQLite V1 混合记录迁移保留行程、专注目标与时长', options
   assert.equal(records.length, 1);
   assert.equal(records[0].locationName, '站点');
   assert.ok(records[0].tripId);
-  const focus = await store.getFocusSessions();
+  const focus = (await store.readBackupTables()).focusSessions;
   assert.equal(focus.length, 1);
   assert.equal(focus[0].goalName, '阅读');
   assert.equal(focus[0].duration, 1500);
@@ -132,7 +132,7 @@ test('SQLite V2 早期结构补齐 partial 并读取原有行', options, async (
     );
     INSERT INTO focus_sessions VALUES ('focus-v2', 1700001000000, '练习', 300, 'study', NULL);
   `);
-  const focus = await store.getFocusSessions();
+  const focus = (await store.readBackupTables()).focusSessions;
   assert.equal(focus.length, 1);
   assert.equal(focus[0].goalName, '练习');
   assert.equal(focus[0].partial, 0);
@@ -221,13 +221,12 @@ test('恢复写事务中途失败时，普通读取始终看到上一次提交',
   assert.deepEqual({ ...await store.getDataCounts() }, counts);
   assert.deepEqual(observed, counts);
   assert.equal(foreignKeys, 1);
-  await store.setCurrentTripId('trip');
-  assert.equal((await store.getTrips())[0].isActive, true);
+  assert.equal(((await store.readBackupTables()).trips)[0].isActive, true);
 });
 
 test('清空数据和本地同步游标在同一个事务提交', options, async (t) => {
   let failClear = false;
-  const { store } = openFixture(t, '', {
+  const { db, store } = openFixture(t, '', {
     afterWrite(statement) {
       if (failClear && statement.startsWith('UPDATE sync_meta')) {
         throw new Error('injected cursor reset failure');
@@ -235,16 +234,17 @@ test('清空数据和本地同步游标在同一个事务提交', options, async
     },
   });
   await store.importRecords({ trips: [{ id: 'trip', startTs: 10 }] });
-  await store.setSyncMeta({ lastSyncAt: 20, syncToken: 'cursor' });
-  const before = await store.getSyncMeta();
+  db.exec("UPDATE sync_meta SET last_sync_at = 20, sync_token = 'cursor' WHERE user_id = 'local'");
+  const readMeta = () => ({ ...db.prepare("SELECT * FROM sync_meta WHERE user_id = 'local'").get() });
+  const before = readMeta();
   failClear = true;
   await assert.rejects(store.clearAll(), /injected cursor reset failure/);
   assert.equal((await store.getDataCounts()).trips, 1);
-  assert.deepEqual(await store.getSyncMeta(), before);
+  assert.deepEqual(readMeta(), before);
   failClear = false;
   await store.clearAll();
   assert.equal((await store.getDataCounts()).trips, 0);
-  assert.deepEqual(await store.getSyncMeta(), { ...before, lastSyncAt: null, syncToken: null });
+  assert.deepEqual(readMeta(), { ...before, last_sync_at: null, sync_token: null });
 });
 
 test('旧缓存清理失败时，已提交的替换和清空仍更新页面指纹', options, async (t) => {
@@ -387,7 +387,7 @@ test('打卡插入失败时不留下新建行程，删除中途失败保留原�
   });
   const before = await store.getDataRevision();
   await assert.rejects(store.saveRecord({ id: 'duplicate', timestamp: now }), /UNIQUE constraint failed/);
-  assert.deepEqual((await store.getTrips()).map((trip) => trip.id), ['old-trip']);
+  assert.deepEqual(((await store.readBackupTables()).trips).map((trip) => trip.id), ['old-trip']);
   assert.equal(await store.getDataRevision(), before);
 
   failTripDelete = true;
@@ -517,7 +517,7 @@ test('洞察任务重命名使用实际分组并在失败时回滚整组', optio
 test('结束行程只修改操作指向且仍活跃的记录', options, async (t) => {
   const now = new Date(2026, 0, 2, 12).getTime();
   t.mock.timers.enable({ apis: ['Date'], now });
-  const { store } = openFixture(t);
+  const { db, store } = openFixture(t);
   await store.importRecords({
     trips: [
       { id: 'active', startTs: now - 60_000, isActive: true },
@@ -532,7 +532,7 @@ test('结束行程只修改操作指向且仍活跃的记录', options, async (t
   assert.equal(await store.endTrip('newer'), false);
   assert.equal(await store.getCurrentTripId(), 'active');
 
-  await store.setCurrentTripId('newer');
+  db.exec("UPDATE trips SET is_active = 0; UPDATE trips SET is_active = 1 WHERE id = 'newer'");
   const revision = await store.getDataRevision();
   assert.equal(await store.endTrip('active'), false);
   assert.equal(await store.getDataRevision(), revision);
@@ -540,8 +540,8 @@ test('结束行程只修改操作指向且仍活跃的记录', options, async (t
 
   assert.equal(await store.endTrip('newer'), true);
   assert.equal(await store.getCurrentTripId(), null);
-  assert.equal((await store.getTripById('newer')).endTs, now - 10_000);
-  assert.equal((await store.getTripById('active')).endTs, null);
+  assert.equal(((await store.readBackupTables()).trips.find(trip => trip.id === 'newer')).endTs, now - 10_000);
+  assert.equal(((await store.readBackupTables()).trips.find(trip => trip.id === 'active')).endTs, null);
 });
 
 test('旧坐标不换算，新增定位可备份恢复，迟到的地址不能覆盖用户修改', options, async t => {
@@ -578,11 +578,11 @@ test('同日改时可重排站点，保留归属并联动进行中和已结束�
   await store.saveRecord({ id: 'b', timestamp: noon + 60000 });
   await store.updateRecord('b', { timestamp: noon - 60000 });
   assert.equal((await store.getRecordById('b')).tripId, tripId);
-  const active = await store.getTripById(tripId);
+  const active = (await store.readBackupTables()).trips.find(trip => trip.id === tripId);
   assert.deepEqual([active.startTs, active.endTs], [noon - 60000, null]);
   await store.saveRecord({ id: 'c', timestamp: noon + 120000 }, { endTripId: tripId });
   await store.updateRecord('b', { timestamp: noon + 180000 });
-  const closed = await store.getTripById(tripId);
+  const closed = (await store.readBackupTables()).trips.find(trip => trip.id === tripId);
   assert.deepEqual([closed.startTs, closed.endTs], [noon, noon + 180000]);
   assert.deepEqual((await store.getTodayRecords()).map(r => r.id), ['a', 'c', 'b']);
 });
@@ -613,7 +613,7 @@ test('终点与结束原子提交，撤销恢复行程并保留原记录，迟�
   const undo = { type: 'endTrip', tripId, recordId: 'finish' };
   assert.equal(await store.undoTripAction(undo), true);
   assert.equal(await store.getCurrentTripId(), tripId);
-  assert.equal((await store.getTripById(tripId)).endTs, null);
+  assert.equal(((await store.readBackupTables()).trips.find(trip => trip.id === tripId)).endTs, null);
   assert.equal(await store.saveCheckInPosition('finish', 1, 2, 'google'), false);
   assert.equal(await store.undoTripAction(undo), false);
   await store.endTrip(tripId);
@@ -643,7 +643,7 @@ test('同一专注的并发保存与恢复后重试只计一次，保留第一�
   await Promise.all([store.saveFocusSession(session), store.saveFocusSession(session)]);
   await store.saveFocusSession({ ...session, category: 'study' });
   await store.saveFocusSession({ ...session, id: 'next' });
-  const rows = await store.getFocusSessions();
+  const rows = (await store.readBackupTables()).focusSessions;
   assert.equal(rows.length, 2);
   assert.equal(rows.find(row => row.id === session.id).category, 'work');
 });

@@ -39,7 +39,7 @@ export default function TripRenameModal({
       suggestions.push(first);
     }
   }
-  suggestions.push(t('trip.defaultCommute', '通勤'));
+  suggestions.push(t('trip.defaultCommute'));
 
   const handleConfirm = () => {
     onSave(trip.tripId || trip.id, draftName.trim());
@@ -48,13 +48,13 @@ export default function TripRenameModal({
   const styles = makeStyles(colors);
 
   return (
-    <Dialog sheet={colors.apple} visible={visible} onClose={onClose}>
+    <Dialog sheet visible={visible} onClose={onClose}>
       <Text style={styles.dialogTitle}>{t('trip.renameTitle')}</Text>
       <Field label={t('trip.renameTitle')} value={draftName} onChangeText={setDraftName}
         placeholder={t('trip.renamePlaceholder')} autoFocus returnKeyType="done" onSubmitEditing={handleConfirm} />
 
       <View>
-        <Text style={styles.sectionLabel}>{t('trip.recommendName', '推荐名称')}</Text>
+        <Text style={styles.sectionLabel}>{t('trip.recommendName')}</Text>
         <View style={styles.chipRow}>
           {suggestions.map((sug, idx) => (
             <Touch
@@ -82,13 +82,13 @@ const makeStyles = (colors) =>
   StyleSheet.create({
     dialogTitle: {
       fontSize: 16,
-      fontWeight: '800',
-      color: colors.ink,
+      fontWeight: '600',
+      color: colors.textPrimary,
     },
     sectionLabel: {
       fontSize: 11,
-      fontWeight: '700',
-      color: colors.ink2,
+      fontWeight: '600',
+      color: colors.textSecondary,
       marginBottom: 6,
     },
     chipRow: {
@@ -100,19 +100,19 @@ const makeStyles = (colors) =>
       minHeight: 48, maxWidth: '100%',
       flexDirection: 'row',
       alignItems: 'center',
-      backgroundColor: colors.surface2,
+      backgroundColor: colors.surfaceSecondary,
       paddingHorizontal: 9,
       paddingVertical: 5,
       borderRadius: 8,
       borderWidth: 1,
-      borderColor: colors.line,
+      borderColor: colors.hairline,
       gap: 4,
     },
     chipText: {
       flexShrink: 1,
       fontSize: 12,
       fontWeight: '500',
-      color: colors.ink2,
+      color: colors.textSecondary,
     },
     buttonRow: {
       flexWrap: 'wrap',

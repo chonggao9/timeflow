@@ -8,19 +8,22 @@ TimeFlow 是一款 Android 应用，支持出行打卡、番茄专注和统计�
 
 [Google Play](https://play.google.com/store/apps/details?id=com.chonggao.timeflow) · [GitHub 发布与下载](https://github.com/chonggao9/timeflow/releases/latest) · [文档导航](docs/README.md)
 
-## 功能
+## 从底栏开始
 
-- 专注时设置计时和环境音，结束后回顾专注历史。
-- 出行时记录打卡点，在行程详情查看路线与时间，按周期查看趋势。
-- 将记录与偏好备份到文件，可选用自己的 WebDAV 服务。恢复前预览数据，选择合并或覆盖。
+| 入口 | 常用操作 |
+| --- | --- |
+| 专注 | 选择 2–120 分钟，设置目标、分类和环境音。点表盘中央编辑目标，按住上下滑动调整时长。提前结束并保存只累计时长。 |
+| 出行 | 首次打卡开始行程，途中点按追加站点。长按打卡可记录终点并结束，直接结束则不新增站点。操作后可在五秒内撤销。 |
+| 统计 | 切换专注和出行，按今天、本周、本月或全部查看数据。点柱形或月历日期查看明细。 |
+| 我的 | 选择跟随系统、浅色或深色，跟随系统或手动选择九种语言之一，管理本机备份和 WebDAV 上传。 |
 
 ## 平台支持
 
-使用 React Native 和 Expo，依赖 [Android 定位模块](modules/timeflow-location/)。暂不支持 iOS 或 Expo Go。地图显示依赖 Google Maps 服务。
+使用 React Native 和 Expo，依赖 [Android 定位模块](modules/timeflow-location/)。暂不支持 iOS 或 Expo Go。出行页使用示意底图，查看实际行程轨迹时使用 Google Maps。
 
 ## 快速开始
 
-准备 Node.js 24、JDK 17、Android SDK 及 Android 设备或模拟器。首次运行会生成原生工程。
+准备 Node.js 24、JDK 17、Android SDK 及 Android 设备或模拟器。缺少原生工程时，`npm run android` 会生成工程。
 
 ```bash
 npm ci

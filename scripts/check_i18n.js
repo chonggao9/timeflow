@@ -1,20 +1,34 @@
 const fs = require('fs');
 const path = require('path');
 const { translations } = require('../src/i18n/translations.js');
+const { languages } = require('../src/i18n/languages.js');
 
-const zhKeys = new Set(Object.keys(translations.zh));
-const enKeys = new Set(Object.keys(translations.en));
+let hasErrors = false;
+const baseKeys = new Set(Object.keys(translations.en));
 
-console.log('--- 1. Dictionary Symmetry Check ---');
-const missingInEn = [...zhKeys].filter(k => !enKeys.has(k));
-const missingInZh = [...enKeys].filter(k => !zhKeys.has(k));
-console.log(`ZH dictionary keys: ${zhKeys.size}`);
-console.log(`EN dictionary keys: ${enKeys.size}`);
-if (missingInEn.length === 0 && missingInZh.length === 0) {
-  console.log('✅ ZH and EN dictionaries are 100% symmetric (0 missing).');
-} else {
-  console.log('❌ Missing in EN:', missingInEn);
-  console.log('❌ Missing in ZH:', missingInZh);
+console.log('--- 1. Dictionary Symmetry Check (All Locales) ---');
+console.log(`Base (en) keys: ${baseKeys.size}, Locales: ${languages.join(', ')}`);
+let symmetryOk = true;
+for (const lang of languages) {
+  const dict = translations[lang];
+  if (!dict) {
+    console.log(`❌ Missing locale dictionary: ${lang}`);
+    symmetryOk = false;
+    hasErrors = true;
+    continue;
+  }
+  const langKeys = new Set(Object.keys(dict));
+  const missing = [...baseKeys].filter(k => !langKeys.has(k));
+  const extra = [...langKeys].filter(k => !baseKeys.has(k));
+  if (missing.length > 0 || extra.length > 0) {
+    symmetryOk = false;
+    hasErrors = true;
+    if (missing.length > 0) console.log(`❌ Missing in ${lang}:`, missing);
+    if (extra.length > 0) console.log(`❌ Extra in ${lang}:`, extra);
+  }
+}
+if (symmetryOk) {
+  console.log(`✅ All ${languages.length} locale dictionaries are 100% symmetric (0 missing, 0 extra).`);
 }
 
 console.log('\n--- 2. Codebase Reference Check ---');
@@ -71,7 +85,7 @@ console.log(`Found ${usedKeys.size} distinct static t(...) keys across ${files.l
 
 const missingInDict = [];
 for (const [key, fileList] of usedKeys.entries()) {
-  if (!zhKeys.has(key)) {
+  if (!baseKeys.has(key)) {
     missingInDict.push({ key, files: fileList });
   }
 }
@@ -79,6 +93,7 @@ for (const [key, fileList] of usedKeys.entries()) {
 if (missingInDict.length === 0) {
   console.log('✅ All statically referenced t(...) keys are defined in the dictionary!');
 } else {
+  hasErrors = true;
   console.log(`❌ Found ${missingInDict.length} missing key(s):`);
   missingInDict.forEach(({ key, files }) => {
     console.log(`   - "${key}" in: ${files.join(', ')}`);
@@ -88,9 +103,22 @@ if (missingInDict.length === 0) {
 // 检查可能存在的动态键，如 mode.*
 console.log('\n--- 3. Dynamic Mode Keys Check ---');
 const MODES = ['walk', 'bike', 'drive', 'taxi', 'subway', 'transit', 'train', 'flight', 'boat'];
-const missingModes = MODES.filter(m => !zhKeys.has(`mode.${m}`) || !enKeys.has(`mode.${m}`));
+const missingModes = [];
+for (const lang of languages) {
+  const dict = translations[lang] || {};
+  for (const m of MODES) {
+    if (!Object.prototype.hasOwnProperty.call(dict, `mode.${m}`)) {
+      missingModes.push(`${lang}:mode.${m}`);
+    }
+  }
+}
 if (missingModes.length === 0) {
-  console.log('✅ All 9 transport modes (mode.*) are defined in both ZH and EN.');
+  console.log(`✅ All ${MODES.length} transport modes (mode.*) are defined across all ${languages.length} locales.`);
 } else {
+  hasErrors = true;
   console.log('❌ Missing mode keys:', missingModes);
+}
+
+if (hasErrors) {
+  process.exit(1);
 }

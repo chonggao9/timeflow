@@ -3,7 +3,7 @@ import { DAY_MS, addDays, startOfDay, startOfWeek } from './dateUtils.js';
 import { translate } from '../i18n/translations.js';
 
 /**
- * @template {{ timestamp?: number, startTime?: number }} T
+ * @template {{ timestamp: number }} T
  * @param {T[]} records
  * @param {string} range
  * @param {Date | number} nowInput
@@ -12,7 +12,7 @@ import { translate } from '../i18n/translations.js';
  */
 export function buildTrendBuckets(records, range, nowInput, lang, adaptiveHistory = false) {
   const list = Array.isArray(records) ? records : [];
-  const getTimestamp = (row) => row ? Number(row.timestamp || row.startTime) || 0 : 0;
+  const getTimestamp = (row) => row.timestamp;
   const now = new Date(nowInput);
   const t = (key, params = {}) => translate(lang, key, params);
 

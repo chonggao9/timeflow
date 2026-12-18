@@ -1,5 +1,5 @@
 import { Gradient, Touch, Scene } from '../components/Surface';
-import React, { useState, useCallback, useMemo, useRef } from 'react';
+import React, { useState, useCallback, useMemo } from 'react';
 import {
   View,
   Text,
@@ -7,13 +7,8 @@ import {
   StyleSheet,
   Alert,
   Modal,
-  Linking,
-  Platform,
-  Animated,
-  Easing,
 } from 'react-native';
 import { Btn, Dialog, Field } from '../components/Controls';
-import Svg, { Defs, LinearGradient as SvgGradient, Stop, Rect } from 'react-native-svg';
 import Constants from 'expo-constants';
 import { Ionicons } from '@expo/vector-icons';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -23,42 +18,31 @@ import { checkForUpdate, openUpdateUrl } from '../utils/updater';
 import { diagnoseLocation } from '../utils/location';
 import { languages } from '../i18n/languages';
 import { useI18n } from '../i18n/LanguageContext';
-import { radius } from '../theme';
+import { radius, typography } from '../theme';
 import { useTheme } from '../theme/ThemeContext';
 import PrivacyAgreement from './PrivacyAgreement';
 import { useBackupOverview } from '../backup/useBackupOverview';
 import BackupStatusCard from '../components/backup/BackupStatusCard';
 import DataBackupScreen from './DataBackupScreen';
 
-// 统一列表 Row 项：默认统一暖色调图标风格
-function Row({ icon, label, value, onPress, danger, iconColor, iconBg }) {
-  const { colors } = useTheme();
-  const styles = useMemo(() => makeStyles(colors), [colors]);
+function Row({ icon, label, value, onPress }) {
+  const { colors, layout } = useTheme();
+  const styles = useMemo(() => makeStyles(colors, layout), [colors, layout]);
 
-  const tone = colors.apple && ({
+  const tone = ({
     'color-palette-outline': [colors.violet, colors.violet + '20'],
     'locate-outline': [colors.warn, colors.warnBg],
-    'language-outline': [colors.primary, colors.primaryTint],
   })[icon];
-  const [defaultIconColor, defaultIconBg] = tone || [colors.ico, colors.icoBg];
+  const [iconColor, iconBg] = tone || [colors.primary, colors.primaryTint];
 
   return (
     <Touch accessibilityRole="button" accessibilityLabel={[label, value].filter(Boolean).join(", ")} style={styles.row} onPress={onPress} activeOpacity={0.6}>
-      <View
-        style={[
-          styles.iconHolder,
-          { backgroundColor: danger ? 'rgba(239, 68, 68, 0.12)' : (iconBg || defaultIconBg) },
-        ]}
-      >
-        <Ionicons
-          name={icon}
-          size={17}
-          color={danger ? colors.danger : (iconColor || defaultIconColor)}
-        />
+      <View style={[styles.iconHolder, { backgroundColor: iconBg }]}>
+        <Ionicons name={icon} size={16} color={iconColor} />
       </View>
-      <Text style={[styles.rowLabel, danger && { color: colors.danger }]}>{label}</Text>
+      <Text style={styles.rowLabel}>{label}</Text>
       {value != null && <Text style={styles.rowValue}>{value}</Text>}
-      {onPress && <Ionicons name="chevron-forward" size={17} color={colors.ink3} />}
+      <Ionicons name="chevron-forward" size={16} color={colors.textSecondary} />
     </Touch>
   );
 }
@@ -69,32 +53,11 @@ const LANG_OPTIONS = [
   ...languages.map(key => ({ key, labelKey: languageKey(key) })),
 ];
 
-const THEME_OPTIONS = [
-  { key: 'system', labelKey: 'theme.system' },
-  { key: 'light', labelKey: 'theme.light' },
-  { key: 'dark', labelKey: 'theme.dark' },
-];
-
 export default function ProfileScreen() {
   const insets = useSafeAreaInsets();
   const { t, lang, isSystem, setLang } = useI18n();
-  const { colors, reduced, theme, skin, skins, isSystem: themeIsSystem, isDark, setTheme, setSkin } = useTheme();
-  const styles = useMemo(() => makeStyles(colors), [colors]);
-
-  const skinFadeAnim = useRef(new Animated.Value(1)).current;
-
-  const handleSelectSkin = (skinId) => {
-    if (skinId === skin) return;
-    if (reduced) return setSkin(skinId);
-    skinFadeAnim.setValue(0.6);
-    setSkin(skinId);
-    Animated.timing(skinFadeAnim, {
-      toValue: 1,
-      duration: 280,
-      easing: Easing.out(Easing.quad),
-      useNativeDriver: true,
-    }).start();
-  };
+  const { colors, layout, reduced, mode, setTheme } = useTheme();
+  const styles = useMemo(() => makeStyles(colors, layout), [colors, layout]);
 
   const [nickname, setNickname] = useState('');
   const [showPrivacy, setShowPrivacy] = useState(false);
@@ -109,7 +72,7 @@ export default function ProfileScreen() {
   const [nicknameDraft, setNicknameDraft] = useState('');
 
   const [showDataBackup, setShowDataBackup] = useState(false);
-  const overview = useBackupOverview(showDataBackup, nickname, lang, theme, skin);
+  const overview = useBackupOverview(showDataBackup, nickname, lang, mode);
 
   const loadProfile = useCallback(async () => {
     const [p, streak] = await Promise.all([getProfile(), getCheckInStreak()]);
@@ -151,8 +114,7 @@ export default function ProfileScreen() {
   };
 
   const languageValue = isSystem ? t('language.system') : t(languageKey(lang));
-  const currentSkinConf = (skins || []).find((s) => s.id === skin);
-  const themeValue = `${themeIsSystem ? t('theme.system') : (theme === 'dark' ? t('theme.dark') : t('theme.light'))} · ${currentSkinConf ? t(currentSkinConf.nameKey) : t('theme.skinCoral')}`;
+  const themeValue = t(mode === 'system' ? 'theme.system' : mode === 'dark' ? 'theme.dark' : 'theme.light');
 
   return (
     <Scene aura={colors.violet} style={styles.screen}>
@@ -163,11 +125,11 @@ export default function ProfileScreen() {
 
       <ScrollView contentContainerStyle={[styles.content, { paddingBottom: insets.bottom + 40 }]} showsVerticalScrollIndicator={false}>
         {/* 1. 现代个人身份卡片 */}
-        <View style={[styles.fancyProfileCard, colors.apple && colors.panel]}>
+        <View style={[styles.fancyProfileCard, colors.panel]}>
           <View style={styles.avatarFancyWrap}>
-            <View style={[styles.avatarFancy, colors.apple && { width: 60, height: 60, borderRadius: radius.tile }]}>
-              {colors.apple && <Gradient diagonal rounded={radius.tile} stops={[colors.blue, colors.violet]} />}
-              <Ionicons name="person" size={26} color="#FFFFFF" />
+            <View style={[styles.avatarFancy, { width: 52, height: 52, borderRadius: radius.tile }]}>
+              <Gradient diagonal rounded={radius.tile} stops={[colors.blue, colors.violet]} />
+              <Ionicons name="person" size={23} color="#FFFFFF" />
             </View>
             <View style={styles.badgeStar}>
               <Text style={styles.badgeStarText}>★</Text>
@@ -175,7 +137,7 @@ export default function ProfileScreen() {
           </View>
 
           <View style={styles.profileTextWrap}>
-            <Text style={styles.profileNickname} numberOfLines={colors.apple ? undefined : 1}>
+            <Text style={styles.profileNickname} numberOfLines={undefined}>
               {nickname || t('profile.defaultNickname')}
             </Text>
             <View style={styles.streakBadge}>
@@ -188,6 +150,7 @@ export default function ProfileScreen() {
           <Touch
             accessibilityRole="button"
             accessibilityLabel={t('profile.nickname')}
+            hitSlop={{ top: 8, bottom: 8, left: 6, right: 6 }}
             style={styles.editProfileBtn}
             onPress={() => {
               setNicknameDraft(nickname);
@@ -207,8 +170,8 @@ export default function ProfileScreen() {
         />
 
         {/* 3. 分组一：通用 */}
-        <Text style={styles.sectionHeader}>{t('profile.sectionGeneral', '通用')}</Text>
-        <View style={[styles.card, colors.apple && colors.panel]}>
+        <Text style={styles.sectionHeader}>{t('profile.sectionGeneral')}</Text>
+        <View style={[styles.card, colors.panel]}>
           <Row
             icon="language-outline"
             label={t('profile.language')}
@@ -218,15 +181,15 @@ export default function ProfileScreen() {
           <View style={styles.divider} />
           <Row
             icon="color-palette-outline"
-            label={t('profile.theme')}
+            label={t('theme.appearanceSection')}
             value={themeValue}
             onPress={() => setShowTheme(true)}
           />
         </View>
 
         {/* 4. 分组二：打卡 */}
-        <Text style={styles.sectionHeader}>{t('profile.sectionCheckin', '打卡')}</Text>
-        <View style={[styles.card, colors.apple && colors.panel]}>
+        <Text style={styles.sectionHeader}>{t('profile.sectionCheckin')}</Text>
+        <View style={[styles.card, colors.panel]}>
           <Row
             icon="locate-outline"
             label={t('profile.locationDebug')}
@@ -236,7 +199,7 @@ export default function ProfileScreen() {
 
         {/* 5. 分组三：关于 */}
         <Text style={styles.sectionHeader}>{t('profile.sectionAbout')}</Text>
-        <View style={[styles.card, colors.apple && colors.panel]}>
+        <View style={[styles.card, colors.panel]}>
           <Row
             icon="cloud-download-outline"
             label={t('profile.checkUpdate')}
@@ -264,7 +227,7 @@ export default function ProfileScreen() {
       </Modal>
 
       {/* 语言选择 Modal */}
-      <Dialog sheet={colors.apple} visible={showLang} onClose={() => setShowLang(false)}>
+      <Dialog sheet visible={showLang} onClose={() => setShowLang(false)}>
         <Text style={styles.dialogTitle}>{t('profile.languageTitle')}</Text>
         {LANG_OPTIONS.map((opt) => {
           const active = isSystem ? opt.key === 'system' : lang === opt.key;
@@ -290,19 +253,17 @@ export default function ProfileScreen() {
         <Btn variant="ghost" label={t('common.cancel')} onPress={() => setShowLang(false)} />
       </Dialog>
 
-      {/* 主题与皮肤设置 Modal */}
+      {/* 外观设置 */}
       <Dialog sheet visible={showTheme} onClose={() => setShowTheme(false)}>
-        <Text style={styles.dialogTitle}>{t('profile.themeTitle')}</Text>
+        <Text style={styles.dialogTitle}>{t('theme.appearanceSection')}</Text>
 
-        {/* 1. 外观模式 */}
-        <Text style={styles.themeSectionTitle}>{t('theme.appearanceSection')}</Text>
         <View style={styles.appearanceRow}>
           {[
             { key: 'system', icon: 'hardware-chip-outline', labelKey: 'theme.system' },
             { key: 'light', icon: 'sunny-outline', labelKey: 'theme.light' },
             { key: 'dark', icon: 'moon-outline', labelKey: 'theme.dark' },
           ].map((opt) => {
-            const active = themeIsSystem ? opt.key === 'system' : (!themeIsSystem && theme === opt.key);
+            const active = mode === opt.key;
             return (
               <Touch
                 key={opt.key}
@@ -325,61 +286,6 @@ export default function ProfileScreen() {
             );
           })}
         </View>
-
-        {/* 2. 色彩皮肤 */}
-        <Text style={styles.themeSectionTitle}>{t('theme.skinSection')}</Text>
-        <Animated.View style={[styles.skinsRow, { opacity: skinFadeAnim }]}>
-          {(skins || []).map((s) => {
-            const active = skin === s.id;
-            const sTokens = isDark ? s.dark : s.light;
-            return (
-              <Touch
-                key={s.id}
-                accessibilityLabel={t(s.nameKey)}
-                accessibilityRole="radio"
-                accessibilityState={{ checked: active }}
-                style={[
-                  styles.skinCard,
-                  active && styles.skinCardActive,
-                ]}
-                onPress={() => handleSelectSkin(s.id)}
-                activeOpacity={0.8}
-              >
-                {/* 迷你首页预览视口 */}
-                <View style={[styles.miniScreen, { backgroundColor: sTokens.background, borderColor: sTokens.divider }]}>
-                  {/* 迷你卡片 */}
-                  <View style={[styles.miniCard, { backgroundColor: sTokens.card, borderColor: sTokens.divider }]}>
-                    <View style={[styles.miniAccentDot, { backgroundColor: sTokens.accent }]} />
-                    <View style={[styles.miniCardLine, { backgroundColor: sTokens.textSecondary, opacity: 0.35 }]} />
-                  </View>
-                  {/* 迷你打卡渐变按钮 */}
-                  <View style={[styles.miniButton, { backgroundColor: sTokens.primary }]}>
-                    <Svg width="100%" height="100%" style={StyleSheet.absoluteFill}>
-                      <Defs>
-                        <SvgGradient id={`miniGrad-${s.id}`} x1="0%" y1="0%" x2="100%" y2="100%">
-                          <Stop offset="0%" stopColor={sTokens.primary} />
-                          <Stop offset="100%" stopColor={sTokens.primary2 || sTokens.primary} />
-                        </SvgGradient>
-                      </Defs>
-                      <Rect x="0" y="0" width="100%" height="100%" rx={4} ry={4} fill={`url(#miniGrad-${s.id})`} />
-                    </Svg>
-                    <View style={[styles.miniBtnInnerDot, { backgroundColor: sTokens.onPrimary || '#FFF' }]} />
-                  </View>
-                </View>
-
-                {/* 下方标题与选中状态 */}
-                <View style={styles.skinBottomRow}>
-                  <Text style={[styles.skinName, active && styles.skinNameActive]}>
-                    {t(s.nameKey)}
-                  </Text>
-                  {active && (
-                    <Ionicons name="checkmark-circle" size={14} color={colors.primary} />
-                  )}
-                </View>
-              </Touch>
-            );
-          })}
-        </Animated.View>
 
         <Btn label={t('common.done')} onPress={() => setShowTheme(false)} />
       </Dialog>
@@ -431,22 +337,20 @@ export default function ProfileScreen() {
   );
 }
 
-const makeStyles = (colors) => StyleSheet.create({
-  screen: { flex: 1, backgroundColor: colors.bg },
-  header: { paddingHorizontal: 20, paddingBottom: 12 },
-  title: { fontSize: colors.apple ? 28 : 26, fontWeight: '700', color: colors.ink },
-  subtitle: { fontSize: 13, color: colors.ink3, marginTop: 2, fontWeight: '500' },
-  content: { paddingHorizontal: 16, paddingTop: 4 },
+const makeStyles = (colors, layout) => StyleSheet.create({
+  screen: { flex: 1, backgroundColor: colors.background },
+  header: { paddingHorizontal: layout.inset, paddingBottom: 8 },
+  title: { ...typography.pageTitle, color: colors.textPrimary },
+  subtitle: { fontSize: 13, color: colors.textSecondary, marginTop: 2, fontWeight: '400' },
+  content: { paddingHorizontal: layout.inset, paddingTop: 4 },
 
   fancyProfileCard: {
     flexDirection: 'row',
     alignItems: 'center',
-    backgroundColor: colors.surface,
+    backgroundColor: colors.card,
     borderRadius: radius.xl,
-    padding: 16,
-    marginBottom: 12,
-    borderWidth: 1,
-    borderColor: colors.line,
+    padding: layout.inset,
+    marginBottom: 14,
   },
   avatarFancyWrap: { position: 'relative', marginRight: 14 },
   avatarFancy: {
@@ -468,14 +372,14 @@ const makeStyles = (colors) => StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
     borderWidth: 2,
-    borderColor: colors.surface,
+    borderColor: colors.card,
   },
   badgeStarText: { color: '#FFFFFF', fontSize: 10, fontWeight: '700' },
   profileTextWrap: { flex: 1, justifyContent: 'center' },
-  profileNickname: { fontSize: 17, fontWeight: '700', color: colors.ink, marginBottom: 4 },
+  profileNickname: { ...typography.heading, color: colors.textPrimary, marginBottom: 4 },
   streakBadge: {
     alignSelf: 'flex-start',
-    backgroundColor: colors.primarySoft,
+    backgroundColor: colors.primaryTint,
     paddingHorizontal: 8,
     paddingVertical: 2,
     borderRadius: 10,
@@ -483,69 +387,57 @@ const makeStyles = (colors) => StyleSheet.create({
   streakBadgeText: { fontSize: 13, fontWeight: '600', color: colors.primaryStrong },
   editProfileBtn: {
     maxWidth: '40%',
-    minWidth: 48, minHeight: 48, justifyContent: 'center', alignItems: 'center',
+    minHeight: 34, justifyContent: 'center', alignItems: 'center',
     paddingHorizontal: 12,
     paddingVertical: 6,
-    borderRadius: 14,
-    backgroundColor: colors.chip,
+    borderRadius: 99,
+    backgroundColor: colors.surfaceSecondary,
   },
-  editProfileBtnText: { textAlign: 'center', fontSize: 12, fontWeight: '600', color: colors.ink2 },
+  editProfileBtnText: { textAlign: 'center', fontSize: 12, fontWeight: '600', color: colors.textSecondary },
 
   card: {
-    backgroundColor: colors.surface,
+    backgroundColor: colors.card,
     borderRadius: radius.lg,
     paddingVertical: 4,
     paddingHorizontal: 14,
-    marginBottom: 12,
-    borderWidth: 1,
-    borderColor: colors.line,
+    marginBottom: 14,
   },
   sectionHeader: {
     fontSize: 13,
-    color: colors.ink2,
-    fontWeight: '700',
-    marginTop: 8,
+    color: colors.textSecondary,
+    fontWeight: '600',
+    marginTop: 10,
     marginBottom: 8,
     marginLeft: 4,
   },
-  row: { minHeight: 56, flexDirection: 'row', alignItems: 'center', gap: 12, paddingVertical: 11, paddingHorizontal: 4 },
+  row: { minHeight: 48, flexDirection: 'row', alignItems: 'center', gap: 10, paddingVertical: 8, paddingHorizontal: 4 },
   iconHolder: {
-    width: 32,
-    height: 32,
+    width: 28,
+    height: 28,
     borderRadius: 10,
     alignItems: 'center',
     justifyContent: 'center',
   },
-  rowLabel: { flex: 1, fontSize: 15, color: colors.ink, fontWeight: '600' },
-  rowValue: { maxWidth: '46%', fontSize: 13, color: colors.ink3, marginRight: 4, fontWeight: '500' },
-  divider: { height: 1, backgroundColor: colors.line, marginHorizontal: 6 },
-  footer: { textAlign: 'center', fontSize: 12, color: colors.ink3, marginTop: 12, fontWeight: '500' },
+  rowLabel: { flex: 1, ...typography.row, color: colors.textPrimary },
+  rowValue: { maxWidth: '46%', fontSize: 13, color: colors.textSecondary, marginRight: 4, fontWeight: '400' },
+  divider: { height: 1, backgroundColor: colors.hairline, marginHorizontal: 6 },
+  footer: { textAlign: 'center', fontSize: 12, color: colors.textSecondary, marginTop: 12, fontWeight: '400' },
 
-  dialogTitle: { fontSize: 17, fontWeight: '700', color: colors.ink, textAlign: 'center', marginBottom: 8 },
-  dialogSub: { fontSize: 13, color: colors.ink3, marginTop: 2, marginBottom: 8, lineHeight: 18 },
-  dialogRow: { flexDirection: 'row', flexWrap: 'wrap', gap: 10, marginTop: 16 },
+  dialogTitle: { ...typography.heading, color: colors.textPrimary, textAlign: 'center', marginBottom: 8 },
+  dialogSub: { fontSize: 13, color: colors.textSecondary, marginTop: 2, marginBottom: 8, lineHeight: 18 },
+  dialogRow: { flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginTop: 8 },
   langOption: {
     minHeight: 48,
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
-    paddingVertical: 14,
+    paddingVertical: 8,
     paddingHorizontal: 12,
     borderRadius: 12,
   },
-  langOptionActive: { backgroundColor: colors.primarySofter },
-  langOptionText: { flexShrink: 1, fontSize: 15, color: colors.ink },
-  langOptionTextActive: { color: colors.primaryStrong, fontWeight: '700' },
-
-  themeSectionTitle: {
-    fontSize: 13,
-    fontWeight: '700',
-    color: colors.textSecondary,
-    marginTop: 12,
-    marginBottom: 8,
-    textTransform: 'uppercase',
-    letterSpacing: 0.5,
-  },
+  langOptionActive: { backgroundColor: colors.primaryTint },
+  langOptionText: { flexShrink: 1, fontSize: 14, color: colors.textPrimary },
+  langOptionTextActive: { color: colors.primaryStrong, fontWeight: '600' },
   appearanceRow: {
     flexDirection: 'row',
     gap: 8,
@@ -573,86 +465,6 @@ const makeStyles = (colors) => StyleSheet.create({
   },
   appearanceTextActive: {
     color: colors.primary,
-    fontWeight: '700',
-  },
-  skinsRow: {
-    flexWrap: 'wrap',
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    gap: 8,
-  },
-  skinCard: {
-    width: '48%',
-    padding: 6,
-    borderRadius: 14,
-    borderWidth: 1.5,
-    borderColor: colors.divider,
-    backgroundColor: colors.card,
-    alignItems: 'center',
-  },
-  skinCardActive: {
-    borderColor: colors.primary,
-    backgroundColor: colors.primaryTint,
-  },
-  miniScreen: {
-    width: '100%',
-    height: 72,
-    borderRadius: 9,
-    borderWidth: 1,
-    padding: 6,
-    justifyContent: 'space-between',
-    overflow: 'hidden',
-    position: 'relative',
-  },
-  miniCard: {
-    width: '100%',
-    height: 22,
-    borderRadius: 5,
-    borderWidth: 0.5,
-    paddingHorizontal: 4,
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 4,
-  },
-  miniAccentDot: {
-    width: 5,
-    height: 5,
-    borderRadius: 2.5,
-  },
-  miniCardLine: {
-    flex: 1,
-    height: 3,
-    borderRadius: 1.5,
-  },
-  miniButton: {
-    width: '100%',
-    height: 16,
-    borderRadius: 4,
-    alignItems: 'center',
-    justifyContent: 'center',
-    overflow: 'hidden',
-    position: 'relative',
-  },
-  miniBtnInnerDot: {
-    width: 6,
-    height: 2,
-    borderRadius: 1,
-  },
-  skinBottomRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'center',
-    marginTop: 6,
-    gap: 3,
-  },
-  skinName: {
-    textAlign: 'center', flexShrink: 1,
-    fontSize: 12,
     fontWeight: '600',
-    color: colors.textPrimary,
-  },
-  skinNameActive: {
-    color: colors.primary,
-    fontWeight: '700',
   },
 });

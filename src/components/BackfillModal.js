@@ -71,7 +71,7 @@ export default function BackfillModal({
           activeOpacity={0.7}
           disabled={saving} accessibilityRole="button" accessibilityLabel={t('common_close')}
         >
-          <Ionicons name="close" size={20} color={colors.ink2} />
+          <Ionicons name="close" size={20} color={colors.textSecondary} />
         </Touch>
       </View>
 
@@ -115,7 +115,7 @@ export default function BackfillModal({
               <Ionicons
                 name="location-outline"
                 size={14}
-                color={isSelected ? colors.primaryStrong : colors.ink2}
+                color={isSelected ? colors.primaryStrong : colors.textSecondary}
               />
               <Text
                 style={[styles.placePillText, isSelected && styles.placePillTextActive]}
@@ -151,31 +151,31 @@ export default function BackfillModal({
 
 const makeStyles = (colors) =>
   StyleSheet.create({
-    mode: { marginVertical: 16, color: colors.ink2, fontSize: 14 },
+    mode: { marginVertical: 6, color: colors.textSecondary, fontSize: 14 },
     headerRow: {
       flexDirection: 'row',
       alignItems: 'center',
       justifyContent: 'space-between',
-      marginBottom: 16,
+      marginBottom: 6,
     },
     title: {
       flex: 1,
-      fontSize: 20,
-      fontWeight: '800',
-      color: colors.ink,
+      fontSize: 16,
+      fontWeight: '600',
+      color: colors.textPrimary,
     },
     closeBtn: {
       width: 48,
       minHeight: 48,
       borderRadius: 22,
-      backgroundColor: colors.chip,
+      backgroundColor: colors.surfaceSecondary,
       alignItems: 'center',
       justifyContent: 'center',
     },
     sectionLabel: {
       fontSize: 13,
-      fontWeight: '700',
-      color: colors.ink2,
+      fontWeight: '600',
+      color: colors.textSecondary,
       marginBottom: 8,
     },
     labelRow: {
@@ -187,50 +187,50 @@ const makeStyles = (colors) =>
     sectionSub: {
       fontSize: 12,
       fontWeight: '500',
-      color: colors.ink2,
+      color: colors.textSecondary,
     },
     pillsRow: {
       flexDirection: 'row',
       flexWrap: 'wrap',
       gap: 8,
-      marginBottom: 18,
+      marginBottom: 8,
     },
     pillBtn: {
       minHeight: 48,
       paddingHorizontal: 16,
       borderRadius: 14,
       borderWidth: 1.5,
-      borderColor: colors.line2,
-      backgroundColor: colors.surface,
+      borderColor: colors.divider,
+      backgroundColor: colors.card,
       alignItems: 'center',
       justifyContent: 'center',
     },
     pillBtnActive: {
       borderColor: colors.primary,
-      backgroundColor: colors.primarySoft,
+      backgroundColor: colors.primaryTint,
     },
     pillText: {
       fontSize: 14,
-      fontWeight: '600',
-      color: colors.ink2,
+      fontWeight: '500',
+      color: colors.textSecondary,
     },
     pillTextActive: {
-      fontWeight: '800',
+      fontWeight: '600',
       color: colors.primaryStrong,
     },
     placePillsWrap: {
       flexDirection: 'row',
       flexWrap: 'wrap',
       gap: 8,
-      marginBottom: 16,
+      marginBottom: 6,
     },
     placePill: {
       minHeight: 48,
       paddingHorizontal: 14,
       borderRadius: 14,
       borderWidth: 1.5,
-      borderColor: colors.line2,
-      backgroundColor: colors.surface,
+      borderColor: colors.divider,
+      backgroundColor: colors.card,
       flexDirection: 'row',
       alignItems: 'center',
       gap: 6,
@@ -238,14 +238,14 @@ const makeStyles = (colors) =>
     },
     placePillActive: {
       borderColor: colors.primary,
-      backgroundColor: colors.primarySoft,
+      backgroundColor: colors.primaryTint,
     },
     placePillDashed: {
       minHeight: 48,
       paddingHorizontal: 14,
       borderRadius: 14,
       borderWidth: 1.5,
-      borderColor: colors.ink3,
+      borderColor: colors.textSecondary,
       borderStyle: 'dashed',
       backgroundColor: 'transparent',
       alignItems: 'center',
@@ -254,11 +254,11 @@ const makeStyles = (colors) =>
     placePillText: {
       flexShrink: 1,
       fontSize: 14,
-      fontWeight: '600',
-      color: colors.ink2,
+      fontWeight: '500',
+      color: colors.textSecondary,
     },
     placePillTextActive: {
-      fontWeight: '800',
+      fontWeight: '600',
       color: colors.primaryStrong,
     },
   });

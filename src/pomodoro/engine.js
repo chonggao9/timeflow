@@ -1,5 +1,5 @@
 // @ts-check
-import { formatLocalTime } from '../utils/dateUtils.js';
+import { formatLocalTime, localDateKey as todayKey } from '../utils/dateUtils.js';
 
 export { formatLocalTime as fmtHHMM } from '../utils/dateUtils.js';
 
@@ -13,7 +13,7 @@ export const FOCUS_MIN_LIMIT = 2;
 export const FOCUS_MAX_LIMIT = 120;
 export const SHORT_MS = 5 * 60 * 1000;
 export const LONG_MS = 15 * 60 * 1000;
-export const LONG_REST_EVERY = 4;
+const LONG_REST_EVERY = 4;
 export const MAX_PENDING_HARVESTS = 10;
 
 export const LEGACY_ACTIVE_KEY = 'timeflow_active_focus';
@@ -33,11 +33,7 @@ export function durationMs(state) {
   return baseMs + (state.extraMs || 0);
 }
 
-export function todayKey(now) {
-  const d = new Date(now);
-  const p = (n) => String(n).padStart(2, '0');
-  return `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())}`;
-}
+export { todayKey };
 
 /**
  * @param {object} [opts]
@@ -144,7 +140,7 @@ export function switchMode(state, mode, now) {
   return next;
 }
 
-export function setFocusMin(state, min, now) {
+export function setFocusMin(state, min) {
   const focusMin = clamp(Math.round(min), FOCUS_MIN_LIMIT, FOCUS_MAX_LIMIT);
   const s = { ...state, focusMin };
   if (!s.running && s.mode === 'focus') {

@@ -2,6 +2,7 @@
 // 真 CSV 导出（可用 Excel 打开）：纯字符串构建，不依赖 RN/expo，可 node 测试。
 // 写入文件时由调用方在最前面加 UTF-8 BOM（﻿），保证 Excel 中文不乱码。
 
+import { localDateKey, formatLocalTime } from '../utils/dateUtils.js';
 import { translate } from '../i18n/translations.js';
 
 function esc(v) {
@@ -17,8 +18,7 @@ function ts(v) {
   if (!v) return '';
   const d = new Date(v);
   if (Number.isNaN(d.getTime())) return '';
-  const p = (n) => String(n).padStart(2, '0');
-  return `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())} ${p(d.getHours())}:${p(d.getMinutes())}:${p(d.getSeconds())}`;
+  return localDateKey(d) + ' ' + formatLocalTime(d) + ':' + String(d.getSeconds()).padStart(2, '0');
 }
 
 function row(cells) {

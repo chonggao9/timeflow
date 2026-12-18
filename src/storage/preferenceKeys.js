@@ -5,5 +5,4 @@ export const THEME_KEY = 'timeflow_theme';
 export const SKIN_KEY = 'timeflow_skin';
 export const TRANSPORT_MODE_KEY = 'timeflow_mode';
 export const FOCUS_AMBIENT_KEY = 'timeflow_last_focus_ambient';
-export const FOCUS_HOLD_START_KEY = 'timeflow_focus_hold_start';
 export const FOCUS_FEEDBACK_KEY = 'timeflow_focus_feedback_type';

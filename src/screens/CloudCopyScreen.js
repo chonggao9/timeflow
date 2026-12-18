@@ -9,6 +9,7 @@ import {
 import { Ionicons } from '@expo/vector-icons';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useI18n } from '../i18n/LanguageContext';
+import { typography } from '../theme';
 import { useTheme } from '../theme/ThemeContext';
 import { useBackupState, updateBackupState } from '../backup/state';
 import { getCloudConfig, saveCloudConfig, testConnection } from '../backup/cloud';
@@ -102,7 +103,7 @@ export default function CloudCopyScreen({ visible, onClose, onChanged }) {
       <View style={styles.screen}>
         <View style={[styles.nav, { paddingTop: insets.top + 8 }]}>
           <Touch accessibilityRole="button" accessibilityLabel={t('common_back')} onPress={onClose} style={styles.backBtn} activeOpacity={0.6}>
-            <Ionicons name="chevron-back" size={24} color={colors.ink} />
+            <Ionicons name="chevron-back" size={24} color={colors.textPrimary} />
           </Touch>
           <Text style={styles.navTitle}>{t('cloud.title')}</Text>
           <View style={styles.backBtn} />
@@ -164,8 +165,8 @@ export default function CloudCopyScreen({ visible, onClose, onChanged }) {
             </View>
 
             {testState === 'ok' && (
-              <View style={[styles.testNote, { backgroundColor: colors.okBg }]}>
-                <Text style={{ color: colors.ok, fontSize: 12.5, fontWeight: '600' }}>{t('cloud.testOk')}</Text>
+              <View style={[styles.testNote, { backgroundColor: colors.successBg }]}>
+                <Text style={{ color: colors.success, fontSize: 12.5, fontWeight: '600' }}>{t('cloud.testOk')}</Text>
               </View>
             )}
             {testState === 'fail' && (
@@ -198,16 +199,16 @@ export default function CloudCopyScreen({ visible, onClose, onChanged }) {
 }
 
 const makeStyles = (colors) => StyleSheet.create({
-  screen: { flex: 1, backgroundColor: colors.bg },
+  screen: { flex: 1, backgroundColor: colors.background },
   nav: { flexDirection: 'row', alignItems: 'center', paddingHorizontal: 10, paddingBottom: 8 },
   backBtn: { width: 48, height: 48, alignItems: 'center', justifyContent: 'center' },
-  navTitle: { flex: 1, textAlign: 'center', fontSize: 17, fontWeight: '800', color: colors.ink },
-  content: { paddingHorizontal: 20, paddingTop: 6 },
-  intro: { fontSize: 13, lineHeight: 20, color: colors.ink2, marginBottom: 14 },
-  label: { fontSize: 12.5, fontWeight: '700', color: colors.ink2, marginTop: 12, marginBottom: 6 },
+  navTitle: { flex: 1, textAlign: 'center', ...typography.heading, color: colors.textPrimary },
+  content: { paddingHorizontal: 16, paddingTop: 6 },
+  intro: { fontSize: 13, lineHeight: 20, color: colors.textSecondary, marginBottom: 14 },
+  label: { fontSize: 12.5, fontWeight: '600', color: colors.textSecondary, marginTop: 12, marginBottom: 6 },
   testRow: { flexDirection: 'row', marginTop: 16 },
   testNote: { borderRadius: 12, padding: 11, marginTop: 10 },
   saveRow: { flexDirection: 'row', marginTop: 14 },
   disableRow: { flexDirection: 'row', marginTop: 10 },
-  note: { fontSize: 11.5, lineHeight: 17.5, color: colors.ink3, marginTop: 20 },
+  note: { fontSize: 11.5, lineHeight: 17.5, color: colors.textSecondary, marginTop: 20 },
 });

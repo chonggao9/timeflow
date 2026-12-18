@@ -1,22 +1,18 @@
-import React, { useMemo, useRef, useState } from 'react';
+import React, { useRef, useState } from 'react';
 import {
   View,
   Text,
   useWindowDimensions,
   StyleSheet,
   Modal,
-  TouchableOpacity,
   ScrollView,
   Share,
   Pressable,
   Alert,
-  ActivityIndicator,
-  Platform,
 } from 'react-native';
-import { Ionicons } from '@expo/vector-icons';
+import Svg, { Circle, Path, Line } from 'react-native-svg';
 import { Gradient } from './Surface';
 import { Btn } from './Controls';
-import Svg, { Circle, Path, Rect, Line } from 'react-native-svg';
 import { captureRef } from 'react-native-view-shot';
 import * as FileSystem from 'expo-file-system';
 import * as Sharing from 'expo-sharing';
@@ -27,58 +23,14 @@ import { useI18n } from '../i18n/LanguageContext';
 import { formatDuration } from '../utils/stats';
 import { buildTripReceipt, buildTripReceiptText } from '../utils/tripReceipt';
 import ModeIcon from './ModeIcon';
-import { radius, shadow } from '../theme';
-
-// 模拟条形码组件
-function Barcode({ color }) {
-  // 生成固定美观的一维条形码线条宽度序列
-  const bars = [2, 1, 3, 1, 2, 4, 1, 2, 1, 3, 2, 1, 4, 2, 1, 2, 3, 1, 1, 3, 2, 4, 1, 2, 1, 3, 1, 2, 4, 1];
-  return (
-    <Svg width="100%" height={34} style={{ overflow: 'hidden' }}>
-      {bars.map((w, idx) => {
-        let x = 8;
-        for (let j = 0; j < idx; j++) x += bars[j] + 4;
-        return (
-          <Rect
-            key={idx}
-            x={x}
-            y={0}
-            width={w}
-            height={34}
-            fill={color}
-            opacity={idx % 7 === 0 ? 0.4 : 0.85}
-          />
-        );
-      })}
-    </Svg>
-  );
-}
-
-// 虚线撕裂分隔线
-function DottedDivider({ color }) {
-  return (
-    <View style={stylesStatic.dividerWrap}>
-      <Svg height="2" width="100%">
-        <Line
-          x1="0"
-          y1="1"
-          x2="100%"
-          y2="1"
-          stroke={color}
-          strokeWidth="1.5"
-          strokeDasharray="4, 4"
-        />
-      </Svg>
-    </View>
-  );
-}
+import { radius, typography } from '../theme';
 
 export default function TripReceiptModal({ visible, trip, onClose }) {
-  const { width, fontScale } = useWindowDimensions();
+  const { width, height, fontScale } = useWindowDimensions();
   const stack = width < 360 || fontScale > 1.15;
-  const { colors, isDark } = useTheme();
+  const scrollActions = height < 480 * fontScale;
+  const { colors, layout } = useTheme();
   const { t, lang, formatDate } = useI18n();
-  const styles = useMemo(() => makeStyles(colors, isDark), [colors, isDark]);
   const cardRef = useRef(null);
   const [saving, setSaving] = useState(false);
 
@@ -177,37 +129,46 @@ export default function TripReceiptModal({ visible, trip, onClose }) {
     }
   };
 
-  if (colors.apple) {
-    const metrics = [
-      [t('receipt.duration'), formatDuration(durationSec, lang)],
-      [t('home.statCheckins'), t('receipt.stops', { n: stops.length })],
-      [t('travel_mode'), t('mode.' + mode)],
-    ];
-    return (
-      <Modal visible={visible} transparent onRequestClose={onClose}>
-        <View style={{ flex: 1, backgroundColor: colors.scrim, justifyContent: 'center', padding: 16 }}>
-          <Pressable accessible={false} style={StyleSheet.absoluteFill} onPress={onClose} />
-          <ScrollView showsVerticalScrollIndicator style={{ maxHeight: '92%', flexGrow: 0, width: '100%', maxWidth: 500, alignSelf: 'center' }}
-            contentContainerStyle={{ gap: 12, padding: 6 }}>
+  const metrics = [
+    [t('receipt.duration'), formatDuration(durationSec, lang)],
+    [t('insights.viaStops'), t('receipt.stops', { n: stops.length })],
+    [t('travel_mode'), t('mode.' + mode)],
+  ];
+  const actions = (
+    <View style={{ gap: 8, paddingHorizontal: 4 }}>
+      <Btn label={t('receipt.saveLocal')} loading={saving} onPress={handleSaveLocal} />
+      <View style={{ flexDirection: 'row', gap: 8 }}>
+        <Btn variant="ghost" label={t('receipt.close')} onPress={onClose} />
+        <Btn variant="ghost" label={t('receipt.share')} onPress={handleShare} />
+      </View>
+    </View>
+  );
+  return (
+    <Modal visible={visible} transparent onRequestClose={onClose}>
+      <View style={{ flex: 1, backgroundColor: colors.scrim, justifyContent: 'center', paddingHorizontal: layout.inset }}>
+        <Pressable accessible={false} style={StyleSheet.absoluteFill} onPress={onClose} />
+        <View style={{ maxHeight: '85%', width: '100%', maxWidth: 440, alignSelf: 'center', gap: 8 }}>
+          <ScrollView style={{ flexGrow: 0 }} contentContainerStyle={{ gap: 8, padding: 4 }}>
             <View ref={cardRef} collapsable={false} style={[colors.panel, { borderRadius: radius.ticket, overflow: 'hidden' }]}>
-              <View style={{ padding: 20, gap: 14 }}>
+              <View style={{ padding: layout.inset + 2, gap: 10 }}>
                 <Gradient stops={colors.wash} diagonal />
-                <Text style={{ color: colors.ink2, fontSize: 12, fontWeight: '700', letterSpacing: 1 }}>{serialNo} · {dateStr}</Text>
+                <Text style={{ color: colors.textSecondary, ...typography.label, letterSpacing: 1 }}>{serialNo} · {dateStr}</Text>
                 <View style={{ flexDirection: stack ? 'column' : 'row', alignItems: 'center', gap: 8 }}>
                   {[firstName, lastName].map((name, i) => (
                     <React.Fragment key={i}>
-                      {i === 1 && <ModeIcon mode={mode} size={24} color={colors.primary} />}
-                      <View style={{ flex: stack ? undefined : 1, alignItems: stack ? 'center' : i ? 'flex-end' : 'flex-start' }}>
-                        <Text style={{ color: colors.ink, fontSize: 20, fontWeight: '700' }}>{name}</Text>
-                        <Text style={{ color: colors.ink2, fontVariant: ['tabular-nums'] }}>{stops[i ? stops.length - 1 : 0]?.time}</Text>
+                      {i === 1 && <ModeIcon mode={mode} size={20} color={colors.primary} />}
+                      <View style={{ maxWidth: '100%', flex: stack ? undefined : 1, alignItems: stack ? 'center' : i ? 'flex-end' : 'flex-start' }}>
+                        <Text numberOfLines={1} ellipsizeMode="head" accessibilityLabel={name}
+                          style={{ maxWidth: '100%', color: colors.textPrimary, ...typography.heading }}>{name}</Text>
+                        <Text style={{ color: colors.textSecondary, fontVariant: ['tabular-nums'] }}>{stops[i ? stops.length - 1 : 0]?.time}</Text>
                       </View>
                     </React.Fragment>
                   ))}
                 </View>
-                <Svg width="100%" height={58} viewBox="0 0 320 64">
-                  <Path d="M18 48 C95 48 110 14 175 26 S250 48 302 16" fill="none" stroke={colors.blue} strokeWidth={3.5} strokeLinecap="round" strokeDasharray="2 7" />
-                  <Circle cx={18} cy={48} r={5} fill={colors.blue} />
-                  <Circle cx={302} cy={16} r={6} fill={colors.accent} />
+                <Svg width="100%" height={38} viewBox="0 0 320 44">
+                  <Path d="M18 34 C95 34 110 9 175 18 S250 34 302 10" fill="none" stroke={colors.blue} strokeWidth={3.5} strokeLinecap="round" strokeDasharray="2 7" />
+                  <Circle cx={18} cy={34} r={5} fill={colors.blue} />
+                  <Circle cx={302} cy={10} r={6} fill={colors.accent} />
                 </Svg>
               </View>
               <Svg height={22} width="100%">
@@ -215,435 +176,27 @@ export default function TripReceiptModal({ visible, trip, onClose }) {
                 <Circle cx={0} cy={11} r={10} fill={colors.divider} />
                 <Circle cx="100%" cy={11} r={10} fill={colors.divider} />
               </Svg>
-              <View style={{ flexDirection: stack ? 'column' : 'row', padding: 16, gap: 8 }}>
+              <View style={{ flexDirection: stack ? 'column' : 'row', paddingHorizontal: layout.inset + 2, paddingVertical: layout.inset, gap: 10 }}>
                 {metrics.map(([title, value]) => <View key={title} style={{ flex: stack ? undefined : 1, gap: 4 }}>
-                  <Text style={{ fontSize: 12, color: colors.ink2 }}>{title}</Text>
-                  <Text style={{ fontSize: 15, fontWeight: '700', color: colors.ink, fontVariant: ['tabular-nums'] }}>{value}</Text>
+                  <Text style={{ fontSize: 12, color: colors.textSecondary }}>{title}</Text>
+                  <Text style={{ fontSize: 15, fontWeight: '600', color: colors.textPrimary, fontVariant: ['tabular-nums'] }}>{value}</Text>
                 </View>)}
               </View>
-              <View style={{ paddingHorizontal: 16, gap: 8 }}>
-                {stops.map((stop, i) => <Text key={stop.id || i} style={{ color: colors.ink2, fontVariant: ['tabular-nums'] }}>
+              <View style={{ paddingHorizontal: layout.inset + 2, gap: 7 }}>
+                {stops.map((stop, i) => <Text key={stop.id || i} style={{ fontSize: 13, lineHeight: 19, color: colors.textSecondary, fontVariant: ['tabular-nums'] }}>
                   {stop.time} · {stop.placeName}{stop.legSec != null && ' · ' + t('mode.' + stop.mode) + ' · ' + formatDuration(stop.legSec, lang)}
                 </Text>)}
               </View>
-              <View style={{ margin: 20, flexDirection: 'row', gap: 3, alignItems: 'center' }}>
+              <View style={{ margin: layout.inset + 2, flexDirection: 'row', gap: 3, alignItems: 'center' }}>
                 {[45,80,35,95,60,40,85,70,30,90,55,75,50,95,40,65,85,45,75,60,90,35,70,50].map((h,i) =>
-                  <View key={i} style={{ flex: 1, height: h * 0.28, backgroundColor: colors.ink2, opacity: 0.6, borderRadius: 2 }} />)}
+                  <View key={i} style={{ flex: 1, height: h * 0.18, backgroundColor: colors.textSecondary, opacity: 0.6, borderRadius: 2 }} />)}
               </View>
             </View>
-            <Btn label={t('receipt.saveLocal')} loading={saving} onPress={handleSaveLocal} />
-            <View style={{ flexDirection: 'row', gap: 10 }}>
-              <Btn variant="ghost" label={t('receipt.close')} onPress={onClose} />
-              <Btn variant="ghost" label={t('receipt.share')} onPress={handleShare} />
-            </View>
+            {scrollActions && actions}
           </ScrollView>
+          {!scrollActions && actions}
         </View>
-      </Modal>
-    );
-  }
-
-  return (
-    <Modal visible={visible} transparent animationType="fade" onRequestClose={onClose} statusBarTranslucent>
-      <View style={styles.overlay}>
-        <Pressable style={StyleSheet.absoluteFill} onPress={onClose} />
-
-        <ScrollView style={styles.cardContainer} nestedScrollEnabled>
-          {/* 小票主体 (collapsable=false 确保 Android 下顺利截图) */}
-          <View ref={cardRef} collapsable={false} style={styles.receiptCard}>
-            {/* 顶栏品牌信息 */}
-            <View style={styles.header}>
-              <View style={styles.logoRow}>
-                <Ionicons name="time" size={16} color={colors.primary} />
-                <Text style={styles.brandTitle}>TIMEFLOW</Text>
-              </View>
-              <Text style={styles.receiptSub}>{t('receipt.subtitle')}</Text>
-              <Text style={styles.dateText}>{dateStr}</Text>
-            </View>
-
-            <DottedDivider color={colors.line2} />
-
-            {/* 起止总览 */}
-            <View style={styles.overviewSection}>
-              <View style={styles.routeHeader}>
-                <Text style={styles.routeName} numberOfLines={1}>{firstName}</Text>
-                <Ionicons name="arrow-forward" size={16} color={colors.primaryStrong} style={styles.arrow} />
-                <Text style={styles.routeName} numberOfLines={1}>{lastName}</Text>
-              </View>
-
-              <View style={styles.metricRow}>
-                <View style={styles.metricItem}>
-                  <Text style={styles.metricLabel}>{t('receipt.duration')}</Text>
-                  <Text style={styles.metricValue}>{formatDuration(durationSec, lang)}</Text>
-                </View>
-                <View style={styles.metricDivider} />
-                <View style={styles.metricItem}>
-                  <Text style={styles.metricLabel}>{t('receipt.stops', { n: '' }).trim()}</Text>
-                  <Text style={styles.metricValue}>{t('receipt.stops', { n: stops.length })}</Text>
-                </View>
-                <View style={styles.metricDivider} />
-                <View style={styles.metricItem}>
-                  <Text style={styles.metricLabel}>{t('home.editMode')}</Text>
-                  <View style={styles.modeIconRow}>
-                    <ModeIcon mode={mode} size={14} color={colors.primaryStrong} />
-                    <Text style={styles.metricValueSmall}>
-                      {t(`mode.${mode}`)}
-                    </Text>
-                  </View>
-                </View>
-              </View>
-            </View>
-
-            <DottedDivider color={colors.line2} />
-
-            {/* 途经站点流水 (可滚动以防长途站点过多) */}
-            <ScrollView nestedScrollEnabled style={styles.stopsScroll} showsVerticalScrollIndicator={false}>
-              <View style={styles.stopsContainer}>
-                {stops.map(({ id, placeName, time, mode, legSec }, i) => {
-                  const isTerminal = i === 0 || i === stops.length - 1;
-                  return (
-                    <View key={id || i} style={styles.stopBlock}>
-                      <View style={styles.stopRow}>
-                        <View style={[styles.stopDot, isTerminal && styles.stopDotAccent]} />
-                        <Text style={styles.stopTime}>{time}</Text>
-                        <Text style={[styles.stopName, isTerminal && styles.stopNameAccent]} numberOfLines={1}>
-                          {placeName}
-                        </Text>
-                      </View>
-
-                      {legSec != null && (
-                        <View style={styles.legRow}>
-                          <View style={styles.legLine} />
-                          <View style={styles.legPill}>
-                            <ModeIcon mode={mode} size={11} color={colors.ink2} />
-                            <Text style={styles.legText}>
-                              {formatDuration(legSec, lang)} · {t(`mode.${mode}`)}
-                            </Text>
-                          </View>
-                        </View>
-                      )}
-                    </View>
-                  );
-                })}
-              </View>
-            </ScrollView>
-
-            <DottedDivider color={colors.line2} />
-
-            {/* 条形码与凭条编号 */}
-            <View style={styles.footerSection}>
-              <View style={styles.barcodeWrapper}>
-                <Barcode color={isDark ? colors.ink2 : colors.ink} />
-              </View>
-              <Text style={styles.serialText}>{serialNo}</Text>
-              <Text style={styles.sloganText}>{t('receipt.footer')}</Text>
-            </View>
-          </View>
-
-          {/* 底部操作按钮栏 */}
-          <View style={styles.actionRow}>
-            <TouchableOpacity style={styles.closeBtn} onPress={onClose} activeOpacity={0.7}>
-              <Text style={styles.closeBtnText}>{t('receipt.close')}</Text>
-            </TouchableOpacity>
-
-            <TouchableOpacity
-              style={[styles.saveBtn, saving && styles.btnDisabled]}
-              onPress={handleSaveLocal}
-              activeOpacity={0.8}
-              disabled={saving}
-            >
-              {saving ? (
-                <ActivityIndicator size="small" color={colors.primary} />
-              ) : (
-                <>
-                  <Ionicons name="download-outline" size={16} color={colors.primary} />
-                  <Text style={styles.saveBtnText}>{t('receipt.saveLocal')}</Text>
-                </>
-              )}
-            </TouchableOpacity>
-
-            <TouchableOpacity style={styles.shareBtn} onPress={handleShare} activeOpacity={0.8}>
-              <Ionicons name="share-social-outline" size={16} color="#FFFFFF" />
-              <Text style={styles.shareBtnText}>{t('receipt.share')}</Text>
-            </TouchableOpacity>
-          </View>
-        </ScrollView>
       </View>
     </Modal>
   );
 }
-
-const stylesStatic = StyleSheet.create({
-  dividerWrap: {
-    marginVertical: 10,
-    width: '100%',
-    overflow: 'hidden',
-  },
-});
-
-const makeStyles = (colors, isDark) =>
-  StyleSheet.create({
-    overlay: {
-      flex: 1,
-      backgroundColor: colors.scrim,
-      alignItems: 'center',
-      justifyContent: 'center',
-      padding: 20,
-    },
-    cardContainer: {
-      width: '100%',
-      maxWidth: 360,
-      maxHeight: '100%',
-      flexGrow: 0,
-    },
-    receiptCard: {
-      width: '100%',
-      backgroundColor: isDark ? '#231B15' : '#FCFAF7',
-      borderRadius: radius.lg,
-      paddingHorizontal: 20,
-      paddingVertical: 20,
-      borderWidth: 1,
-      borderColor: colors.line,
-      ...shadow.float,
-    },
-    header: {
-      alignItems: 'center',
-      paddingBottom: 4,
-    },
-    logoRow: {
-      flexDirection: 'row',
-      alignItems: 'center',
-      gap: 6,
-      marginBottom: 3,
-    },
-    brandTitle: {
-      fontSize: 14,
-      fontWeight: '900',
-      letterSpacing: 2.2,
-      color: colors.ink,
-    },
-    receiptSub: {
-      fontSize: 10,
-      fontWeight: '600',
-      letterSpacing: 1.2,
-      color: colors.ink3,
-      marginBottom: 4,
-    },
-    dateText: {
-      fontSize: 12,
-      color: colors.ink2,
-      fontVariant: ['tabular-nums'],
-    },
-    overviewSection: {
-      paddingVertical: 2,
-    },
-    routeHeader: {
-      flexDirection: 'row',
-      alignItems: 'center',
-      justifyContent: 'center',
-      gap: 8,
-      marginBottom: 12,
-    },
-    routeName: {
-      fontSize: 15,
-      fontWeight: '800',
-      color: colors.ink,
-      maxWidth: '42%',
-    },
-    arrow: {
-      marginHorizontal: 2,
-    },
-    metricRow: {
-      flexDirection: 'row',
-      alignItems: 'center',
-      justifyContent: 'space-around',
-      backgroundColor: colors.chip,
-      borderRadius: radius.sm,
-      paddingVertical: 8,
-      paddingHorizontal: 6,
-    },
-    metricItem: {
-      alignItems: 'center',
-      flex: 1,
-    },
-    metricDivider: {
-      width: 1,
-      height: 18,
-      backgroundColor: colors.line2,
-    },
-    metricLabel: {
-      fontSize: 10,
-      color: colors.ink3,
-      marginBottom: 2,
-    },
-    metricValue: {
-      fontSize: 12,
-      fontWeight: '700',
-      color: colors.ink,
-      fontVariant: ['tabular-nums'],
-    },
-    modeIconRow: {
-      flexDirection: 'row',
-      alignItems: 'center',
-      gap: 3,
-    },
-    metricValueSmall: {
-      flexShrink: 1, textAlign: 'center',
-      fontSize: 11,
-      fontWeight: '700',
-      color: colors.ink,
-    },
-    stopsScroll: {
-      maxHeight: 180,
-    },
-    stopsContainer: {
-      paddingVertical: 4,
-    },
-    stopBlock: {
-      position: 'relative',
-    },
-    stopRow: {
-      flexDirection: 'row',
-      alignItems: 'center',
-      gap: 8,
-      paddingVertical: 3,
-    },
-    stopDot: {
-      width: 6,
-      height: 6,
-      borderRadius: 3,
-      backgroundColor: colors.ink3,
-    },
-    stopDotAccent: {
-      backgroundColor: colors.primaryStrong,
-      width: 8,
-      height: 8,
-      borderRadius: 4,
-    },
-    stopTime: {
-      fontSize: 11,
-      fontVariant: ['tabular-nums'],
-      color: colors.ink2,
-      minWidth: 40,
-    },
-    stopName: {
-      fontSize: 12.5,
-      color: colors.ink2,
-      flex: 1,
-      fontWeight: '500',
-    },
-    stopNameAccent: {
-      color: colors.ink,
-      fontWeight: '700',
-    },
-    legRow: {
-      flexDirection: 'row',
-      alignItems: 'center',
-      marginLeft: 2.5,
-      paddingVertical: 2,
-    },
-    legLine: {
-      width: 1,
-      height: 16,
-      backgroundColor: colors.line2,
-      marginRight: 10,
-    },
-    legPill: {
-      flexDirection: 'row',
-      alignItems: 'center',
-      gap: 4,
-      backgroundColor: colors.chip,
-      paddingHorizontal: 6,
-      paddingVertical: 2,
-      borderRadius: 6,
-    },
-    legText: {
-      fontSize: 9.5,
-      color: colors.ink3,
-    },
-    footerSection: {
-      alignItems: 'center',
-      paddingTop: 4,
-    },
-    barcodeWrapper: {
-      width: '85%',
-      height: 34,
-      alignItems: 'center',
-      justifyContent: 'center',
-      marginBottom: 6,
-    },
-    serialText: {
-      fontSize: 10.5,
-      fontWeight: '700',
-      letterSpacing: 1.5,
-      color: colors.ink2,
-      fontVariant: ['tabular-nums'],
-      marginBottom: 3,
-    },
-    sloganText: {
-      fontSize: 9.5,
-      color: colors.ink3,
-      letterSpacing: 0.5,
-    },
-    actionRow: {
-      flexDirection: 'row',
-      gap: 8,
-      marginTop: 16,
-      width: '100%',
-    },
-    closeBtn: {
-      flex: 1,
-      minHeight: 48, paddingVertical: 8, paddingHorizontal: 4,
-      borderRadius: 14,
-      backgroundColor: colors.surface,
-      alignItems: 'center',
-      justifyContent: 'center',
-      borderWidth: 1,
-      borderColor: colors.line,
-      ...shadow.sm,
-    },
-    closeBtnText: {
-      flexShrink: 1, textAlign: 'center',
-      fontSize: 13,
-      fontWeight: '600',
-      color: colors.ink2,
-    },
-    saveBtn: {
-      flex: 1.4,
-      minHeight: 48, paddingVertical: 8, paddingHorizontal: 4,
-      borderRadius: 14,
-      backgroundColor: colors.surface,
-      flexDirection: 'row',
-      alignItems: 'center',
-      justifyContent: 'center',
-      gap: 5,
-      borderWidth: 1.5,
-      borderColor: colors.primarySoft,
-      ...shadow.sm,
-    },
-    saveBtnText: {
-      flexShrink: 1, textAlign: 'center',
-      fontSize: 12.5,
-      fontWeight: '700',
-      color: colors.primary,
-    },
-    shareBtn: {
-      flex: 1.4,
-      minHeight: 48, paddingVertical: 8, paddingHorizontal: 4,
-      borderRadius: 14,
-      backgroundColor: colors.primary,
-      flexDirection: 'row',
-      alignItems: 'center',
-      justifyContent: 'center',
-      gap: 5,
-      ...shadow.sm,
-    },
-    shareBtnText: {
-      flexShrink: 1, textAlign: 'center',
-      fontSize: 12.5,
-      fontWeight: '700',
-      color: '#FFFFFF',
-    },
-    btnDisabled: {
-      opacity: 0.5,
-    },
-  });

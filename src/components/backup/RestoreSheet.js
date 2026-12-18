@@ -99,17 +99,17 @@ export default function RestoreSheet({ visible, source, onClose, onUndoToast, on
     const active = mode === value;
     return (
       <Touch
-        style={[styles.option, { backgroundColor: active ? colors.primarySofter : colors.chip, borderColor: active ? colors.primary : 'transparent' }]}
+        style={[styles.option, { backgroundColor: active ? colors.primaryTint : colors.surfaceSecondary, borderColor: active ? colors.primary : 'transparent' }]}
         accessibilityRole="radio" accessibilityState={{ checked: active }}
         onPress={() => setMode(value)}
         activeOpacity={0.8}
       >
-        <View style={[styles.radio, { borderColor: active ? colors.primary : colors.ink3 }]}>
+        <View style={[styles.radio, { borderColor: active ? colors.primary : colors.textSecondary }]}>
           {active && <View style={[styles.radioDot, { backgroundColor: colors.primary }]} />}
         </View>
         <View style={styles.optionText}>
-          <Text style={[styles.optionTitle, { color: colors.ink }]}>{title}</Text>
-          <Text style={[styles.optionBody, { color: colors.ink2 }]}>{body}</Text>
+          <Text style={[styles.optionTitle, { color: colors.textPrimary }]}>{title}</Text>
+          <Text style={[styles.optionBody, { color: colors.textSecondary }]}>{body}</Text>
         </View>
       </Touch>
     );
@@ -134,7 +134,7 @@ export default function RestoreSheet({ visible, source, onClose, onUndoToast, on
             <Option value="merge" title={t('restore.modeMergeTitle')} body={mergeBody} />
           </View>
           {Object.entries(preview.tables).map(([table, impact]) => (
-            <Text style={{ color: colors.ink2, fontSize: 13 }} key={table}>
+            <Text style={{ color: colors.textSecondary, fontSize: 13 }} key={table}>
               {t('backup_impact', { name: table === 'records' ? t('dataBackup.tileRecords')
                 : table === 'trips' ? t('dataBackup.tileTrips') : t('dataBackup.tileFocus'),
               add: impact.added, remove: mode === 'merge' ? 0 : impact.removed, same: impact.shared })}
@@ -153,21 +153,21 @@ export default function RestoreSheet({ visible, source, onClose, onUndoToast, on
       {step === 'running' && (
         <View style={styles.center}>
           <ActivityIndicator size="large" color={colors.primary} />
-          <Text style={[styles.centerTitle, { color: colors.ink }]}>{t('restore.running')}</Text>
-          <Text style={[styles.centerSub, { color: colors.ink2 }]}>{t('restore.runningSub')}</Text>
+          <Text style={[styles.centerTitle, { color: colors.textPrimary }]}>{t('restore.running')}</Text>
+          <Text style={[styles.centerSub, { color: colors.textSecondary }]}>{t('restore.runningSub')}</Text>
         </View>
       )}
 
       {step === 'done' && (
         <View>
           <View style={styles.center}>
-            <View style={[styles.doneIcon, { backgroundColor: colors.okBg }]}>
-              <Ionicons name="checkmark" size={40} color={colors.ok} />
+            <View style={[styles.doneIcon, { backgroundColor: colors.successBg }]}>
+              <Ionicons name="checkmark" size={40} color={colors.success} />
             </View>
-            <Text style={[styles.centerTitle, { color: colors.ink }]}>{t('restore.doneTitle')}</Text>
+            <Text style={[styles.centerTitle, { color: colors.textPrimary }]}>{t('restore.doneTitle')}</Text>
             {result?.warning && <Text style={{ color: colors.warn }}>{t('backup_stateFailed')}</Text>}
             {result?.newCounts && (
-              <Text style={[styles.centerSub, { color: colors.ink2 }]}>
+              <Text style={[styles.centerSub, { color: colors.textSecondary }]}>
                 {t('restore.doneBody', { n: result.newCounts.records })}
               </Text>
             )}
@@ -185,7 +185,7 @@ export default function RestoreSheet({ visible, source, onClose, onUndoToast, on
             <View style={[styles.doneIcon, { backgroundColor: colors.errBg }]}>
               <Ionicons name="alert-circle" size={36} color={colors.err} />
             </View>
-            <Text style={[styles.centerSub, { color: colors.ink2, textAlign: 'center' }]}>{errMsg}</Text>
+            <Text style={[styles.centerSub, { color: colors.textSecondary, textAlign: 'center' }]}>{errMsg}</Text>
           </View>
           <View style={styles.row}>
             <Btn label={t('common.done')} onPress={onClose} />
@@ -202,11 +202,11 @@ const styles = StyleSheet.create({
   radio: { width: 19, height: 19, borderRadius: 10, borderWidth: 2, alignItems: 'center', justifyContent: 'center', marginTop: 1 },
   radioDot: { width: 9, height: 9, borderRadius: 5 },
   optionText: { flex: 1, minWidth: 0 },
-  optionTitle: { fontSize: 14, fontWeight: '700' },
+  optionTitle: { fontSize: 14, fontWeight: '600' },
   optionBody: { fontSize: 13, lineHeight: 17, marginTop: 3 },
   row: { flexDirection: 'row', gap: 10, marginTop: 16 },
   center: { alignItems: 'center', paddingVertical: 26, gap: 6 },
-  centerTitle: { fontSize: 17, fontWeight: '800', marginTop: 6 },
+  centerTitle: { fontSize: 16, fontWeight: '600', marginTop: 6 },
   centerSub: { fontSize: 13, lineHeight: 19 },
   doneIcon: { width: 74, height: 74, borderRadius: 37, alignItems: 'center', justifyContent: 'center', marginBottom: 6 },
 });

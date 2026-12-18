@@ -29,39 +29,39 @@ export default function AmbientPicker({ value, onSelect }) {
 
   return (
     <>
-      <Touch style={colors.apple ? [colors.panel, { flex: 1, minHeight: 60, padding: 10, gap: 8, flexDirection: 'row', alignItems: 'center' }] : styles.button} accessibilityRole="button"
+      <Touch style={[colors.panel, { flex: 1, minHeight: 58, paddingHorizontal: 14, paddingVertical: 11, gap: 10, flexDirection: 'row', alignItems: 'center' }]} accessibilityRole="button"
         accessibilityLabel={title + ' · ' + t(current.label)} onPress={() => setOpen(true)}>
-        <Ionicons name={current.icon} size={22} color={value === 'none' ? colors.ink2 : colors.primary} />
-        {colors.apple && <View style={{ flex: 1 }}>
-          <Text style={{ color: colors.ink2, fontSize: 12 }}>{title}</Text>
-          <Text style={{ color: colors.ink, fontSize: 14, fontWeight: '700' }}>{t(current.label)}</Text>
-        </View>}
+        <Ionicons name={current.icon} size={20} color={value === 'none' ? colors.textSecondary : colors.primary} />
+        <View style={{ flex: 1, gap: 2 }}>
+          <Text numberOfLines={1} style={{ color: colors.textSecondary, fontSize: 12 }}>{title}</Text>
+          <Text numberOfLines={1} style={{ color: colors.textPrimary, fontSize: 14, fontWeight: '600' }}>{t(current.label)}</Text>
+        </View>
       </Touch>
-      <Dialog sheet={colors.apple} visible={open} onClose={close}>
+      <Dialog sheet visible={open} onClose={close}>
         <View style={styles.header}>
-          <Text accessibilityRole="header" style={[styles.title, { color: colors.ink }]}>{title}</Text>
+          <Text accessibilityRole="header" style={[styles.title, { color: colors.textPrimary }]}>{title}</Text>
           <Touch accessibilityRole="button" accessibilityLabel={t('common_close')}
             style={styles.button} onPress={close}>
-            <Ionicons name="close" size={22} color={colors.ink2} />
+            <Ionicons name="close" size={22} color={colors.textSecondary} />
           </Touch>
         </View>
         {AMBIENT_OPTIONS.map((first, index) => index % columns === 0 && (
           <View key={first.key} style={styles.row}>
             {AMBIENT_OPTIONS.slice(index, index + columns).map(item => {
               const selected = item.key === value;
-              const color = selected ? colors.primaryStrong : colors.ink;
+              const color = selected ? colors.primaryStrong : colors.textPrimary;
               const label = t(item.label);
               return (
                 <Touch key={item.key} accessibilityRole="radio"
                   accessibilityState={{ checked: selected }} accessibilityLabel={label}
                   onPress={() => { close(); onSelect(item.key); }}
                   style={[styles.option, {
-                    backgroundColor: selected ? colors.primaryTint : colors.chip,
+                    backgroundColor: selected ? colors.primaryTint : colors.surfaceSecondary,
                     borderColor: selected ? colors.primary : 'transparent',
                   }]}>
                   {selected && <Ionicons name="checkmark" size={14} color={color} style={styles.check} />}
                   <Ionicons name={item.icon} size={22} color={color} />
-                  <Text style={[styles.label, { color, fontWeight: selected ? '700' : '400' }]}>{label}</Text>
+                  <Text style={[styles.label, { color, fontWeight: selected ? '600' : '400' }]}>{label}</Text>
                 </Touch>
               );
             })}
@@ -75,10 +75,10 @@ export default function AmbientPicker({ value, onSelect }) {
 const styles = StyleSheet.create({
   button: { width: 48, minHeight: 48, alignItems: 'center', justifyContent: 'center' },
   header: { flexDirection: 'row', alignItems: 'center', marginTop: -8, marginRight: -8, marginBottom: -8 },
-  title: { flex: 1, fontSize: 17, fontWeight: '700' },
+  title: { flex: 1, fontSize: 16, fontWeight: '600' },
   row: { flexDirection: 'row', gap: 8 },
   option: {
-    flex: 1, minHeight: 64, paddingVertical: 6, gap: 3, borderRadius: 12, borderWidth: 1,
+    flex: 1, minHeight: 56, paddingVertical: 6, gap: 3, borderRadius: 12, borderWidth: 1,
     alignItems: 'center', justifyContent: 'center',
   },
   check: { position: 'absolute', top: 3, right: 3 },

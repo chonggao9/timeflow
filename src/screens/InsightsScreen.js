@@ -27,7 +27,7 @@ import { filterTravelRecords, groupTrips } from '../utils/travelInsights';
 import { computePathStats, isPlaceholderName } from '../utils/stats';
 import { useTheme } from '../theme/ThemeContext';
 import { useI18n } from '../i18n/LanguageContext';
-import { radius, shadow } from '../theme';
+import { radius, shadow, typography } from '../theme';
 
 import FocusInsights from '../components/insights/FocusInsights';
 import TravelInsights from '../components/insights/TravelInsights';
@@ -52,9 +52,9 @@ const FOCUS_PRESETS_KEYS = [
 
 export default function InsightsScreen({ navigation }) {
   const insets = useSafeAreaInsets();
-  const { reduced, colors, isDark } = useTheme();
-  const { t, lang } = useI18n();
-  const styles = useMemo(() => makeStyles(colors, isDark), [colors, isDark]);
+  const { reduced, colors, layout } = useTheme();
+  const { t } = useI18n();
+  const styles = useMemo(() => makeStyles(colors, layout), [colors, layout]);
 
   const [tab, setTab] = useState('focus'); // 'focus' | 'travel'
   const [range, setRange] = useState('week'); // 'today' | 'week' | 'month' | 'all'
@@ -194,14 +194,14 @@ export default function InsightsScreen({ navigation }) {
     : t(canExpand ? { today: 'insights.emptyToday', week: 'insights.emptyWeek', month: 'insights.emptyMonth' }[range] : 'insights.emptyAll');
   const emptyState = (
     <View style={styles.emptyCard}>
-      <Ionicons name={tab === 'focus' ? 'timer-outline' : 'map-outline'} size={44} color={colors.ink3} />
-      <Text style={{ color: colors.ink, fontSize: 16, fontWeight: '700' }}>{emptyTitle}</Text>
+      <Ionicons name={tab === 'focus' ? 'timer-outline' : 'map-outline'} size={44} color={colors.textSecondary} />
+      <Text style={{ color: colors.textPrimary, ...typography.section }}>{emptyTitle}</Text>
       <Touch
         accessibilityRole="button"
         style={{ minHeight: 48, justifyContent: 'center' }}
         onPress={() => canExpand ? handleSwitchRange('all') : navigation.navigate(tab === 'travel' ? 'Travel' : 'Home')}
       >
-        <Text style={{ color: colors.primaryStrong, fontWeight: '700' }}>
+        <Text style={{ color: colors.primaryStrong, fontWeight: '600' }}>
           {canExpand ? t('insights_viewAll') : tab === 'focus' ? t('pomodoro.startFocus') : t('home.btnStartTrip')}
         </Text>
       </Touch>
@@ -212,29 +212,31 @@ export default function InsightsScreen({ navigation }) {
     <Touch
       accessibilityRole="button"
       accessibilityLabel={t('insights.history')}
-      style={[styles.historyBtn, colors.apple && { maxWidth: '48%' }]}
+      hitSlop={{ top: 6, bottom: 6, left: 4, right: 4 }}
+      style={[styles.historyBtn, { maxWidth: '48%' }]}
       onPress={() => {
         if (tab === 'focus') setShowFocusHistory(true);
         else setShowTravelHistory(true);
       }}
     >
-      <Ionicons name="time-outline" size={20} color={colors.ink} />
+      <Ionicons name="time-outline" size={16} color={colors.textPrimary} />
       <Text style={styles.historyBtnText}>{t('insights.history')}</Text>
     </Touch>
   );
 
   return (
     <Scene aura={colors.blue} style={[styles.screen, { paddingTop: insets.top }]}>
-      {colors.apple && <View style={{ flexDirection: 'row', alignItems: 'center', paddingHorizontal: 18, paddingTop: 8, gap: 8 }}>
-        <Text accessibilityRole="header" style={{ flex: 1, color: colors.ink, fontSize: 28, fontWeight: '700' }}>{t('tab.insights')}</Text>
+      <View style={{ flexDirection: 'row', alignItems: 'center', paddingHorizontal: layout.inset, paddingTop: 8, gap: 8 }}>
+        <Text accessibilityRole="header" style={{ flex: 1, color: colors.textPrimary, ...typography.pageTitle }}>{t('tab.insights')}</Text>
         {historyButton}
-      </View>}
+      </View>
       {/* 顶部主导航栏 */}
       <View style={styles.topBar}>
         {/* 专注 / 行程 分段控制器 */}
         <View style={styles.segmentedControl}>
           <Touch
             style={[styles.segmentBtn, tab === 'focus' && styles.segmentBtnActive]}
+            hitSlop={{ top: 6, bottom: 6 }}
             accessibilityRole="tab"
             accessibilityState={{ selected: tab === 'focus' }}
             onPress={() => handleSwitchTab('focus')}
@@ -246,6 +248,7 @@ export default function InsightsScreen({ navigation }) {
           </Touch>
           <Touch
             style={[styles.segmentBtn, tab === 'travel' && styles.segmentBtnActive]}
+            hitSlop={{ top: 6, bottom: 6 }}
             accessibilityRole="tab"
             accessibilityState={{ selected: tab === 'travel' }}
             onPress={() => handleSwitchTab('travel')}
@@ -257,7 +260,6 @@ export default function InsightsScreen({ navigation }) {
           </Touch>
         </View>
 
-        {!colors.apple && historyButton}
       </View>
 
       {/* 统一时间范围胶囊筛选器 */}
@@ -267,6 +269,7 @@ export default function InsightsScreen({ navigation }) {
           return (
             <Touch
               key={opt.key}
+              hitSlop={{ top: 6, bottom: 6 }}
               accessibilityRole="button"
               accessibilityState={{ selected: isActive }}
               style={[styles.rangeChip, isActive && styles.rangeChipActive]}
@@ -295,7 +298,6 @@ export default function InsightsScreen({ navigation }) {
             now={now}
             range={range}
             onRenameTask={handleStartRenameFocus}
-            onOpenHistory={() => setShowFocusHistory(true)}
           />
         ) : (
           <TravelInsights
@@ -435,129 +437,106 @@ export default function InsightsScreen({ navigation }) {
   );
 }
 
-const makeStyles = (colors, isDark) =>
+const makeStyles = (colors, layout) =>
   StyleSheet.create({
     emptyCard: {
-      backgroundColor: colors.surface, borderColor: colors.line, borderWidth: 1,
-      borderRadius: radius.lg, alignItems: 'center', padding: 24, gap: 10, marginVertical: 12,
+      backgroundColor: colors.card, borderColor: colors.hairline, borderWidth: 1,
+      borderRadius: radius.lg, alignItems: 'center', padding: 16, gap: 10, marginVertical: 12,
     },
     screen: {
       flex: 1,
-      backgroundColor: colors.bg,
+      backgroundColor: colors.background,
     },
     topBar: {
       flexWrap: 'wrap',
       flexDirection: 'row',
       alignItems: 'center',
       justifyContent: 'space-between',
-      paddingHorizontal: 16,
-      paddingVertical: 10,
+      paddingHorizontal: layout.inset,
+      paddingTop: 8,
+      paddingBottom: 6,
     },
     segmentedControl: {
-      ...(colors.apple && { flex: 1, borderRadius: 16 }),
+      flex: 1,
       flexDirection: 'row',
-      backgroundColor: colors.chip,
-      borderRadius: 20,
+      backgroundColor: colors.surfaceSecondary,
+      borderRadius: 14,
       padding: 3,
-      borderWidth: 1,
-      borderColor: colors.line,
     },
     segmentBtn: {
-      ...(colors.apple && { flex: 1, alignItems: 'center' }),
-      minWidth: 48,
-      minHeight: 48,
+      flex: 1, alignItems: 'center',
+      minHeight: 36,
       justifyContent: 'center',
       paddingHorizontal: 10,
-      paddingVertical: 7,
-      borderRadius: 16,
+      paddingVertical: 6,
+      borderRadius: 11,
     },
     segmentBtnActive: {
-      backgroundColor: colors.surface,
+      backgroundColor: colors.card,
       ...shadow.sm,
     },
     segmentText: {
       fontSize: 13,
-      fontWeight: '600',
-      color: colors.ink2,
+      fontWeight: '500',
+      color: colors.textSecondary,
     },
     segmentTextActive: {
       color: colors.primaryStrong,
-      fontWeight: '700',
+      fontWeight: '600',
     },
     historyBtn: {
-      minWidth: 48,
-      minHeight: 48,
+      minHeight: 36,
       justifyContent: 'center',
       flexDirection: 'row',
       alignItems: 'center',
-      gap: 4,
-      paddingHorizontal: 12,
-      paddingVertical: 7,
-      borderRadius: 16,
-      backgroundColor: colors.surface,
-      borderWidth: 1,
-      borderColor: colors.line,
+      gap: 5,
+      paddingHorizontal: 13,
+      paddingVertical: 6,
+      borderRadius: 99,
+      backgroundColor: colors.card,
+      borderWidth: 0.5,
+      borderColor: colors.hairline,
       ...shadow.sm,
     },
     historyBtnText: {
       flexShrink: 1,
       fontSize: 13,
-      fontWeight: '600',
-      color: colors.ink,
+      fontWeight: '500',
+      color: colors.textPrimary,
     },
-    rangeRow: colors.apple ? {
-      flexDirection: 'row', borderRadius: 16, backgroundColor: colors.chip, padding: 4, marginHorizontal: 16, marginBottom: 12, gap: 4,
-    } : {
-      flexDirection: 'row',
-      paddingHorizontal: 16,
-      paddingBottom: 12,
-      gap: 8,
+    rangeRow: {
+      flexDirection: 'row', borderRadius: 14, backgroundColor: colors.surfaceSecondary, padding: 3, marginHorizontal: layout.inset, marginBottom: 10, gap: 4,
     },
-    rangeChip: colors.apple ? {
-      flex: 1, minHeight: 48, alignItems: 'center', justifyContent: 'center', borderRadius: 12,
-    } : {
-      minWidth: 48,
-      minHeight: 48,
-      flex: 1,
-      alignItems: 'center',
-      justifyContent: 'center',
-      paddingVertical: 7,
-      borderRadius: 16,
-      backgroundColor: colors.surface,
-      borderWidth: 1,
-      borderColor: colors.line,
-      ...shadow.sm,
+    rangeChip: {
+      flex: 1, minHeight: 35, alignItems: 'center', justifyContent: 'center', borderRadius: 11, paddingVertical: 5,
     },
-    rangeChipActive: colors.apple ? { backgroundColor: colors.surface, ...colors.shadow.sm } : {
-      backgroundColor: colors.primaryStrong,
-      borderColor: colors.primaryStrong,
-    },
+    rangeChipActive: { backgroundColor: colors.card, ...colors.shadow.sm },
     rangeChipText: {
       textAlign: 'center',
       fontSize: 13,
-      fontWeight: '600',
-      color: colors.ink2,
+      fontWeight: '500',
+      color: colors.textSecondary,
     },
     rangeChipTextActive: {
-      color: colors.apple ? colors.ink : colors.onPrimary,
-      fontWeight: '700',
+      color: colors.textPrimary,
+      fontWeight: '600',
     },
     scroll: {
       flex: 1,
     },
     scrollContent: {
-      paddingHorizontal: 16,
+      paddingHorizontal: layout.inset,
+      paddingTop: 2,
       paddingBottom: 28,
-      gap: 12,
+      gap: 14,
     },
     dialogTitle: {
-      fontSize: 16,
-      fontWeight: '700',
-      color: colors.ink,
+      ...typography.section,
+      color: colors.textPrimary,
     },
     dialogSubTitle: {
       fontSize: 13,
-      color: colors.ink3,
+      color: colors.textSecondary,
       marginTop: -8,
     },
     presetRow: {
@@ -572,13 +551,13 @@ const makeStyles = (colors, isDark) =>
       paddingHorizontal: 10,
       paddingVertical: 5,
       borderRadius: radius.sm,
-      backgroundColor: colors.chip,
+      backgroundColor: colors.surfaceSecondary,
       borderWidth: 1,
-      borderColor: colors.line,
+      borderColor: colors.hairline,
     },
     presetText: {
       fontSize: 13,
-      color: colors.ink2,
+      color: colors.textSecondary,
     },
     dialogActions: {
       flexDirection: 'row',

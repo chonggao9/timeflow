@@ -1,30 +1,23 @@
 ========================================
-TimeFlow v1.3.1 Release Notes (Google Play - versionCode: 34)
+TimeFlow v2.0.0 Release Notes (Google Play - versionCode: 37)
 ========================================
 
-【1. 简体中文版 (zh-CN) - 适用于 Google Play Console 更新说明，严格控制在 500 字符以内】
-v1.3.1 更新说明：
-• 📊 统计洞察「诚实与优雅」：
-  - 番茄数仅统计完整番茄，支持标记提前结束，剔除虚假放弃率；
-  - 引入公平同进度环比，上期为 0 诚实呈现；
-  - 新增月度 7 列日历热力图，杜绝手势冲突并支持时段下钻；
-  - 出行历史采用独立全屏弹层，预览最近 3 条行程并内联切换。
-• 🚶 行程轨迹交互优雅化：
-  - 动态打卡按钮显式提示行程状态；
-  - 90 分钟自动结束与 80 分钟贴心到站提醒；
-  - 打卡与结束行程支持 5 秒倒计时一键撤销；
-  - 分层编辑抽屉与早中晚高频地点推荐。
-• 🛡️ 架构与稳定性加固：全面解耦组件，单元测试与全量审计通过。
+【简体中文 (zh-CN)】
+v2.0.0 更新说明：
+• 调整各页面的字号和间距，弹窗更紧凑，支持系统字体缩放。
+• 行程小票精简起终点显示，明细保留完整地址，常规竖屏下操作按钮始终可见。
+• 专注可按住表盘上下滑动调时长。提前结束并保存只计时长，不计完整番茄。
+• 出行支持站点间补记、同日改时和打卡后五秒内撤销。
+• 统计可按月历日期查看明细，专注和出行历史支持搜索与筛选。
+• 分别查看本机备份和 WebDAV 上传结果，导入前可预览。
+• 支持九种语言。已移除 Android 桌面小组件。
 
-【2. 英文版 (en-US) - For Google Play Console "What's new", within 500 characters】
-v1.3.1 What's New:
-• 📊 Honest & Elegant Insights:
-  - Pomodoros only count completed sessions; early finished flagged honestly.
-  - Fair like-for-like progress comparison (no false 100% or misleading drop).
-  - 7-column Monthly Calendar Heatmap with tap-to-drilldown.
-  - Dedicated travel history modal with 3 recent trips preview and inline detail.
-• 🚶 Elegant Travel & Timeline:
-  - Dynamic check-in button & transparent 90m auto-end rule with 80m reminder.
-  - 5s undo bar for check-ins and ending trips.
-  - Layered edit sheet & time-weighted suggestions.
-• 🛡️ Architecture: Decoupled components and full test coverage.
+【English (en-US)】
+v2.0.0 What's New:
+• More compact text, spacing and dialogs with system font scaling.
+• Trip receipts keep full addresses in the details and actions visible in portrait on standard screens.
+• Hold and slide the dial to set focus time. Saved early finishes count toward time only.
+• Add missed stops, edit times within a day and undo check-ins within five seconds.
+• Explore daily details on the calendar and search both histories.
+• Check local backups and WebDAV uploads separately. Preview files before import.
+• Nine languages supported. Android home screen widgets removed.

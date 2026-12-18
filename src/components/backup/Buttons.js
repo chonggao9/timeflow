@@ -9,9 +9,9 @@ import { useTheme } from '../../theme/ThemeContext';
 export function SafeNote({ text }) {
   const { colors } = useTheme();
   return (
-    <View style={[base.safeNote, { backgroundColor: colors.okBg }]}>
-      <Ionicons name="shield-checkmark" size={15} color={colors.ok} style={base.safeIcon} />
-      <Text style={[base.safeText, { color: colors.ok }]}>{text}</Text>
+    <View style={[base.safeNote, { backgroundColor: colors.successBg }]}>
+      <Ionicons name="shield-checkmark" size={15} color={colors.success} style={base.safeIcon} />
+      <Text style={[base.safeText, { color: colors.success }]}>{text}</Text>
     </View>
   );
 }
@@ -28,9 +28,9 @@ export function CountTiles({ counts }) {
   return (
     <View style={base.tilesRow}>
       {items.map((it) => (
-        <View key={it.label} style={[base.tile, { backgroundColor: colors.chip }]}>
-          <Text style={[base.tileValue, { color: colors.ink }]}>{it.value}</Text>
-          <Text style={[base.tileLabel, { color: colors.ink2 }]}>{it.label}</Text>
+        <View key={it.label} style={[base.tile, { backgroundColor: colors.surfaceSecondary }]}>
+          <Text style={[base.tileValue, { color: colors.textPrimary }]}>{it.value}</Text>
+          <Text style={[base.tileLabel, { color: colors.textSecondary }]}>{it.label}</Text>
         </View>
       ))}
     </View>
@@ -41,8 +41,8 @@ export function SheetTitle({ title, sub }) {
   const { colors } = useTheme();
   return (
     <View style={base.titleWrap}>
-      <Text style={[base.title, { color: colors.ink }]}>{title}</Text>
-      {!!sub && <Text style={[base.sub, { color: colors.ink2 }]}>{sub}</Text>}
+      <Text style={[base.title, { color: colors.textPrimary }]}>{title}</Text>
+      {!!sub && <Text style={[base.sub, { color: colors.textSecondary }]}>{sub}</Text>}
     </View>
   );
 }
@@ -53,9 +53,9 @@ const base = StyleSheet.create({
   safeText: { flex: 1, fontSize: 13, lineHeight: 18, fontWeight: '500' },
   tilesRow: { flexDirection: 'row', gap: 10 },
   tile: { flex: 1, borderRadius: 14, paddingVertical: 12, alignItems: 'center' },
-  tileValue: { fontSize: 19, fontWeight: '800' },
+  tileValue: { fontSize: 17, fontWeight: '600' },
   tileLabel: { fontSize: 13, marginTop: 2, fontWeight: '500' },
-  titleWrap: { marginBottom: 14 },
-  title: { fontSize: 17.5, fontWeight: '800' },
+  titleWrap: { marginBottom: 8 },
+  title: { fontSize: 16, fontWeight: '600' },
   sub: { fontSize: 13, marginTop: 3, lineHeight: 18 },
 });

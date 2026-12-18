@@ -1,8 +1,8 @@
 // @ts-check
 import { buildTrendBuckets } from './trendBuckets.js';
 import { focusGoalGroup } from './focusRules.js';
-import { normalizeCategory } from './focusCategories.js';
-import { addDays, DAY_MS, dayStart, startOfDay, startOfCalendarRange } from './dateUtils.js';
+import { FOCUS_CATEGORIES, UNCATEGORIZED, normalizeCategory } from './focusCategories.js';
+import { addDays, DAY_MS, dayStart, localDateKey, startOfCalendarRange } from './dateUtils.js';
 
 export { startOfDay, startOfWeek, startOfMonth } from './dateUtils.js';
 export { computeTravelTrendBars } from './travelInsights.js';
@@ -41,13 +41,12 @@ export function computeLikeForLikeProgress(records = [], range = 'week', nowInpu
     prevEnd = new Date(year, month - 1, day, now.getHours(), now.getMinutes(), now.getSeconds(), now.getMilliseconds()).getTime();
     daysCount = now.getDate();
   } else {
-    const sorted = (records || []).slice().sort((a, b) => a.timestamp - b.timestamp);
-    curStart = sorted.length > 0 ? sorted[0].timestamp : dayStart(now);
+    curStart = records.length ? records.reduce((first, row) => Math.min(first, row.timestamp), Infinity) : dayStart(now);
     daysCount = Math.max(1, Math.ceil((nowTs - curStart) / DAY_MS));
   }
 
-  const curRecords = (records || []).filter(r => r.timestamp >= curStart && r.timestamp <= curEnd);
-  const prevRecords = prevStart > 0 ? (records || []).filter(r => r.timestamp >= prevStart && r.timestamp < prevEnd) : [];
+  const curRecords = records.filter(r => r.timestamp >= curStart && r.timestamp <= curEnd);
+  const prevRecords = prevStart > 0 ? records.filter(r => r.timestamp >= prevStart && r.timestamp < prevEnd) : [];
 
   const curTotalSec = curRecords.reduce((sum, r) => sum + (Number(r.duration) || 0), 0);
   const prevTotalSec = prevRecords.reduce((sum, r) => sum + (Number(r.duration) || 0), 0);
@@ -104,7 +103,7 @@ export function summarizeFocus(filteredRecords) {
  * - 时长统计全部
  * - 暴露 partialCount (提前结束次数)
  * - 暴露 maxSessionSec (最长单次)
- * @param {Array<import('../types').FocusSession & { startTime?: number }>} [focusRecords]
+ * @param {Array<import('../types').FocusSession>} [focusRecords]
  * @param {number | string} [daysCountOrRange]
  * @param {Date} [nowInput]
  */
@@ -118,7 +117,7 @@ export function computeFocusMetrics(focusRecords = [], daysCountOrRange = 1, now
   // 如果第二个参数是时间范围字符串 ('today' | 'week' | 'month' | 'all')
   if (typeof daysCountOrRange === 'string') {
     const progress = computeLikeForLikeProgress(allList, daysCountOrRange, nowInput);
-    filteredRecords = progress.curRecords || [];
+    filteredRecords = progress.curRecords;
     growthRate = progress.growthRate;
     canCompare = progress.canCompare;
     daysCount = progress.daysCount;
@@ -140,7 +139,7 @@ export function computeFocusMetrics(focusRecords = [], daysCountOrRange = 1, now
     { key: 'lateNight', label: '深夜', span: '0–6 点', sec: 0 },
   ];
   for (const r of filteredRecords) {
-    const ts = r.timestamp || r.startTime || 0;
+    const ts = r.timestamp || 0;
     if (!ts) continue;
     const h = new Date(ts).getHours();
     const sec = Number(r.duration) || 0;
@@ -154,46 +153,11 @@ export function computeFocusMetrics(focusRecords = [], daysCountOrRange = 1, now
 
   // 分类分布与 Top 5 任务
   const catMap = new Map();
-  catMap.set('uncategorized', {
-    key: 'uncategorized',
-    name: '未分类',
-    color: '#B8AFA8',
-    sec: 0,
-    count: 0,
-    tasks: new Map(),
-  });
-  const STANDARD_CATS = [
-    { key: 'work', name: '工作', color: '#3A62D8' },
-    { key: 'study', name: '学习', color: '#D33A3A' },
-    { key: 'create', name: '创作', color: '#E8891B' },
-    { key: 'wellbeing', name: '身心', color: '#2E9A6B' },
-    { key: 'life', name: '生活', color: '#1F90B0' },
-    { key: 'review', name: '规划', color: '#7B55C4' },
-  ];
-  for (const c of STANDARD_CATS) {
-    catMap.set(c.key, {
-      key: c.key,
-      name: c.name,
-      color: c.color,
-      sec: 0,
-      count: 0,
-      tasks: new Map(),
-    });
+  for (const category of [UNCATEGORIZED, ...FOCUS_CATEGORIES]) {
+    catMap.set(category.key, { color: category.color, i18nKey: category.i18nKey, sec: 0, count: 0, tasks: new Map() });
   }
-
   for (const r of filteredRecords) {
-    const normKey = normalizeCategory(r.category) || 'uncategorized';
-    if (!catMap.has(normKey)) {
-      catMap.set(normKey, {
-        key: normKey,
-        name: r.category || '未分类',
-        color: '#B8AFA8',
-        sec: 0,
-        count: 0,
-        tasks: new Map(),
-      });
-    }
-    const target = catMap.get(normKey);
+    const target = catMap.get(normalizeCategory(r.category) || UNCATEGORIZED.key);
     const sec = Number(r.duration) || 0;
     target.sec += sec;
     target.count += 1;
@@ -211,7 +175,7 @@ export function computeFocusMetrics(focusRecords = [], daysCountOrRange = 1, now
       const percent = totalDurationSec > 0 ? Math.round((item.sec / totalDurationSec) * 100) : 0;
       categories.push({
         key,
-        name: item.name,
+        i18nKey: item.i18nKey,
         color: item.color,
         sec: item.sec,
         count: item.count,
@@ -237,11 +201,6 @@ export function computeFocusMetrics(focusRecords = [], daysCountOrRange = 1, now
     peakPeriods,
     peakSec,
     categories,
-    // 兼容别名
-    totalSec: totalDurationSec,
-    pomodoroCount: completedPomodoros,
-    longestSec: maxSessionSec,
-    avgSec: dailyAvgSec,
   };
 }
 
@@ -265,25 +224,18 @@ export function computeMonthHeatmap(records = [], nowInput = new Date(), valueEx
   const base = new Date(nowInput);
   const year = base.getFullYear();
   const month = base.getMonth(); // 0-based
-  const todayStart = startOfDay(base).getTime();
+  const todayStart = dayStart(base);
 
   const firstDay = new Date(year, month, 1);
   const totalDays = new Date(year, month + 1, 0).getDate();
   const prevPads = (firstDay.getDay() + 6) % 7;
   const tailPads = (7 - ((prevPads + totalDays) % 7)) % 7;
 
-  const toDateStr = (date) => {
-    const year = date.getFullYear();
-    const month = String(date.getMonth() + 1).padStart(2, '0');
-    const day = String(date.getDate()).padStart(2, '0');
-    return `${year}-${month}-${day}`;
-  };
-
   const dayRecordsMap = new Map();
   for (const r of (records || [])) {
-    const ts = r.timestamp || r.startTime;
+    const ts = r.timestamp;
     if (!ts) continue;
-    const key = toDateStr(new Date(ts));
+    const key = localDateKey(ts);
     if (!dayRecordsMap.has(key)) dayRecordsMap.set(key, []);
     dayRecordsMap.get(key).push(r);
   }
@@ -294,7 +246,7 @@ export function computeMonthHeatmap(records = [], nowInput = new Date(), valueEx
   for (let day = 1 - prevPads; day <= totalDays + tailPads; day++) {
     const date = new Date(year, month, day);
     const startTs = dayStart(date);
-    const dateStr = toDateStr(date);
+    const dateStr = localDateKey(date);
     const dayRecs = dayRecordsMap.get(dateStr) || [];
     const value = Math.round(valueExtractor(dayRecs) || 0);
     if (value > maxVal) maxVal = value;
@@ -337,9 +289,7 @@ export function computeMonthHeatmap(records = [], nowInput = new Date(), valueEx
     year,
     month: month + 1,
     rows,
-    days: rows, // 兼容 days 与 rows 访问
     maxVal,
-    totalRecords: (records || []).length,
   };
 }
 

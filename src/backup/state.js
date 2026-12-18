@@ -4,13 +4,13 @@
 import { useState, useEffect } from 'react';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 
-export const STATE_STORAGE_KEY = 'timeflow_backup_state';
-export const STALE_MS = 7 * 24 * 60 * 60 * 1000; // 超过 7 天未成功 → stale
+const STATE_STORAGE_KEY = 'timeflow_backup_state';
+const STALE_MS = 7 * 24 * 60 * 60 * 1000; // 超过 7 天未成功 → stale
 
 // sv 为状态结构版本：旧版（口令/needConfirm 时代）无此字段或结构不符 → 直接重置
 const STATE_SV = 3;
 
-export const DEFAULT_STATE = {
+const DEFAULT_STATE = {
   sv: STATE_SV,
   lastSuccessAt: null,       // 最近一次本机备份成功时间
   lastCounts: null,          // { records, focus, trips }
@@ -44,7 +44,7 @@ function notifyListeners() {
 }
 
 // 界面状态推导：failed > empty > stale > ok
-export function deriveUiStatus(state) {
+function deriveUiStatus(state) {
   if (state?.lastError) return 'failed';
   if (!state?.lastSuccessAt) return 'empty';
   if (Date.now() - state.lastSuccessAt > STALE_MS) return 'stale';

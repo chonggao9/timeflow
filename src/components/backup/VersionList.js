@@ -13,9 +13,9 @@ import { formatSize, formatTime } from './util';
 function tagStyle(colors, tone) {
   switch (tone) {
     case 'blue': return { bg: colors.infoBg, fg: colors.info };
-    case 'brown': return { bg: colors.icoBg, fg: colors.ico };
+    case 'brown': return { bg: colors.primaryTint, fg: colors.primary };
     case 'warn': return { bg: colors.warnBg, fg: colors.warn };
-    default: return { bg: colors.okBg, fg: colors.ok };
+    default: return { bg: colors.successBg, fg: colors.success };
   }
 }
 
@@ -39,7 +39,7 @@ export default function VersionList({ versions, onPress, starName, overManualSaf
   if (!versions.length) {
     return (
       <View style={styles.empty}>
-        <Ionicons name="file-tray-outline" size={30} color={colors.ink3} />
+        <Ionicons name="file-tray-outline" size={30} color={colors.textSecondary} />
         <Text style={styles.emptyTitle}>{t('dataBackup.versionsEmptyTitle')}</Text>
         <Text style={styles.emptyBody}>{t('dataBackup.versionsEmptyBody')}</Text>
       </View>
@@ -58,11 +58,11 @@ export default function VersionList({ versions, onPress, starName, overManualSaf
             <View key={v.name}>
               {i > 0 && <View style={styles.divider} />}
               <Touch accessibilityRole="button" style={styles.row} onPress={() => onPress(v)} activeOpacity={0.6}>
-                <View style={[styles.iconHolder, { backgroundColor: colors.icoBg }]}>
+                <View style={[styles.iconHolder, { backgroundColor: colors.primaryTint }]}>
                   <Ionicons
                     name={v.kind === 'safe' ? 'arrow-undo' : 'document-text-outline'}
                     size={17}
-                    color={colors.ico}
+                    color={colors.primary}
                   />
                 </View>
                 <View style={styles.rowText}>
@@ -75,7 +75,7 @@ export default function VersionList({ versions, onPress, starName, overManualSaf
                   <Tag label={kindLabel} tone={kindTone} colors={colors} />
                   {v.name === starName && <Tag label={t('dataBackup.tagStar')} tone="ok" colors={colors} />}
                 </View>
-                <Ionicons name="chevron-forward" size={16} color={colors.ink3} />
+                <Ionicons name="chevron-forward" size={16} color={colors.textSecondary} />
               </Touch>
             </View>
           );
@@ -95,25 +95,25 @@ const baseStyles = StyleSheet.create({
   row: { flexDirection: 'row', alignItems: 'center', gap: 11, paddingVertical: 12, paddingHorizontal: 14 },
   iconHolder: { width: 34, height: 34, borderRadius: 11, alignItems: 'center', justifyContent: 'center' },
   rowText: { flex: 1, minWidth: 0 },
-  rowTitle: { fontSize: 14, fontWeight: '700' },
+  rowTitle: { fontSize: 14, fontWeight: '500' },
   rowSub: { fontSize: 13, marginTop: 2 },
   tagCol: { maxWidth: '38%', alignItems: 'flex-end', gap: 4 },
   tag: { borderRadius: 8, paddingHorizontal: 7, paddingVertical: 2.5 },
   tagText: { fontSize: 12, fontWeight: '600' },
   divider: { height: 1, marginHorizontal: 14 },
   empty: { alignItems: 'center', paddingVertical: 28, gap: 4 },
-  emptyTitle: { fontSize: 14, fontWeight: '700', marginTop: 6 },
+  emptyTitle: { fontSize: 14, fontWeight: '600', marginTop: 6 },
   emptyBody: { fontSize: 13, textAlign: 'center' },
   note: { fontSize: 13, lineHeight: 17, marginTop: 8, marginHorizontal: 4 },
 });
 
 // 依赖 colors 的部分在 makeStyles 中
 const makeStyles = (colors) => StyleSheet.create({
-  listCard: { backgroundColor: colors.surface, borderWidth: 1, borderColor: colors.line },
-  rowTitle: { color: colors.ink },
-  rowSub: { color: colors.ink2 },
-  divider: { backgroundColor: colors.line },
-  emptyTitle: { color: colors.ink2 },
-  emptyBody: { color: colors.ink3 },
-  note: { color: colors.ink3 },
+  listCard: { backgroundColor: colors.card, borderWidth: 1, borderColor: colors.hairline },
+  rowTitle: { color: colors.textPrimary },
+  rowSub: { color: colors.textSecondary },
+  divider: { backgroundColor: colors.hairline },
+  emptyTitle: { color: colors.textSecondary },
+  emptyBody: { color: colors.textSecondary },
+  note: { color: colors.textSecondary },
 });

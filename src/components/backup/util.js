@@ -1,5 +1,4 @@
 import { translate } from '../../i18n/translations';
-import { STALE_MS } from '../../backup/state';
 import { DAY_MS, formatLocalTime } from '../../utils/dateUtils';
 
 export function formatSize(bytes) {
@@ -21,17 +20,17 @@ export function formatTime(ts, lang) {
   return d.toLocaleString(lang, { month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit', hourCycle: 'h23' });
 }
 
-export function staleDays(lastSuccessAt) {
+function staleDays(lastSuccessAt) {
   return Math.max(1, Math.floor((Date.now() - lastSuccessAt) / DAY_MS));
 }
 
 // 语义色 tone → { fg, bg }（用 theme token，不写死色值）
 export function toneColors(colors, tone) {
   switch (tone) {
-    case 'ok': return { fg: colors.ok, bg: colors.okBg };
+    case 'ok': return { fg: colors.success, bg: colors.successBg };
     case 'warn': return { fg: colors.warn, bg: colors.warnBg };
     case 'err': return { fg: colors.err, bg: colors.errBg };
-    default: return { fg: colors.idle, bg: colors.idleBg };
+    default: return { fg: colors.textSecondary, bg: colors.surfaceSecondary };
   }
 }
 
@@ -96,12 +95,3 @@ export function statusInfo(state, t, lang) {
     action: 'create',
   };
 }
-
-// kind → 标签文案 key / 色调
-export function kindMeta(kind) {
-  if (kind === 'safe') return { labelKey: 'dataBackup.tagSafe', tone: 'warn' };
-  if (kind === 'manual') return { labelKey: 'dataBackup.tagManual', tone: 'brown' };
-  return { labelKey: 'dataBackup.tagAuto', tone: 'blue' };
-}
-
-export { STALE_MS };

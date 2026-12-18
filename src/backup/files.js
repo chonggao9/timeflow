@@ -3,9 +3,9 @@
 import * as FileSystem from 'expo-file-system';
 import { parseBackupFilename, validatePackage } from './format';
 
-export const BACKUP_DIR = `${FileSystem.documentDirectory}backups/`;
+const BACKUP_DIR = `${FileSystem.documentDirectory}backups/`;
 
-export async function ensureBackupDir() {
+async function ensureBackupDir() {
   const info = await FileSystem.getInfoAsync(BACKUP_DIR);
   if (!info.exists) await FileSystem.makeDirectoryAsync(BACKUP_DIR, { intermediates: true });
 }

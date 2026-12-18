@@ -13,10 +13,9 @@ import {
   formatShortDuration,
 } from '../../utils/analytics';
 import { isUnnamedFocus } from '../../utils/focusRules';
-import { getCategoryMeta } from '../../utils/focusCategories';
 import CalendarHeatmap from './CalendarHeatmap';
 import ChartDrilldownList from './ChartDrilldownList';
-import { radius, shadow } from '../../theme';
+import { radius, shadow, typography } from '../../theme';
 
 const PERIOD_I18N_MAP = {
   morning: { label: 'insights.timeMorning', span: 'insights.timeMorningSpan' },
@@ -35,18 +34,6 @@ function getPeriodSpan(periodKey, t) {
   return item ? t(item.span) : '';
 }
 
-function getCatDisplayName(cat, t) {
-  if (!cat) return '';
-  if (cat.key === 'uncategorized' || cat.key === 'insights.uncategorized') {
-    return t('insights.uncategorized');
-  }
-  const meta = getCategoryMeta(cat.key, t);
-  if (!meta.key) {
-    return cat.name;
-  }
-  return meta.name;
-}
-
 function getTaskDisplayName(taskName, t) {
   if (isUnnamedFocus(taskName)) {
     return t('home.unnamedFocus');
@@ -60,7 +47,6 @@ export default function FocusInsights({
   now,
   emptyState,
   onRenameTask,
-  onOpenHistory,
 }) {
   const { colors, isDark } = useTheme();
   const { t, lang } = useI18n();
@@ -99,14 +85,14 @@ export default function FocusInsights({
     const [topCat, secondCat] = metrics.categories;
 
     let s = t('insights.summaryBase', {
-      count: metrics.pomodoroCount || 0,
-      duration: formatShortDuration(metrics.totalSec || 0),
+      count: metrics.completedPomodoros || 0,
+      duration: formatShortDuration(metrics.totalDurationSec || 0),
     });
     if (peakStr) {
       s += t('insights.summaryPeak', { peak: peakStr });
     }
     if (topCat && topCat.count > 0 && topCat.sec > (secondCat?.sec || 0)) {
-      s += t('insights.summaryCategory', { category: getCatDisplayName(topCat, t) });
+      s += t('insights.summaryCategory', { category: t(topCat.i18nKey) });
     }
     return s;
   }, [metrics, filteredList, t, lang]);
@@ -136,86 +122,28 @@ export default function FocusInsights({
     <View style={styles.container}>
       {/* 智能分析一句话结论置顶 */}
       {summaryText && (
-        <View style={[styles.summaryCard, { backgroundColor: colors.primarySoft, borderColor: colors.primary + '33' }]}>
+        <View style={[styles.summaryCard, { backgroundColor: colors.primaryTint, borderColor: colors.primary + '33' }]}>
           <View style={styles.summaryHead}>
             <Ionicons name="sparkles" size={16} color={colors.primaryStrong} />
             <Text style={[styles.summaryHeadText, { color: colors.primaryStrong }]}>
               {t('insights.summaryPrefix')}
             </Text>
           </View>
-          <Text style={[styles.summaryBodyText, { color: colors.ink }]}>{summaryText}</Text>
+          <Text style={[styles.summaryBodyText, { color: colors.textPrimary }]}>{summaryText}</Text>
         </View>
       )}
 
       {/* ① 3 核心指标卡 */}
-      {colors.apple ? <Bento items={[
-        [t('insights.focusDuration'), formatShortDuration(metrics.totalSec), range === 'all' ? '' : !metrics.canCompare
+      <Bento items={[
+        [t('insights.focusDuration'), formatShortDuration(metrics.totalDurationSec), range === 'all' ? '' : !metrics.canCompare
           ? t('insights_noBase') : metrics.growthRate === 0 ? t('insights.vsPrevFlat')
           : t(metrics.growthRate > 0 ? 'insights.vsPrevUp' : 'insights.vsPrevDown', { pct: Math.abs(metrics.growthRate) }), 'time-outline'],
-        [t('insights.pomodoroCount'), metrics.pomodoroCount, metrics.partialCount ? t('insights.partialSummary', { n: metrics.partialCount }) : '', 'flame-outline'],
-        [t('insights.longestSession'), formatShortDuration(metrics.longestSec), metrics.daysCount
-          ? t('insights.dailyAvg') + ' ' + formatShortDuration(Math.round(metrics.totalSec / metrics.daysCount)) : '', 'timer-outline'],
+        [t('insights.pomodoroCount'), metrics.completedPomodoros, metrics.partialCount ? t('insights.partialSummary', { n: metrics.partialCount }) : '', 'flame-outline'],
+        [t('insights.longestSession'), formatShortDuration(metrics.maxSessionSec), metrics.daysCount
+          ? t('insights.dailyAvg') + ' ' + formatShortDuration(metrics.dailyAvgSec) : '', 'timer-outline'],
         [t('insights.goldenHours'), metrics.peakPeriods.map(p => getPeriodSpan(p.key, t)).join(' · ') || '—',
           metrics.peakSec ? formatShortDuration(metrics.peakSec) : '', 'sunny-outline'],
-      ]} /> : <View style={styles.overviewGrid}>
-        {/* 专注时长 + 同进度公平对比 */}
-        <View style={[styles.overviewCard, { backgroundColor: colors.surface, borderColor: colors.line }]}>
-          <Text style={[styles.overviewNum, { color: colors.ink }]}>
-            {formatShortDuration(metrics.totalSec)}
-          </Text>
-          <Text style={[styles.overviewLabel, { color: colors.ink2 }]}>
-            {t('insights.focusDuration')}
-          </Text>
-          <Text
-            style={[
-              styles.overviewSubLabel,
-              metrics.growthRate > 0
-                ? { color: colors.primary }
-                : metrics.growthRate < 0
-                ? { color: colors.danger }
-                : { color: colors.ink3 },
-            ]}
-          >
-            {range === 'all' ? '—' : !metrics.canCompare
-              ? t('insights_noBase')
-              : metrics.growthRate > 0
-              ? t('insights.vsPrevUp', { pct: metrics.growthRate })
-              : metrics.growthRate < 0
-              ? t('insights.vsPrevDown', { pct: Math.abs(metrics.growthRate) })
-              : t('insights.vsPrevFlat')}
-          </Text>
-        </View>
-
-        {/* 番茄数（只计完整，副标含提前结束） */}
-        <View style={[styles.overviewCard, { backgroundColor: colors.surface, borderColor: colors.line }]}>
-          <Text style={[styles.overviewNum, { color: colors.ink }]}>
-            {metrics.pomodoroCount}
-          </Text>
-          <Text style={[styles.overviewLabel, { color: colors.ink2 }]}>
-            {t('insights.pomodoroCount')}
-          </Text>
-          <Text style={[styles.overviewSubLabel, { color: colors.ink3 }]}>
-            {metrics.partialCount > 0
-              ? t('insights.partialSummary', { n: metrics.partialCount })
-              : t('insights.catCountUnit', { n: metrics.pomodoroCount })}
-          </Text>
-        </View>
-
-        {/* 最长单次 */}
-        <View style={[styles.overviewCard, { backgroundColor: colors.surface, borderColor: colors.line }]}>
-          <Text style={[styles.overviewNum, { color: colors.ink }]}>
-            {metrics.longestSec > 0 ? `${Math.round(metrics.longestSec / 60)}m` : '0m'}
-          </Text>
-          <Text style={[styles.overviewLabel, { color: colors.ink2 }]}>
-            {t('insights.longestSession')}
-          </Text>
-          <Text style={[styles.overviewSubLabel, { color: colors.ink3 }]}>
-            {metrics.daysCount > 0
-              ? `${t('insights.dailyAvg')} ${Math.round(metrics.totalSec / metrics.daysCount / 60)}m`
-              : '—'}
-          </Text>
-        </View>
-      </View>}
+      ]} />
 
       {!hasData ? emptyState : (
         <>
@@ -224,10 +152,10 @@ export default function FocusInsights({
             // 月视图：7列 × 5~6行 日历热力图
             <View>
               <View style={styles.chartHeader}>
-                <Text style={[styles.sectionTitle, { color: colors.ink }]}>
+                <Text style={[styles.sectionTitle, { color: colors.textPrimary }]}>
                   {t('insights.calendarHeatmap')}
                 </Text>
-                <Text style={[styles.chartSub, { color: colors.ink3 }]}>
+                <Text style={[styles.chartSub, { color: colors.textSecondary }]}>
                   {t('insights.unitMinutes')}
                 </Text>
               </View>
@@ -242,12 +170,12 @@ export default function FocusInsights({
             </View>
           ) : (
             // 今天 3 小时段 / 本周天 / 全部柱状图
-            <View style={[styles.card, colors.apple ? colors.panel : { backgroundColor: colors.surface, borderColor: colors.line }]}>
+            <View style={[styles.card, colors.panel]}>
               <View style={styles.cardHeader}>
-                <Text style={[styles.sectionTitle, { color: colors.ink }]}>
+                <Text style={[styles.sectionTitle, { color: colors.textPrimary }]}>
                   {t('insights.trendTitle')}
                 </Text>
-                <Text style={[styles.chartSub, { color: colors.ink3 }]}>
+                <Text style={[styles.chartSub, { color: colors.textSecondary }]}>
                   {t('insights.unitMinutes')}
                 </Text>
               </View>
@@ -270,21 +198,21 @@ export default function FocusInsights({
           )}
 
           {/* ③ 分类分布 */}
-          <View style={[styles.card, colors.apple ? colors.panel : { backgroundColor: colors.surface, borderColor: colors.line }]}>
+          <View style={[styles.card, colors.panel]}>
             <View style={styles.cardHeader}>
-              <Text style={[styles.sectionTitle, { color: colors.ink }]}>
+              <Text style={[styles.sectionTitle, { color: colors.textPrimary }]}>
                 {t('insights.categoryDist')}
               </Text>
-              <Text style={[styles.chartSub, { color: colors.ink3 }]}>
-                {t('insights.rangeTotalPomodoros', { n: metrics.pomodoroCount })}
+              <Text style={[styles.chartSub, { color: colors.textSecondary }]}>
+                {t('insights.rangeTotalPomodoros', { n: metrics.completedPomodoros })}
               </Text>
             </View>
 
-            {colors.apple && <View style={{ flexDirection: 'row', height: 10, gap: 2, borderRadius: radius.full, overflow: 'hidden' }}>
+            <View style={{ flexDirection: 'row', height: 10, gap: 2, borderRadius: radius.full, overflow: 'hidden' }}>
               {metrics.categories.filter(cat => cat.sec > 0).map(cat => (
                 <View key={cat.key} style={{ flex: cat.sec, backgroundColor: cat.color || colors.primary }} />
               ))}
-            </View>}
+            </View>
             <View style={styles.catDistList}>
               {(metrics.categories || []).map((cat) => {
                 const isExpanded = !!expandedCats[cat.key];
@@ -295,42 +223,32 @@ export default function FocusInsights({
                       onPress={() => toggleCatExpand(cat.key)}
                       activeOpacity={0.7}
                     >
-                      {colors.apple && <View style={{ width: 8, height: 8, borderRadius: radius.full, backgroundColor: cat.color || colors.primary }} />}
-                      <Text style={[styles.catDistName, { color: colors.ink }]} numberOfLines={1}>
-                        {getCatDisplayName(cat, t)}
+                      <View style={{ width: 8, height: 8, borderRadius: radius.full, backgroundColor: cat.color || colors.primary }} />
+                      <Text style={[styles.catDistName, { color: colors.textPrimary }]} numberOfLines={1}>
+                        {t(cat.i18nKey)}
                       </Text>
                       <View style={styles.catDistRight}>
-                        <Text style={[styles.catDistCount, { color: colors.ink3 }]}>
+                        <Text style={[styles.catDistCount, { color: colors.textSecondary }]}>
                           {t('insights.catCountUnit', { n: cat.count })}
                         </Text>
-                        <Text style={[styles.catDistDur, { color: colors.ink }]}>
+                        <Text style={[styles.catDistDur, { color: colors.textPrimary }]}>
                           {formatShortDuration(cat.sec)}
                         </Text>
-                        <Text style={[styles.catDistPct, { color: colors.ink3 }]}>
+                        <Text style={[styles.catDistPct, { color: colors.textSecondary }]}>
                           {cat.percent}%
                         </Text>
                         <Ionicons
                           name={isExpanded ? 'chevron-up' : 'chevron-down'}
                           size={15}
-                          color={colors.ink3}
+                          color={colors.textSecondary}
                         />
                       </View>
                     </Touch>
 
-                    {/* 进度条 */}
-                    {!colors.apple && <View style={[styles.catProgressBarTrack, { backgroundColor: isDark ? 'rgba(255,255,255,0.06)' : 'rgba(0,0,0,0.04)' }]}>
-                      <View
-                        style={[
-                          styles.catProgressBarFill,
-                          { width: `${Math.max(cat.percent, 3)}%`, backgroundColor: cat.color || colors.primary },
-                        ]}
-                      />
-                    </View>}
-
                     {/* 展开的 Top 5 任务 */}
                     {isExpanded && cat.topTasks && cat.topTasks.length > 0 && (
-                      <View style={[styles.catTasksBox, { backgroundColor: colors.chip }]}>
-                        <Text style={[styles.catTasksTitle, { color: colors.ink3 }]}>
+                      <View style={[styles.catTasksBox, { backgroundColor: colors.surfaceSecondary }]}>
+                        <Text style={[styles.catTasksTitle, { color: colors.textSecondary }]}>
                           {t('insights.topTasks')}
                         </Text>
                         {cat.topTasks.map((task, tIdx) => (
@@ -340,10 +258,10 @@ export default function FocusInsights({
                             onPress={() => onRenameTask && onRenameTask(task.name)}
                             activeOpacity={0.7}
                           >
-                            <Text style={[styles.catTaskName, { color: colors.ink }]} numberOfLines={1}>
+                            <Text style={[styles.catTaskName, { color: colors.textPrimary }]} numberOfLines={1}>
                               • {getTaskDisplayName(task.name, t)}
                             </Text>
-                            <Text style={[styles.catTaskDur, { color: colors.ink2 }]}>
+                            <Text style={[styles.catTaskDur, { color: colors.textSecondary }]}>
                               {formatShortDuration(task.sec)}
                             </Text>
                           </Touch>
@@ -355,20 +273,20 @@ export default function FocusInsights({
               })}
             </View>
 
-            <Text style={[styles.distNote, { color: colors.ink3 }]}>
+            <Text style={[styles.distNote, { color: colors.textSecondary }]}>
               {t('insights.distNote')}
             </Text>
           </View>
 
           {/* ④ 专注习惯 (黄金时段) */}
-          <View style={[styles.card, colors.apple ? colors.panel : { backgroundColor: colors.surface, borderColor: colors.line }]}>
+          <View style={[styles.card, colors.panel]}>
             <View style={styles.cardHeader}>
-              <Text style={[styles.sectionTitle, { color: colors.ink }]}>
+              <Text style={[styles.sectionTitle, { color: colors.textPrimary }]}>
                 {t('insights.habitTitle')}
               </Text>
             </View>
 
-            <Text style={[styles.habitSubTitle, { color: colors.ink2 }]}>
+            <Text style={[styles.habitSubTitle, { color: colors.textSecondary }]}>
               {t('insights.goldenHours')}
             </Text>
             <View style={styles.goldenList}>
@@ -380,22 +298,22 @@ export default function FocusInsights({
                 return (
                   <View key={p.key} style={styles.goldenRow}>
                     <View style={styles.goldenLeftCol}>
-                      <Text style={[styles.goldenPeriodName, { color: isPeak ? colors.primary : colors.ink }, isPeak && { fontWeight: '700' }]}>
+                      <Text style={[styles.goldenPeriodName, { color: isPeak ? colors.primary : colors.textPrimary }, isPeak && { fontWeight: '600' }]}>
                         {getPeriodLabel(p.key, t)}{isPeak ? ` ${t('insights.peakTag')}` : ''}
                       </Text>
-                      <Text style={[styles.goldenSpan, { color: colors.ink3 }]}>{getPeriodSpan(p.key, t)}</Text>
+                      <Text style={[styles.goldenSpan, { color: colors.textSecondary }]}>{getPeriodSpan(p.key, t)}</Text>
                     </View>
                     <View style={[styles.goldenBarTrack, { backgroundColor: isDark ? 'rgba(255,255,255,0.06)' : 'rgba(0,0,0,0.04)' }]}>
                       {p.sec > 0 && (
                         <View
                           style={[
                             styles.goldenBarFill,
-                            { width: `${pct}%`, backgroundColor: isPeak ? colors.primary : colors.ink3 },
+                            { width: `${pct}%`, backgroundColor: isPeak ? colors.primary : colors.textSecondary },
                           ]}
                         />
                       )}
                     </View>
-                    <Text style={[styles.goldenDur, { color: isPeak ? colors.primary : colors.ink }, isPeak && { fontWeight: '700' }]}>
+                    <Text style={[styles.goldenDur, { color: isPeak ? colors.primary : colors.textPrimary }, isPeak && { fontWeight: '600' }]}>
                       {formatShortDuration(p.sec)}
                     </Text>
                   </View>
@@ -411,14 +329,13 @@ export default function FocusInsights({
 
 const styles = StyleSheet.create({
   container: {
-    gap: 12,
+    gap: 14,
   },
   summaryCard: {
-    padding: 16,
+    padding: 15,
     borderRadius: 18,
-    borderWidth: 1,
+    borderWidth: 0.5,
     gap: 6,
-    ...shadow.sm,
   },
   summaryHead: {
     flexDirection: 'row',
@@ -426,48 +343,16 @@ const styles = StyleSheet.create({
     gap: 6,
   },
   summaryHeadText: {
-    fontSize: 12,
-    fontWeight: '700',
+    ...typography.label,
   },
   summaryBodyText: {
     fontSize: 13,
     lineHeight: 19,
   },
-  overviewGrid: {
-    flexWrap: 'wrap',
-    flexDirection: 'row',
-    gap: 10,
-  },
-  overviewCard: {
-    flexGrow: 1, flexBasis: 104,
-    paddingVertical: 14,
-    paddingHorizontal: 10,
-    borderRadius: radius.md,
-    borderWidth: 1,
-    alignItems: 'center',
-    gap: 4,
-    ...shadow.card,
-  },
-  overviewNum: {
-    textAlign: 'center',
-    fontSize: 26,
-    fontWeight: '800',
-  },
-  overviewLabel: {
-    textAlign: 'center',
-    fontSize: 13,
-  },
-  overviewSubLabel: {
-    fontSize: 13,
-    fontWeight: '600',
-    textAlign: 'center',
-  },
   card: {
     padding: 16,
     borderRadius: 20,
-    borderWidth: 1,
-    gap: 12,
-    ...shadow.card,
+    gap: 14,
   },
   cardHeader: {
     flexDirection: 'row',
@@ -483,8 +368,7 @@ const styles = StyleSheet.create({
   },
   sectionTitle: {
     flexShrink: 1,
-    fontSize: 16,
-    fontWeight: '700',
+    ...typography.section,
   },
   chartSub: {
     fontSize: 13,
@@ -502,7 +386,7 @@ const styles = StyleSheet.create({
   },
   catDistName: {
     fontSize: 13,
-    fontWeight: '600',
+    fontWeight: '500',
     flex: 1,
   },
   catDistRight: {
@@ -514,22 +398,12 @@ const styles = StyleSheet.create({
     fontSize: 11,
   },
   catDistDur: {
-    fontSize: 12,
-    fontWeight: '600',
+    ...typography.label,
   },
   catDistPct: {
     fontSize: 11,
     width: 32,
     textAlign: 'right',
-  },
-  catProgressBarTrack: {
-    height: 6,
-    borderRadius: 3,
-    overflow: 'hidden',
-  },
-  catProgressBarFill: {
-    height: '100%',
-    borderRadius: 3,
   },
   catTasksBox: {
     padding: 10,
@@ -539,7 +413,7 @@ const styles = StyleSheet.create({
   },
   catTasksTitle: {
     fontSize: 11,
-    fontWeight: '600',
+    fontWeight: '500',
   },
   catTaskRow: {
     flexDirection: 'row',
@@ -559,8 +433,7 @@ const styles = StyleSheet.create({
     marginTop: 4,
   },
   habitSubTitle: {
-    fontSize: 12,
-    fontWeight: '600',
+    ...typography.label,
   },
   goldenList: {
     gap: 8,
@@ -577,7 +450,7 @@ const styles = StyleSheet.create({
     fontSize: 12,
   },
   goldenSpan: {
-    fontSize: 10,
+    fontSize: 11,
   },
   goldenBarTrack: {
     flex: 1,

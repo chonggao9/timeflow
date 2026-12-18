@@ -16,7 +16,7 @@ export const FOCUS_CATEGORIES = [
 
 // 未分类兜底项（用于历史数据缺失或无法识别时展示）
 export const UNCATEGORIZED = {
-  key: 'insights.uncategorized',
+  key: 'uncategorized',
   i18nKey: 'insights.uncategorized',
   emoji: '',
   color: '#B8AFA8',
@@ -63,7 +63,7 @@ export function normalizeCategory(raw) {
     for (const alias of aliases) {
       const aliasLower = alias.toLowerCase();
       // 完全相等，或作为整词/子串出现（兼容 "身心 Wellness" 这类组合）
-      if (lower === aliasLower || lower.includes(aliasLower)) {
+      if (lower.includes(aliasLower)) {
         return key;
       }
     }
@@ -75,36 +75,12 @@ export function normalizeCategory(raw) {
 
 /**
  * 根据 key 获取完整分类元数据（含翻译后的名称）
- * @param {string|null|undefined} key 标准分类 key
+ * @param {string|null|undefined} key 原始分类或标准 key
  * @param {Function} t i18n 翻译函数
- * @returns {{key: string|null, i18nKey: string, emoji: string, color: string, name: string}}
+ * @returns {{key: string, i18nKey: string, emoji: string, color: string, name: string}}
  */
 export function getCategoryMeta(key, t) {
-  const category = getCategoryByKey(key);
-  const translate = typeof t === 'function' ? t : ((k) => k);
-
-  if (category) {
-    return {
-      ...category,
-      name: translate(category.i18nKey),
-    };
-  }
-
-  return {
-    key: null,
-    i18nKey: UNCATEGORIZED.i18nKey,
-    emoji: UNCATEGORIZED.emoji,
-    color: UNCATEGORIZED.color,
-    name: translate(UNCATEGORIZED.i18nKey),
-  };
-}
-
-/**
- * 根据 key 查找分类对象
- * @param {string|null|undefined} key 标准分类 key
- * @returns {Object|null} 分类对象或 null
- */
-export function getCategoryByKey(key) {
-  if (!key) return null;
-  return FOCUS_CATEGORIES.find((c) => c.key === key) || null;
+  const normalized = normalizeCategory(key);
+  const category = FOCUS_CATEGORIES.find(c => c.key === normalized) || UNCATEGORIZED;
+  return { ...category, name: t(category.i18nKey) };
 }

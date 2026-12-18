@@ -9,7 +9,7 @@ import * as Sharing from 'expo-sharing';
 import * as DocumentPicker from 'expo-document-picker';
 import { useI18n } from '../i18n/LanguageContext';
 import { useTheme } from '../theme/ThemeContext';
-import { radius, shadow } from '../theme';
+import { radius, typography } from '../theme';
 import { readPackage, readPackageFromUri, writeCacheFile } from '../backup/files';
 import { computeBackupFingerprint } from '../backup/hash';
 import { formatStamp } from '../backup/format';
@@ -172,7 +172,7 @@ export default function DataBackupScreen({ overview, visible, onReload, onClose 
         {/* 导航行 */}
         <View style={[styles.nav, { paddingTop: insets.top + 8 }]}>
           <Touch accessibilityRole="button" accessibilityLabel={t('common_back')} onPress={onClose} style={styles.backBtn} activeOpacity={0.6}>
-            <Ionicons name="chevron-back" size={24} color={colors.ink} />
+            <Ionicons name="chevron-back" size={24} color={colors.textPrimary} />
           </Touch>
           <Text style={styles.navTitle}>{t('dataBackup.navTitle')}</Text>
           <View style={styles.backBtn} />
@@ -187,15 +187,10 @@ export default function DataBackupScreen({ overview, visible, onReload, onClose 
           {refreshFailed && (
             <GroupRow icon="refresh" label={t('backup_refresh')} note={t('backup_refreshFailed')} onPress={refreshAfterChange} last />
           )}
-          {ui !== 'checking' && !state.uploading && (colors.apple ? (
+          {ui !== 'checking' && !state.uploading && ((
             <View style={{ marginBottom: 12 }}><Btn label={mainLabel} loading={state.running} onPress={start} /></View>
-          ) : (
-            <Touch style={[styles.mainBtn, { backgroundColor: colors.primary }, shadow.primary]}
-              accessibilityRole="button" disabled={state.running} onPress={start}>
-              <Text style={styles.mainBtnText}>{mainLabel}</Text>
-            </Touch>
           ))}
-          <View style={[styles.group, { backgroundColor: colors.surface, borderColor: colors.line }]}>
+          <View style={[styles.group, { backgroundColor: colors.card, borderColor: colors.hairline }]}>
             {counts && latest && !!versionAt && (
               <GroupRow icon="share-social-outline" label={t('dataBackup.saveFile')}
                 note={t('backup_exportAt', { time: formatTime(versionAt, lang) })} onPress={() => shareVersion(latest)} />
@@ -214,10 +209,10 @@ export default function DataBackupScreen({ overview, visible, onReload, onClose 
 
           {/* 设置 */}
           <Text style={styles.sectionHeader}>{t('dataBackup.settingsTitle')}</Text>
-          <View style={[styles.group, { backgroundColor: colors.surface, borderColor: colors.line }]}>
+          <View style={[styles.group, { backgroundColor: colors.card, borderColor: colors.hairline }]}>
             <View style={styles.switchRow}>
-              <View style={[styles.iconHolder, { backgroundColor: colors.icoBg }]}>
-                <Ionicons name="sync-outline" size={17} color={colors.ico} />
+              <View style={[styles.iconHolder, { backgroundColor: colors.primaryTint }]}>
+                <Ionicons name="sync-outline" size={17} color={colors.primary} />
               </View>
               <View style={styles.rowTextWrap}>
                 <Text style={styles.rowLabel}>{t('dataBackup.autoSwitch')}</Text>
@@ -227,11 +222,11 @@ export default function DataBackupScreen({ overview, visible, onReload, onClose 
                 accessibilityLabel={t('dataBackup.autoSwitch')}
                 value={state.autoEnabled}
                 onValueChange={handleToggleAuto}
-                trackColor={{ true: colors.primary, false: colors.line2 }}
+                trackColor={{ true: colors.primary, false: colors.divider }}
                 thumbColor="#FFFFFF"
               />
             </View>
-            <View style={[styles.divider, { backgroundColor: colors.line }]} />
+            <View style={[styles.divider, { backgroundColor: colors.hairline }]} />
             <GroupRow
               icon="cloud-outline"
               label={t('dataBackup.cloudEntry')}
@@ -249,7 +244,7 @@ export default function DataBackupScreen({ overview, visible, onReload, onClose 
           {more && counts && (
             <>
               <Text style={[styles.sectionHeader, { color: colors.err }]}>{t('dataBackup.dangerTitle')}</Text>
-              <View style={[styles.group, { backgroundColor: colors.surface, borderColor: colors.line }]}>
+              <View style={[styles.group, { backgroundColor: colors.card, borderColor: colors.hairline }]}>
                 <GroupRow
                   icon="trash-outline"
                   danger
@@ -315,38 +310,36 @@ export default function DataBackupScreen({ overview, visible, onReload, onClose 
     return (
       <View>
         <Touch accessibilityRole="button" accessibilityState={{ expanded }} style={styles.groupRow} onPress={onPress} activeOpacity={0.6}>
-          <View style={[styles.iconHolder, { backgroundColor: danger ? colors.errBg : colors.icoBg }]}>
-            <Ionicons name={icon} size={17} color={danger ? colors.err : colors.ico} />
+          <View style={[styles.iconHolder, { backgroundColor: danger ? colors.errBg : colors.primaryTint }]}>
+            <Ionicons name={icon} size={17} color={danger ? colors.err : colors.primary} />
           </View>
           <View style={styles.rowTextWrap}>
             <Text style={[styles.rowLabel, danger && { color: colors.err }]}>{label}</Text>
             {!!note && <Text style={styles.rowSub}>{note}</Text>}
           </View>
-          <Ionicons name={expanded ? "chevron-down" : "chevron-forward"} size={17} color={colors.ink3} />
+          <Ionicons name={expanded ? "chevron-down" : "chevron-forward"} size={17} color={colors.textSecondary} />
         </Touch>
-        {!last && <View style={[styles.divider, { backgroundColor: colors.line }]} />}
+        {!last && <View style={[styles.divider, { backgroundColor: colors.hairline }]} />}
       </View>
     );
   }
 }
 
 const makeStyles = (colors) => StyleSheet.create({
-  screen: { flex: 1, backgroundColor: colors.bg },
+  screen: { flex: 1, backgroundColor: colors.background },
   nav: { flexDirection: 'row', alignItems: 'center', paddingHorizontal: 10, paddingBottom: 8 },
   backBtn: { width: 48, height: 48, alignItems: 'center', justifyContent: 'center' },
-  navTitle: { flex: 1, textAlign: 'center', fontSize: 17, fontWeight: '800', color: colors.ink },
+  navTitle: { flex: 1, textAlign: 'center', ...typography.heading, color: colors.textPrimary },
   content: { paddingHorizontal: 16, paddingTop: 4 },
 
-  copyNote: { fontSize: 13, color: colors.ink2, marginBottom: 12 },
-  mainBtn: { minHeight: 56, paddingVertical: 10, borderRadius: 15, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', marginBottom: 18, overflow: 'hidden' },
-  mainBtnText: { color: colors.onPrimary || '#FFFFFF', fontSize: 15.5, fontWeight: '800' },
-  sectionHeader: { fontSize: 13, color: colors.ink2, fontWeight: '700', marginTop: 6, marginBottom: 8, marginLeft: 4 },
+  copyNote: { fontSize: 12, color: colors.textSecondary, marginBottom: 10 },
+  sectionHeader: { fontSize: 13, color: colors.textSecondary, fontWeight: '600', marginTop: 6, marginBottom: 8, marginLeft: 4 },
   group: { borderRadius: radius.lg, borderWidth: 1, paddingHorizontal: 14, marginBottom: 14, overflow: 'hidden' },
-  groupRow: { minHeight: 56, flexDirection: 'row', alignItems: 'center', gap: 12, paddingVertical: 12 },
-  switchRow: { minHeight: 56, flexDirection: 'row', alignItems: 'center', gap: 12, paddingVertical: 10 },
+  groupRow: { minHeight: 48, flexDirection: 'row', alignItems: 'center', gap: 10, paddingVertical: 8 },
+  switchRow: { minHeight: 48, flexDirection: 'row', alignItems: 'center', gap: 10, paddingVertical: 8 },
   iconHolder: { width: 34, height: 34, borderRadius: 11, alignItems: 'center', justifyContent: 'center' },
   rowTextWrap: { flex: 1, minWidth: 0 },
-  rowLabel: { fontSize: 15, fontWeight: '600', color: colors.ink },
-  rowSub: { fontSize: 13, color: colors.ink3, marginTop: 2, lineHeight: 16 },
+  rowLabel: { ...typography.row, color: colors.textPrimary },
+  rowSub: { fontSize: 13, color: colors.textSecondary, marginTop: 2, lineHeight: 16 },
   divider: { height: 1, marginLeft: 46 },
 });

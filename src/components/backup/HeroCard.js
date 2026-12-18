@@ -5,7 +5,7 @@ import { Ionicons } from '@expo/vector-icons';
 import { useI18n } from '../../i18n/LanguageContext';
 import { useTheme } from '../../theme/ThemeContext';
 import { Gradient, Touch } from '../Surface';
-import { radius, shadow } from '../../theme';
+import { radius } from '../../theme';
 import { statusInfo, toneColors } from './util';
 
 export default function HeroCard({ state, exporting, onExport }) {
@@ -18,7 +18,7 @@ export default function HeroCard({ state, exporting, onExport }) {
   const tone = toneColors(colors, info.tone);
 
   const status = (
-    <View style={colors.apple ? { flexDirection: 'row', alignItems: 'center', gap: 12 } : [styles.card, shadow.card]}>
+    <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}>
       <View style={[styles.iconHolder, { backgroundColor: tone.bg }]}>
         <Ionicons name={info.icon} size={26} color={tone.fg} />
       </View>
@@ -28,13 +28,12 @@ export default function HeroCard({ state, exporting, onExport }) {
       </View>
     </View>
   );
-  if (!colors.apple) return status;
   const cloud = !state.cloudEnabled ? 'dataBackup.cloudOff' : state.uploading ? 'backup_uploading'
     : state.cloud === 'current' ? 'dataBackup.chipCloudOk' : state.cloud === 'failed' ? 'dataBackup.chipCloudFail' : 'backup_cloudPending';
-  const cell = { flex: stack ? undefined : 1, minHeight: 48, backgroundColor: colors.surface, borderRadius: radius.md, padding: 9, gap: 6 };
-  const value = { fontSize: 13, fontWeight: '700', color: colors.ink };
+  const cell = { flex: stack ? undefined : 1, minHeight: 48, backgroundColor: colors.card, borderRadius: radius.md, padding: 9, gap: 6 };
+  const value = { fontSize: 13, fontWeight: '600', color: colors.textPrimary };
   return (
-    <View style={[colors.panel, { padding: 16, borderRadius: radius.stage, marginBottom: 12, gap: 14 }]}>
+    <View style={[colors.panel, { padding: 14, borderRadius: radius.stage, marginBottom: 12, gap: 10 }]}>
       <Gradient stops={colors.wash} diagonal rounded={radius.stage} />
       {status}
       <View style={{ flexDirection: stack ? 'column' : 'row', gap: 8 }}>
@@ -45,7 +44,7 @@ export default function HeroCard({ state, exporting, onExport }) {
         <View style={cell}>
           <Ionicons name="cloud-outline" size={20} color={colors.primary} />
           <Text style={value}>{t('dataBackup.cloudEntry')}</Text>
-          <Text style={{ color: colors.ink2, fontSize: 12 }}>{t(cloud)}</Text>
+          <Text style={{ color: colors.textSecondary, fontSize: 12 }}>{t(cloud)}</Text>
         </View>
         <Touch style={cell} accessibilityRole="button" disabled={exporting} accessibilityState={{ busy: exporting, disabled: exporting }} onPress={onExport}>
           <Ionicons name="grid-outline" size={20} color={colors.primary} />
@@ -58,14 +57,8 @@ export default function HeroCard({ state, exporting, onExport }) {
 }
 
 const makeStyles = (colors) => StyleSheet.create({
-  card: {
-    flexDirection: 'row', alignItems: 'center', gap: 14,
-    backgroundColor: colors.surface, borderRadius: 20,
-    borderWidth: 1, borderColor: colors.line,
-    padding: 16, marginBottom: 10,
-  },
   iconHolder: { width: 50, height: 50, borderRadius: 16, alignItems: 'center', justifyContent: 'center' },
   textWrap: { flex: 1, minWidth: 0 },
-  title: { fontSize: 16.5, fontWeight: '800', color: colors.ink },
-  sub: { fontSize: 13, color: colors.ink2, marginTop: 3, lineHeight: 18 },
+  title: { fontSize: 16, fontWeight: '600', color: colors.textPrimary },
+  sub: { fontSize: 13, color: colors.textSecondary, marginTop: 3, lineHeight: 18 },
 });

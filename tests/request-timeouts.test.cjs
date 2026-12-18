@@ -43,7 +43,6 @@ test('WebDAV 连接探测超时取消底层 HTTP，同时保留 NET 错误分类
     '../utils/withTimeout': timeouts,
     './format': require('../src/backup/format.js'),
     './plan': require('../src/backup/plan.js'),
-    './files': { BACKUP_DIR: 'file:///test/' },
   });
 
   const pending = client.testConnection('https://example.invalid/dav/', 'user', 'password');

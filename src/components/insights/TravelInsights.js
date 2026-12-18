@@ -1,7 +1,7 @@
 import { Touch } from '../Surface';
 import Bento from './Bento';
 import TrendBars from './TrendBars';
-import React, { useState, useMemo } from 'react';
+import React, { useState, useMemo, useEffect } from 'react';
 import { View, Text, StyleSheet } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { useTheme } from '../../theme/ThemeContext';
@@ -13,7 +13,7 @@ import { formatLocalTime } from '../../utils/dateUtils';
 import CalendarHeatmap from './CalendarHeatmap';
 import ChartDrilldownList from './ChartDrilldownList';
 import ModeIcon from '../ModeIcon';
-import { radius, shadow } from '../../theme';
+import { radius, shadow, typography } from '../../theme';
 
 export default function TravelInsights({
   travelRecords = [],
@@ -33,6 +33,14 @@ export default function TravelInsights({
   const [selectedBarIdx, setSelectedBarIdx] = useState(null);
   const [selectedDate, setSelectedDate] = useState(null);
   const [selectedRouteIdx, setSelectedRouteIdx] = useState(0);
+  const [showUnnamedTip, setShowUnnamedTip] = useState(true);
+
+  useEffect(() => {
+    setShowUnnamedTip(true);
+    const timer = setTimeout(() => setShowUnnamedTip(false), 3000);
+    timer?.unref?.();
+    return () => clearTimeout(timer);
+  }, [range]);
 
   // 最近 3 条行程
   const recent3Trips = useMemo(() => {
@@ -106,85 +114,36 @@ export default function TravelInsights({
 
   return (
     <View style={styles.container}>
-      {/* 未命名地点置顶提醒 */}
-      {unnamedRecords.length > 0 && (
+      {/* 未命名地点置顶提醒（3 秒自动收起） */}
+      {showUnnamedTip && unnamedRecords.length > 0 && (
         <Touch
           style={[styles.unnamedBanner, { backgroundColor: colors.warnBg, borderColor: colors.warn }]}
+          hitSlop={{ top: 6, bottom: 6 }}
           accessibilityRole="button"
           onPress={() => onStartRenameRecord && onStartRenameRecord(unnamedRecords[0])}
           activeOpacity={0.7}
         >
           <View style={styles.unnamedLeft}>
-            <Ionicons name="location-outline" size={18} color={colors.warn} />
+            <Ionicons name="location-outline" size={15} color={colors.warn} />
             <Text style={[styles.unnamedText, { color: colors.warn }]}>
               {t('insights.unnamedBannerTitle', { n: unnamedRecords.length })}
             </Text>
           </View>
           <View style={[styles.unnamedBtn, { backgroundColor: colors.warn }]}>
-            <Text style={[styles.unnamedBtnText, { color: colors.surface }]}>{t('insights.goName')}</Text>
+            <Text style={[styles.unnamedBtnText, { color: colors.card }]}>{t('insights.goName')}</Text>
           </View>
         </Touch>
       )}
 
-      {hasData && !colors.apple && (
-        <View style={{ padding: 14, borderRadius: 16, gap: 4, backgroundColor: colors.primarySoft }}>
-          <Text style={{ fontSize: 13, color: colors.primaryStrong }}>{t('insights_modes')}</Text>
-          <Text style={{ fontSize: 18, fontWeight: '700', color: colors.ink }}>
-            {topModes.map(mode => t('mode.' + mode)).join(['zh', 'zh-TW', 'ja-JP'].includes(lang) ? '、' : ', ') || t('insights_noMode')}
-          </Text>
-        </View>
-      )}
-
       {/* 3 核心指标卡 */}
-      {colors.apple ? <Bento items={[
+      <Bento items={[
         [t('insights.travelTotalTrips'), travelMetrics.tripCount, t('insights.recordsCount', { n: travelRecords.length }), 'location-outline'],
         [t('insights.travelTotalDuration'), formatShortDuration(totalDurSec), travelMetrics.tripCount
           ? t('insights_perTrip', { min: travelMetrics.averageMin }) : '', 'time-outline'],
         [t('insights.routeInsights'), travelMetrics.topRouteStr, discoveredRoutes.length
           ? t('insights_median', { min: travelMetrics.topRouteMedianMin }) + ' · ' + t('insights.placeTimes', { n: travelMetrics.topRouteCount }) : '', 'map-outline'],
         [t('insights_modes'), topModes.map(m => t('mode.' + m)).join(' · ') || '—', topModes.length ? '' : t('insights_noMode'), 'train-outline'],
-      ]} /> : <View style={styles.overviewGrid}>
-        {/* 总行程 */}
-        <View style={[styles.overviewCard, { backgroundColor: colors.surface, borderColor: colors.line }]}>
-          <Text style={[styles.overviewNum, { color: colors.ink }]}>{travelMetrics.tripCount}</Text>
-          <Text style={[styles.overviewLabel, { color: colors.ink2 }]}>
-            {t('insights.travelTotalTrips')}
-          </Text>
-          <Text style={[styles.overviewSubLabel, { color: colors.ink3 }]}>
-            {t('insights.totalRecords')}: {travelRecords.length}
-          </Text>
-        </View>
-
-        {/* 在途总时长 */}
-        <View style={[styles.overviewCard, { backgroundColor: colors.surface, borderColor: colors.line }]}>
-          <Text style={[styles.overviewNum, { color: colors.ink }]}>
-            {formatShortDuration(travelMetrics.totalDurSec)}
-          </Text>
-          <Text style={[styles.overviewLabel, { color: colors.ink2 }]}>
-            {t('insights.travelTotalDuration')}
-          </Text>
-          <Text style={[styles.overviewSubLabel, { color: colors.ink3 }]}>
-            {travelMetrics.tripCount > 0
-              ? t('insights_perTrip', { min: travelMetrics.averageMin })
-              : '—'}
-          </Text>
-        </View>
-
-        {/* 最常走路线 */}
-        <View style={[styles.overviewCard, { backgroundColor: colors.surface, borderColor: colors.line }]}>
-          <Text style={[styles.overviewNumSmall, { color: colors.ink }]} numberOfLines={1}>
-            {travelMetrics.topRouteStr}
-          </Text>
-          <Text style={[styles.overviewLabel, { color: colors.ink2 }]}>
-            {t('insights.routeInsights')}
-          </Text>
-          <Text style={[styles.overviewSubLabel, { color: colors.ink3 }]}>
-            {travelMetrics.topRouteCount > 0
-              ? `${t('insights.placeTimes', { n: travelMetrics.topRouteCount })} · ${t('insights_median', { min: travelMetrics.topRouteMedianMin })}`
-              : '—'}
-          </Text>
-        </View>
-      </View>}
+      ]} />
 
       {!hasData ? emptyState : (
         <>
@@ -193,10 +152,10 @@ export default function TravelInsights({
             // 月视图：7列 × 5~6行 日历热力图
             <View>
               <View style={styles.chartHeader}>
-                <Text style={[styles.sectionTitle, { color: colors.ink }]}>
+                <Text style={[styles.sectionTitle, { color: colors.textPrimary }]}>
                   {t('insights.calendarHeatmapTravel')}
                 </Text>
-                <Text style={[styles.chartSub, { color: colors.ink3 }]}>
+                <Text style={[styles.chartSub, { color: colors.textSecondary }]}>
                   {t('insights.recordsCount', { n: travelRecords.length })}
                 </Text>
               </View>
@@ -211,12 +170,12 @@ export default function TravelInsights({
             </View>
           ) : (
             // 本周 / 全部 柱状图
-            <View style={[styles.card, colors.apple ? colors.panel : { backgroundColor: colors.surface, borderColor: colors.line }]}>
+            <View style={[styles.card, colors.panel]}>
               <View style={styles.cardHeader}>
-                <Text style={[styles.sectionTitle, { color: colors.ink }]}>
+                <Text style={[styles.sectionTitle, { color: colors.textPrimary }]}>
                   {t('insights.travelTrend', { range: rangeLabel })}
                 </Text>
-                <Text style={[styles.chartSub, { color: colors.ink3 }]}>
+                <Text style={[styles.chartSub, { color: colors.textSecondary }]}>
                   {t('insights.totalRecords')}
                 </Text>
               </View>
@@ -241,10 +200,10 @@ export default function TravelInsights({
 
           {/* ③ 高频路线与规律分析 */}
           {activeRoute && (
-            <View style={[styles.card, colors.apple ? colors.panel : { backgroundColor: colors.surface, borderColor: colors.line }]}>
+            <View style={[styles.card, colors.panel]}>
               <View style={styles.cardHeader}>
                 <View style={styles.routeHeaderLeft}>
-                  <Text style={[styles.sectionTitle, { color: colors.ink }]}>
+                  <Text style={[styles.sectionTitle, { color: colors.textPrimary }]}>
                     {tripTitle([activeRoute.fromName, activeRoute.toName], t)}
                   </Text>
                   <Text style={[styles.routeBadge, { color: colors.primary, backgroundColor: isDark ? 'rgba(52, 199, 89, 0.15)' : 'rgba(52, 199, 89, 0.10)' }]}>
@@ -264,30 +223,30 @@ export default function TravelInsights({
 
               <View style={styles.routeMetaGrid}>
                 <View style={styles.routeMetaCol}>
-                  <Text style={[styles.routeMetaVal, { color: colors.ink }]}>
+                  <Text style={[styles.routeMetaVal, { color: colors.textPrimary }]}>
                     {activeRoute.medianSec
                       ? `${Math.round(activeRoute.medianSec / 60)} ${t('common.minutes')}`
                       : '—'}
                   </Text>
-                  <Text style={[styles.routeMetaKey, { color: colors.ink3 }]}>
+                  <Text style={[styles.routeMetaKey, { color: colors.textSecondary }]}>
                     {t('insights.typicalDuration')}
                   </Text>
                 </View>
                 <View style={styles.routeMetaCol}>
-                  <Text style={[styles.routeMetaVal, { color: colors.ink }]}>
+                  <Text style={[styles.routeMetaVal, { color: colors.textPrimary }]}>
                     {activeRoute.sampleCount
                       ? `${Math.round(activeRoute.p25Sec / 60)}–${Math.round(activeRoute.p75Sec / 60)} ${t('common.minutes')}`
                       : '—'}
                   </Text>
-                  <Text style={[styles.routeMetaKey, { color: colors.ink3 }]}>
-                    {t('insights.fluctuation')} {colors.apple && t('insights_percentiles')}
+                  <Text style={[styles.routeMetaKey, { color: colors.textSecondary }]}>
+                    {t('insights.fluctuation')} {t('insights_percentiles')}
                   </Text>
                 </View>
                 <View style={styles.routeMetaCol}>
-                  <Text style={[styles.routeMetaVal, { color: colors.ink }]}>
+                  <Text style={[styles.routeMetaVal, { color: colors.textPrimary }]}>
                     {activeRoute.sampleCount}
                   </Text>
-                  <Text style={[styles.routeMetaKey, { color: colors.ink3 }]}>
+                  <Text style={[styles.routeMetaKey, { color: colors.textSecondary }]}>
                     {t('insights.samplesCount')}
                   </Text>
                 </View>
@@ -297,9 +256,9 @@ export default function TravelInsights({
 
           {/* ④ 交通方式占比 */}
           {modeStats.length > 0 && (
-            <View style={[styles.card, colors.apple ? colors.panel : { backgroundColor: colors.surface, borderColor: colors.line }]}>
+            <View style={[styles.card, colors.panel]}>
               <View style={styles.cardHeader}>
-                <Text style={[styles.sectionTitle, { color: colors.ink }]}>
+                <Text style={[styles.sectionTitle, { color: colors.textPrimary }]}>
                   {t('home.editMode')}
                 </Text>
               </View>
@@ -309,7 +268,7 @@ export default function TravelInsights({
                   <View key={item.mode} style={styles.modeRow}>
                     <View style={styles.modeLeft}>
                       <ModeIcon mode={item.mode} size={16} color={colors.primary} />
-                      <Text style={[styles.modeName, { color: colors.ink }]}>
+                      <Text style={[styles.modeName, { color: colors.textPrimary }]}>
                         {t('mode.' + item.mode)}
                       </Text>
                     </View>
@@ -321,7 +280,7 @@ export default function TravelInsights({
                         ]}
                       />
                     </View>
-                    <Text style={[styles.modeCount, { color: colors.ink3 }]}>
+                    <Text style={[styles.modeCount, { color: colors.textSecondary }]}>
                       {t('insights.placeTimes', { n: item.count })} ({item.percent}%)
                     </Text>
                   </View>
@@ -331,9 +290,9 @@ export default function TravelInsights({
           )}
 
           {/* ⑤ 决策 3：底部先预览最近 3 条出行记录 + 查看全部入口 */}
-          <View style={[styles.card, colors.apple ? colors.panel : { backgroundColor: colors.surface, borderColor: colors.line }]}>
+          <View style={[styles.card, colors.panel]}>
             <View style={styles.cardHeader}>
-              <Text style={[styles.sectionTitle, { color: colors.ink }]}>
+              <Text style={[styles.sectionTitle, { color: colors.textPrimary }]}>
                 {t('insights.recentTrips')}
               </Text>
               <Touch accessibilityRole="button" onPress={onOpenAllHistory} style={styles.viewAllBtn}>
@@ -353,7 +312,7 @@ export default function TravelInsights({
                     key={trip.tripId || `trip-${idx}`}
                     style={[
                       styles.recentItem,
-                      idx < recent3Trips.length - 1 && { borderBottomWidth: 1, borderBottomColor: colors.line },
+                      idx < recent3Trips.length - 1 && { borderBottomWidth: 1, borderBottomColor: colors.hairline },
                     ]}
                     accessibilityRole="button"
                     accessibilityLabel={[title, formatLocalTime(trip.startTs), dur].join(', ')}
@@ -361,19 +320,19 @@ export default function TravelInsights({
                     activeOpacity={0.7}
                   >
                     <View style={styles.recentLeft}>
-                      <View style={[styles.modeIconBox, { backgroundColor: colors.chip }]}>
+                      <View style={[styles.modeIconBox, { backgroundColor: colors.surfaceSecondary }]}>
                         <ModeIcon mode={trip.mode || 'walk'} size={16} color={colors.primary} />
                       </View>
                       <View style={styles.recentMeta}>
-                        <Text style={[styles.recentTitle, { color: colors.ink }]} numberOfLines={1}>
+                        <Text style={[styles.recentTitle, { color: colors.textPrimary }]} numberOfLines={1}>
                           {title}
                         </Text>
-                        <Text style={[styles.recentSub, { color: colors.ink3 }]}>
+                        <Text style={[styles.recentSub, { color: colors.textSecondary }]}>
                           {formatLocalTime(trip.startTs)} · {dur}
                         </Text>
                       </View>
                     </View>
-                    <Ionicons name="chevron-forward" size={16} color={colors.ink3} />
+                    <Ionicons name="chevron-forward" size={16} color={colors.textSecondary} />
                   </Touch>
                 );
               })}
@@ -387,77 +346,43 @@ export default function TravelInsights({
 
 const styles = StyleSheet.create({
   container: {
-    gap: 12,
+    gap: 14,
   },
   unnamedBanner: {
-    minHeight: 48,
+    minHeight: 36,
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
-    padding: 12,
+    paddingVertical: 7,
+    paddingHorizontal: 12,
     borderRadius: radius.md,
-    borderWidth: 1,
+    borderWidth: 0.5,
   },
   unnamedLeft: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 8,
+    gap: 6,
     flex: 1,
     marginRight: 8,
   },
   unnamedText: {
     flexShrink: 1,
-    fontSize: 13,
-    fontWeight: '600',
+    fontSize: 12,
+    fontWeight: '500',
   },
   unnamedBtn: {
-    paddingHorizontal: 10,
-    paddingVertical: 5,
-    borderRadius: radius.sm,
+    paddingHorizontal: 9,
+    paddingVertical: 4,
+    borderRadius: 99,
   },
   unnamedBtnText: {
-    fontSize: 12,
-    fontWeight: '700',
-  },
-  overviewGrid: {
-    flexWrap: 'wrap',
-    flexDirection: 'row',
-    gap: 10,
-  },
-  overviewCard: {
-    flexGrow: 1, flexBasis: 104,
-    paddingVertical: 14,
-    paddingHorizontal: 10,
-    borderRadius: radius.md,
-    borderWidth: 1,
-    alignItems: 'center',
-    gap: 4,
-    ...shadow.card,
-  },
-  overviewNum: {
-    textAlign: 'center',
-    fontSize: 26,
-    fontWeight: '800',
-  },
-  overviewNumSmall: {
-    fontSize: 14,
-    fontWeight: '700',
-  },
-  overviewLabel: {
-    textAlign: 'center',
-    fontSize: 13,
-  },
-  overviewSubLabel: {
-    fontSize: 13,
+    fontSize: 11.5,
     fontWeight: '600',
-    textAlign: 'center',
   },
   card: {
     padding: 16,
     borderRadius: 20,
-    borderWidth: 1,
-    gap: 12,
-    ...shadow.card,
+    gap: 14,
   },
   cardHeader: {
     flexDirection: 'row',
@@ -473,8 +398,7 @@ const styles = StyleSheet.create({
   },
   sectionTitle: {
     flexShrink: 1,
-    fontSize: 16,
-    fontWeight: '700',
+    ...typography.section,
   },
   chartSub: {
     fontSize: 13,
@@ -486,8 +410,8 @@ const styles = StyleSheet.create({
     flex: 1,
   },
   routeBadge: {
-    fontSize: 10,
-    fontWeight: '600',
+    fontSize: 11,
+    fontWeight: '500',
     paddingHorizontal: 6,
     paddingVertical: 2,
     borderRadius: 4,
@@ -507,8 +431,7 @@ const styles = StyleSheet.create({
     gap: 2,
   },
   routeMetaVal: {
-    fontSize: 16,
-    fontWeight: '700',
+    ...typography.section,
   },
   routeMetaKey: {
     fontSize: 11,
@@ -551,7 +474,7 @@ const styles = StyleSheet.create({
   },
   viewAllText: {
     fontSize: 13,
-    fontWeight: '600',
+    fontWeight: '500',
   },
   recentList: {
     gap: 2,
@@ -583,7 +506,7 @@ const styles = StyleSheet.create({
   },
   recentTitle: {
     fontSize: 13,
-    fontWeight: '600',
+    fontWeight: '500',
   },
   recentSub: {
     fontSize: 13,

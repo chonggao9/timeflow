@@ -1,7 +1,8 @@
 const assert = require('node:assert/strict');
 const test = require('node:test');
 const { calculateCheckInStreak, LEGACY_TRIP_ID, TRANSPORT_MODES, TRIP_TIMEOUT_MS } = require('../src/utils/travelRules.js');
-const { queryJourney } = require('../src/utils/travelInsights.js');
+const { computeTravelTrendBars } = require('../src/utils/travelInsights.js');
+const { computePathStats } = require('../src/utils/stats.js');
 const { translations } = require('../src/i18n/translations.js');
 
 test('标准出行方式保留既有标识和顺序，并拥有双语翻译', () => {
@@ -28,11 +29,14 @@ test('历史行程标记和跨行程聚合时间阈值保持兼容', () => {
   assert.equal(TRIP_TIMEOUT_MS, 5_400_000);
   const from = { id: 'from', timestamp: 1_000_000, locationName: 'A', tripId: 'one', mode: 'walk' };
   const to = { id: 'to', timestamp: from.timestamp + TRIP_TIMEOUT_MS, locationName: 'B', tripId: 'two', mode: 'walk' };
-  assert.ok(queryJourney([from, to], 'n:A', 'n:B'));
-  assert.equal(queryJourney([from, { ...to, timestamp: to.timestamp + 1 }], 'n:A', 'n:B'), null);
+  const pair = [from, to].map(row => ({ ...row, timestamp: row.timestamp + 86_400_000 }));
+  const [route] = computePathStats([from, to, ...pair]);
+  assert.equal(route.medianSec, TRIP_TIMEOUT_MS / 1000);
+  assert.equal(route.sampleCount, 2);
+  assert.deepEqual(computePathStats([from, { ...to, timestamp: to.timestamp + 1 }, ...pair]), []);
 });
 
-test('跨夏令时的路线趋势仍显示前一自然周的路线样本', (t) => {
+test('跨夏令时的打卡趋势仍显示前一自然周的打卡样本', (t) => {
   const originalTz = process.env.TZ;
   process.env.TZ = 'America/Los_Angeles';
   t.after(() => {
@@ -42,19 +46,16 @@ test('跨夏令时的路线趋势仍显示前一自然周的路线样本', (t) =
 
   const spring = new Date(2026, 2, 10, 12);
   const autumn = new Date(2026, 10, 3, 12);
-  const clock = t.mock.method(Date, 'now', () => spring.getTime());
   for (const [now, monday] of [
     [spring, new Date(2026, 2, 2, 10)],
     [autumn, new Date(2026, 9, 26, 10)],
   ]) {
-    clock.mock.mockImplementation(() => now.getTime());
     const timestamp = monday.getTime();
-    const result = queryJourney([
+    const result = computeTravelTrendBars([
       { id: 'a', tripId: 'trip', timestamp, mode: 'walk', locationName: 'A' },
       { id: 'b', tripId: 'trip', timestamp: timestamp + 600_000, mode: 'walk', locationName: 'B' },
-    ], 'n:A', 'n:B');
-    assert.deepEqual(result.weeklyTrend, [null, null, null, null, null, null, 10, null]);
-    assert.equal(result.medianSec, 600);
+    ], 'all', now);
+    assert.deepEqual(result.map(bar => bar.count), [0, 0, 2, 0]);
   }
 });
 

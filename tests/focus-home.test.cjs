@@ -10,7 +10,7 @@ test('首页与统计共用累计规则，提前结束只计时长', () => {
   assert.equal(summary.completedPomodoros, 1);
   assert.equal(summary.totalDurationSec, 210);
   assert.equal(summarizeFocus([]).totalDurationSec, 0);
-  assert.equal(computeFocusMetrics(rows).pomodoroCount, summary.completedPomodoros);
+  assert.equal(computeFocusMetrics(rows).completedPomodoros, summary.completedPomodoros);
   assert.equal(translate('en', 'insights.rangeTotalPomodoros', { n: 1 }), '1 Pomodoro in total');
 });
 
@@ -33,9 +33,10 @@ test('四个常用时长、更多预设与自定义输入共享 2–120 分钟�
     'react-native-reanimated': {}, 'react-native-gesture-handler': {}, '@expo/vector-icons': {},
     '../Controls': { Btn: 'btn', Field: 'field', Dialog: 'dialog' },
     '../../utils/focusCategories': require('../src/utils/focusCategories.js'), '../../pomodoro/engine': require('../src/pomodoro/engine.js'),
-    './TomatoVisual': {}, './FocusDial': { default: 'dial', __esModule: true }, '../Surface': { Touch: 'press' },
+    '../../theme': require('../src/theme.js'),
+    './FocusDial': { default: 'dial', __esModule: true }, '../Surface': { Touch: 'press' },
   });
-  function render(apple = false) {
+  function render() {
     cursor = 0;
     const nodes = [];
     function visit(node) {
@@ -44,30 +45,30 @@ test('四个常用时长、更多预设与自定义输入共享 2–120 分钟�
       nodes.push(node);
       if (node.type !== 'dialog' || node.props.visible) visit(node.props.children);
     }
-    visit(Idle({ colors: { apple }, selectedCategoryMeta: { color: '#3A62D8', name: 'Work' }, t: (key, params) => translate('en', key, params), durationMin: 37,
+    visit(Idle({ colors: {}, selectedCategoryMeta: { color: '#3A62D8', name: 'Work' }, t: (key, params) => translate('en', key, params), durationMin: 37,
       todayCount: 0, goalName: '', onSelectDuration: value => selected.push(value) }));
     return nodes;
   }
   const minutes = () => render().filter(n => n.type === 'press' && /^\d+ min$/.test(n.props.accessibilityLabel))
     .map(n => parseInt(n.props.accessibilityLabel, 10));
-  const press = label => render().find(n => n.type === 'press' && n.props.children?.props?.children === label).props.onPress();
-  assert.deepEqual(minutes(), [5, 15, 25, 45]);
-  assert.ok(render().some(n => n.props.children === '37:00'));
-  press('More');
-  assert.deepEqual(minutes().sort((a, b) => a - b), [2, 5, 10, 15, 20, 25, 30, 45, 60, 90, 120]);
-  press(2);
-  press(120);
-  press(translate('en', 'pomodoro.custom'));
+  const presets = render().filter(n => n.type === 'press' && n.props.accessibilityState?.selected != null);
+  assert.deepEqual(presets.map(n => n.props.children[0].props.children), [5, 15, 25, 45, 37]);
+  presets.at(-1).props.onPress();
+  assert.deepEqual(minutes(), [2, 10, 20, 30, 60, 90, 120]);
+  for (const min of [2, 120]) {
+    render().find(n => n.props.accessibilityLabel === min + ' min').props.onPress();
+    presets.at(-1).props.onPress();
+  }
   for (const input of ['1', '121', '2.5', '37']) {
     render().find(n => n.type === 'field').props.onChangeText(input);
     render().find(n => n.props.label === translate('en', 'common.confirm')).props.onPress();
   }
   assert.deepEqual(selected, [2, 120, 37]);
-  const dial = render(true).find(n => n.type === 'dial');
+  const dial = render().find(n => n.type === 'dial');
   assert.equal(dial.props.time, '37:00');
   assert.equal(dial.props.ratio, 37 / 60);
   dial.props.onEdit();
-  assert.equal(render(true).filter(n => n.props.accessibilityRole === 'radio').length, 6);
+  assert.equal(render().filter(n => n.props.accessibilityRole === 'radio').length, 6);
 });
 
 test('背景声音显示八个本地化名称，小屏或大字切换两列，关闭不误选', () => {

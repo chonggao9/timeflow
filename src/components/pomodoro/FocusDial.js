@@ -18,8 +18,9 @@ const ticks = Array.from({ length: 60 }, (_, i) => {
 /** @param {{ ratio: number, time: string, label: string, goal: string, color: string, onEdit?: () => void, breathe?: boolean, compact?: boolean }} props */
 export default function FocusDial({ ratio, time, label, goal, color, onEdit = undefined, compact = false, breathe = false }) {
   const { colors } = useTheme();
-  const { width, fontScale } = useWindowDimensions();
-  const size = Math.min(width - 36, (compact ? 234 : 262) * Math.max(1, Math.min(1.4, fontScale)));
+  const { width, height = 800, fontScale = 1 } = useWindowDimensions();
+  const baseSize = compact || height < 750 ? 216 : Math.min(242, Math.round(height * 0.285));
+  const size = Math.min(width - 48, Math.round(baseSize * Math.max(1, Math.min(1.12, fontScale))));
   const progress = Math.min(1, Math.max(0, ratio));
   const angle = progress * 2 * Math.PI;
   const pulse = useSharedValue(0);
@@ -40,12 +41,12 @@ export default function FocusDial({ ratio, time, label, goal, color, onEdit = un
           <Circle cx="50%" cy="50%" r="49%" fill="url(#halo)" />
         </Svg>
       </Animated.View>
-      <Svg pointerEvents="none" style={StyleSheet.absoluteFill} width={size} height={size} viewBox="0 0 262 262" color={colors.ink}>
+      <Svg pointerEvents="none" style={StyleSheet.absoluteFill} width={size} height={size} viewBox="0 0 262 262" color={colors.textPrimary}>
         <Defs><LinearGradient id="arc" x1="0%" y1="0%" x2="100%" y2="100%">
           <Stop offset="0" stopColor={color} /><Stop offset="1" stopColor={colors.primary2} />
         </LinearGradient></Defs>
         {ticks}
-        <Circle cx={131} cy={131} r={104} stroke={colors.ink} strokeOpacity={0.08} strokeWidth={10} fill="none" />
+        <Circle cx={131} cy={131} r={104} stroke={colors.textPrimary} strokeOpacity={0.08} strokeWidth={10} fill="none" />
         <Circle cx={131} cy={131} r={104} stroke="url(#arc)" strokeWidth={10} strokeLinecap="round"
           strokeDasharray={[circumference, circumference]} strokeDashoffset={circumference * (1 - progress)}
           transform="rotate(-90 131 131)" fill="none" />
@@ -55,11 +56,11 @@ export default function FocusDial({ ratio, time, label, goal, color, onEdit = un
       <Center accessible accessibilityLabel={[label, time, goal].join(', ')}
         accessibilityRole={onEdit ? 'button' : 'text'} onPress={onEdit}
         style={{ alignItems: 'center', width: '70%', gap: 4 }}>
-        <Text numberOfLines={1} style={{ color: colors.ink, backgroundColor: colors.chip, paddingHorizontal: 10,
+        <Text numberOfLines={1} style={{ color: colors.textPrimary, backgroundColor: colors.surfaceSecondary, paddingHorizontal: 10,
           paddingVertical: 4, borderRadius: radius.full, overflow: 'hidden', fontWeight: '600', fontSize: 13 }}>{label}</Text>
-        <Text numberOfLines={1} adjustsFontSizeToFit style={{ fontVariant: ['tabular-nums'], color: colors.ink,
-          fontSize: 56, letterSpacing: -2.8, fontWeight: '700', includeFontPadding: false }}>{time}</Text>
-        <Text numberOfLines={1} style={{ color: colors.ink, maxWidth: '85%', fontSize: 13 }}>{goal}</Text>
+        <Text numberOfLines={1} adjustsFontSizeToFit style={{ fontVariant: ['tabular-nums'], color: colors.textPrimary,
+          fontSize: compact ? 48 : 52, letterSpacing: -2.4, fontWeight: '600', includeFontPadding: false }}>{time}</Text>
+        <Text numberOfLines={1} style={{ color: colors.textSecondary, maxWidth: '85%', fontSize: 13 }}>{goal}</Text>
       </Center>
     </View>
   );

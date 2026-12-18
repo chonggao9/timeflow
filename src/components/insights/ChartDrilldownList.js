@@ -4,11 +4,11 @@ import { View, Text, StyleSheet } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { useTheme } from '../../theme/ThemeContext';
 import { useI18n } from '../../i18n/LanguageContext';
-import { formatDuration, isPlaceholderName } from '../../utils/stats';
+import { isPlaceholderName } from '../../utils/stats';
 import { formatLocalTime } from '../../utils/dateUtils';
 import { getCategoryMeta } from '../../utils/focusCategories';
 import ModeIcon from '../ModeIcon';
-import { radius, shadow } from '../../theme';
+import { shadow, typography } from '../../theme';
 
 export default function ChartDrilldownList({
   title,              // e.g. "10月30日 明细"
@@ -18,45 +18,29 @@ export default function ChartDrilldownList({
   onPressItem,
 }) {
   const { colors } = useTheme();
-  const { t, lang } = useI18n();
-
-  if (!items || items.length === 0) {
-    return (
-      <View style={[styles.container, { backgroundColor: colors.surface, borderColor: colors.line }]}>
-        <View style={styles.header}>
-          <Text style={[styles.title, { color: colors.ink }]}>{title || t('insights.drilldownTitle')}</Text>
-          {onClose && (
-            <Touch style={styles.close} accessibilityRole="button" accessibilityLabel={t('common_close')} onPress={onClose}>
-              <Ionicons name="close" size={18} color={colors.ink3} />
-            </Touch>
-          )}
-        </View>
-        <Text style={[styles.emptyText, { color: colors.ink3 }]}>{t('insights.drilldownEmpty')}</Text>
-      </View>
-    );
-  }
+  const { t } = useI18n();
 
   return (
-    <View style={[styles.container, { backgroundColor: colors.surface, borderColor: colors.line }]}>
+    <View style={[styles.container, { backgroundColor: colors.card, borderColor: colors.hairline }]}>
       <View style={styles.header}>
         <View style={styles.titleArea}>
-          <Text style={[styles.title, { color: colors.ink }]}>{title || t('insights.drilldownTitle')}</Text>
-          <Text style={[styles.countBadge, { color: colors.primary, backgroundColor: colors.primaryTint }]}>
+          <Text style={[styles.title, { color: colors.textPrimary }]}>{title || t('insights.drilldownTitle')}</Text>
+          {items.length > 0 && <Text style={[styles.countBadge, { color: colors.primary, backgroundColor: colors.primaryTint }]}>
             {items.length}
-          </Text>
+          </Text>}
         </View>
-        {onClose && (
-          <Touch style={styles.close} accessibilityRole="button" accessibilityLabel={t('common_close')} onPress={onClose}>
-            <Ionicons name="close-circle" size={20} color={colors.ink3} />
-          </Touch>
-        )}
+        <Touch style={styles.close} accessibilityRole="button" accessibilityLabel={t('common_close')} onPress={onClose}>
+          <Ionicons name={items.length ? 'close-circle' : 'close'} size={items.length ? 20 : 18} color={colors.textSecondary} />
+        </Touch>
       </View>
 
-      <View style={styles.list}>
+      {items.length === 0 ? (
+        <Text style={[styles.emptyText, { color: colors.textSecondary }]}>{t('insights.drilldownEmpty')}</Text>
+      ) : <View style={styles.list}>
         {items.map((item, idx) => {
           if (type === 'focus') {
-            const cat = getCategoryMeta(item.category);
-            const timeStr = formatLocalTime(item.timestamp ?? item.startTime);
+            const cat = getCategoryMeta(item.category, t);
+            const timeStr = formatLocalTime(item.timestamp);
             const durationMin = Math.round((item.duration || 0) / 60);
             const isPartial = Boolean(item.partial);
 
@@ -65,17 +49,17 @@ export default function ChartDrilldownList({
                 key={item.id ? `focus-${item.id}` : `focus-idx-${idx}`}
                 style={[
                   styles.itemRow,
-                  idx < items.length - 1 && { borderBottomWidth: 1, borderBottomColor: colors.line },
+                  idx < items.length - 1 && { borderBottomWidth: 1, borderBottomColor: colors.hairline },
                 ]}
               >
                 <View style={styles.itemLeft}>
                   <View style={[styles.catIconWrap, { backgroundColor: cat.color ? `${cat.color}20` : 'rgba(52, 199, 89, 0.15)' }]}>
-                    <Text style={styles.catEmoji}>{cat.icon || '🍅'}</Text>
+                    <Text style={styles.catEmoji}>{cat.emoji || '🍅'}</Text>
                   </View>
                   <View style={styles.itemMeta}>
                     <View style={styles.itemHeaderLine}>
-                      <Text style={[styles.itemTitle, { color: colors.ink }]} numberOfLines={1}>
-                        {item.goalName || item.taskName || t(cat.labelKey) || t('home.unnamedFocus')}
+                      <Text style={[styles.itemTitle, { color: colors.textPrimary }]} numberOfLines={1}>
+                        {item.goalName || t('home.unnamedFocus')}
                       </Text>
                       {isPartial && (
                         <View style={[styles.partialTag, { backgroundColor: colors.warnBg }]}>
@@ -85,12 +69,12 @@ export default function ChartDrilldownList({
                         </View>
                       )}
                     </View>
-                    <Text style={[styles.itemSub, { color: colors.ink3 }]}>
-                      {timeStr} · {t(cat.labelKey)}
+                    <Text style={[styles.itemSub, { color: colors.textSecondary }]}>
+                      {timeStr} · {cat.name}
                     </Text>
                   </View>
                 </View>
-                <Text style={[styles.durationText, { color: colors.ink }]}>
+                <Text style={[styles.durationText, { color: colors.textPrimary }]}>
                   {durationMin} {t('common.minutes')}
                 </Text>
               </View>
@@ -98,15 +82,8 @@ export default function ChartDrilldownList({
           }
 
           // travel
-          const isTrip = Array.isArray(item.records);
-          const timeStr = item.timestamp
-            ? formatLocalTime(item.timestamp)
-            : isTrip && item.startTime
-            ? formatLocalTime(item.startTime)
-            : '';
-          const name = isTrip
-            ? `${item.fromName || t('common.unnamed')} → ${item.toName || t('common.unnamed')}`
-            : item.locationName && !isPlaceholderName(item.locationName)
+          const timeStr = formatLocalTime(item.timestamp);
+          const name = item.locationName && !isPlaceholderName(item.locationName)
             ? item.locationName
             : t('common.unnamed');
 
@@ -115,34 +92,30 @@ export default function ChartDrilldownList({
               key={item.id ? `trv-${item.id}` : `trv-idx-${idx}`}
               style={[
                 styles.itemRow,
-                idx < items.length - 1 && { borderBottomWidth: 1, borderBottomColor: colors.line },
+                idx < items.length - 1 && { borderBottomWidth: 1, borderBottomColor: colors.hairline },
               ]}
-              accessibilityRole={onPressItem ? 'button' : undefined}
-              disabled={!onPressItem}
-              onPress={() => onPressItem && onPressItem(item)}
+              accessibilityRole="button"
+              onPress={() => onPressItem(item)}
               activeOpacity={0.7}
             >
               <View style={styles.itemLeft}>
-                <View style={[styles.modeWrap, { backgroundColor: colors.chip }]}>
+                <View style={[styles.modeWrap, { backgroundColor: colors.surfaceSecondary }]}>
                   <ModeIcon mode={item.mode || 'walk'} size={18} color={colors.primary} />
                 </View>
                 <View style={styles.itemMeta}>
-                  <Text style={[styles.itemTitle, { color: colors.ink }]} numberOfLines={1}>
+                  <Text style={[styles.itemTitle, { color: colors.textPrimary }]} numberOfLines={1}>
                     {name}
                   </Text>
-                  <Text style={[styles.itemSub, { color: colors.ink3 }]}>
+                  <Text style={[styles.itemSub, { color: colors.textSecondary }]}>
                     {timeStr}
-                    {isTrip && item.duration ? ` · ${formatDuration(item.duration, lang)}` : ''}
                   </Text>
                 </View>
               </View>
-              {onPressItem && (
-                <Ionicons name="chevron-forward" size={16} color={colors.ink3} />
-              )}
+              <Ionicons name="chevron-forward" size={16} color={colors.textSecondary} />
             </Touch>
           );
         })}
-      </View>
+      </View>}
     </View>
   );
 }
@@ -151,7 +124,7 @@ const styles = StyleSheet.create({
   container: {
     borderRadius: 20,
     borderWidth: 1,
-    padding: 16,
+    padding: 14,
     marginVertical: 10,
     ...shadow.card,
   },
@@ -170,12 +143,11 @@ const styles = StyleSheet.create({
   },
   title: {
     flexShrink: 1,
-    fontSize: 16,
-    fontWeight: '700',
+    ...typography.section,
   },
   countBadge: {
     fontSize: 11,
-    fontWeight: '600',
+    fontWeight: '500',
     paddingHorizontal: 6,
     paddingVertical: 1.5,
     borderRadius: 10,
@@ -217,7 +189,7 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
   },
   catEmoji: {
-    fontSize: 16,
+    fontSize: 15,
   },
   itemMeta: {
     flex: 1,
@@ -230,7 +202,7 @@ const styles = StyleSheet.create({
   },
   itemTitle: {
     fontSize: 13,
-    fontWeight: '600',
+    fontWeight: '500',
     flexShrink: 1,
   },
   partialTag: {
@@ -239,14 +211,14 @@ const styles = StyleSheet.create({
     borderRadius: 4,
   },
   partialTagText: {
-    fontSize: 10,
-    fontWeight: '600',
+    fontSize: 11,
+    fontWeight: '500',
   },
   itemSub: {
     fontSize: 11,
   },
   durationText: {
     fontSize: 13,
-    fontWeight: '600',
+    fontWeight: '500',
   },
 });

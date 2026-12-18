@@ -51,8 +51,8 @@ export default function FocusHistoryModal({
     const search = query.trim().toLowerCase();
     return focusSessions.filter(r => {
       if (!(r.timestamp >= start && r.timestamp <= now)) return false;
-      const category = getCategoryMeta(normalizeCategory(r.category), t);
-      if (kind && kind !== (category.key || 'uncategorized')) return false;
+      const category = getCategoryMeta(r.category, t);
+      if (kind && kind !== category.key) return false;
       const name = r.goalName || r.locationName;
       return !search || [isUnnamedFocus(name) ? t('home.unnamedFocus') : name, category.name]
         .some(value => value?.toLowerCase().includes(search));
@@ -69,9 +69,8 @@ export default function FocusHistoryModal({
     if (!totalSec) return [];
     const map = {};
     for (const r of sortedRecords) {
-      const rawKey = r.category ? normalizeCategory(r.category) : null;
-      const meta = getCategoryMeta(rawKey, t);
-      const key = meta.key || UNCATEGORIZED.key;
+      const meta = getCategoryMeta(r.category, t);
+      const key = meta.key;
       if (!map[key]) {
         map[key] = {
           name: meta.name,
@@ -135,10 +134,10 @@ export default function FocusHistoryModal({
 
   return (
     <Modal visible animationType={reduced ? 'none' : 'slide'} onRequestClose={editItem ? closeEdit : close}>
-      <View style={{ flex: 1, backgroundColor: colors.bg, paddingTop: insets.top, paddingBottom: insets.bottom }}>
+      <View style={{ flex: 1, backgroundColor: colors.background, paddingTop: insets.top, paddingBottom: insets.bottom }}>
         <HistoryFilters state={state} allKinds={t('history_allCategories')} title={t('focusHistory.title')} onClose={close}
           placeholder={t('history_focusSearch')}
-          options={[...FOCUS_CATEGORIES, UNCATEGORIZED].map(c => ({ key: c.key || 'uncategorized', label: t(c.i18nKey) }))} />
+          options={[...FOCUS_CATEGORIES, UNCATEGORIZED].map(c => ({ key: c.key, label: t(c.i18nKey) }))} />
         <FlatList data={sortedRecords} keyExtractor={r => r.id} contentContainerStyle={{ paddingHorizontal: 16 }}
           ListEmptyComponent={<HistoryEmpty hasRecords={!!focusSessions.length} label={t('focusHistory.empty')} />}
           ListHeaderComponent={totalCount ? (
@@ -195,7 +194,7 @@ export default function FocusHistoryModal({
           renderItem={({ item: r }) => {
             const durSec = Number(r.duration) || 0;
             // 旧数据可能存的是 'pomodoro.helpWork' 这类旧 key，先归一化再取元数据
-            const catMeta = getCategoryMeta(normalizeCategory(r.category), t);
+            const catMeta = getCategoryMeta(r.category, t);
             const isPending = !r.category;
             const barWidth = Math.max(4, Math.round((durSec / maxSec) * 100));
             const name = r.goalName || r.locationName;
@@ -203,7 +202,7 @@ export default function FocusHistoryModal({
 
             return (
               <View>
-                <Text style={{ color: colors.ink2, marginVertical: 4 }}>{formatDate(new Date(r.timestamp))}</Text>
+                <Text style={{ color: colors.textSecondary, marginVertical: 4 }}>{formatDate(new Date(r.timestamp))}</Text>
                 <View style={styles.recordRow}>
                   <Text style={styles.recordTime}>{formatLocalTime(r.timestamp)}</Text>
                   <Touch
@@ -285,7 +284,7 @@ export default function FocusHistoryModal({
                   activeOpacity={0.7}
                 >
                   <View style={[styles.catBtnDot, { backgroundColor: c.color }]} />
-                  <Text style={[styles.catBtnText, isCur && { fontWeight: '800', color: colors.ink }]}>
+                  <Text style={[styles.catBtnText, isCur && { fontWeight: '600', color: colors.textPrimary }]}>
                     {t(c.i18nKey)}
                   </Text>
                   {isCur && <Ionicons name="checkmark" size={14} color={c.color} />}
@@ -313,9 +312,9 @@ const makeStyles = (colors) =>
   StyleSheet.create({
     summaryCard: {
       flexDirection: 'row',
-      backgroundColor: colors.surface,
+      backgroundColor: colors.card,
       borderWidth: 1,
-      borderColor: colors.line,
+      borderColor: colors.hairline,
       borderRadius: 16,
       paddingVertical: 8,
       marginBottom: 12,
@@ -328,17 +327,17 @@ const makeStyles = (colors) =>
     sumColBorder: {
       borderLeftWidth: 1,
       borderRightWidth: 1,
-      borderColor: colors.line,
+      borderColor: colors.hairline,
     },
     sumValue: {
-      fontSize: 18,
-      fontWeight: '800',
-      color: colors.ink,
+      fontSize: 16,
+      fontWeight: '600',
+      color: colors.textPrimary,
       lineHeight: 22,
     },
     sumLabel: {
       fontSize: 11,
-      color: colors.ink2,
+      color: colors.textSecondary,
       marginTop: 2,
     },
     distWrap: {
@@ -369,7 +368,7 @@ const makeStyles = (colors) =>
     },
     legendText: {
       fontSize: 12,
-      color: colors.ink2,
+      color: colors.textSecondary,
       fontWeight: '500',
     },
     recordRow: {
@@ -384,7 +383,7 @@ const makeStyles = (colors) =>
       paddingTop: 14,
       fontSize: 13,
       fontWeight: '600',
-      color: colors.ink2,
+      color: colors.textSecondary,
     },
     recordCard: {
       flex: 1,
@@ -393,14 +392,14 @@ const makeStyles = (colors) =>
       paddingHorizontal: 12,
     },
     recordCardNormal: {
-      backgroundColor: colors.surface,
+      backgroundColor: colors.card,
       borderWidth: 1.5,
-      borderColor: colors.line,
+      borderColor: colors.hairline,
     },
     recordCardPending: {
-      backgroundColor: colors.chip,
+      backgroundColor: colors.surfaceSecondary,
       borderWidth: 1.5,
-      borderColor: colors.ink3,
+      borderColor: colors.textSecondary,
       borderStyle: 'dashed',
     },
     recordHeader: {
@@ -420,34 +419,34 @@ const makeStyles = (colors) =>
     },
     recordTitle: {
       flex: 1,
-      fontSize: 15,
-      fontWeight: '700',
-      color: colors.ink,
+      fontSize: 14,
+      fontWeight: '500',
+      color: colors.textPrimary,
     },
     recordTitlePending: {
       fontStyle: 'italic',
-      color: colors.ink2,
+      color: colors.textSecondary,
     },
     pendingBadge: {
-      backgroundColor: colors.primarySoft,
+      backgroundColor: colors.primaryTint,
       borderRadius: 8,
       paddingHorizontal: 7,
       paddingVertical: 2,
     },
     pendingBadgeText: {
       fontSize: 11,
-      fontWeight: '700',
+      fontWeight: '600',
       color: colors.primaryStrong,
     },
     recordDuration: {
-      fontSize: 15,
-      fontWeight: '800',
-      color: colors.ink,
+      fontSize: 14,
+      fontWeight: '600',
+      color: colors.textPrimary,
     },
     progressBg: {
       height: 5,
       borderRadius: 3,
-      backgroundColor: colors.chip,
+      backgroundColor: colors.surfaceSecondary,
       marginTop: 6,
       overflow: 'hidden',
     },
@@ -456,16 +455,16 @@ const makeStyles = (colors) =>
       borderRadius: 3,
     },
     editTitle: {
-      fontSize: 17,
-      fontWeight: '800',
-      color: colors.ink,
+      fontSize: 16,
+      fontWeight: '600',
+      color: colors.textPrimary,
       marginBottom: 14,
       textAlign: 'center',
     },
     editSectionLabel: {
       fontSize: 13,
-      fontWeight: '700',
-      color: colors.ink2,
+      fontWeight: '600',
+      color: colors.textSecondary,
       marginBottom: 8,
     },
     catGrid: {
@@ -479,8 +478,8 @@ const makeStyles = (colors) =>
       minHeight: 48,
       borderRadius: 12,
       borderWidth: 1.5,
-      borderColor: colors.line2,
-      backgroundColor: colors.surface,
+      borderColor: colors.divider,
+      backgroundColor: colors.card,
       flexDirection: 'row',
       alignItems: 'center',
       paddingHorizontal: 10,
@@ -495,6 +494,6 @@ const makeStyles = (colors) =>
       flex: 1,
       fontSize: 13,
       fontWeight: '600',
-      color: colors.ink2,
+      color: colors.textSecondary,
     },
   });

@@ -2,41 +2,62 @@ const assert = require('node:assert/strict');
 const test = require('node:test');
 const { loadWithAdapters } = require('./fixtures/load-with-adapters.cjs');
 
-test('时间线只在活跃行程卡片提供结束按钮', () => {
+test('出行抽屉只结束活动行程，没有活动行程时展示最近一条', () => {
+  const jsx = (type, props) => ({ type, props });
+  const { default: TravelScene } = loadWithAdapters('src/screens/home/TravelScene.js', {
+    'react/jsx-runtime': { jsx, jsxs: jsx },
+    react: { useMemo: make => make(), useState: initial => [initial, () => {}] },
+    'react-native': { Animated: { createAnimatedComponent: c => c }, StyleSheet: { create: s => s } },
+    '@expo/vector-icons': {}, 'react-native-svg': {}, './RouteDrawer': 'drawer',
+    '../../theme': require('../src/theme.js'),
+    '../../theme/ThemeContext': { useTheme: () => ({ colors: {} }) },
+    '../../i18n/LanguageContext': { useI18n: () => ({ t: key => key, lang: 'zh' }) },
+    '../../components/Surface': {}, '../../components/Timeline': {}, '../../components/travel/SegmentModeSheet': {},
+    '../../storage/store': {}, '../../utils/stats': require('../src/utils/stats.js'),
+  });
+  const ended = [];
+  const render = activeTripId => TravelScene({
+    tripGroups: [{ tripId: 'newer' }, { tripId: 'active' }], activeTripId,
+    chargeProgress: { interpolate: () => 0 }, travelDurationSec: 60, onEndTrip: id => ended.push(id),
+  }).props;
+  const drawer = render('active');
+  assert.equal(drawer.active, true);
+  assert.equal(drawer.trip.tripId, 'active');
+  drawer.onEndTrip();
+  assert.deepEqual(ended, ['active']);
+  assert.equal(render(null).active, false);
+  assert.equal(render(null).trip.tripId, 'newer');
+});
+
+test('窄屏或大字体下长站名可完整换行，状态标签与站名在同一个可换行容器内', () => {
+  let dimensions;
   const jsx = (type, props) => ({ type, props });
   const { default: Timeline } = loadWithAdapters('src/components/Timeline.js', {
     'react/jsx-runtime': { jsx, jsxs: jsx },
-    react: { useMemo: (make) => make(), useState: (initial) => [initial, () => {}] },
-    'react-native': { View: 'View', Text: 'Text', TouchableOpacity: 'Button', StyleSheet: { create: (styles) => styles } },
-    '@expo/vector-icons': { Ionicons: 'Icon' },
-    '../utils/stats': require('../src/utils/stats.js'),
-    '../utils/dateUtils': require('../src/utils/dateUtils.js'),
-    '../utils/travelRules': require('../src/utils/travelRules.js'),
-    '../theme/ThemeContext': { useTheme: () => ({ colors: {} }) },
-    '../i18n/LanguageContext': { useI18n: () => ({ t: (key) => key, lang: 'zh' }) },
-    './Surface': { Touch: 'Button' },
-    './ModeIcon': 'ModeIcon',
+    react: { useMemo: make => make(), useState: initial => [initial, () => {}] },
+    'react-native': { StyleSheet: { create: s => s }, useWindowDimensions: () => dimensions },
+    '@expo/vector-icons': {}, './Surface': {}, './ModeIcon': {},
+    '../theme': require('../src/theme.js'), '../theme/ThemeContext': { useTheme: () => ({ colors: {} }) },
+    '../i18n/LanguageContext': { useI18n: () => ({ t: key => key, lang: 'en' }) },
+    '../utils/stats': require('../src/utils/stats.js'), '../utils/dateUtils': require('../src/utils/dateUtils.js'),
+    '../utils/travelRules': {},
   });
-  const group = (tripId, startTs) => ({
-    tripId, startTs, endTs: startTs,
-    records: [{ id: tripId, timestamp: startTs, locationName: '站点', mode: 'walk' }],
-  });
-  const groups = [group('newer', 100_000), group('active', 50_000)];
-  const ended = [];
-  const props = { groups, onEndTrip: (id) => ended.push(id) };
-
-  function buttons(node) {
-    if (Array.isArray(node)) return node.flatMap(buttons);
-    if (!node?.props) return [];
-    const children = node.props.children;
-    if (node.type === 'Button' && Array.isArray(children) &&
-        children.some((child) => child?.props?.children === 'trip.end')) return [node];
-    return buttons(children);
+  function nodes(node) {
+    if (Array.isArray(node)) return node.flatMap(nodes);
+    return node?.props ? [node, ...nodes(node.props.children)] : [];
   }
-
-  const matching = buttons(Timeline({ ...props, activeTripId: 'active' }));
-  assert.equal(matching.length, 1);
-  matching[0].props.onPress();
-  assert.deepEqual(ended, ['active']);
-  assert.equal(buttons(Timeline({ ...props, activeTripId: 'not-visible' })).length, 0);
+  const locationName = 'Guangdong Museum North Entrance';
+  const groups = [{ tripId: 'active', startTs: 1, endTs: 1, records: [{ id: 'stop', locationName, timestamp: 1 }] }];
+  for (const [width, fontScale, limit] of [[320, 1, undefined], [390, 1.5, undefined], [390, 1, 2]]) {
+    dimensions = { width, fontScale };
+    const tree = nodes(Timeline({ groups, activeTripId: 'active' }));
+    const status = tree.find(n => n.props.children === 'home.tripOngoing');
+    const titleRow = tree.find(n => n.props.style?.flexWrap === 'wrap' && nodes(n).includes(status));
+    assert.ok(titleRow, '行程状态可换行，避免盖住收起按钮');
+    const name = tree.find(n => n.props.children === locationName);
+    assert.equal(name.props.numberOfLines, limit);
+    const row = tree.find(n => Array.isArray(n.props.children) && n.props.children.includes(name));
+    assert.equal(row.props.style.flexWrap, 'wrap');
+    assert.ok(nodes(row).some(n => n.props.children === 'home.tripCurrent'));
+  }
 });

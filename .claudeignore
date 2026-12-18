@@ -14,9 +14,9 @@ web-build/
 npm-debug.*
 
 # Large Design Prototypes & Images (防止几兆的 HTML 原型与图片被全量读入上下文)
-designs/**/*.html
-designs/**/*.png
-designs/**/*.jpg
+docs/design/**/*.html
+docs/design/**/*.png
+docs/design/**/*.jpg
 
 # Static Media & Assets
 assets/

@@ -37,8 +37,8 @@ export default function SegmentModeSheet({
               }}
               activeOpacity={0.7}
             >
-              {colors.apple && isCur && <Text style={{ color: colors.primaryStrong, fontWeight: '700' }}>✓</Text>}
-              <ModeIcon mode={m} size={20} color={isCur ? colors.primaryStrong : colors.ink2} />
+              {isCur && <Text style={{ color: colors.primaryStrong, fontWeight: '600' }}>✓</Text>}
+              <ModeIcon mode={m} size={20} color={isCur ? colors.primaryStrong : colors.textSecondary} />
               <Text style={[styles.segModeText, isCur && styles.segModeTextActive]}>
                 {t('mode.' + m)}
               </Text>
@@ -54,9 +54,9 @@ export default function SegmentModeSheet({
 const makeStyles = (colors) =>
   StyleSheet.create({
     dialogTitle: {
-      fontSize: 17,
-      fontWeight: '800',
-      color: colors.ink,
+      fontSize: 16,
+      fontWeight: '600',
+      color: colors.textPrimary,
       marginBottom: 14,
       textAlign: 'center',
     },
@@ -69,26 +69,26 @@ const makeStyles = (colors) =>
     },
     segModeItem: {
       width: '30%',
-      minHeight: 72, paddingVertical: 8,
+      minHeight: 60, paddingVertical: 6,
       borderRadius: 12,
-      backgroundColor: colors.chip,
+      backgroundColor: colors.surfaceSecondary,
       borderWidth: 1,
-      borderColor: colors.line,
+      borderColor: colors.hairline,
       justifyContent: 'center',
       alignItems: 'center',
       gap: 4,
     },
     segModeItemActive: {
-      backgroundColor: colors.primarySoft,
+      backgroundColor: colors.primaryTint,
       borderColor: colors.primary,
     },
     segModeText: {
       fontSize: 13, textAlign: 'center',
       fontWeight: '500',
-      color: colors.ink2,
+      color: colors.textSecondary,
     },
     segModeTextActive: {
       color: colors.primaryStrong,
-      fontWeight: '700',
+      fontWeight: '600',
     },
   });

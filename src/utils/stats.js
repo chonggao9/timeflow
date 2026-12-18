@@ -1,20 +1,15 @@
 // @ts-check
 import { translate } from '../i18n/translations.js';
-import { LEGACY_TRIP_ID, TRIP_TIMEOUT_MS, UNNAMED, isPlaceholderName } from './travelRules.js';
+import { groupTripRecords, LEGACY_TRIP_ID, TRIP_TIMEOUT_MS, UNNAMED, isPlaceholderName } from './travelRules.js';
 
 // ---- 基础统计 ----
-export function median(arr) {
-  if (!arr.length) return null;
-  const sorted = [...arr].sort((a, b) => a - b);
+function median(sorted) {
   const mid = Math.floor(sorted.length / 2);
-  return sorted.length % 2 !== 0
-    ? sorted[mid]
-    : (sorted[mid - 1] + sorted[mid]) / 2;
+  return sorted.length % 2 ? sorted[mid] : (sorted[mid - 1] + sorted[mid]) / 2;
 }
 
-export function filterOutliers(arr) {
-  if (arr.length < 4) return arr;
-  const sorted = [...arr].sort((a, b) => a - b);
+function filterOutliers(sorted) {
+  if (sorted.length < 4) return sorted;
   const q1 = sorted[Math.floor(sorted.length * 0.25)];
   const q3 = sorted[Math.floor(sorted.length * 0.75)];
   const iqr = q3 - q1;
@@ -51,14 +46,9 @@ function pickLabel(counter) {
 }
 
 // ---- 路段统计 ----
-function getTravelRecords(records) {
-  return records.filter(r => r.mode !== 'focus');
-}
-
-// records: 所有打卡记录
-// 返回: { fromName, toName, fromKey, toKey, mode, medianSec, minSec, maxSec, sampleCount }[]
+/** @param {Array<import('../types').TravelRecord | {mode: 'focus'}>} allRecords */
 export function computePathStats(allRecords) {
-  const travelRecords = getTravelRecords(allRecords); // 专注记录不参与路段统计
+  const travelRecords = allRecords.filter(r => r.mode !== 'focus'); // 专注记录不参与路段统计
   const pathMap = {};
   const placeNames = {}; // placeKey -> { 地名: 次数 }
 
@@ -68,69 +58,42 @@ export function computePathStats(allRecords) {
     placeNames[key][nm] = (placeNames[key][nm] || 0) + 1;
   };
 
-  // 按行程分组：同一条行程内相邻点才算路段，不同行程断开不串线
-  const byTrip = {};
-  for (const r of travelRecords) {
-    const trip = r.tripId || LEGACY_TRIP_ID;
-    if (!byTrip[trip]) byTrip[trip] = [];
-    byTrip[trip].push(r);
+  function addSegment(from, to, crossTrip) {
+    const elapsed = to.timestamp - from.timestamp;
+    if (elapsed <= 0 || (crossTrip ? elapsed > TRIP_TIMEOUT_MS : elapsed >= 86_400_000)) return;
+    const fromKey = placeKey(from), toKey = placeKey(to);
+    if (crossTrip && fromKey === toKey) return;
+    const key = fromKey + '→' + toKey + '|' + (to.mode || 'unknown');
+    pathMap[key] ??= { fromKey, toKey, mode: to.mode, durations: [] };
+    pathMap[key].durations.push(elapsed / 1000);
   }
 
-  for (const tripRecords of Object.values(byTrip)) {
-    const sorted = [...tripRecords].sort((a, b) => a.timestamp - b.timestamp);
-    for (let i = 0; i < sorted.length; i++) {
-      countPlace(placeKey(sorted[i]), sorted[i].locationName);
-    }
-    for (let i = 0; i < sorted.length - 1; i++) {
-      const from = sorted[i], to = sorted[i + 1];
-      const fromKey = placeKey(from), toKey = placeKey(to);
-      const key = `${fromKey}→${toKey}|${to.mode || 'unknown'}`;
-      const sec = (to.timestamp - from.timestamp) / 1000;
-      if (sec > 0 && sec < 86400) {
-        if (!pathMap[key]) {
-          pathMap[key] = { fromKey, toKey, mode: to.mode, durations: [] };
-        }
-        pathMap[key].durations.push(sec);
-      }
-    }
+  for (const { records } of groupTripRecords(travelRecords)) {
+    records.forEach((record, index) => {
+      countPlace(placeKey(record), record.locationName);
+      if (index) addSegment(records[index - 1], record, false);
+    });
   }
 
-  // 补充跨行程但时间紧邻（<=90分钟内相邻打卡）的路段，避免误触结束行程导致通勤数据丢失
+  // 时间紧邻的跨行程打卡也计入通勤样本。
   const allSorted = [...travelRecords].sort((a, b) => a.timestamp - b.timestamp);
-  for (let i = 0; i < allSorted.length - 1; i++) {
-    const from = allSorted[i], to = allSorted[i + 1];
-    const tripFrom = from.tripId || LEGACY_TRIP_ID;
-    const tripTo = to.tripId || LEGACY_TRIP_ID;
-    if (tripFrom !== tripTo) {
-      const sec = (to.timestamp - from.timestamp) / 1000;
-      if (sec > 0 && sec <= TRIP_TIMEOUT_MS / 1000) {
-        const fromKey = placeKey(from), toKey = placeKey(to);
-        if (fromKey !== toKey) {
-          const key = `${fromKey}→${toKey}|${to.mode || 'unknown'}`;
-          if (!pathMap[key]) {
-            pathMap[key] = { fromKey, toKey, mode: to.mode, durations: [] };
-          }
-          pathMap[key].durations.push(sec);
-        }
-      }
-    }
+  for (let i = 1; i < allSorted.length; i++) {
+    const from = allSorted[i - 1], to = allSorted[i];
+    if ((from.tripId || LEGACY_TRIP_ID) !== (to.tripId || LEGACY_TRIP_ID)) addSegment(from, to, true);
   }
 
   return Object.values(pathMap).map(p => {
-    const clean = filterOutliers(p.durations);
-    const sorted = [...clean].sort((a, b) => a - b);
+    const sorted = filterOutliers(p.durations.sort((a, b) => a - b));
     return {
       fromName: pickLabel(placeNames[p.fromKey]),
       toName: pickLabel(placeNames[p.toKey]),
       fromKey: p.fromKey,
       toKey: p.toKey,
       mode: p.mode,
-      medianSec: Math.round(median(clean)),
+      medianSec: Math.round(median(sorted)),
       p25Sec: Math.round(sorted[Math.min(sorted.length - 1, Math.floor(sorted.length * 0.25))]),
       p75Sec: Math.round(sorted[Math.min(sorted.length - 1, Math.floor(sorted.length * 0.75))]),
-      minSec: Math.round(sorted[0]),
-      maxSec: Math.round(sorted[sorted.length - 1]),
-      sampleCount: clean.length,
+      sampleCount: sorted.length,
     };
   }).filter(p => p.sampleCount >= 2);
 }

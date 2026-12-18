@@ -19,7 +19,6 @@ test('月度热力图以相邻自然日午夜作为下钻边界', (t) => {
     const focus = computeMonthHeatmap(records, now, 'focus');
     const travel = computeMonthHeatmap(records, now, 'travel');
     for (const heatmap of [focus, travel]) {
-      assert.equal(heatmap.rows, heatmap.days);
       assert.ok(heatmap.rows.every((row) => row.length === 7));
       const cells = heatmap.rows.flat();
       const index = cells.findIndex((cell) => cell.isToday);
