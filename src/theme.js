@@ -2,7 +2,7 @@
 const palette = {
   light: {
     background: '#F5F6FA', card: '#FFFFFF', surfaceSecondary: '#EEF1F7',
-    hairline: 'rgba(15,23,42,0.075)', divider: '#DFE4EF', glass: 'rgba(255,255,255,0.92)',
+    hairline: 'rgba(15,23,42,0.058)', divider: '#DFE4EF', glass: 'rgba(255,255,255,0.88)',
     textPrimary: '#0F172A', textSecondary: '#526077',
     blue: '#3B63FB', primary2: '#6366F1', primaryTint: '#E8EDFF',
     primary: '#294ACA', primaryStrong: '#243EAC', onPrimary: '#FFFFFF', accent: '#10B981',
@@ -10,7 +10,7 @@ const palette = {
   },
   dark: {
     background: '#090B10', card: '#131620', surfaceSecondary: '#1B2030',
-    hairline: 'rgba(255,255,255,0.08)', divider: '#303646', glass: 'rgba(24,28,40,0.94)',
+    hairline: 'rgba(255,255,255,0.068)', divider: '#2B3142', glass: 'rgba(19,22,32,0.9)',
     textPrimary: '#F8FAFC', textSecondary: '#9AA6BC',
     blue: '#5B82FF', primary2: '#818CF8', primaryTint: '#202D52',
     primary: '#A1B8FF', primaryStrong: '#B3C6FF', onPrimary: '#090B10', accent: '#34D399',
@@ -61,10 +61,10 @@ function makeShadows(colors, isDark = false) {
     },
     card: {
       shadowColor: baseColor,
-      shadowOffset: { width: 0, height: 4 },
-      shadowOpacity: isDark ? 0.35 : 0.06,
-      shadowRadius: 10,
-      elevation: 3,
+      shadowOffset: { width: 0, height: 3 },
+      shadowOpacity: isDark ? 0.28 : 0.038,
+      shadowRadius: 12,
+      elevation: 2,
     },
     lg: {
       shadowColor: baseColor,
@@ -109,9 +109,9 @@ export function createThemeColors(isDark = false, immersive = false) {
     infoBg: isDark ? '#22303F' : '#E7EFFB',
     feedback: t.textPrimary, onFeedback: t.background,
     feedbackAction: isDark ? '#243EAC' : '#A1B8FF',
-    buttonShade: 'rgba(0,0,45,0.14)', violet: '#8B5CF6',
-    gradient: ['#3B63FB', '#6366F1'],
-    wash: [mix('#3B63FB', t.card, 0.125), mix('#10B981', t.card, 0.1)],
+    buttonShade: 'rgba(0,0,30,0.04)', violet: '#8B5CF6',
+    gradient: ['#2B50EC', '#4F46E5'],
+    wash: [mix('#2B50EC', t.card, 0.1), mix('#10B981', t.card, 0.08)],
   };
   const shadow = makeShadows(colors, isDark);
   const panel = {
@@ -139,18 +139,18 @@ export const typography = /** @type {const} */ ({
 });
 
 export const radius = {
-  sheet: 24, ticket: 20, stage: 20, tile: 16, action: 14,
+  sheet: 26, ticket: 22, stage: 22, tile: 16, action: 16,
   full: 999,
   xl: 22,
-  lg: 18,
+  lg: 20,
   md: 14,
   sm: 12,
   xs: 8,
 };
 
 export const motion = {
-  press: 0.965, duration: 140, breathe: 2200, sheetOffset: 180, dialHold: 220,
-  drawerOpen: 0.86, drawerRest: 0.66,
+  press: 0.968, duration: 140, breathe: 2400, sheetOffset: 180, dialHold: 220,
+  drawerOpen: 0.86, drawerRest: 0.56,
   spring: { stiffness: 324, damping: 36, mass: 1, overshootClamping: true },
 };
 

@@ -61,16 +61,15 @@ export default function FocusScreen({ navigation, route }) {
   return (
     <Scene aura={colors.blue} style={{ flex: 1, backgroundColor: colors.background }}>
       <PomodoroTimer
-        header={
-          <View style={{ paddingTop: insets.top + 8, paddingBottom: 2, paddingHorizontal: layout.inset, flexDirection: 'row', alignItems: 'center', gap: 10 }}>
-            <Text style={{ flex: 1, color: colors.textSecondary, fontSize: 13, fontWeight: '600', letterSpacing: 0.2 }}>{formatDate(new Date())}</Text>
-            <Touch accessibilityRole="button" accessibilityLabel={t(isDark ? 'theme.light' : 'theme.dark')}
-              hitSlop={{ top: 6, bottom: 6, left: 6, right: 6 }}
-              onPress={() => setTheme(isDark ? 'light' : 'dark')}
-              style={[colors.panel, { width: 38, minHeight: 38, borderRadius: 99, alignItems: 'center', justifyContent: 'center' }]}>
-              <Ionicons name={isDark ? 'sunny-outline' : 'moon-outline'} size={18} color={colors.textPrimary} />
-            </Touch>
-          </View>
+        topInset={insets.top}
+        dateLabel={formatDate(new Date())}
+        themeAction={
+          <Touch accessibilityRole="button" accessibilityLabel={t(isDark ? 'theme.light' : 'theme.dark')}
+            hitSlop={{ top: 6, bottom: 6, left: 6, right: 6 }}
+            onPress={() => setTheme(isDark ? 'light' : 'dark')}
+            style={{ width: 36, minHeight: 36, borderRadius: 99, backgroundColor: colors.surfaceSecondary, alignItems: 'center', justifyContent: 'center' }}>
+            <Ionicons name={isDark ? 'sunny-outline' : 'moon-outline'} size={17} color={colors.textPrimary} />
+          </Touch>
         }
         onSaveFocus={handleSaveFocus}
         todayFocusRecords={focus}

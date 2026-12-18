@@ -122,7 +122,7 @@ export default function FocusInsights({
     <View style={styles.container}>
       {/* 智能分析一句话结论置顶 */}
       {summaryText && (
-        <View style={[styles.summaryCard, { backgroundColor: colors.primaryTint, borderColor: colors.primary + '33' }]}>
+        <View style={[styles.summaryCard, { backgroundColor: colors.primaryTint }]}>
           <View style={styles.summaryHead}>
             <Ionicons name="sparkles" size={16} color={colors.primaryStrong} />
             <Text style={[styles.summaryHeadText, { color: colors.primaryStrong }]}>
@@ -329,12 +329,11 @@ export default function FocusInsights({
 
 const styles = StyleSheet.create({
   container: {
-    gap: 14,
+    gap: 16,
   },
   summaryCard: {
     padding: 15,
     borderRadius: 18,
-    borderWidth: 0.5,
     gap: 6,
   },
   summaryHead: {
@@ -350,7 +349,7 @@ const styles = StyleSheet.create({
     lineHeight: 19,
   },
   card: {
-    padding: 16,
+    padding: 17,
     borderRadius: 20,
     gap: 14,
   },

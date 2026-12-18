@@ -1,4 +1,4 @@
-import { radius, typography } from '../../theme';
+import { radius } from '../../theme';
 import RouteDrawer from './RouteDrawer';
 import { Gradient, Touch } from '../../components/Surface';
 import React, { useState, useMemo } from 'react';
@@ -163,9 +163,11 @@ export default function TravelScene({
             <ActivityIndicator size="small" color={checkinInk} />
           ) : success ? (
             <View style={styles.checkinInnerRow}>
-              <Text style={{ fontSize: 22, color: colors.card }}>
-                {success === 'ended' ? '🏁' : '✓'}
-              </Text>
+              <Ionicons
+                name={success === 'ended' ? 'flag' : 'checkmark-circle'}
+                size={22}
+                color={colors.card}
+              />
               <View style={styles.checkinTextGroup}>
                 <Text style={[styles.checkinBtnTitle, { color: colors.card }]}>
                   {success === 'ended' ? t('checkin.ended') : t('checkin.done')}
@@ -239,23 +241,21 @@ const makeStyles = (colors) =>
     actionBtnRow: {
       flexDirection: 'row',
       alignItems: 'center',
-      gap: 8,
+      gap: 10,
     },
     backfillSquareBtn: {
-      minWidth: 72, maxWidth: '30%',
+      minWidth: 68, maxWidth: '30%',
       minHeight: 52, paddingVertical: 6, paddingHorizontal: 10,
       borderRadius: radius.action,
-      backgroundColor: colors.primaryTint,
-      borderWidth: 1.5,
-      borderColor: colors.primary,
+      backgroundColor: colors.surfaceSecondary,
       alignItems: 'center',
       justifyContent: 'center',
-      gap: 1,
+      gap: 2,
     },
     backfillSquareText: {
-      textAlign: 'center', fontSize: 13,
-      fontWeight: '500',
-      color: colors.primaryStrong,
+      textAlign: 'center', fontSize: 12,
+      fontWeight: '600',
+      color: colors.textPrimary,
     },
     checkinMainBtn: {
       width: '100%',
@@ -316,15 +316,16 @@ const makeStyles = (colors) =>
       justifyContent: 'center',
     },
     checkinBtnTitle: {
-      ...typography.heading,
+      fontSize: 15.5,
+      fontWeight: '600',
       color: colors.white,
-      letterSpacing: 0.5,
-      lineHeight: 22,
+      letterSpacing: 0.2,
+      lineHeight: 20,
     },
     checkinBtnSub: {
-      fontSize: 13,
-      fontWeight: '500',
-      color: colors.white,
-      lineHeight: 18,
+      fontSize: 11.5,
+      fontWeight: '400',
+      color: 'rgba(255,255,255,0.88)',
+      lineHeight: 16,
     },
   });

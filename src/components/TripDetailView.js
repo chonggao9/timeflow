@@ -20,7 +20,7 @@ export default function TripDetailView({
   onShowReceipt,
 }) {
   const insets = useSafeAreaInsets();
-  const { colors, isDark } = useTheme();
+  const { colors } = useTheme();
   const { t, lang, formatDate } = useI18n();
   const styles = useMemo(() => makeStyles(colors), [colors]);
 
@@ -94,34 +94,34 @@ export default function TripDetailView({
         {/* 1. 路线示意图卡片 */}
         <View style={styles.mapCard}>
           <Svg viewBox="0 0 358 168" width="100%" height={168}>
-            <Rect width="358" height="168" fill={isDark ? '#2B241D' : '#F6EDE5'} />
+            <Rect width="358" height="168" fill={colors.land} />
             <Path
               d="M0 120 C60 110 90 150 160 130 S280 90 358 100"
-              stroke={isDark ? '#3D332A' : '#EADBCF'}
+              stroke={colors.road}
               strokeWidth="14"
               fill="none"
             />
             <Path
               d="M120 0 C130 50 100 90 130 168"
-              stroke={isDark ? '#3D332A' : '#EADBCF'}
+              stroke={colors.road}
               strokeWidth="10"
               fill="none"
             />
             <Path
               d="M44 128 C84 118 96 82 138 76 S210 100 244 70 S300 42 316 40"
-              stroke="#EF5350"
+              stroke={colors.blue}
               strokeWidth="4"
               strokeLinecap="round"
               fill="none"
             />
-            <Circle cx="44" cy="128" r="8" fill="#10B981" stroke="#fff" strokeWidth="3" />
+            <Circle cx="44" cy="128" r="8" fill={colors.accent} stroke={colors.white} strokeWidth="3" />
             {records.length > 2 && (
-              <Circle cx="138" cy="76" r="6" fill="#fff" stroke="#EF5350" strokeWidth="3" />
+              <Circle cx="138" cy="76" r="6" fill={colors.white} stroke={colors.blue} strokeWidth="3" />
             )}
             {records.length > 3 && (
-              <Circle cx="244" cy="70" r="6" fill="#fff" stroke="#EF5350" strokeWidth="3" />
+              <Circle cx="244" cy="70" r="6" fill={colors.white} stroke={colors.blue} strokeWidth="3" />
             )}
-            <Circle cx="316" cy="40" r="8" fill="#EF4444" stroke="#fff" strokeWidth="3" />
+            <Circle cx="316" cy="40" r="8" fill={colors.blue} stroke={colors.white} strokeWidth="3" />
             <SvgText x="44" y="152" fontSize="11" fill={colors.textSecondary} textAnchor="middle">
               {fromName}
             </SvgText>
@@ -186,7 +186,7 @@ export default function TripDetailView({
               const isLast = idx === records.length - 1;
               const isUnnamed = isPlaceholderName(r.locationName);
               const stopName = isUnnamed
-                ? (isFirst ? t('common.unnamed') : isLast ? t('common.unnamed') : `中转 ${idx} · 未命名`)
+                ? t('common.unnamed')
                 : r.locationName;
 
               const nextRec = records[idx + 1];
@@ -267,7 +267,7 @@ export default function TripDetailView({
                         styles.compareBarFill,
                         {
                           width: `${barPercent}%`,
-                          backgroundColor: isCur ? colors.primaryStrong : '#F2A39B',
+                          backgroundColor: isCur ? colors.primaryStrong : colors.divider,
                         },
                       ]}
                     />
@@ -353,10 +353,10 @@ const makeStyles = (colors) => StyleSheet.create({
     flex: 1,
   },
   scrollContent: {
-    padding: 14,
+    padding: 16,
     paddingTop: 4,
     paddingBottom: 40,
-    gap: 10,
+    gap: 14,
   },
 
   mapCard: {
@@ -364,16 +364,16 @@ const makeStyles = (colors) => StyleSheet.create({
     borderRadius: radius.lg,
     overflow: 'hidden',
     ...shadow.card,
-    borderWidth: 1,
+    borderWidth: 0.5,
     borderColor: colors.hairline,
   },
 
   card: {
     backgroundColor: colors.card,
     borderRadius: radius.lg,
-    padding: 14,
+    padding: 16,
     ...shadow.card,
-    borderWidth: 1,
+    borderWidth: 0.5,
     borderColor: colors.hairline,
     gap: 12,
   },
@@ -422,7 +422,7 @@ const makeStyles = (colors) => StyleSheet.create({
     gap: 8,
   },
   badge: {
-    backgroundColor: '#FDEDEA',
+    backgroundColor: colors.primaryTint,
     borderRadius: 8,
     paddingHorizontal: 10,
     paddingVertical: 4,
@@ -483,14 +483,14 @@ const makeStyles = (colors) => StyleSheet.create({
     backgroundColor: colors.textPrimary,
   },
   dotMid: {
-    backgroundColor: '#fff',
+    backgroundColor: colors.card,
     borderWidth: 2.5,
     borderColor: colors.primaryStrong,
   },
   railLine: {
     flex: 1,
     width: 2,
-    backgroundColor: '#F2B8B2',
+    backgroundColor: colors.divider,
     marginVertical: 2,
   },
   stopContent: {
@@ -583,31 +583,29 @@ const makeStyles = (colors) => StyleSheet.create({
   actionBtn: {
     flex: 1,
     minHeight: 48,
-    borderRadius: 24,
+    borderRadius: radius.action,
     alignItems: 'center',
     justifyContent: 'center',
     paddingHorizontal: 12,
   },
   actionPrimary: {
-    backgroundColor: colors.primaryStrong,
+    backgroundColor: colors.primary,
   },
   actionPrimaryText: {
-    color: '#FFFFFF',
+    color: colors.onPrimary,
     fontSize: 14,
     fontWeight: '600',
   },
   actionRenamePink: {
-    backgroundColor: '#FDE8E8',
+    backgroundColor: colors.warnBg,
   },
   actionRenamePinkText: {
-    color: '#E02424',
+    color: colors.warn,
     fontSize: 14,
     fontWeight: '600',
   },
   actionSecondary: {
-    backgroundColor: colors.card,
-    borderWidth: 1.5,
-    borderColor: '#EADFD7',
+    backgroundColor: colors.surfaceSecondary,
   },
   actionSecondaryText: {
     color: colors.textPrimary,

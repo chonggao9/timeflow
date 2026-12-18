@@ -352,7 +352,7 @@ export default function RouteMapScreen({ visible, onClose, tripRecords }) {
                   {/* 外层半透明呼吸光晕带 */}
                   <SvgPolyline
                     points={pointsString}
-                    stroke={isDark ? 'rgba(255, 107, 107, 0.22)' : 'rgba(255, 107, 107, 0.18)'}
+                    stroke={isDark ? 'rgba(91, 130, 255, 0.22)' : 'rgba(59, 99, 251, 0.16)'}
                     strokeWidth={14}
                     strokeLinecap="round"
                     strokeLinejoin="round"
@@ -425,9 +425,9 @@ export default function RouteMapScreen({ visible, onClose, tripRecords }) {
                   >
                     <View style={styles.bubbleIconWrap}>
                       {isFirst ? (
-                        <Text style={styles.bubbleEmoji}>🚩</Text>
+                        <Ionicons name="play-circle" size={15} color={colors.success} />
                       ) : isLast ? (
-                        <Text style={styles.bubbleEmoji}>🏁</Text>
+                        <Ionicons name="flag" size={14} color={colors.primaryStrong} />
                       ) : (
                         <ModeIcon mode={p.mode || 'walk'} size={13} color={colors.primaryStrong} />
                       )}
@@ -739,13 +739,13 @@ const makeStyles = (colors, isDark) =>
     },
     stopBubbleStart: {
       borderColor: colors.success,
-      borderWidth: 1.5,
-      backgroundColor: isDark ? 'rgba(76, 174, 127, 0.14)' : '#F2FAF6',
+      borderWidth: 1,
+      backgroundColor: colors.successBg,
     },
     stopBubbleEnd: {
       borderColor: colors.primaryStrong,
-      borderWidth: 1.5,
-      backgroundColor: isDark ? 'rgba(242, 78, 78, 0.14)' : colors.primaryTint,
+      borderWidth: 1,
+      backgroundColor: colors.primaryTint,
     },
     stopBubbleActive: {
       borderColor: colors.primaryStrong,
@@ -756,9 +756,6 @@ const makeStyles = (colors, isDark) =>
       width: 18,
       alignItems: 'center',
       justifyContent: 'center',
-    },
-    bubbleEmoji: {
-      fontSize: 13,
     },
     bubbleTextWrap: {
       flex: 1,
@@ -812,7 +809,7 @@ const makeStyles = (colors, isDark) =>
       paddingHorizontal: 8,
       paddingVertical: 4,
       borderRadius: 8,
-      backgroundColor: isDark ? 'rgba(38, 32, 25, 0.85)' : 'rgba(255, 255, 255, 0.88)',
+      backgroundColor: colors.glass,
       borderWidth: 1,
       borderColor: colors.hairline,
       ...shadow.sm,
@@ -832,7 +829,7 @@ const makeStyles = (colors, isDark) =>
       paddingHorizontal: 6,
       paddingVertical: 3,
       borderRadius: 6,
-      backgroundColor: isDark ? 'rgba(38, 32, 25, 0.7)' : 'rgba(255, 255, 255, 0.75)',
+      backgroundColor: colors.glass,
     },
     scaleLine: {
       width: 44,

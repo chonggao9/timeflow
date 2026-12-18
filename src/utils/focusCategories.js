@@ -4,22 +4,23 @@
  * 并提供类别归一化与元数据查询工具函数。
  */
 
-// 6 个标准专注分类：key、国际化键、emoji 与品牌色
+// 6 个标准专注分类：key、国际化键、矢量图标、兼容 emoji 与品牌色
 export const FOCUS_CATEGORIES = [
-  { key: 'work', i18nKey: 'pomodoro.helpWork', emoji: '💼', color: '#3A62D8' },
-  { key: 'study', i18nKey: 'pomodoro.helpStudy', emoji: '📚', color: '#D33A3A' },
-  { key: 'create', i18nKey: 'pomodoro.helpCreate', emoji: '🎨', color: '#E8891B' },
-  { key: 'wellbeing', i18nKey: 'pomodoro.helpBodyMind', emoji: '🧘', color: '#2E9A6B' },
-  { key: 'life', i18nKey: 'pomodoro.helpLife', emoji: '🧹', color: '#1F90B0' },
-  { key: 'review', i18nKey: 'pomodoro.helpPlan', emoji: '💡', color: '#7B55C4' },
+  { key: 'work', i18nKey: 'pomodoro.helpWork', icon: 'briefcase-outline', emoji: '💼', color: '#3A62D8' },
+  { key: 'study', i18nKey: 'pomodoro.helpStudy', icon: 'book-outline', emoji: '📚', color: '#3B63FB' },
+  { key: 'create', i18nKey: 'pomodoro.helpCreate', icon: 'color-palette-outline', emoji: '🎨', color: '#E8891B' },
+  { key: 'wellbeing', i18nKey: 'pomodoro.helpBodyMind', icon: 'leaf-outline', emoji: '🧘', color: '#2E9A6B' },
+  { key: 'life', i18nKey: 'pomodoro.helpLife', icon: 'home-outline', emoji: '🧹', color: '#1F90B0' },
+  { key: 'review', i18nKey: 'pomodoro.helpPlan', icon: 'bulb-outline', emoji: '💡', color: '#7B55C4' },
 ];
 
 // 未分类兜底项（用于历史数据缺失或无法识别时展示）
 export const UNCATEGORIZED = {
   key: 'uncategorized',
   i18nKey: 'insights.uncategorized',
+  icon: 'pricetag-outline',
   emoji: '',
-  color: '#B8AFA8',
+  color: '#94A3B8',
 };
 
 // 便于快速查找的分类 key 集合

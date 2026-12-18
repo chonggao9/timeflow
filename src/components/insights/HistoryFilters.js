@@ -28,10 +28,11 @@ export function HistoryFilters({ state, title, placeholder, allKinds, options, o
           const selected = filters[field] === key;
           return (
             <Touch key={key ?? 'any'} accessibilityRole="button" accessibilityState={{ selected }}
+              hitSlop={{ top: 5, bottom: 5 }}
               onPress={() => set({ ...filters, [field]: key })}
-              style={[styles.chip, { backgroundColor: selected ? colors.primaryTint : colors.card,
-                borderColor: selected ? colors.primaryStrong : colors.hairline }]}>
-              <Text style={{ fontWeight: selected ? '600' : '500', color: selected ? colors.primaryStrong : colors.textPrimary }}>
+              style={[styles.chip, { backgroundColor: selected ? colors.primaryTint : colors.surfaceSecondary,
+                borderColor: selected ? colors.primary : 'transparent' }]}>
+              <Text style={{ fontSize: 13, fontWeight: selected ? '600' : '500', color: selected ? colors.primaryStrong : colors.textSecondary }}>
                 {label}
               </Text>
             </Touch>
@@ -80,6 +81,6 @@ export function HistoryEmpty({ hasRecords, label }) {
 const styles = StyleSheet.create({
   row: { flexDirection: 'row', alignItems: 'center', flexWrap: 'wrap' },
   action: { minWidth: 48, minHeight: 48, alignItems: 'center', justifyContent: 'center' },
-  chip: { minWidth: 48, minHeight: 48, paddingHorizontal: 13, borderWidth: 1, borderRadius: 16,
+  chip: { minWidth: 48, minHeight: 38, paddingHorizontal: 14, borderWidth: 1, borderRadius: 99,
     alignItems: 'center', justifyContent: 'center' },
 });

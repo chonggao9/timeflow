@@ -203,9 +203,9 @@ const styles = StyleSheet.create({
     fontSize: 11,
   },
   tripCard: {
-    borderRadius: 16,
-    borderWidth: 1,
-    padding: 14,
+    borderRadius: 18,
+    borderWidth: 0.5,
+    padding: 15,
     marginBottom: 10,
     gap: 8,
     ...shadow.sm,

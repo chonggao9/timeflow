@@ -100,7 +100,7 @@ const baseStyles = StyleSheet.create({
   tagCol: { maxWidth: '38%', alignItems: 'flex-end', gap: 4 },
   tag: { borderRadius: 8, paddingHorizontal: 7, paddingVertical: 2.5 },
   tagText: { fontSize: 12, fontWeight: '600' },
-  divider: { height: 1, marginHorizontal: 14 },
+  divider: { height: 0.5, marginLeft: 58 },
   empty: { alignItems: 'center', paddingVertical: 28, gap: 4 },
   emptyTitle: { fontSize: 14, fontWeight: '600', marginTop: 6 },
   emptyBody: { fontSize: 13, textAlign: 'center' },
@@ -109,7 +109,7 @@ const baseStyles = StyleSheet.create({
 
 // 依赖 colors 的部分在 makeStyles 中
 const makeStyles = (colors) => StyleSheet.create({
-  listCard: { backgroundColor: colors.card, borderWidth: 1, borderColor: colors.hairline },
+  listCard: { backgroundColor: colors.card, borderWidth: 0.5, borderColor: colors.hairline },
   rowTitle: { color: colors.textPrimary },
   rowSub: { color: colors.textSecondary },
   divider: { backgroundColor: colors.hairline },

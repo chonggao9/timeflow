@@ -16,19 +16,22 @@ export default function Bento({ items }) {
           {items.slice(start, start + 2).map(([label, value, detail, icon]) => {
             const text = String(value ?? '');
             const compactValue = typeof value === 'string' && text.length > 10;
+            const isPositive = typeof detail === 'string' && detail.includes('+');
             return (
-              <View key={label} accessible style={[colors.panel, { flex: 1, padding: 15, gap: 8, borderRadius: radius.lg, justifyContent: 'space-between' }]}>
-                <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
-                  <Text numberOfLines={1} style={{ color: colors.textSecondary, fontSize: 12, fontWeight: '500', flex: 1 }}>{label}</Text>
-                  <Ionicons name={icon} color={colors.primary} size={16} />
+              <View key={label} accessible style={[colors.panel, { flex: 1, padding: 16, gap: 8, borderRadius: radius.lg, justifyContent: 'space-between' }]}>
+                <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 6 }}>
+                  <Text numberOfLines={1} style={{ color: colors.textSecondary, fontSize: 12.5, fontWeight: '500', flex: 1 }}>{label}</Text>
+                  <View style={{ width: 26, height: 26, borderRadius: 8, backgroundColor: colors.surfaceSecondary, alignItems: 'center', justifyContent: 'center' }}>
+                    <Ionicons name={icon} color={colors.primary} size={14} />
+                  </View>
                 </View>
                 <Text
                   numberOfLines={compactValue ? 2 : 1}
                   adjustsFontSizeToFit={!compactValue}
                   style={{
                     color: colors.textPrimary,
-                    fontSize: compactValue ? 15 : 22,
-                    lineHeight: compactValue ? 20 : 27,
+                    fontSize: compactValue ? 15 : 23,
+                    lineHeight: compactValue ? 20 : 28,
                     fontWeight: '600',
                     letterSpacing: compactValue ? -0.1 : -0.4,
                     fontVariant: ['tabular-nums'],
@@ -36,8 +39,11 @@ export default function Bento({ items }) {
                 >
                   {value}
                 </Text>
-                {!!detail && <Text numberOfLines={1} style={{ color: colors.primaryStrong, backgroundColor: colors.primaryTint, borderRadius: 8,
-                  overflow: 'hidden', alignSelf: 'flex-start', paddingVertical: 3, paddingHorizontal: 8, fontSize: 11, fontWeight: '600' }}>{detail}</Text>}
+                {!!detail && (
+                  <Text numberOfLines={2} style={{ color: isPositive ? colors.success : colors.textSecondary, fontSize: 11.5, fontWeight: '500', lineHeight: 15 }}>
+                    {detail}
+                  </Text>
+                )}
               </View>
             );
           })}

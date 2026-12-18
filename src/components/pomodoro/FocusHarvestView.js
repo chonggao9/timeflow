@@ -95,7 +95,7 @@ export default function FocusHarvestView({
                   styles.catBtnDone,
                   {
                     backgroundColor: (isSelected ? colors.primaryTint : colors.surfaceSecondary),
-                    borderColor: (isSelected ? colors.primary : colors.hairline),
+                    borderColor: (isSelected ? colors.primary : 'transparent'),
                   },
                 ]}
                 disabled={isSavingRecord}
@@ -143,11 +143,14 @@ const styles = StyleSheet.create({
   doneContainer: {
     flex: 1,
     alignItems: 'center',
-    paddingHorizontal: 16,
+    paddingHorizontal: 20,
   },
   doneScroll: {
+    flexGrow: 1,
+    justifyContent: 'center',
     alignItems: 'center',
-    paddingBottom: 40,
+    paddingVertical: 20,
+    paddingBottom: 36,
   },
   harvestTitle: {
     fontSize: 20,
@@ -201,8 +204,8 @@ const styles = StyleSheet.create({
   },
   doneBtnGroup: {
     width: '100%',
-    maxWidth: 340,
-    marginTop: 6,
+    maxWidth: 380,
+    marginTop: 10,
     gap: 10,
   },
 });

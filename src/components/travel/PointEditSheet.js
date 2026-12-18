@@ -196,7 +196,7 @@ export default function PointEditSheet({
               </Touch>
             )}
             <Touch accessibilityRole="button" style={styles.deleteLink} onPress={handleDelete} activeOpacity={0.7}>
-              <Ionicons name="trash-outline" size={13} color="#D63B3B" />
+              <Ionicons name="trash-outline" size={13} color={colors.err} />
               <Text style={styles.deleteLinkText}>{t('home.deleteBtn')}</Text>
             </Touch>
           </View>
@@ -376,7 +376,7 @@ const makeStyles = (colors) =>
     deleteLinkText: {
       fontSize: 12,
       fontWeight: '600',
-      color: '#D63B3B',
+      color: colors.err,
     },
     dialogButtons: {
       flexDirection: 'row',

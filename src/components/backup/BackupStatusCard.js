@@ -37,6 +37,7 @@ export default function BackupStatusCard({ state, onPress, onQuick }) {
       {info.action || state.running ? (
         <Touch
           style={[styles.pill, { backgroundColor: tone.bg }, stacked && { maxWidth: '100%', alignItems: 'center' }]}
+          hitSlop={{ top: 6, bottom: 6, left: 4, right: 4 }}
           accessibilityRole="button"
           accessibilityState={{ disabled: !!state.running, busy: !!state.running }}
           disabled={state.running}
@@ -56,15 +57,15 @@ const makeStyles = (colors) => StyleSheet.create({
   card: {
     flexDirection: 'row', alignItems: 'center', gap: 12,
     backgroundColor: colors.card, borderRadius: radius.lg,
-    borderWidth: 1, borderColor: colors.hairline,
-    padding: 14, marginBottom: 12,
+    borderWidth: 0.5, borderColor: colors.hairline,
+    paddingVertical: 14, paddingHorizontal: 16, marginBottom: 6,
   },
-  summary: { flex: 1, minHeight: 48, flexDirection: 'row', alignItems: 'center', gap: 10 },
-  iconHolder: { width: 42, height: 42, borderRadius: 14, alignItems: 'center', justifyContent: 'center' },
+  summary: { flex: 1, minHeight: 48, flexDirection: 'row', alignItems: 'center', gap: 12 },
+  iconHolder: { width: 40, height: 40, borderRadius: 12, alignItems: 'center', justifyContent: 'center' },
   textWrap: { flex: 1, minWidth: 0 },
-  title: { fontSize: 15, fontWeight: '600', color: colors.textPrimary },
-  sub: { fontSize: 12.5, color: colors.textSecondary, marginTop: 2, lineHeight: 17 },
+  title: { fontSize: 14.5, fontWeight: '600', color: colors.textPrimary },
+  sub: { fontSize: 12, color: colors.textSecondary, marginTop: 2, lineHeight: 16 },
   feedbackText: { fontSize: 12, color: colors.primaryStrong, marginTop: 2, lineHeight: 16 },
-  pill: { minHeight: 48, minWidth: 48, maxWidth: '39%', justifyContent: 'center', paddingHorizontal: 10, paddingVertical: 7, borderRadius: 15 },
-  pillText: { textAlign: 'center', fontSize: 13, fontWeight: '600' },
+  pill: { minHeight: 40, minWidth: 48, maxWidth: '39%', justifyContent: 'center', paddingHorizontal: 13, paddingVertical: 7, borderRadius: 99 },
+  pillText: { textAlign: 'center', fontSize: 12.5, fontWeight: '600' },
 });

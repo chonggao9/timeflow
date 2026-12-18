@@ -1,6 +1,7 @@
 import { Touch } from '../Surface';
 import React from 'react';
 import { View, Text, StyleSheet } from 'react-native';
+import { Ionicons } from '@expo/vector-icons';
 import { useTheme } from '../../theme/ThemeContext';
 import { useI18n } from '../../i18n/LanguageContext';
 import { TRANSPORT_MODES } from '../../utils/travelRules';
@@ -37,7 +38,14 @@ export default function SegmentModeSheet({
               }}
               activeOpacity={0.7}
             >
-              {isCur && <Text style={{ color: colors.primaryStrong, fontWeight: '600' }}>✓</Text>}
+              {isCur && (
+                <Ionicons
+                  name="checkmark"
+                  size={14}
+                  color={colors.primaryStrong}
+                  style={{ position: 'absolute', top: 5, right: 6 }}
+                />
+              )}
               <ModeIcon mode={m} size={20} color={isCur ? colors.primaryStrong : colors.textSecondary} />
               <Text style={[styles.segModeText, isCur && styles.segModeTextActive]}>
                 {t('mode.' + m)}

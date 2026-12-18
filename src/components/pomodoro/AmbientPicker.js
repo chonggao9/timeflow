@@ -29,13 +29,27 @@ export default function AmbientPicker({ value, onSelect }) {
 
   return (
     <>
-      <Touch style={[colors.panel, { flex: 1, minHeight: 58, paddingHorizontal: 14, paddingVertical: 11, gap: 10, flexDirection: 'row', alignItems: 'center' }]} accessibilityRole="button"
-        accessibilityLabel={title + ' · ' + t(current.label)} onPress={() => setOpen(true)}>
-        <Ionicons name={current.icon} size={20} color={value === 'none' ? colors.textSecondary : colors.primary} />
-        <View style={{ flex: 1, gap: 2 }}>
-          <Text numberOfLines={1} style={{ color: colors.textSecondary, fontSize: 12 }}>{title}</Text>
-          <Text numberOfLines={1} style={{ color: colors.textPrimary, fontSize: 14, fontWeight: '600' }}>{t(current.label)}</Text>
-        </View>
+      <Touch
+        style={{
+          minHeight: 38,
+          paddingHorizontal: 11,
+          paddingVertical: 7,
+          borderRadius: 11,
+          backgroundColor: colors.surfaceSecondary,
+          gap: 5,
+          flexDirection: 'row',
+          alignItems: 'center',
+          flexShrink: 0,
+        }}
+        hitSlop={{ top: 6, bottom: 6, left: 4, right: 4 }}
+        accessibilityRole="button"
+        accessibilityLabel={title + ' · ' + t(current.label)}
+        onPress={() => setOpen(true)}
+      >
+        <Ionicons name={current.icon} size={16} color={value === 'none' ? colors.textSecondary : colors.primaryStrong} />
+        <Text numberOfLines={1} style={{ color: value === 'none' ? colors.textSecondary : colors.primaryStrong, fontSize: 12.5, fontWeight: '600' }}>
+          {t(current.label)}
+        </Text>
       </Touch>
       <Dialog sheet visible={open} onClose={close}>
         <View style={styles.header}>

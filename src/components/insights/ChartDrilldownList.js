@@ -53,8 +53,8 @@ export default function ChartDrilldownList({
                 ]}
               >
                 <View style={styles.itemLeft}>
-                  <View style={[styles.catIconWrap, { backgroundColor: cat.color ? `${cat.color}20` : 'rgba(52, 199, 89, 0.15)' }]}>
-                    <Text style={styles.catEmoji}>{cat.emoji || '🍅'}</Text>
+                  <View style={[styles.catIconWrap, { backgroundColor: cat.color ? `${cat.color}18` : colors.primaryTint }]}>
+                    <Ionicons name={cat.icon || 'timer-outline'} size={16} color={cat.color || colors.primary} />
                   </View>
                   <View style={styles.itemMeta}>
                     <View style={styles.itemHeaderLine}>
@@ -123,9 +123,9 @@ export default function ChartDrilldownList({
 const styles = StyleSheet.create({
   container: {
     borderRadius: 20,
-    borderWidth: 1,
-    padding: 14,
-    marginVertical: 10,
+    borderWidth: 0.5,
+    padding: 15,
+    marginVertical: 8,
     ...shadow.card,
   },
   close: { width: 48, height: 48, alignItems: 'center', justifyContent: 'center' },
@@ -187,9 +187,6 @@ const styles = StyleSheet.create({
     borderRadius: 8,
     alignItems: 'center',
     justifyContent: 'center',
-  },
-  catEmoji: {
-    fontSize: 15,
   },
   itemMeta: {
     flex: 1,

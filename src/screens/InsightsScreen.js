@@ -212,64 +212,63 @@ export default function InsightsScreen({ navigation }) {
     <Touch
       accessibilityRole="button"
       accessibilityLabel={t('insights.history')}
-      hitSlop={{ top: 6, bottom: 6, left: 4, right: 4 }}
-      style={[styles.historyBtn, { maxWidth: '48%' }]}
+      hitSlop={{ top: 6, bottom: 6, left: 6, right: 6 }}
+      style={styles.historyBtn}
       onPress={() => {
         if (tab === 'focus') setShowFocusHistory(true);
         else setShowTravelHistory(true);
       }}
     >
-      <Ionicons name="time-outline" size={16} color={colors.textPrimary} />
-      <Text style={styles.historyBtnText}>{t('insights.history')}</Text>
+      <Ionicons name="time-outline" size={17} color={colors.textPrimary} />
     </Touch>
   );
 
   return (
     <Scene aura={colors.blue} style={[styles.screen, { paddingTop: insets.top }]}>
-      <View style={{ flexDirection: 'row', alignItems: 'center', paddingHorizontal: layout.inset, paddingTop: 8, gap: 8 }}>
-        <Text accessibilityRole="header" style={{ flex: 1, color: colors.textPrimary, ...typography.pageTitle }}>{t('tab.insights')}</Text>
-        {historyButton}
-      </View>
-      {/* 顶部主导航栏 */}
+      {/* 合并顶栏：标题 + 内嵌专注/行程分段器 + 轻图标历史按钮 */}
       <View style={styles.topBar}>
-        {/* 专注 / 行程 分段控制器 */}
-        <View style={styles.segmentedControl}>
-          <Touch
-            style={[styles.segmentBtn, tab === 'focus' && styles.segmentBtnActive]}
-            hitSlop={{ top: 6, bottom: 6 }}
-            accessibilityRole="tab"
-            accessibilityState={{ selected: tab === 'focus' }}
-            onPress={() => handleSwitchTab('focus')}
-            activeOpacity={0.8}
-          >
-            <Text style={[styles.segmentText, tab === 'focus' && styles.segmentTextActive]}>
-              {t('insights.segFocus')}
-            </Text>
-          </Touch>
-          <Touch
-            style={[styles.segmentBtn, tab === 'travel' && styles.segmentBtnActive]}
-            hitSlop={{ top: 6, bottom: 6 }}
-            accessibilityRole="tab"
-            accessibilityState={{ selected: tab === 'travel' }}
-            onPress={() => handleSwitchTab('travel')}
-            activeOpacity={0.8}
-          >
-            <Text style={[styles.segmentText, tab === 'travel' && styles.segmentTextActive]}>
-              {t('insights.segTravel')}
-            </Text>
-          </Touch>
+        <Text accessibilityRole="header" style={{ flex: 1, color: colors.textPrimary, ...typography.pageTitle, letterSpacing: -0.3 }}>
+          {t('tab.insights')}
+        </Text>
+        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
+          <View style={styles.segmentedControl}>
+            <Touch
+              style={[styles.segmentBtn, tab === 'focus' && styles.segmentBtnActive]}
+              hitSlop={{ top: 6, bottom: 6 }}
+              accessibilityRole="tab"
+              accessibilityState={{ selected: tab === 'focus' }}
+              onPress={() => handleSwitchTab('focus')}
+              activeOpacity={0.8}
+            >
+              <Text style={[styles.segmentText, tab === 'focus' && styles.segmentTextActive]}>
+                {t('insights.segFocus')}
+              </Text>
+            </Touch>
+            <Touch
+              style={[styles.segmentBtn, tab === 'travel' && styles.segmentBtnActive]}
+              hitSlop={{ top: 6, bottom: 6 }}
+              accessibilityRole="tab"
+              accessibilityState={{ selected: tab === 'travel' }}
+              onPress={() => handleSwitchTab('travel')}
+              activeOpacity={0.8}
+            >
+              <Text style={[styles.segmentText, tab === 'travel' && styles.segmentTextActive]}>
+                {t('insights.segTravel')}
+              </Text>
+            </Touch>
+          </View>
+          {historyButton}
         </View>
-
       </View>
 
-      {/* 统一时间范围胶囊筛选器 */}
+      {/* 无外槽轻盈时间范围胶囊筛选器 */}
       <View style={styles.rangeRow}>
         {rangeOptions.map((opt) => {
           const isActive = range === opt.key;
           return (
             <Touch
               key={opt.key}
-              hitSlop={{ top: 6, bottom: 6 }}
+              hitSlop={{ top: 8, bottom: 8, left: 2, right: 2 }}
               accessibilityRole="button"
               accessibilityState={{ selected: isActive }}
               style={[styles.rangeChip, isActive && styles.rangeChipActive]}
@@ -361,9 +360,11 @@ export default function InsightsScreen({ navigation }) {
 
       {/* 轨迹地图 Modal */}
       {mapTrip && (
-        <Modal visible={Boolean(mapTrip)} animationType={reduced ? 'none' : 'slide'} onRequestClose={() => setMapTrip(null)}>
-          <RouteMapScreen route={{ params: { trip: mapTrip } }} navigation={{ goBack: () => setMapTrip(null) }} />
-        </Modal>
+        <RouteMapScreen
+          visible={Boolean(mapTrip)}
+          tripRecords={mapTrip?.records || []}
+          onClose={() => setMapTrip(null)}
+        />
       )}
 
       {/* 行程小票 Modal */}
@@ -440,8 +441,8 @@ export default function InsightsScreen({ navigation }) {
 const makeStyles = (colors, layout) =>
   StyleSheet.create({
     emptyCard: {
-      backgroundColor: colors.card, borderColor: colors.hairline, borderWidth: 1,
-      borderRadius: radius.lg, alignItems: 'center', padding: 16, gap: 10, marginVertical: 12,
+      backgroundColor: colors.card, borderColor: colors.hairline, borderWidth: 0.5,
+      borderRadius: radius.lg, alignItems: 'center', padding: 20, gap: 10, marginVertical: 12,
     },
     screen: {
       flex: 1,
@@ -452,83 +453,82 @@ const makeStyles = (colors, layout) =>
       flexDirection: 'row',
       alignItems: 'center',
       justifyContent: 'space-between',
-      paddingHorizontal: layout.inset,
-      paddingTop: 8,
+      paddingHorizontal: layout.inset + 2,
+      paddingTop: 10,
       paddingBottom: 6,
+      gap: 8,
     },
     segmentedControl: {
-      flex: 1,
       flexDirection: 'row',
       backgroundColor: colors.surfaceSecondary,
-      borderRadius: 14,
-      padding: 3,
+      borderRadius: 11,
+      padding: 2.5,
     },
     segmentBtn: {
-      flex: 1, alignItems: 'center',
-      minHeight: 36,
+      alignItems: 'center',
+      minHeight: 32,
       justifyContent: 'center',
-      paddingHorizontal: 10,
-      paddingVertical: 6,
-      borderRadius: 11,
+      paddingHorizontal: 13,
+      paddingVertical: 5,
+      borderRadius: 9,
     },
     segmentBtnActive: {
       backgroundColor: colors.card,
       ...shadow.sm,
     },
     segmentText: {
-      fontSize: 13,
+      fontSize: 12.5,
       fontWeight: '500',
       color: colors.textSecondary,
     },
     segmentTextActive: {
-      color: colors.primaryStrong,
+      color: colors.textPrimary,
       fontWeight: '600',
     },
     historyBtn: {
+      width: 36,
       minHeight: 36,
       justifyContent: 'center',
-      flexDirection: 'row',
       alignItems: 'center',
-      gap: 5,
-      paddingHorizontal: 13,
-      paddingVertical: 6,
       borderRadius: 99,
-      backgroundColor: colors.card,
-      borderWidth: 0.5,
-      borderColor: colors.hairline,
-      ...shadow.sm,
-    },
-    historyBtnText: {
-      flexShrink: 1,
-      fontSize: 13,
-      fontWeight: '500',
-      color: colors.textPrimary,
+      backgroundColor: colors.surfaceSecondary,
     },
     rangeRow: {
-      flexDirection: 'row', borderRadius: 14, backgroundColor: colors.surfaceSecondary, padding: 3, marginHorizontal: layout.inset, marginBottom: 10, gap: 4,
+      flexDirection: 'row',
+      flexWrap: 'wrap',
+      paddingHorizontal: layout.inset + 2,
+      paddingTop: 2,
+      paddingBottom: 10,
+      gap: 8,
     },
     rangeChip: {
-      flex: 1, minHeight: 35, alignItems: 'center', justifyContent: 'center', borderRadius: 11, paddingVertical: 5,
+      minHeight: 32,
+      paddingHorizontal: 14,
+      paddingVertical: 5,
+      alignItems: 'center',
+      justifyContent: 'center',
+      borderRadius: 99,
+      backgroundColor: 'transparent',
     },
-    rangeChipActive: { backgroundColor: colors.card, ...colors.shadow.sm },
+    rangeChipActive: { backgroundColor: colors.primaryTint },
     rangeChipText: {
       textAlign: 'center',
-      fontSize: 13,
+      fontSize: 12.5,
       fontWeight: '500',
       color: colors.textSecondary,
     },
     rangeChipTextActive: {
-      color: colors.textPrimary,
+      color: colors.primaryStrong,
       fontWeight: '600',
     },
     scroll: {
       flex: 1,
     },
     scrollContent: {
-      paddingHorizontal: layout.inset,
+      paddingHorizontal: layout.inset + 2,
       paddingTop: 2,
       paddingBottom: 28,
-      gap: 14,
+      gap: 16,
     },
     dialogTitle: {
       ...typography.section,

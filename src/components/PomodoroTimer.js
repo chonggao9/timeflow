@@ -126,6 +126,9 @@ export default function PomodoroTimer({
   focusHistory,
   tip,
   header,
+  topInset = 0,
+  dateLabel,
+  themeAction,
 }) {
   const { colors, reduced: reduceMotion, setImmersive } = useTheme();
   const insets = useSafeAreaInsets();
@@ -1218,6 +1221,9 @@ export default function PomodoroTimer({
     <View style={{ flex: 1, alignSelf: "stretch" }}>
       {header}
       <FocusIdleView
+        topInset={topInset}
+        dateLabel={dateLabel}
+        themeAction={themeAction}
         ambientPicker={ambientPicker}
         tip={tip}
         colors={colors}
@@ -1268,8 +1274,7 @@ const styles = StyleSheet.create({
   modalTitle: {
     fontSize: 16,
     fontWeight: '600',
-    color: '#2B211C',
-    marginBottom: 16,
+    marginBottom: 14,
     textAlign: 'center',
   },
   goalActions: { flexDirection: 'row', flexWrap: 'wrap', gap: 12 },
@@ -1279,10 +1284,10 @@ const styles = StyleSheet.create({
     width: 60,
     height: 60,
     borderRadius: 30,
-    backgroundColor: 'rgba(217, 58, 43, 0.1)',
+    backgroundColor: 'rgba(59, 99, 251, 0.12)',
     alignItems: 'center',
     justifyContent: 'center',
-    marginBottom: 14,
+    marginBottom: 12,
   },
   permDialogTitle: {
     fontSize: 16,

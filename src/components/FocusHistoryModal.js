@@ -191,7 +191,7 @@ export default function FocusHistoryModal({
 
             </>
           ) : null}
-          renderItem={({ item: r }) => {
+          renderItem={({ item: r, index }) => {
             const durSec = Number(r.duration) || 0;
             // 旧数据可能存的是 'pomodoro.helpWork' 这类旧 key，先归一化再取元数据
             const catMeta = getCategoryMeta(r.category, t);
@@ -199,10 +199,16 @@ export default function FocusHistoryModal({
             const barWidth = Math.max(4, Math.round((durSec / maxSec) * 100));
             const name = r.goalName || r.locationName;
             const displayName = isUnnamedFocus(name) ? t('home.unnamedFocus') : name.trim();
+            const curDate = formatDate(new Date(r.timestamp));
+            const showDateHeader = index === 0 || formatDate(new Date(sortedRecords[index - 1].timestamp)) !== curDate;
 
             return (
               <View>
-                <Text style={{ color: colors.textSecondary, marginVertical: 4 }}>{formatDate(new Date(r.timestamp))}</Text>
+                {showDateHeader && (
+                  <Text style={{ color: colors.textSecondary, fontSize: 12, fontWeight: '600', marginTop: index === 0 ? 4 : 14, marginBottom: 6 }}>
+                    {curDate}
+                  </Text>
+                )}
                 <View style={styles.recordRow}>
                   <Text style={styles.recordTime}>{formatLocalTime(r.timestamp)}</Text>
                   <Touch
@@ -214,15 +220,7 @@ export default function FocusHistoryModal({
                     activeOpacity={0.7}
                   >
                     <View style={styles.recordHeader}>
-                      <View
-                        style={[
-                          styles.recordDot,
-                          { backgroundColor: catMeta.color },
-                        ]}
-                      />
-                      {!!catMeta.emoji && displayName !== catMeta.name && (
-                        <Text style={styles.recordEmoji}>{catMeta.emoji}</Text>
-                      )}
+                      <Ionicons name={catMeta.icon || 'pricetag-outline'} size={14} color={catMeta.color} />
                       <Text
                         style={[
                           styles.recordTitle,
@@ -313,11 +311,11 @@ const makeStyles = (colors) =>
     summaryCard: {
       flexDirection: 'row',
       backgroundColor: colors.card,
-      borderWidth: 1,
+      borderWidth: 0.5,
       borderColor: colors.hairline,
-      borderRadius: 16,
-      paddingVertical: 8,
-      marginBottom: 12,
+      borderRadius: 18,
+      paddingVertical: 12,
+      marginBottom: 14,
     },
     sumCol: {
       flex: 1,
@@ -393,13 +391,13 @@ const makeStyles = (colors) =>
     },
     recordCardNormal: {
       backgroundColor: colors.card,
-      borderWidth: 1.5,
+      borderWidth: 0.5,
       borderColor: colors.hairline,
     },
     recordCardPending: {
       backgroundColor: colors.surfaceSecondary,
-      borderWidth: 1.5,
-      borderColor: colors.textSecondary,
+      borderWidth: 1,
+      borderColor: colors.divider,
       borderStyle: 'dashed',
     },
     recordHeader: {
@@ -407,15 +405,6 @@ const makeStyles = (colors) =>
       alignItems: 'center',
       gap: 8,
       minHeight: 24,
-    },
-    recordDot: {
-      width: 9,
-      height: 9,
-      borderRadius: 5,
-    },
-    recordEmoji: {
-      fontSize: 14,
-      lineHeight: 18,
     },
     recordTitle: {
       flex: 1,
@@ -476,10 +465,10 @@ const makeStyles = (colors) =>
     catBtn: {
       width: '48%',
       minHeight: 48,
-      borderRadius: 12,
-      borderWidth: 1.5,
-      borderColor: colors.divider,
-      backgroundColor: colors.card,
+      borderRadius: 14,
+      borderWidth: 1,
+      borderColor: colors.hairline,
+      backgroundColor: colors.surfaceSecondary,
       flexDirection: 'row',
       alignItems: 'center',
       paddingHorizontal: 10,

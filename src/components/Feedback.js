@@ -9,8 +9,8 @@ export function UndoNotice({ message, onUndo, countdown = false }) {
   const { t } = useI18n();
   return (
     <View style={{
-      backgroundColor: colors.feedback, borderRadius: 12, flexDirection: 'row',
-      alignItems: 'center', paddingLeft: 12, paddingRight: 4, paddingVertical: 0,
+      backgroundColor: colors.feedback, borderRadius: 14, flexDirection: 'row',
+      alignItems: 'center', paddingLeft: 14, paddingRight: 6, paddingVertical: 0,
     }}>
       <Text accessibilityLiveRegion={countdown ? 'none' : 'polite'}
         style={{ flex: 1, color: colors.onFeedback, fontSize: 12.5, lineHeight: 17, fontWeight: '500' }}>
@@ -41,10 +41,10 @@ export function useToast() {
 
   const node = msg ? (
     <View pointerEvents="none" style={{ position: 'absolute', left: 0, right: 0, top: 54, alignItems: 'center', zIndex: 999 }}>
-      <View style={{
-        maxWidth: '84%', backgroundColor: colors.feedback, borderRadius: 99,
-        paddingHorizontal: 14, paddingVertical: 7,
-      }}>
+      <View style={[colors.shadow?.float, {
+        maxWidth: '86%', backgroundColor: colors.feedback, borderRadius: 99,
+        paddingHorizontal: 16, paddingVertical: 8,
+      }]}>
         <Text accessibilityLiveRegion="polite" style={{ color: colors.onFeedback, fontSize: 12.5, fontWeight: '500', lineHeight: 17 }}>{msg}</Text>
       </View>
     </View>

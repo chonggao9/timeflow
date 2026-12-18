@@ -206,7 +206,7 @@ export default function TravelInsights({
                   <Text style={[styles.sectionTitle, { color: colors.textPrimary }]}>
                     {tripTitle([activeRoute.fromName, activeRoute.toName], t)}
                   </Text>
-                  <Text style={[styles.routeBadge, { color: colors.primary, backgroundColor: isDark ? 'rgba(52, 199, 89, 0.15)' : 'rgba(52, 199, 89, 0.10)' }]}>
+                  <Text style={[styles.routeBadge, { color: colors.primaryStrong, backgroundColor: colors.primaryTint }]}>
                     {t('insights.discoveredRouteBadge')}
                   </Text>
                 </View>
@@ -221,7 +221,7 @@ export default function TravelInsights({
                 )}
               </View>
 
-              <View style={styles.routeMetaGrid}>
+              <View style={[styles.routeMetaGrid, { borderTopColor: colors.hairline }]}>
                 <View style={styles.routeMetaCol}>
                   <Text style={[styles.routeMetaVal, { color: colors.textPrimary }]}>
                     {activeRoute.medianSec
@@ -312,7 +312,7 @@ export default function TravelInsights({
                     key={trip.tripId || `trip-${idx}`}
                     style={[
                       styles.recentItem,
-                      idx < recent3Trips.length - 1 && { borderBottomWidth: 1, borderBottomColor: colors.hairline },
+                      idx < recent3Trips.length - 1 && { borderBottomWidth: 0.5, borderBottomColor: colors.hairline },
                     ]}
                     accessibilityRole="button"
                     accessibilityLabel={[title, formatLocalTime(trip.startTs), dur].join(', ')}
@@ -346,7 +346,7 @@ export default function TravelInsights({
 
 const styles = StyleSheet.create({
   container: {
-    gap: 14,
+    gap: 16,
   },
   unnamedBanner: {
     minHeight: 36,
@@ -380,7 +380,7 @@ const styles = StyleSheet.create({
     fontWeight: '600',
   },
   card: {
-    padding: 16,
+    padding: 17,
     borderRadius: 20,
     gap: 14,
   },
@@ -411,19 +411,18 @@ const styles = StyleSheet.create({
   },
   routeBadge: {
     fontSize: 11,
-    fontWeight: '500',
-    paddingHorizontal: 6,
-    paddingVertical: 2,
-    borderRadius: 4,
+    fontWeight: '600',
+    paddingHorizontal: 7,
+    paddingVertical: 2.5,
+    borderRadius: 6,
   },
   switchRouteBtn: {
     width: 48, height: 48, alignItems: 'center', justifyContent: 'center',
   },
   routeMetaGrid: {
     flexDirection: 'row',
-    borderTopWidth: StyleSheet.hairlineWidth,
-    borderTopColor: '#E5E5EA20',
-    paddingTop: 10,
+    borderTopWidth: 0.5,
+    paddingTop: 12,
   },
   routeMetaCol: {
     flex: 1,

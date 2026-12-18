@@ -198,7 +198,7 @@ export default function RestoreSheet({ visible, source, onClose, onUndoToast, on
 
 const styles = StyleSheet.create({
   options: { gap: 10, marginTop: 14, marginBottom: 12 },
-  option: { flexDirection: 'row', gap: 11, borderRadius: 15, padding: 13, borderWidth: 1.5 },
+  option: { flexDirection: 'row', gap: 11, borderRadius: 15, padding: 13, borderWidth: 1 },
   radio: { width: 19, height: 19, borderRadius: 10, borderWidth: 2, alignItems: 'center', justifyContent: 'center', marginTop: 1 },
   radioDot: { width: 9, height: 9, borderRadius: 5 },
   optionText: { flex: 1, minWidth: 0 },

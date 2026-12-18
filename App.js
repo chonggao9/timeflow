@@ -25,41 +25,48 @@ import { checkForUpdate, openUpdateUrl } from './src/utils/updater';
 import { initBackupSchedule } from './src/backup/schedule';
 
 import { Touch } from './src/components/Surface';
-import { radius, motion } from './src/theme';
-import Animated, { useAnimatedStyle, useSharedValue, withSpring } from 'react-native-reanimated';
 
 function Dock({ state, descriptors, navigation }) {
   const { colors } = useTheme();
   const insets = useSafeAreaInsets();
-  const index = useSharedValue(state.index);
-  React.useEffect(() => { index.value = withSpring(state.index, motion.spring); }, [index, state.index]);
-  const [width, setWidth] = React.useState(0);
-  const slide = useAnimatedStyle(() => ({ transform: [{ translateX: width * index.value }] }));
   return (
-    <View style={{ backgroundColor: colors.background, paddingBottom: Math.max(insets.bottom, 6) + 4, paddingHorizontal: 16, paddingTop: 4 }}>
-      <View style={[colors.panel, colors.shadow.float, { padding: 4, borderRadius: 24, backgroundColor: colors.glass, width: '100%', maxWidth: 640, alignSelf: 'center' }]}>
-        <View style={{ flexDirection: 'row' }} onLayout={e => setWidth(e.nativeEvent.layout.width / state.routes.length)}>
-          <Animated.View pointerEvents="none" style={[slide, { position: 'absolute', top: 0, bottom: 0, width, borderRadius: 20, backgroundColor: colors.primaryTint }]} />
-          {state.routes.map((route, i) => {
-            const { options } = descriptors[route.key];
-            const focused = state.index === i;
-            const color = focused ? colors.primaryStrong : colors.textSecondary;
-            return (
-              <Touch key={route.key} accessibilityRole="tab" accessibilityState={{ selected: focused }}
-                accessibilityLabel={options.tabBarLabel}
-                hitSlop={{ top: 4, bottom: 4, left: 2, right: 2 }}
-                style={{ flex: 1, alignItems: 'center', justifyContent: 'center', minHeight: 44, paddingVertical: 2, gap: 1 }}
-                onLongPress={() => navigation.emit({ type: 'tabLongPress', target: route.key })}
-                onPress={() => {
-                  const event = navigation.emit({ type: 'tabPress', target: route.key, canPreventDefault: true });
-                  if (!focused && !event.defaultPrevented) navigation.navigate(route.name);
-                }}>
+    <View style={{
+      backgroundColor: colors.glass,
+      borderTopWidth: 0.5,
+      borderTopColor: colors.hairline,
+      paddingBottom: Math.max(insets.bottom, 6) + 2,
+      paddingHorizontal: 10,
+      paddingTop: 5,
+    }}>
+      <View style={{ flexDirection: 'row', width: '100%', maxWidth: 640, alignSelf: 'center' }}>
+        {state.routes.map((route, i) => {
+          const { options } = descriptors[route.key];
+          const focused = state.index === i;
+          const color = focused ? colors.primaryStrong : colors.textSecondary;
+          return (
+            <Touch key={route.key} accessibilityRole="tab" accessibilityState={{ selected: focused }}
+              accessibilityLabel={options.tabBarLabel}
+              hitSlop={{ top: 4, bottom: 4, left: 2, right: 2 }}
+              style={{ flex: 1, alignItems: 'center', justifyContent: 'center', minHeight: 46, paddingVertical: 2, gap: 2 }}
+              onLongPress={() => navigation.emit({ type: 'tabLongPress', target: route.key })}
+              onPress={() => {
+                const event = navigation.emit({ type: 'tabPress', target: route.key, canPreventDefault: true });
+                if (!focused && !event.defaultPrevented) navigation.navigate(route.name);
+              }}>
+              <View style={{
+                paddingHorizontal: 14,
+                paddingVertical: 3,
+                borderRadius: 99,
+                backgroundColor: focused ? colors.primaryTint : 'transparent',
+                alignItems: 'center',
+                justifyContent: 'center',
+              }}>
                 {options.tabBarIcon({ focused, color })}
-                <Text style={{ color, fontWeight: focused ? '600' : '500', fontSize: 11, textAlign: 'center' }}>{options.tabBarLabel}</Text>
-              </Touch>
-            );
-          })}
-        </View>
+              </View>
+              <Text style={{ color, fontWeight: focused ? '600' : '500', fontSize: 11, textAlign: 'center' }}>{options.tabBarLabel}</Text>
+            </Touch>
+          );
+        })}
       </View>
     </View>
   );
@@ -195,23 +202,23 @@ const privacyStyles = StyleSheet.create({
   },
   box: {
     width: '100%',
-    borderRadius: 20,
+    borderRadius: 24,
     flexGrow: 0,
     maxHeight: '85%',
     maxWidth: 400,
   },
   body: {
-    padding: 16,
+    padding: 22,
   },
   title: {
-    fontSize: 16,
+    fontSize: 17,
     fontWeight: '600',
     textAlign: 'center',
-    marginBottom: 14,
+    marginBottom: 12,
   },
   content: {
-    fontSize: 13,
-    lineHeight: 20,
+    fontSize: 13.5,
+    lineHeight: 21,
     marginBottom: 12,
   },
   linkWrap: {
@@ -374,7 +381,7 @@ class ErrorBoundary extends React.Component {
       const stack = this.state.error?.stack || '';
       return (
         <View style={errStyles.container}>
-          <Ionicons name="alert-circle" size={54} color="#FF6B6B" style={errStyles.icon} />
+          <Ionicons name="alert-circle" size={52} color="#B02D32" style={errStyles.icon} />
           <Text style={errStyles.title}>{this.errorText('error_screen')}</Text>
           <Text style={errStyles.msg}>{errorMsg}</Text>
           {!!stack && (
@@ -411,40 +418,40 @@ const errStyles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
     padding: 24,
-    backgroundColor: '#FAF7F4',
+    backgroundColor: '#F5F6FA',
   },
   icon: {
     marginBottom: 14,
   },
   title: {
-    fontSize: 16,
+    fontSize: 17,
     fontWeight: '600',
-    color: '#1C1917',
+    color: '#0F172A',
     marginBottom: 8,
   },
   msg: {
     fontSize: 14,
-    color: '#D33A3A',
+    color: '#B02D32',
     textAlign: 'center',
     lineHeight: 20,
-    marginBottom: 12,
+    marginBottom: 14,
     fontWeight: '600',
   },
   stackBox: {
     maxHeight: 140,
     width: '100%',
-    backgroundColor: '#F3EFEA',
-    borderRadius: 10,
+    backgroundColor: '#EEF1F7',
+    borderRadius: 14,
     borderWidth: 1,
-    borderColor: '#E6E0D8',
+    borderColor: '#DFE4EF',
     marginBottom: 20,
   },
   stackBoxContent: {
-    padding: 10,
+    padding: 12,
   },
   stackText: {
     fontSize: 11,
-    color: '#78716C',
+    color: '#526077',
     fontFamily: Platform.OS === 'ios' ? 'Menlo' : 'monospace',
     lineHeight: 16,
   },
@@ -453,18 +460,19 @@ const errStyles = StyleSheet.create({
     gap: 12,
   },
   btn: {
-    backgroundColor: '#FF6B6B',
-    paddingHorizontal: 20,
+    minHeight: 48,
+    backgroundColor: '#294ACA',
+    paddingHorizontal: 22,
     paddingVertical: 12,
-    borderRadius: 14,
+    borderRadius: 16,
     alignItems: 'center',
     justifyContent: 'center',
   },
   btnSecondary: {
-    backgroundColor: '#EBE5DE',
+    backgroundColor: '#EEF1F7',
   },
   btnSecondaryText: {
-    color: '#44403C',
+    color: '#0F172A',
     fontWeight: '600',
     fontSize: 14,
   },

@@ -118,21 +118,20 @@ export default function ProfileScreen() {
 
   return (
     <Scene aura={colors.violet} style={styles.screen}>
-      <View style={[styles.header, { paddingTop: insets.top + 12 }]}>
+      <View style={[styles.header, { paddingTop: insets.top + 10 }]}>
         <Text style={styles.title}>{t('profile.title')}</Text>
-        <Text style={styles.subtitle}>{t('profile.subtitle')}</Text>
       </View>
 
       <ScrollView contentContainerStyle={[styles.content, { paddingBottom: insets.bottom + 40 }]} showsVerticalScrollIndicator={false}>
         {/* 1. 现代个人身份卡片 */}
         <View style={[styles.fancyProfileCard, colors.panel]}>
           <View style={styles.avatarFancyWrap}>
-            <View style={[styles.avatarFancy, { width: 52, height: 52, borderRadius: radius.tile }]}>
-              <Gradient diagonal rounded={radius.tile} stops={[colors.blue, colors.violet]} />
+            <View style={[styles.avatarFancy, { width: 54, height: 54, borderRadius: 18 }]}>
+              <Gradient diagonal rounded={18} stops={[colors.blue, colors.violet]} />
               <Ionicons name="person" size={23} color="#FFFFFF" />
             </View>
             <View style={styles.badgeStar}>
-              <Text style={styles.badgeStarText}>★</Text>
+              <Ionicons name="star" size={10} color="#FFFFFF" />
             </View>
           </View>
 
@@ -140,17 +139,15 @@ export default function ProfileScreen() {
             <Text style={styles.profileNickname} numberOfLines={undefined}>
               {nickname || t('profile.defaultNickname')}
             </Text>
-            <View style={styles.streakBadge}>
-              <Text style={styles.streakBadgeText}>
-                {streakDays > 0 ? t('profile.streakDays', { n: streakDays }) : t('profile.streakToday')}
-              </Text>
-            </View>
+            <Text style={styles.streakBadgeText}>
+              {streakDays > 0 ? t('profile.streakDays', { n: streakDays }) : t('profile.streakToday')}
+            </Text>
           </View>
 
           <Touch
             accessibilityRole="button"
             accessibilityLabel={t('profile.nickname')}
-            hitSlop={{ top: 8, bottom: 8, left: 6, right: 6 }}
+            hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
             style={styles.editProfileBtn}
             onPress={() => {
               setNicknameDraft(nickname);
@@ -158,7 +155,7 @@ export default function ProfileScreen() {
             }}
             activeOpacity={0.7}
           >
-            <Text style={styles.editProfileBtnText}>{t('profile.editProfile')} ✎</Text>
+            <Ionicons name="create-outline" size={17} color={colors.textPrimary} />
           </Touch>
         </View>
 
@@ -339,24 +336,24 @@ export default function ProfileScreen() {
 
 const makeStyles = (colors, layout) => StyleSheet.create({
   screen: { flex: 1, backgroundColor: colors.background },
-  header: { paddingHorizontal: layout.inset, paddingBottom: 8 },
-  title: { ...typography.pageTitle, color: colors.textPrimary },
-  subtitle: { fontSize: 13, color: colors.textSecondary, marginTop: 2, fontWeight: '400' },
-  content: { paddingHorizontal: layout.inset, paddingTop: 4 },
+  header: { paddingHorizontal: layout.inset + 2, paddingBottom: 10 },
+  title: { ...typography.pageTitle, letterSpacing: -0.3, color: colors.textPrimary },
+  content: { paddingHorizontal: layout.inset + 2, paddingTop: 2 },
 
   fancyProfileCard: {
     flexDirection: 'row',
     alignItems: 'center',
     backgroundColor: colors.card,
-    borderRadius: radius.xl,
-    padding: layout.inset,
+    borderRadius: radius.lg,
+    paddingVertical: 16,
+    paddingHorizontal: 18,
     marginBottom: 14,
   },
   avatarFancyWrap: { position: 'relative', marginRight: 14 },
   avatarFancy: {
-    width: 48,
-    height: 48,
-    borderRadius: 24,
+    width: 54,
+    height: 54,
+    borderRadius: 18,
     backgroundColor: colors.primary,
     alignItems: 'center',
     justifyContent: 'center',
@@ -365,63 +362,55 @@ const makeStyles = (colors, layout) => StyleSheet.create({
     position: 'absolute',
     bottom: -2,
     right: -2,
-    width: 18,
-    height: 18,
-    borderRadius: 9,
+    width: 19,
+    height: 19,
+    borderRadius: 10,
     backgroundColor: '#F59E0B',
     alignItems: 'center',
     justifyContent: 'center',
     borderWidth: 2,
     borderColor: colors.card,
   },
-  badgeStarText: { color: '#FFFFFF', fontSize: 10, fontWeight: '700' },
-  profileTextWrap: { flex: 1, justifyContent: 'center' },
-  profileNickname: { ...typography.heading, color: colors.textPrimary, marginBottom: 4 },
-  streakBadge: {
-    alignSelf: 'flex-start',
-    backgroundColor: colors.primaryTint,
-    paddingHorizontal: 8,
-    paddingVertical: 2,
-    borderRadius: 10,
-  },
-  streakBadgeText: { fontSize: 13, fontWeight: '600', color: colors.primaryStrong },
+  profileTextWrap: { flex: 1, justifyContent: 'center', gap: 3 },
+  profileNickname: { fontSize: 17, fontWeight: '600', letterSpacing: -0.2, color: colors.textPrimary },
+  streakBadgeText: { fontSize: 12.5, fontWeight: '500', color: colors.primaryStrong },
   editProfileBtn: {
-    maxWidth: '40%',
-    minHeight: 34, justifyContent: 'center', alignItems: 'center',
-    paddingHorizontal: 12,
-    paddingVertical: 6,
+    width: 36,
+    minHeight: 36,
+    justifyContent: 'center',
+    alignItems: 'center',
     borderRadius: 99,
     backgroundColor: colors.surfaceSecondary,
   },
-  editProfileBtnText: { textAlign: 'center', fontSize: 12, fontWeight: '600', color: colors.textSecondary },
 
   card: {
     backgroundColor: colors.card,
     borderRadius: radius.lg,
-    paddingVertical: 4,
-    paddingHorizontal: 14,
-    marginBottom: 14,
+    paddingVertical: 2,
+    paddingHorizontal: 16,
+    marginBottom: 8,
   },
   sectionHeader: {
-    fontSize: 13,
+    fontSize: 12.5,
     color: colors.textSecondary,
     fontWeight: '600',
-    marginTop: 10,
+    letterSpacing: 0.2,
+    marginTop: 18,
     marginBottom: 8,
-    marginLeft: 4,
+    marginLeft: 6,
   },
-  row: { minHeight: 48, flexDirection: 'row', alignItems: 'center', gap: 10, paddingVertical: 8, paddingHorizontal: 4 },
+  row: { minHeight: 52, flexDirection: 'row', alignItems: 'center', gap: 12, paddingVertical: 8, paddingHorizontal: 2 },
   iconHolder: {
-    width: 28,
-    height: 28,
-    borderRadius: 10,
+    width: 30,
+    height: 30,
+    borderRadius: 9,
     alignItems: 'center',
     justifyContent: 'center',
   },
   rowLabel: { flex: 1, ...typography.row, color: colors.textPrimary },
   rowValue: { maxWidth: '46%', fontSize: 13, color: colors.textSecondary, marginRight: 4, fontWeight: '400' },
-  divider: { height: 1, backgroundColor: colors.hairline, marginHorizontal: 6 },
-  footer: { textAlign: 'center', fontSize: 12, color: colors.textSecondary, marginTop: 12, fontWeight: '400' },
+  divider: { height: 0.5, backgroundColor: colors.hairline, marginLeft: 44 },
+  footer: { textAlign: 'center', fontSize: 12, color: colors.textSecondary, marginTop: 20, fontWeight: '400' },
 
   dialogTitle: { ...typography.heading, color: colors.textPrimary, textAlign: 'center', marginBottom: 8 },
   dialogSub: { fontSize: 13, color: colors.textSecondary, marginTop: 2, marginBottom: 8, lineHeight: 18 },
@@ -445,14 +434,14 @@ const makeStyles = (colors, layout) => StyleSheet.create({
   appearancePill: {
     flex: 1,
     minHeight: 48, flexWrap: 'wrap',
-    borderRadius: 12,
+    borderRadius: 14,
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
     gap: 6,
-    borderWidth: 1.5,
-    borderColor: colors.divider,
-    backgroundColor: colors.card,
+    borderWidth: 1,
+    borderColor: 'transparent',
+    backgroundColor: colors.surfaceSecondary,
   },
   appearancePillActive: {
     borderColor: colors.primary,

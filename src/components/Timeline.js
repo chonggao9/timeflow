@@ -296,7 +296,7 @@ export default function Timeline({
                     <View style={styles.segmentRow}>
                       <View style={{ width: 42 }} />
                       <View style={styles.segmentLineCol}>
-                        <View style={{ flex: 1, borderLeftWidth: 2, borderStyle: 'dashed', borderColor: colors.textSecondary }} />
+                        <View style={{ flex: 1, borderLeftWidth: 1.5, borderStyle: 'dashed', borderColor: colors.divider }} />
                       </View>
                       <View style={styles.segmentContent}>
                         <Touch
@@ -371,20 +371,18 @@ const makeStyles = (colors) =>
       color: colors.textSecondary,
     },
     tripCard: {
-      backgroundColor: colors.card,
-      borderWidth: 0.5,
-      borderColor: colors.hairline,
-      borderRadius: radius.lg,
-      overflow: 'hidden',
-      marginBottom: 12,
+      borderTopWidth: 0.5,
+      borderTopColor: colors.hairline,
+      paddingTop: 6,
+      marginBottom: 8,
     },
     tripHeader: {
       flexDirection: 'row',
       alignItems: 'center',
       justifyContent: 'space-between',
-      paddingHorizontal: 15,
-      paddingTop: 13,
-      paddingBottom: 10,
+      paddingHorizontal: 2,
+      paddingTop: 6,
+      paddingBottom: 8,
       gap: 8,
     },
     tripHeaderLeft: {
@@ -477,7 +475,7 @@ const makeStyles = (colors) =>
       color: colors.primaryStrong,
     },
     tripActionsRow: {
-      paddingHorizontal: 15, paddingBottom: 10, paddingTop: 0, flexWrap: 'wrap',
+      paddingHorizontal: 2, paddingBottom: 8, paddingTop: 0, flexWrap: 'wrap',
       flexDirection: 'row',
       alignItems: 'center',
       gap: 8,
@@ -507,11 +505,11 @@ const makeStyles = (colors) =>
       flexDirection: 'row',
       alignItems: 'center',
       backgroundColor: colors.primaryTint,
-      marginHorizontal: 14,
-      marginBottom: 4,
+      marginHorizontal: 2,
+      marginBottom: 6,
       paddingHorizontal: 10,
       paddingVertical: 5,
-      borderRadius: 9,
+      borderRadius: 10,
       gap: 5,
     },
     ongoingBannerText: {
@@ -521,9 +519,9 @@ const makeStyles = (colors) =>
       flex: 1,
     },
     trackContainer: {
-      paddingHorizontal: 14,
-      paddingTop: 8,
-      paddingBottom: 14,
+      paddingHorizontal: 0,
+      paddingTop: 4,
+      paddingBottom: 8,
     },
     nodeRow: {
       flexDirection: 'row',
@@ -593,22 +591,18 @@ const makeStyles = (colors) =>
       minHeight: 48,
       flexDirection: 'row',
       alignItems: 'center',
-      paddingHorizontal: 14,
-      paddingVertical: 10,
+      paddingHorizontal: 6,
+      paddingVertical: 9,
       gap: 8,
-      backgroundColor: colors.surfaceSecondary,
-      borderWidth: 1,
-      borderColor: colors.hairline,
+      backgroundColor: 'transparent',
       borderRadius: radius.md,
     },
     pointCardCurrent: {
       backgroundColor: colors.primaryTint,
-      borderWidth: 1.5,
-      borderColor: colors.primaryStrong,
+      paddingHorizontal: 12,
     },
     pointCardStart: {
-      backgroundColor: colors.surfaceSecondary,
-      borderColor: colors.divider,
+      backgroundColor: 'transparent',
     },
     pointInfoCol: {
       flex: 1,

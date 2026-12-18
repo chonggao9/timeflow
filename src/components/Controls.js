@@ -17,7 +17,7 @@ export function Btn({ label, onPress, variant = 'primary', disabled, loading }) 
   const fg = gradient ? colors.white : disabled ? colors.textSecondary : variant === 'primary' ? colors.onPrimary
     : variant === 'dangerFill' ? colors.onError
     : variant === 'danger' ? colors.err
-    : colors.textSecondary;
+    : colors.textPrimary;
   const content = loading
     ? <ActivityIndicator size="small" color={fg} />
     : <Text style={[styles.btnText, { color: fg }]}>{label}</Text>;
@@ -53,7 +53,7 @@ export function Field({ label, ...props }) {
       {...props}
       accessibilityLabel={label}
       placeholderTextColor={colors.textSecondary}
-      style={[styles.input, { backgroundColor: colors.card, color: colors.textPrimary, borderColor: colors.textSecondary }]}
+      style={[styles.input, { backgroundColor: colors.surfaceSecondary, color: colors.textPrimary, borderColor: colors.hairline }]}
     />
   );
 }
@@ -68,7 +68,7 @@ export function Dialog({ visible, onClose, children, sheet = false, busy = false
         style={[styles.overlay, sheet && styles.bottom, { backgroundColor: colors.scrim }]}>
         <Pressable accessible={false} disabled={busy || !dismissOnBackdrop} style={StyleSheet.absoluteFill} onPress={onClose} />
         <Panel {...(sheet ? { busy: busy || !dismissOnBackdrop, onDismiss: onClose } : {})} accessibilityViewIsModal style={[sheet ? styles.sheet : styles.dialog, { backgroundColor: colors.card }]}>
-          <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={{ padding: layout.inset, paddingBottom: sheet ? 28 : layout.inset, gap: sheet ? 8 : layout.gap }}>
+          <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={{ padding: layout.inset, paddingBottom: sheet ? 30 : layout.inset, gap: sheet ? 12 : layout.gap }}>
             {children}
           </ScrollView>
         </Panel>
@@ -79,13 +79,13 @@ export function Dialog({ visible, onClose, children, sheet = false, busy = false
 
 const styles = StyleSheet.create({
   btn: {
-    minWidth: 48, minHeight: 48, flexGrow: 1, flexShrink: 1, padding: 10,
-    borderRadius: radius.md, alignItems: 'center', justifyContent: 'center',
+    minWidth: 48, minHeight: 48, flexGrow: 1, flexShrink: 1, paddingVertical: 12, paddingHorizontal: 16,
+    borderRadius: radius.action, alignItems: 'center', justifyContent: 'center',
   },
-  btnText: { fontSize: 14, fontWeight: '600', textAlign: 'center' },
-  input: { minHeight: 48, borderRadius: radius.sm, borderWidth: 1, paddingHorizontal: 12, paddingVertical: 8, fontSize: 14 },
-  overlay: { flex: 1, alignItems: 'center', justifyContent: 'center', padding: 16 },
+  btnText: { fontSize: 14.5, fontWeight: '600', textAlign: 'center', letterSpacing: 0.1 },
+  input: { minHeight: 48, borderRadius: radius.md, borderWidth: 1, paddingHorizontal: 14, paddingVertical: 10, fontSize: 14 },
+  overlay: { flex: 1, alignItems: 'center', justifyContent: 'center', padding: 18 },
   bottom: { justifyContent: 'flex-end', padding: 0 },
-  dialog: { width: '100%', maxWidth: 420, maxHeight: '85%', borderRadius: radius.lg },
-  sheet: { width: '100%', borderTopLeftRadius: radius.xl, borderTopRightRadius: radius.xl },
+  dialog: { width: '100%', maxWidth: 420, maxHeight: '85%', borderRadius: radius.xl },
+  sheet: { width: '100%', borderTopLeftRadius: radius.sheet, borderTopRightRadius: radius.sheet },
 });

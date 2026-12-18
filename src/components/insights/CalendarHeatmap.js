@@ -132,9 +132,9 @@ export default function CalendarHeatmap({
 const styles = StyleSheet.create({
   container: {
     borderRadius: 20,
-    borderWidth: 1,
-    paddingVertical: 16, paddingHorizontal: 8,
-    marginVertical: 10,
+    borderWidth: 0.5,
+    paddingVertical: 16, paddingHorizontal: 10,
+    marginVertical: 8,
     ...shadow.card,
   },
   calendar: { flexGrow: 1 },

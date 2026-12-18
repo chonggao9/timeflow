@@ -30,11 +30,21 @@ export default function FocusRestView({
   }, [tips.length]);
 
   return (
-    <ScrollView contentContainerStyle={{ padding: 16, paddingTop: insets.top + 20, gap: 16, alignSelf: 'center', width: '100%', maxWidth: 540 }}>
+    <ScrollView contentContainerStyle={{
+      flexGrow: 1,
+      justifyContent: 'center',
+      paddingHorizontal: 20,
+      paddingTop: insets.top + 20,
+      paddingBottom: 28,
+      gap: 22,
+      alignSelf: 'center',
+      width: '100%',
+      maxWidth: 540,
+    }}>
       <FocusDial ratio={restTimeLeftSec / totalSec} time={formatTime(restTimeLeftSec)} color={colors.accent}
         label={t(isLongRest ? 'pomodoro.longRestTitle' : 'pomodoro.shortRestTitle')}
         goal={t('pomodoro.restTitle')} breathe={!reduceMotion} />
-      <Text style={{ color: colors.textSecondary, textAlign: 'center', fontSize: 14 }}>{tips[tipIndex]}</Text>
+      <Text style={{ color: colors.textSecondary, textAlign: 'center', fontSize: 14, lineHeight: 20 }}>{tips[tipIndex]}</Text>
       <Btn label={t('pomodoro.skipRest')} onPress={onSkipRest} />
     </ScrollView>
   );

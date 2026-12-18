@@ -21,6 +21,9 @@ const QUICK_MINUTES = [5, 15, 25, 45];
 const MORE_MINUTES = [FOCUS_MIN_LIMIT, 10, 20, 30, 60, 90, FOCUS_MAX_LIMIT];
 
 export default function FocusIdleView({
+  topInset = 0,
+  dateLabel,
+  themeAction,
   tip,
   colors,
   t,
@@ -88,8 +91,8 @@ export default function FocusIdleView({
         style={[
           styles.goalInputWrap,
           {
-            backgroundColor: colors.background,
-            borderColor: colors.textSecondary,
+            backgroundColor: colors.surfaceSecondary,
+            borderColor: colors.hairline,
           },
         ]}
       >
@@ -185,84 +188,124 @@ export default function FocusIdleView({
 
   const edit = () => setIsTaskExpanded(true);
   const close = () => setIsTaskExpanded(false);
-  const pill = [colors.panel, { borderRadius: 99, paddingHorizontal: 14, paddingVertical: 6, justifyContent: 'center', minHeight: 38, flexShrink: 1 }];
-  const pillHitSlop = { top: 6, bottom: 6, left: 4, right: 4 };
+  const iconCircle = { width: 36, minHeight: 36, borderRadius: 99, backgroundColor: colors.surfaceSecondary, alignItems: 'center', justifyContent: 'center' };
+  const pillHitSlop = { top: 6, bottom: 6, left: 6, right: 6 };
   const goal = currentGoalTrimmed || t('pomodoro.foldGoalSummaryEmpty');
   return (
     <View style={{ flex: 1, width: '100%', maxWidth: 540, alignSelf: 'center' }}>
+      <View style={{
+        paddingTop: topInset ? topInset + 10 : 8,
+        paddingBottom: 4,
+        paddingHorizontal: layout.inset + 2,
+        flexDirection: 'row',
+        alignItems: 'center',
+        justifyContent: 'space-between',
+        gap: 10,
+      }}>
+        <Touch style={{ flex: 1, gap: 3 }} hitSlop={pillHitSlop} accessibilityRole="button" onPress={onOpenHistory}>
+          {!!dateLabel && (
+            <Text style={{ color: colors.textSecondary, fontSize: 12, fontWeight: '500', letterSpacing: 0.2 }}>
+              {dateLabel}
+            </Text>
+          )}
+          <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6, flexWrap: 'wrap' }}>
+            <View style={{ width: 7, height: 7, borderRadius: 99, backgroundColor: colors.accent }} />
+            <Text numberOfLines={2} style={{ fontSize: 13.5, color: colors.textPrimary }}>
+              {t('focus_today')} <Text style={{ fontWeight: '600' }}>{todayDuration}</Text>
+              <Text style={{ fontSize: 12.5, color: colors.textSecondary }}>{' · ' + t('insights.rangeTotalPomodoros', { n: todayCount })}</Text>
+            </Text>
+          </View>
+        </Touch>
+        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
+          <Touch style={iconCircle} hitSlop={pillHitSlop} accessibilityRole="button"
+            accessibilityLabel={t('pomodoro.historyTitle')} onPress={onOpenHistory}>
+            <Ionicons name="time-outline" size={17} color={colors.textPrimary} />
+          </Touch>
+          {themeAction}
+        </View>
+      </View>
+
       <ScrollView
         style={{ flex: 1 }}
         showsVerticalScrollIndicator={false}
         contentContainerStyle={{
           flexGrow: 1,
           justifyContent: 'space-between',
-          paddingHorizontal: layout.inset,
+          paddingHorizontal: layout.inset + 2,
           paddingTop: 6,
-          paddingBottom: 8,
-          gap: height < 740 ? 10 : layout.gap + 2,
+          paddingBottom: 10,
+          gap: height < 740 ? 12 : layout.gap + 4,
         }}
       >
-        <View style={{ gap: 8 }}>
-          {tip}
-          <View style={{ flexDirection: 'row', gap: 8, alignItems: 'center', justifyContent: 'space-between' }}>
-            <Touch style={pill} hitSlop={pillHitSlop} accessibilityRole="button" onPress={onOpenHistory}>
-              <Text numberOfLines={2} style={{ fontSize: 13, color: colors.textPrimary }}>
-                {t('focus_today')} <Text style={{ color: colors.primary, fontWeight: '600' }}>{todayDuration}</Text>
-                <Text style={{ fontSize: 12, color: colors.textSecondary }}>{' · ' + t('insights.rangeTotalPomodoros', { n: todayCount })}</Text>
-              </Text>
-            </Touch>
-            <Touch style={pill} hitSlop={pillHitSlop} accessibilityRole="button" onPress={onOpenHistory}>
-              <Text style={{ fontSize: 13, color: colors.textPrimary, fontWeight: '600' }}><Ionicons name="time-outline" size={14} /> {t('pomodoro.historyTitle')}</Text>
-            </Touch>
-          </View>
-        </View>
+        {tip ? <View>{tip}</View> : <View />}
         <GestureDetector gesture={panGesture}>
-          <Reanimated.View collapsable={false} style={{ paddingVertical: 4 }}>
+          <Reanimated.View collapsable={false} style={{ paddingVertical: 6 }}>
             <FocusDial compact={height < 740} ratio={durationMin / 60} color={selectedCategoryMeta.color} label={selectedCategoryMeta.name}
               goal={goal} time={String(durationMin).padStart(2, '0') + ':00'} onEdit={edit} />
           </Reanimated.View>
         </GestureDetector>
         <View style={{ gap: layout.gap }}>
-          <View style={{ flexDirection: 'row', backgroundColor: colors.surfaceSecondary, padding: 4, gap: 4, borderRadius: 16 }}>
+          <View style={{ flexDirection: 'row', backgroundColor: colors.surfaceSecondary, padding: 3, gap: 3, borderRadius: 14 }}>
             {[...QUICK_MINUTES, null].map(min => {
               const selected = min ? min === durationMin : !QUICK_MINUTES.includes(durationMin);
               return (
                 <Touch key={min || 'more'} accessibilityRole="button" accessibilityState={{ selected }}
-                  hitSlop={{ top: 4, bottom: 4 }}
+                  hitSlop={{ top: 5, bottom: 5 }}
                   onPress={min ? () => onSelectDuration(min) : handleOpenCustom}
-                  style={[styles.quickPresetChip, selected && colors.panel]}>
-                  <Text style={{ fontSize: 15, fontWeight: '600', color: selected ? colors.primaryStrong : colors.textPrimary }}>{min || (selected ? durationMin : '•••')}</Text>
-                  <Text style={{ textAlign: 'center', fontSize: 11, color: colors.textSecondary }}>{t(min ? 'common.minutes' : 'focus_more')}</Text>
+                  style={[styles.quickPresetChip, selected && { backgroundColor: colors.card, ...(colors.shadow?.sm || {}) }]}>
+                  <Text style={{ fontSize: 14.5, fontWeight: selected ? '600' : '500', color: selected ? colors.primaryStrong : colors.textSecondary, fontVariant: ['tabular-nums'] }}>{min || (selected ? durationMin : '•••')}</Text>
+                  <Text style={{ textAlign: 'center', fontSize: 11, color: selected ? colors.primaryStrong : colors.textSecondary }}>{t(min ? 'common.minutes' : 'focus_more')}</Text>
                 </Touch>
               );
             })}
           </View>
-          <View style={{ flexDirection: 'row', gap: layout.gap }}>
-            <Touch accessibilityRole="button" onPress={edit} style={[colors.panel, { flex: 1.2, minHeight: 58, flexDirection: 'row', alignItems: 'center', gap: 10, paddingHorizontal: 14, paddingVertical: 11 }]}>
-              <Ionicons name="bookmark-outline" size={20} color={selectedCategoryMeta.color} />
-              <View style={{ flex: 1, gap: 2 }}>
-                <Text numberOfLines={1} style={{ color: colors.textSecondary, fontSize: 12 }}>{t('csv_goal')} · {selectedCategoryMeta.name}</Text>
-                <Text numberOfLines={fontScale > 1.15 ? 2 : 1} style={{ color: colors.textPrimary, ...typography.row }}>{goal}</Text>
-              </View>
+          <View style={[colors.panel, {
+            minHeight: 52,
+            borderRadius: 16,
+            flexDirection: 'row',
+            alignItems: 'center',
+            paddingLeft: 14,
+            paddingRight: 8,
+            paddingVertical: 6,
+            gap: 10,
+          }]}>
+            <Touch accessibilityRole="button" onPress={edit} hitSlop={{ top: 6, bottom: 6 }}
+              style={{ flex: 1, minHeight: 40, flexDirection: 'row', alignItems: 'center', gap: 10 }}>
+              <View style={{ width: 9, height: 9, borderRadius: 99, backgroundColor: selectedCategoryMeta.color }} />
+              <Text numberOfLines={fontScale > 1.15 ? 2 : 1} style={{ flex: 1, color: colors.textPrimary, ...typography.row }}>
+                {goal}
+              </Text>
             </Touch>
+            <View style={{ width: 1, height: 20, backgroundColor: colors.hairline }} />
             {ambientPicker}
           </View>
         </View>
       </ScrollView>
-      <View style={{ paddingHorizontal: layout.inset, paddingTop: 4, paddingBottom: 10 }}>
+      <View style={{ paddingHorizontal: layout.inset + 2, paddingTop: 2, paddingBottom: 14 }}>
         <Btn label={t('pomodoro.startFocus')} onPress={onStartFocus} />
       </View>
       <Dialog sheet visible={isTaskExpanded} onClose={close}>
         <Text accessibilityRole="header" style={{ color: colors.textPrimary, ...typography.heading }}>{t('home.renameFocusTitle')}</Text>
         {goalFields}
         <View style={[styles.presets, { marginVertical: 8 }]}>
-          {FOCUS_CATEGORIES.map(item => (
-            <Touch key={item.key} accessibilityRole="radio" accessibilityState={{ checked: category === item.key }}
-              style={[styles.presetChip, { width: '30%', backgroundColor: category === item.key ? colors.primaryTint : colors.surfaceSecondary }]}
-              onPress={() => onSelectCategory(item.key)}>
-              <Text style={{ color: colors.textPrimary }}>{category === item.key && '✓ '}{t(item.i18nKey)}</Text>
-            </Touch>
-          ))}
+          {FOCUS_CATEGORIES.map(item => {
+            const checked = category === item.key;
+            return (
+              <Touch key={item.key} accessibilityRole="radio" accessibilityState={{ checked }}
+                style={[styles.presetChip, {
+                  width: '30%',
+                  flexDirection: 'row',
+                  gap: 6,
+                  borderWidth: 1,
+                  borderColor: checked ? item.color : 'transparent',
+                  backgroundColor: checked ? colors.primaryTint : colors.surfaceSecondary,
+                }]}
+                onPress={() => onSelectCategory(item.key)}>
+                <View style={{ width: 7, height: 7, borderRadius: 99, backgroundColor: item.color }} />
+                <Text style={{ color: colors.textPrimary, fontWeight: checked ? '600' : '500', fontSize: 13 }}>{t(item.i18nKey)}</Text>
+              </Touch>
+            );
+          })}
         </View>
         <Btn label={t('common.done')} onPress={close} />
       </Dialog>
@@ -320,8 +363,8 @@ const styles = StyleSheet.create({
     alignItems: 'center', justifyContent: 'center', flexGrow: 1,
   },
   quickPresetChip: {
-    flex: 1, minHeight: 44, paddingVertical: 5, paddingHorizontal: 0, borderRadius: 12,
-    alignItems: 'center', justifyContent: 'center', gap: 1,
+    flex: 1, minHeight: 38, paddingVertical: 4, paddingHorizontal: 2, borderRadius: 11,
+    flexDirection: 'row', alignItems: 'baseline', justifyContent: 'center', gap: 1.5,
   },
   presetText: { ...typography.row },
   modalTitle: {
