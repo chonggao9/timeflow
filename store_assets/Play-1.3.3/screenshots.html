@@ -1,0 +1,80 @@
+<!doctype html>
+<html lang="zh-CN"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>TimeFlow · 手机截图排版</title>
+<style>
+body{max-width:880px;margin:5vh auto;padding:16px;background:#fff8ef;color:#331829;font:16px/1.6 system-ui}
+select,input,button{font:inherit;padding:8px;max-width:95%;margin:6px 0}button{background:#a51836;color:white;border:0;border-radius:8px;padding:10px 20px}button:disabled{opacity:.45}
+canvas{width:min(330px,100%);border-radius:12px}main{display:flex;gap:32px;flex-wrap:wrap}section{flex:1;min-width:250px}
+</style>
+<h1>TimeFlow · 手机截图排版</h1>
+<main><section>
+<p>选择对应语言和页面，导入一张已脱敏的 Android 竖屏截图。仅在本机处理。逐张保存，按编号上传。请先核对画面与标题相符。</p>
+<label>语言 <select id="language"><option>简体中文</option><option>English</option></select></label><br>
+<label>页面 <select id="scene"></select></label><br>
+<input id="file" type="file" accept="image/png,image/jpeg" aria-label="截图"><p id="notice" role="status"></p>
+<button id="save" disabled>保存 1080 × 1920 JPG</button>
+<p>建议使用约 9∶19.5 的竖屏原图。完整保留画面，请勿使用带有真实住址、账号或通知的截图。</p>
+</section><canvas width="1080" height="1920" id="poster"></canvas></main>
+<script>
+const titles=[['留出时间，专心做一件事','沿途打卡，记下每一站','把旅程存成一张小票','点开日期，回看当天记录','本机备份，云端可选'],['Time for one task','Log each stop','Save a trip receipt','Revisit any day','Back up on your terms']]
+const el=id=>document.getElementById(id)
+const lang=el('language'),scene=el('scene'),canvas=el('poster'),ctx=canvas.getContext('2d'),file=el('file'),save=el('save')
+let shot
+function render(){
+ const i=scene.selectedIndex
+ const bg=ctx.createLinearGradient(0,0,550,1920)
+ bg.addColorStop(0,'#fff9ec')
+ bg.addColorStop(.65,'#ffddc4')
+ bg.addColorStop(1,'#ff9b79')
+ ctx.fillStyle=bg
+ ctx.fillRect(0,0,1080,1920)
+ ctx.fillStyle='#b31c38'
+ ctx.textAlign='center'
+ ctx.font='bold 40px Arial'
+ ctx.fillText('TimeFlow   /   0'+(i+1),540,86)
+ ctx.font='bold 72px "Microsoft YaHei", Arial'
+ ctx.fillStyle='#331829'
+ ctx.fillText(titles[lang.selectedIndex][i],540,196,980)
+ ctx.fillStyle='#e83040'
+ ctx.fill(new Path2D('M0 1620 Q260 1500 540 1640 T1080 1510 V1920 H0Z'))
+ if(!shot)return
+ const scale=Math.min(972/shot.width,1600/shot.height)
+ const w=shot.width*scale,h=shot.height*scale
+ ctx.shadowColor='#52102342'
+ ctx.shadowBlur=52
+ ctx.drawImage(shot,(1080-w)/2,1060-h/2,w,h)
+ ctx.shadowBlur=0
+}
+function labels(){
+ const current=Math.max(scene.selectedIndex,0)
+ scene.replaceChildren(...titles[lang.selectedIndex].map((s,i)=>new Option(i+1+' · '+s)))
+ scene.selectedIndex=current
+ render()
+}
+lang.onchange=labels
+scene.onchange=render
+file.onchange=async()=>{
+ const f=file.files[0]
+ shot=undefined
+ save.disabled=true
+ render()
+ if(!f)return
+ try{
+ const img=await createImageBitmap(f)
+ if(f!==file.files[0])return
+ if(img.width>=img.height)throw Error()
+ shot=img
+ render()
+ el('notice').textContent=img.height<1600?'原图偏小，建议使用更高清的截图。':'请检查截图内容和语言。'
+ save.disabled=false
+ }catch{el('notice').textContent='请选择可读取的竖屏 PNG 或 JPG。'}
+}
+save.onclick=()=>canvas.toBlob(blob=>{
+ const a=document.createElement('a')
+ a.href=URL.createObjectURL(blob)
+ a.download='phone-'+(scene.selectedIndex+1)+'-'+(lang.selectedIndex?'en':'zh')+'.jpg'
+ a.click()
+ setTimeout(()=>URL.revokeObjectURL(a.href),5000)
+},'image/jpeg',0.96)
+labels()
+</script></html>

@@ -1,0 +1,6 @@
+• Hold and slide the dial to set focus time. Saved early finishes count toward time only.
+• Add missed stops, edit times within a day and undo check-ins within five seconds.
+• Tap a calendar date for details. Search and filter focus sessions and trips.
+• Check local backups and WebDAV uploads separately. Preview files before import.
+• Updated spacing and trip receipts. Text follows system font scaling.
+• Removed Android home screen widgets.

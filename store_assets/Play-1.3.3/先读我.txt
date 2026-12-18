@@ -1,0 +1,31 @@
+TimeFlow | Google Play 手机应用资料
+版本 1.3.3（36）   com.chonggao.timeflow
+
+一、主要商品详情
+中文 zh-CN 和美式英语 en-US 各自独立。将 title.txt、short.txt、full.txt 的内容分别粘贴到应用名称、简短说明、完整说明。release.txt 供版本更新说明使用，首次发布可跳过。若这是从含小组件的版本升级，请保留移除小组件的提示。
+
+图标使用 common/icon-512.png，两个语言共用。置顶大图使用各语言文件夹的 feature-1024x500.png。
+置顶大图替代文字建议
+中文　TimeFlow 时钟从山间升起，一条小路通向定位标记。
+英文　A TimeFlow clock rises over hills as a winding road leads to a location pin.
+
+二、联系信息和分类
+建议应用类别　效率（Productivity）
+支持邮箱　chonggao9@gmail.com（来自隐私政策，请确认可收信）
+项目主页　https://github.com/chonggao9/timeflow （可选，公开可访问时填写）
+隐私政策　https://chonggao9.github.io/timeflow/privacy.html （已检查网页可访问）
+应用访问说明　核心功能无需注册或登录。可跳过定位授权进行打卡。WebDAV 云端副本需要用户自行配置存储服务。
+审核英文参考　Core features work without a TimeFlow account. You can decline location access and still check in. Optional cloud backups require a WebDAV server configured by the user.
+
+三、手机宣传图与截图
+preview.png 为中英总览，勿作为单张截图上传。每种语言的 poster-01 至 04 均为 1080 × 1920 宣传海报，依次讲述番茄专注、沿途打卡、行程小票和周统计。界面按功能重新排版，站名与数据为示例，并非 APK 原始截图。应用首页地图是示意图，不表示连续 GPS 跟踪。
+Google Play 手机截图位需要准确呈现应用实际体验。建议使用至少两张当前 Android 版本实际截图，优先展示专注和出行。仅在与发布版一致时使用相应宣传图。不要将示意界面作为实机截图提交。
+可选工具：解压后在 Chrome 打开 screenshots.html，选择语言和页面，导入对应 Android 竖屏原图并保存 JPG。仅在本机处理，不翻译原图。请避开私人地址和账号。建议展示专注倒计时、出行站点、小票、统计和备份。
+四、发布前由账号持有人核对
+开发者公开名称、法定主体、地址、电话及结算资料按已验证的账号信息填写。定价、投放地区、目标受众、广告声明和内容分级按实际情况在控制台确认。
+依据最终 AAB 和所用 SDK 核实数据安全表，重点检查定位、地址反查、Google Maps、可选 WebDAV 上传和明文备份。仅凭本机存储不能断定没有数据传出设备。确认版本代码 36 尚可使用。
+本资料包不包含 AAB，也未执行任何上传或发布。
+
+Google Play 官方说明
+https://support.google.com/googleplay/android-developer/answer/9859152?hl=zh-Hans
+https://support.google.com/googleplay/android-developer/answer/9866151?hl=zh-Hans
