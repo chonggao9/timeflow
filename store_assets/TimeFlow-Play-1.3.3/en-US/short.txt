@@ -1,1 +1,0 @@
-Set a Pomodoro timer, log stops along the way and save a trip receipt.
