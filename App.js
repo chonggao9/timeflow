@@ -63,7 +63,7 @@ function Dock({ state, descriptors, navigation }) {
               }}>
                 {options.tabBarIcon({ focused, color })}
               </View>
-              <Text style={{ color, fontWeight: focused ? '600' : '500', fontSize: 11, textAlign: 'center' }}>{options.tabBarLabel}</Text>
+              <Text numberOfLines={1} adjustsFontSizeToFit style={{ color, fontWeight: focused ? '600' : '500', fontSize: 11, textAlign: 'center' }}>{options.tabBarLabel}</Text>
             </Touch>
           );
         })}
@@ -178,7 +178,7 @@ function PrivacyModal({ visible, onAgree }) {
                 onPress={onAgree}
                 activeOpacity={0.8}
               >
-                <Text style={[privacyStyles.btnText, { color: '#FFFFFF', fontWeight: '600' }]}>
+                <Text style={[privacyStyles.btnText, { color: colors.onPrimary, fontWeight: '600' }]}>
                   {t('privacy_agree')}
                 </Text>
               </TouchableOpacity>
@@ -186,7 +186,7 @@ function PrivacyModal({ visible, onAgree }) {
         </ScrollView>
       </View>
 
-      <Modal visible={showDoc} animationType="slide" onRequestClose={() => setShowDoc(false)}>
+      <Modal visible={showDoc} statusBarTranslucent animationType="slide" onRequestClose={() => setShowDoc(false)}>
         <PrivacyAgreement onClose={() => setShowDoc(false)} />
       </Modal>
     </Modal>

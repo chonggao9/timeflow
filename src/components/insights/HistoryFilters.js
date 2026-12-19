@@ -1,10 +1,10 @@
 import { Touch } from '../Surface';
 import React, { useState } from 'react';
-import { View, Text, ScrollView, StyleSheet } from 'react-native';
+import { View, Text, StyleSheet, useWindowDimensions } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { useTheme } from '../../theme/ThemeContext';
 import { useI18n } from '../../i18n/LanguageContext';
-import { Field } from '../Controls';
+import { Btn, Dialog, Field } from '../Controls';
 
 const initial = { range: 'all', query: '', kind: null };
 
@@ -20,25 +20,44 @@ export function HistoryFilters({ state, title, placeholder, allKinds, options, o
   const { t } = useI18n();
   const { filters, active, reset, set } = state;
 
+  const { width, fontScale } = useWindowDimensions();
+  const [open, setOpen] = useState(null);
+
   function chips(field, choices) {
+    const current = choices.find(item => item.key === filters[field]) || choices[0];
+    const quick = width < 360 || fontScale > 1.15 ? [current]
+      : [choices[0], current === choices[0] ? choices[1] : current];
+    const select = key => {
+      set({ ...filters, [field]: key });
+      setOpen(null);
+    };
+    const option = ({ key, label }) => {
+      const selected = filters[field] === key;
+      return (
+        <Touch key={key ?? 'any'} accessibilityRole="button" accessibilityState={{ selected }}
+          onPress={() => selected && open === null ? setOpen(field) : select(key)}
+          style={[styles.chip, { backgroundColor: selected ? colors.primaryTint : colors.surfaceSecondary,
+            borderColor: selected ? colors.primary : 'transparent' }]}>
+          <Text style={{ textAlign: 'center', fontSize: 13, fontWeight: selected ? '600' : '500', color: selected ? colors.primaryStrong : colors.textSecondary }}>
+            {label}
+          </Text>
+        </Touch>
+      );
+    };
     return (
-      <ScrollView horizontal keyboardShouldPersistTaps="handled" showsHorizontalScrollIndicator={false}
-        contentContainerStyle={{ gap: 6 }}>
-        {choices.map(({ key, label }) => {
-          const selected = filters[field] === key;
-          return (
-            <Touch key={key ?? 'any'} accessibilityRole="button" accessibilityState={{ selected }}
-              hitSlop={{ top: 5, bottom: 5 }}
-              onPress={() => set({ ...filters, [field]: key })}
-              style={[styles.chip, { backgroundColor: selected ? colors.primaryTint : colors.surfaceSecondary,
-                borderColor: selected ? colors.primary : 'transparent' }]}>
-              <Text style={{ fontSize: 13, fontWeight: selected ? '600' : '500', color: selected ? colors.primaryStrong : colors.textSecondary }}>
-                {label}
-              </Text>
-            </Touch>
-          );
-        })}
-      </ScrollView>
+      <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
+        {quick.map(option)}
+        <Touch accessibilityRole="button" accessibilityLabel={choices[0].label + ' · ' + t('focus_more')}
+          style={styles.action} onPress={() => setOpen(field)}>
+          <Ionicons name="ellipsis-horizontal" size={22} color={colors.primaryStrong} />
+        </Touch>
+        {open === field && (
+          <Dialog sheet visible onClose={() => setOpen(null)}>
+            {choices.map(option)}
+            <Btn variant="ghost" label={t('common.cancel')} onPress={() => setOpen(null)} />
+          </Dialog>
+        )}
+      </View>
     );
   }
 
@@ -46,15 +65,15 @@ export function HistoryFilters({ state, title, placeholder, allKinds, options, o
     <View style={{ gap: 8, paddingHorizontal: 16, paddingBottom: 12 }}>
       <View style={styles.row}>
         <Text accessibilityRole="header" style={{ flex: 1, color: colors.textPrimary, fontSize: 18, fontWeight: '600' }}>{title}</Text>
-        {active && (
-          <Touch style={styles.action} accessibilityRole="button" onPress={reset}>
-            <Text style={{ color: colors.primaryStrong, fontWeight: '600' }}>{t('history_reset')}</Text>
-          </Touch>
-        )}
         <Touch style={styles.action} accessibilityRole="button" accessibilityLabel={t('common_close')} onPress={onClose}>
           <Ionicons name="close" color={colors.textPrimary} size={24} />
         </Touch>
       </View>
+      {active && (
+        <Touch style={[styles.action, { alignSelf: 'flex-start' }]} accessibilityRole="button" onPress={reset}>
+          <Text style={{ color: colors.primaryStrong, fontWeight: '600' }}>{t('history_reset')}</Text>
+        </Touch>
+      )}
       <Field label={placeholder} placeholder={placeholder} returnKeyType="search" value={filters.query}
         onChangeText={query => set({ ...filters, query })} />
       {chips('range', [
@@ -81,6 +100,6 @@ export function HistoryEmpty({ hasRecords, label }) {
 const styles = StyleSheet.create({
   row: { flexDirection: 'row', alignItems: 'center', flexWrap: 'wrap' },
   action: { minWidth: 48, minHeight: 48, alignItems: 'center', justifyContent: 'center' },
-  chip: { minWidth: 48, minHeight: 38, paddingHorizontal: 14, borderWidth: 1, borderRadius: 99,
+  chip: { flexShrink: 1, minWidth: 48, minHeight: 48, paddingHorizontal: 14, borderWidth: 1, borderRadius: 99,
     alignItems: 'center', justifyContent: 'center' },
 });

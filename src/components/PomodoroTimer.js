@@ -540,8 +540,7 @@ export default function PomodoroTimer({
   }, [ambient, playAmbientSound]);
 
   const startUndoTimer = useCallback(() => {
-    if (undoTimerRef.current) clearInterval(undoTimerRef.current);
-    setUndoCountdown(5);
+    if (undoTimerRef.current) return;
     let count = 5;
     undoTimerRef.current = setInterval(() => {
       count -= 1;
@@ -626,7 +625,9 @@ export default function PomodoroTimer({
     setTimeLeftSec(totalSec);
     setPhaseAndRef('running');
 
-    startUndoTimer();
+    if (undoTimerRef.current) clearInterval(undoTimerRef.current);
+    undoTimerRef.current = null;
+    setUndoCountdown(5);
     checkPermStatusOnRun();
 
     const persistPromise = persistEngine(st, prev);
@@ -635,7 +636,7 @@ export default function PomodoroTimer({
     if (ambient !== 'none') {
       await playAmbientSound(ambient);
     }
-  }, [durationMin, goalName, t, ambient, ensureEngine, persistEngine, playAmbientSound, startUndoTimer, checkPermStatusOnRun, showPendingHarvest, showToast]);
+  }, [durationMin, goalName, t, ambient, ensureEngine, persistEngine, playAmbientSound, checkPermStatusOnRun, showPendingHarvest, showToast]);
 
   const handleStartPress = useCallback(async () => {
     if (Platform.OS === 'android' || Platform.OS === 'ios') {
@@ -1179,6 +1180,7 @@ export default function PomodoroTimer({
           timeLeftSec={timeLeftSec}
           formatTime={formatTime}
           undoCountdown={undoCountdown}
+          onUndoLayout={startUndoTimer}
           onUndoStart={handleUndoStart}
           permDeniedBanner={permDeniedBanner}
           todayCountOrdinal={formatOrdinal(todaySummary.completedPomodoros + 1, lang)}

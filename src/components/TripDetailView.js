@@ -2,7 +2,6 @@ import { Touch } from './Surface';
 import React, { useMemo } from 'react';
 import { View, Text, ScrollView, StyleSheet } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
-import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import Svg, { Rect, Path, Circle, Text as SvgText } from 'react-native-svg';
 import { useTheme } from '../theme/ThemeContext';
 import { useI18n } from '../i18n/LanguageContext';
@@ -19,7 +18,6 @@ export default function TripDetailView({
   onShowMap,
   onShowReceipt,
 }) {
-  const insets = useSafeAreaInsets();
   const { colors } = useTheme();
   const { t, lang, formatDate } = useI18n();
   const styles = useMemo(() => makeStyles(colors), [colors]);
@@ -74,7 +72,7 @@ export default function TripDetailView({
   return (
     <View style={styles.container}>
       {/* 顶部导航 */}
-      <View style={[styles.topBar, { paddingTop: insets.top + 6 }]}>
+      <View style={styles.topBar}>
         <Touch
           style={styles.backBtn}
           onPress={onClose}
@@ -334,6 +332,7 @@ const makeStyles = (colors) => StyleSheet.create({
     alignItems: 'center',
     gap: 8,
     paddingHorizontal: 16,
+    paddingTop: 6,
     paddingBottom: 10,
     backgroundColor: colors.background,
   },
@@ -450,6 +449,8 @@ const makeStyles = (colors) => StyleSheet.create({
     color: colors.textPrimary,
   },
   cardHeaderRow: {
+    flexWrap: 'wrap',
+    gap: 8,
     flexDirection: 'row',
     justifyContent: 'space-between',
     alignItems: 'baseline',

@@ -137,7 +137,7 @@ export default function TripReceiptModal({ visible, trip, onClose }) {
   const actions = (
     <View style={{ gap: 8, paddingHorizontal: 4 }}>
       <Btn label={t('receipt.saveLocal')} loading={saving} onPress={handleSaveLocal} />
-      <View style={{ flexDirection: 'row', gap: 8 }}>
+      <View style={{ flexDirection: stack ? 'column' : 'row', gap: 8 }}>
         <Btn variant="ghost" label={t('receipt.close')} onPress={onClose} />
         <Btn variant="ghost" label={t('receipt.share')} onPress={handleShare} />
       </View>

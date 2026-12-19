@@ -14,7 +14,7 @@ export default function PrivacyAgreement({ onClose }) {
   return (
     <View style={styles.screen}>
       <View style={[styles.nav, { paddingTop: insets.top }]}>
-        <TouchableOpacity style={styles.back} onPress={onClose}>
+        <TouchableOpacity accessibilityRole="button" accessibilityLabel={t('common_back')} style={styles.back} onPress={onClose}>
           <Ionicons name="chevron-back" size={26} color={colors.textPrimary} />
         </TouchableOpacity>
         <Text style={styles.navTitle}>{t('privacy_title')}</Text>

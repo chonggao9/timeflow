@@ -62,7 +62,7 @@ export default function FocusDial({ ratio, time, label, goal, color, onEdit = un
         </View>
         <Text numberOfLines={1} adjustsFontSizeToFit style={{ fontVariant: ['tabular-nums'], color: colors.textPrimary,
           fontSize: compact ? 50 : 54, letterSpacing: -2.4, fontWeight: '600', includeFontPadding: false }}>{time}</Text>
-        <Text numberOfLines={1} style={{ color: colors.textSecondary, maxWidth: '94%', fontSize: 12.5 }}>{goal}</Text>
+        <Text numberOfLines={1} adjustsFontSizeToFit style={{ color: colors.textSecondary, maxWidth: '94%', fontSize: 12.5 }}>{goal}</Text>
       </Center>
     </View>
   );

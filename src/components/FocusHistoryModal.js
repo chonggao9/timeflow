@@ -6,6 +6,7 @@ import {
   StyleSheet,
   Modal,
   FlatList,
+  useWindowDimensions,
   Alert,
 } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
@@ -34,7 +35,9 @@ export default function FocusHistoryModal({
 }) {
   const { reduced, colors } = useTheme();
   const { t, lang, formatDate } = useI18n();
-  const styles = useMemo(() => makeStyles(colors), [colors]);
+  const { width, fontScale } = useWindowDimensions();
+  const stack = width < 360 || fontScale > 1.15;
+  const styles = useMemo(() => makeStyles(colors, stack), [colors, stack]);
 
   const insets = useSafeAreaInsets();
   const state = useHistoryFilters();
@@ -133,7 +136,7 @@ export default function FocusHistoryModal({
   };
 
   return (
-    <Modal visible animationType={reduced ? 'none' : 'slide'} onRequestClose={editItem ? closeEdit : close}>
+    <Modal visible statusBarTranslucent animationType={reduced ? 'none' : 'slide'} onRequestClose={editItem ? closeEdit : close}>
       <View style={{ flex: 1, backgroundColor: colors.background, paddingTop: insets.top, paddingBottom: insets.bottom }}>
         <HistoryFilters state={state} allKinds={t('history_allCategories')} title={t('focusHistory.title')} onClose={close}
           placeholder={t('history_focusSearch')}
@@ -142,7 +145,7 @@ export default function FocusHistoryModal({
           ListEmptyComponent={<HistoryEmpty hasRecords={!!focusSessions.length} label={t('focusHistory.empty')} />}
           ListHeaderComponent={totalCount ? (
             <>
-              {/* 1. 汇总卡片 (3 列) */}
+              {/* 1. 汇总卡片 */}
               <View style={styles.summaryCard}>
                 <View style={styles.sumCol}>
                   <Text style={styles.sumValue}>{totalCount}</Text>
@@ -226,7 +229,7 @@ export default function FocusHistoryModal({
                           styles.recordTitle,
                           isPending && styles.recordTitlePending,
                         ]}
-                        numberOfLines={1}
+                        numberOfLines={2}
                       >
                         {displayName}
                       </Text>
@@ -306,10 +309,12 @@ export default function FocusHistoryModal({
   );
 }
 
-const makeStyles = (colors) =>
+const makeStyles = (colors, stack) =>
   StyleSheet.create({
     summaryCard: {
-      flexDirection: 'row',
+      flexDirection: stack ? 'column' : 'row',
+      paddingHorizontal: stack ? 12 : 0,
+      gap: stack ? 8 : 0,
       backgroundColor: colors.card,
       borderWidth: 0.5,
       borderColor: colors.hairline,
@@ -318,22 +323,25 @@ const makeStyles = (colors) =>
       marginBottom: 14,
     },
     sumCol: {
-      flex: 1,
+      ...(stack ? { flexDirection: 'row-reverse', justifyContent: 'space-between', gap: 8 } : { flex: 1, justifyContent: 'center' }),
       alignItems: 'center',
-      justifyContent: 'center',
     },
-    sumColBorder: {
+    sumColBorder: stack ? {} : {
       borderLeftWidth: 1,
       borderRightWidth: 1,
       borderColor: colors.hairline,
     },
     sumValue: {
+      flexShrink: 1,
+      textAlign: stack ? 'right' : 'center',
       fontSize: 16,
       fontWeight: '600',
       color: colors.textPrimary,
       lineHeight: 22,
     },
     sumLabel: {
+      flexShrink: 1,
+      textAlign: stack ? 'left' : 'center',
       fontSize: 11,
       color: colors.textSecondary,
       marginTop: 2,
@@ -401,13 +409,16 @@ const makeStyles = (colors) =>
       borderStyle: 'dashed',
     },
     recordHeader: {
+      flexWrap: 'wrap',
       flexDirection: 'row',
       alignItems: 'center',
       gap: 8,
       minHeight: 24,
     },
     recordTitle: {
-      flex: 1,
+      minWidth: 100,
+      flexGrow: 1,
+      flexShrink: 1,
       fontSize: 14,
       fontWeight: '500',
       color: colors.textPrimary,

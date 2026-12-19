@@ -9,6 +9,7 @@ import {
   Modal,
   ScrollView,
   Platform,
+  useWindowDimensions,
 } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import MapView, { PROVIDER_GOOGLE, Marker, Polyline as MapPolyline } from 'react-native-maps';
@@ -88,7 +89,7 @@ function projectPoints(pts, width, height) {
   const minLng = Math.min(...lngs), maxLng = Math.max(...lngs);
 
   const innerW = Math.max(40, width - padX * 2);
-  const innerH = Math.max(40, height - padY * 2);
+  const innerH = Math.max(0, height - padY * 2);
 
   const dLat = maxLat - minLat;
   const dLng = maxLng - minLng;
@@ -115,7 +116,7 @@ function projectPoints(pts, width, height) {
     const x = hasSpanLng ? startX + (p.lng - minLng) * scale : width / 2;
     const y = hasSpanLat
       ? startY + (maxLat - p.lat) * scale
-      : height / 2 + (i - (pts.length - 1) / 2) * 56;
+      : height / 2 + (i - (pts.length - 1) / 2) * Math.min(56, innerH / (pts.length - 1));
     return { ...p, x, y };
   });
 }
@@ -131,7 +132,9 @@ export default function RouteMapScreen({ visible, onClose, tripRecords }) {
   const insets = useSafeAreaInsets();
   const { t, lang } = useI18n();
   const { reduced, colors, isDark } = useTheme();
-  const styles = useMemo(() => makeStyles(colors, isDark), [colors, isDark]);
+  const { width, fontScale } = useWindowDimensions();
+  const compact = width < 360 || fontScale > 1.15;
+  const styles = useMemo(() => makeStyles(colors, isDark, compact), [colors, isDark, compact]);
   const mapRef = useRef(null);
 
   // 模式切换：默认使用现代探索拓扑图（无需 GMS，视觉现代），可切原生地图底图
@@ -239,6 +242,7 @@ export default function RouteMapScreen({ visible, onClose, tripRecords }) {
         <View style={[styles.nav, { paddingTop: insets.top + (Platform.OS === 'android' ? 6 : 0) }]}>
           <Touch
             style={styles.back}
+            accessibilityRole="button" accessibilityLabel={t('common_back')}
             onPress={onClose}
           >
             <Ionicons name="chevron-back" size={26} color={colors.textPrimary} />
@@ -248,6 +252,7 @@ export default function RouteMapScreen({ visible, onClose, tripRecords }) {
           <View style={styles.tabToggle}>
             <Touch
               style={[styles.tabBtn, viewMode === 'trajectory' && styles.tabBtnActive]}
+              accessibilityRole="tab" accessibilityState={{ selected: viewMode === 'trajectory' }}
               onPress={() => setViewMode('trajectory')}
               activeOpacity={0.8}
             >
@@ -263,6 +268,7 @@ export default function RouteMapScreen({ visible, onClose, tripRecords }) {
 
             <Touch
               style={[styles.tabBtn, viewMode === 'map' && styles.tabBtnActive]}
+              accessibilityRole="tab" accessibilityState={{ selected: viewMode === 'map' }}
               onPress={() => setViewMode('map')}
               activeOpacity={0.8}
             >
@@ -277,7 +283,7 @@ export default function RouteMapScreen({ visible, onClose, tripRecords }) {
             </Touch>
           </View>
 
-          <View style={styles.back} />
+          {!compact && <View style={styles.back} />}
         </View>
 
         {pts.length < 2 ? (
@@ -399,20 +405,22 @@ export default function RouteMapScreen({ visible, onClose, tripRecords }) {
                 const label = isPlaceholderName(p.locationName) ? t('common.unnamed') : p.locationName;
                 const timeStr = formatLocalTime(p.timestamp);
 
-                // 奇偶错落排列防遮挡
-                const isOdd = i % 2 === 1;
+                const bubbleWidth = Math.min(140, canvasSize.width - 16);
+                const fitsLeft = p.x >= bubbleWidth + 20;
+                const fitsRight = p.x + bubbleWidth + 20 <= canvasSize.width;
+                const placeLeft = fitsLeft && (!fitsRight || i % 2 === 1);
+                const preferredX = placeLeft ? p.x - 12 - bubbleWidth : p.x + 12;
                 const bubbleStyle = [
                   styles.stopBubble,
                   isFirst && styles.stopBubbleStart,
                   isLast && styles.stopBubbleEnd,
                   isSelected && styles.stopBubbleActive,
                   {
-                    left: p.x,
-                    top: p.y,
-                    transform: [
-                      { translateX: isOdd ? -110 : 12 },
-                      { translateY: -22 },
-                    ],
+                    width: bubbleWidth,
+                    left: Math.max(8, Math.min(preferredX, canvasSize.width - bubbleWidth - 8)),
+                    ...(p.y > canvasSize.height / 2
+                      ? { bottom: Math.max(8, canvasSize.height - p.y - 24) }
+                      : { top: Math.max(8, p.y - 18) }),
                   },
                 ];
 
@@ -490,41 +498,37 @@ export default function RouteMapScreen({ visible, onClose, tripRecords }) {
               {/* 顶部手柄条 */}
               <View style={styles.dragHandle} />
 
-              {/* 行程核心指标卡片：总耗时、预估里程、途径站数 */}
-              <View style={styles.tripSummaryCard}>
-                <View style={styles.summaryCol}>
-                  <Text style={styles.sumValAccent}>
-                    {Math.round(spanSec / 60)}{' '}
-                    <Text style={styles.sumUnit}>{t('map.minute')}</Text>
-                  </Text>
-                  <Text style={styles.sumLabel}>{t('map.totalDuration')}</Text>
+              <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={styles.stopsScroll}>
+                {/* 行程核心指标卡片：总耗时、预估里程、途径站数 */}
+                <View style={styles.tripSummaryCard}>
+                  <View style={styles.summaryCol}>
+                    <Text style={styles.sumValAccent}>
+                      {Math.round(spanSec / 60)}{' '}
+                      <Text style={styles.sumUnit}>{t('map.minute')}</Text>
+                    </Text>
+                    <Text style={styles.sumLabel}>{t('map.totalDuration')}</Text>
+                  </View>
+
+                  <View style={styles.summaryColDivider} />
+
+                  <View style={styles.summaryCol}>
+                    <Text style={styles.sumVal}>
+                      {formatKm(totalKm)}
+                    </Text>
+                    <Text style={styles.sumLabel}>{t('map.estDistance')}</Text>
+                  </View>
+
+                  <View style={styles.summaryColDivider} />
+
+                  <View style={styles.summaryCol}>
+                    <Text style={styles.sumVal}>
+                      {pts.length}{' '}
+                      <Text style={styles.sumUnit}>{t('map.stopsUnit')}</Text>
+                    </Text>
+                    <Text style={styles.sumLabel}>{t('map.stopCount')}</Text>
+                  </View>
                 </View>
 
-                <View style={styles.summaryColDivider} />
-
-                <View style={styles.summaryCol}>
-                  <Text style={styles.sumVal}>
-                    {formatKm(totalKm)}
-                  </Text>
-                  <Text style={styles.sumLabel}>{t('map.estDistance')}</Text>
-                </View>
-
-                <View style={styles.summaryColDivider} />
-
-                <View style={styles.summaryCol}>
-                  <Text style={styles.sumVal}>
-                    {pts.length}{' '}
-                    <Text style={styles.sumUnit}>{t('map.stopsUnit')}</Text>
-                  </Text>
-                  <Text style={styles.sumLabel}>{t('map.stopCount')}</Text>
-                </View>
-              </View>
-
-              {/* 紧凑沿途站点滚动明细列表 */}
-              <ScrollView
-                showsVerticalScrollIndicator={false}
-                contentContainerStyle={styles.stopsScroll}
-              >
                 {pts.map((p, i) => {
                   const isFirst = i === 0;
                   const isLast = i === pts.length - 1;
@@ -536,6 +540,7 @@ export default function RouteMapScreen({ visible, onClose, tripRecords }) {
                   return (
                     <Touch
                       key={p.id || i}
+                      accessibilityState={{ selected: isSelected }}
                       style={[styles.stopRowMini, isSelected && styles.stopRowMiniSelected]}
                       onPress={() => setActiveStopIndex(isSelected ? null : i)}
                       activeOpacity={0.7}
@@ -553,7 +558,7 @@ export default function RouteMapScreen({ visible, onClose, tripRecords }) {
                           <Text
                             style={[
                               styles.stopNumText,
-                              (isFirst || isLast || isSelected) && styles.stopNumTextWhite,
+                              (isFirst || isLast || isSelected) && styles.stopNumTextOnColor,
                             ]}
                           >
                             {i + 1}
@@ -649,7 +654,7 @@ export default function RouteMapScreen({ visible, onClose, tripRecords }) {
   );
 }
 
-const makeStyles = (colors, isDark) =>
+const makeStyles = (colors, isDark, compact) =>
   StyleSheet.create({
     screen: {
       flex: 1,
@@ -689,7 +694,7 @@ const makeStyles = (colors, isDark) =>
       flexDirection: 'row',
       alignItems: 'center',
       gap: 5,
-      paddingHorizontal: 12,
+      paddingHorizontal: compact ? 5 : 12,
       paddingVertical: 6,
       borderRadius: radius.sm - 3,
     },
@@ -735,7 +740,7 @@ const makeStyles = (colors, isDark) =>
       borderColor: colors.hairline,
       ...shadow.md,
       zIndex: 10,
-      maxWidth: 140,
+      minHeight: 48,
     },
     stopBubbleStart: {
       borderColor: colors.success,
@@ -749,7 +754,7 @@ const makeStyles = (colors, isDark) =>
     },
     stopBubbleActive: {
       borderColor: colors.primaryStrong,
-      transform: [{ scale: 1.05 }],
+      zIndex: 11,
       ...shadow.lg,
     },
     bubbleIconWrap: {
@@ -881,6 +886,7 @@ const makeStyles = (colors, isDark) =>
       marginBottom: 10,
     },
     summaryCol: {
+      paddingHorizontal: 3,
       flex: 1,
       alignItems: 'center',
       justifyContent: 'center',
@@ -891,11 +897,13 @@ const makeStyles = (colors, isDark) =>
       backgroundColor: colors.hairline,
     },
     sumValAccent: {
+      textAlign: 'center',
       fontSize: 14,
       fontWeight: '600',
       color: colors.primaryStrong,
     },
     sumVal: {
+      textAlign: 'center',
       fontSize: 14,
       fontWeight: '600',
       color: colors.textPrimary,
@@ -905,6 +913,7 @@ const makeStyles = (colors, isDark) =>
       fontWeight: '500',
     },
     sumLabel: {
+      textAlign: 'center',
       fontSize: 11,
       fontWeight: '500',
       color: colors.textSecondary,
@@ -963,8 +972,8 @@ const makeStyles = (colors, isDark) =>
       fontWeight: '500',
       color: colors.textSecondary,
     },
-    stopNumTextWhite: {
-      color: '#FFFFFF',
+    stopNumTextOnColor: {
+      color: colors.onPrimary,
     },
     stopTextCol: {
       flex: 1,

@@ -23,6 +23,7 @@ for (const dark of [false, true]) {
     }
     checkContrast(c.onPrimary, c.primary);
     checkContrast(c.onPrimary, c.primaryStrong);
+    checkContrast(c.onPrimary, c.success);
     checkContrast(c.onError, c.err);
     checkContrast(c.onFeedback, c.feedback);
     checkContrast(c.feedbackAction, c.feedback);
@@ -32,6 +33,51 @@ for (const dark of [false, true]) {
     }
   });
 }
+
+test('专注沉浸效果遵循手动外观和系统变化，不改写偏好', async () => {
+  const { loadWithAdapters } = require('./fixtures/load-with-adapters.cjs');
+  let scheme = 'light', cursor;
+  const state = [], writes = [];
+  const { ThemeProvider } = loadWithAdapters('src/theme/ThemeContext.js', {
+    'react/jsx-runtime': require('react/jsx-runtime'),
+    react: {
+      ...require('react'), useEffect() {}, useMemo: fn => fn(), useCallback: fn => fn,
+      useState(initial) {
+        const i = cursor++;
+        state[i] ??= initial;
+        return [state[i], value => { state[i] = value; }];
+      },
+    },
+    'react-native': { useColorScheme: () => scheme, useWindowDimensions: () => ({ width: 320 }) },
+    'react-native-reanimated': { useReducedMotion: () => false },
+    '@react-native-async-storage/async-storage': {
+      setItem: (_, value) => writes.push(value), removeItem: () => writes.push('system'),
+    },
+    '../theme': require('../src/theme.js'), '../storage/preferenceKeys': require('../src/storage/preferenceKeys.js'),
+  });
+  const render = () => {
+    cursor = 0;
+    return ThemeProvider({}).props.value;
+  };
+  const check = dark => {
+    const { isDark, colors } = render();
+    assert.equal(isDark, dark);
+    assert.equal(colors.background, dark ? '#070911' : '#F5F6FA');
+  };
+  render().setImmersive(true);
+  check(false);
+  scheme = 'dark';
+  check(true);
+  await render().setTheme('light');
+  check(false);
+  scheme = 'light';
+  await render().setTheme('dark');
+  check(true);
+  render().setImmersive(false);
+  assert.equal(render().colors.background, '#090B10');
+  assert.deepEqual(writes, ['light', 'dark']);
+  assert.deepEqual(createThemeColors(false, true), createThemeColors(false));
+});
 
 test('Apple defaults, immersive colors and accessible heat levels', () => {
   const light = createThemeColors();
@@ -60,7 +106,7 @@ const fs = require('node:fs');
 const ts = require('typescript');
 const { radius } = require('../src/theme.js');
 
-function controls(file, dark = false) {
+function controls(file, dark = false, window = { width: 375, fontScale: 1 }) {
   const source = fs.readFileSync(require.resolve('../src/components/' + file + '.js'), 'utf8');
   const { outputText } = ts.transpileModule(source, {
     compilerOptions: { jsx: ts.JsxEmit.React, module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022, esModuleInterop: true },
@@ -69,6 +115,7 @@ function controls(file, dark = false) {
   const modules = {
     react: { ...require('react'), useRef: current => ({ current }) },
     'react-native': {
+      useWindowDimensions: () => window,
       StyleSheet: { create: styles => styles }, Platform: { OS: 'android' },
       KeyboardAvoidingView: 'KeyboardAvoidingView', Modal: 'Modal', ScrollView: 'ScrollView',
       TouchableOpacity: 'TouchableOpacity', Text: 'Text', TextInput: 'TextInput',
@@ -76,7 +123,7 @@ function controls(file, dark = false) {
     },
     '../Surface': { Touch: 'TouchableOpacity', Gradient: 'Gradient' },
     './Surface': { Touch: 'TouchableOpacity', Gradient: 'Gradient', Sheet: 'Sheet' },
-    '../theme': { radius },
+    '../theme': { radius }, '../../theme': { radius }, '@expo/vector-icons': { Ionicons: 'Icon' },
     '../../theme/ThemeContext': { useTheme: () => ({ colors, layout: layoutForWidth(375) }) },
     '../../i18n/LanguageContext': { useI18n: () => ({ t: (key, params) => params ? params.n + ' check-ins' : 'min' }) },
     '../theme/ThemeContext': { useTheme: () => ({ colors, layout: layoutForWidth(375) }) },
@@ -187,6 +234,21 @@ test('trend columns report units, selection and drilldown index for both metrics
     first.props.onPress();
     next.props.onPress();
     assert.deepEqual(selections, [null, 1]);
+  }
+});
+
+test('统计标题可换行，窄屏和大字显示单列', () => {
+  for (const [width, fontScale, direction] of [[320, 1, 'column'], [393, 1.5, 'column'], [393, 1, 'row']]) {
+    const { default: Bento } = controls('insights/Bento', false, { width, fontScale });
+    const items = ['Total Trips', 'Total Travel Time', 'Route Insights', 'Top transport by check-in'];
+    const rows = Bento({ items: items.map(label => [label, 0, '', 'time-outline']) }).props.children;
+    for (const row of rows) {
+      assert.equal(row.props.style.flexDirection, direction);
+      for (const card of row.props.children) {
+        const label = card.props.children[0].props.children[0];
+        assert.equal(label.props.numberOfLines, undefined);
+      }
+    }
   }
 });
 

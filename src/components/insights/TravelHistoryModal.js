@@ -95,7 +95,7 @@ export default function TravelHistoryModal({
           <View style={[styles.modeWrap, { backgroundColor: colors.surfaceSecondary }]}>
             <ModeIcon mode={trip.mode} size={16} color={colors.primary} />
           </View>
-          <Text style={[styles.tripTitle, { color: colors.textPrimary }]} numberOfLines={1}>
+          <Text style={[styles.tripTitle, { color: colors.textPrimary }]} numberOfLines={2}>
             {title}
           </Text>
           <Text style={[styles.tripDur, { color: colors.textPrimary }]}>{dur}</Text>
@@ -134,7 +134,7 @@ export default function TravelHistoryModal({
   if (!visible) return null;
 
   return (
-    <Modal visible={visible} animationType={reduced ? 'none' : 'slide'} onRequestClose={selectedTrip ? () => setSelectedTrip(null) : close}>
+    <Modal visible={visible} statusBarTranslucent animationType={reduced ? 'none' : 'slide'} onRequestClose={selectedTrip ? () => setSelectedTrip(null) : close}>
       <View style={[styles.modalRoot, { backgroundColor: colors.background, paddingTop: insets.top, paddingBottom: insets.bottom }]}>
         {selectedTrip ? (
           // 详情视图：内联切换，不新建 Modal
@@ -211,6 +211,7 @@ const styles = StyleSheet.create({
     ...shadow.sm,
   },
   tripHead: {
+    flexWrap: 'wrap',
     flexDirection: 'row',
     alignItems: 'center',
     gap: 8,
@@ -223,7 +224,9 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
   },
   tripTitle: {
-    flex: 1,
+    flexGrow: 1,
+    flexShrink: 1,
+    minWidth: 100,
     fontSize: 14,
     fontWeight: '600',
   },
@@ -232,6 +235,8 @@ const styles = StyleSheet.create({
     fontWeight: '600',
   },
   tripMeta: {
+    flexWrap: 'wrap',
+    columnGap: 8,
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
@@ -241,6 +246,7 @@ const styles = StyleSheet.create({
     fontSize: 12,
   },
   metaActions: {
+    marginLeft: 'auto',
     flexDirection: 'row',
     alignItems: 'center',
     gap: 10,

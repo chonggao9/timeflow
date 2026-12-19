@@ -70,6 +70,8 @@ test('小票只缩略顶部地址，保留完整长图和可达的操作区', ()
       const scroll = tree.find(n => n.type === 'scroll');
       const card = tree.find(n => n.props.collapsable === false);
       const buttons = tree.filter(n => n.type === 'button');
+      const secondary = tree.find(n => Array.isArray(n.props.children) && n.props.children.includes(buttons[1]));
+      assert.equal(secondary.props.style.flexDirection, width < 360 || fontScale > 1.15 ? 'column' : 'row');
       assert.deepEqual(buttons.map(n => n.props.label), ['receipt.saveLocal', 'receipt.close', 'receipt.share'].map(key => translate(lang, key)));
       for (const button of buttons) {
         assert.equal(nodes(scroll).includes(button), scrollActions);

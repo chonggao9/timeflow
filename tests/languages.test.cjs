@@ -10,6 +10,34 @@ const { buildTrendBuckets } = require('../src/utils/trendBuckets.js');
 
 const placeholders = text => (text.match(/\{\w+\}/g) || []).sort();
 
+test('九种语言的本机备份摘要仅显示时间和条数，云端状态仍可见', () => {
+  const { statusInfo, formatTime } = loadWithAdapters('src/components/backup/util.js', {
+    '../../i18n/translations': { translate }, '../../utils/dateUtils': require('../src/utils/dateUtils.js'),
+  });
+  const state = { uiStatus: 'ok', versionAt: Date.now(), lastCounts: { records: 6 } };
+  for (const lang of languages) {
+    const t = (key, params) => translate(lang, key, params);
+    const summary = t('dataBackup.lastSub', { time: formatTime(state.versionAt, lang), n: 6 });
+    const local = statusInfo({ ...state, cloudEnabled: false }, t, lang);
+    assert.equal(local.title, t('dataBackup.chipLocalOk'));
+    assert.equal(local.sub, summary, lang);
+    const failed = statusInfo({ ...state, cloudEnabled: true, cloud: 'failed', retryUpload: true }, t, lang);
+    assert.equal(failed.sub, summary + '\n' + t('dataBackup.chipCloudFail'));
+    assert.equal(failed.action, 'upload');
+  }
+});
+
+test('行程摘要、地图与票据按数量使用单复数', () => {
+  for (const [key, noun] of [['home.statCheckins', 'check-in'], ['home.statTrips', 'trip'],
+    ['map.stops', 'stop'], ['receipt.stops', 'stop']]) {
+    for (const n of [0, 1, 2]) {
+      assert.equal(translate('en', key, { n }), n + ' ' + noun + (n === 1 ? '' : 's'));
+    }
+  }
+  assert.equal(translate('zh', 'home.statTrips', { n: 1 }), '1 段行程');
+  assert.equal(translate('de-DE', 'home.statTrips', { n: 1 }), '1 Tour');
+});
+
 test('九种语言的词条、占位符、清空确认词和隐私章节完整', () => {
   assert.deepEqual(languages, ['zh', 'zh-TW', 'en', 'ja-JP', 'ko-KR', 'de-DE', 'fr-FR', 'es-ES', 'pt-BR']);
   assert.deepEqual(Object.keys(translations).sort(), [...languages].sort());

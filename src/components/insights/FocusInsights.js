@@ -224,7 +224,7 @@ export default function FocusInsights({
                       activeOpacity={0.7}
                     >
                       <View style={{ width: 8, height: 8, borderRadius: radius.full, backgroundColor: cat.color || colors.primary }} />
-                      <Text style={[styles.catDistName, { color: colors.textPrimary }]} numberOfLines={1}>
+                      <Text style={[styles.catDistName, { color: colors.textPrimary }]}>
                         {t(cat.i18nKey)}
                       </Text>
                       <View style={styles.catDistRight}>
@@ -354,11 +354,15 @@ const styles = StyleSheet.create({
     gap: 14,
   },
   cardHeader: {
+    flexWrap: 'wrap',
+    gap: 8,
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
   },
   chartHeader: {
+    flexWrap: 'wrap',
+    gap: 8,
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
@@ -379,16 +383,22 @@ const styles = StyleSheet.create({
     gap: 6,
   },
   catDistHeader: {
+    minHeight: 48,
+    flexWrap: 'wrap',
+    gap: 6,
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
   },
   catDistName: {
+    minWidth: 96,
     fontSize: 13,
     fontWeight: '500',
-    flex: 1,
+    flexGrow: 1,
+    flexShrink: 1,
   },
   catDistRight: {
+    flexWrap: 'wrap',
     flexDirection: 'row',
     alignItems: 'center',
     gap: 8,
@@ -401,7 +411,7 @@ const styles = StyleSheet.create({
   },
   catDistPct: {
     fontSize: 11,
-    width: 32,
+    minWidth: 32,
     textAlign: 'right',
   },
   catTasksBox: {
@@ -415,6 +425,8 @@ const styles = StyleSheet.create({
     fontWeight: '500',
   },
   catTaskRow: {
+    minHeight: 48,
+    alignItems: 'center',
     flexDirection: 'row',
     justifyContent: 'space-between',
     paddingVertical: 2,
@@ -443,7 +455,7 @@ const styles = StyleSheet.create({
     gap: 8,
   },
   goldenLeftCol: {
-    width: 78,
+    width: '40%',
   },
   goldenPeriodName: {
     fontSize: 12,

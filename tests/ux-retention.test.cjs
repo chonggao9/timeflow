@@ -28,6 +28,96 @@ test('历史筛选一键恢复全部，不影响记录', () => {
   assert.deepEqual(useHistoryFilters().filters, { range: 'all', query: '', kind: null });
 });
 
+test('窄屏历史筛选可打开全部选项并保留搜索条件', () => {
+  const adapters = harness();
+  adapters['react-native'].useWindowDimensions = () => ({ width: 320, fontScale: 1.5 });
+  const { HistoryFilters } = loadWithAdapters('src/components/insights/HistoryFilters.js', {
+    ...adapters, '@expo/vector-icons': {}, '../Controls': { Dialog: 'dialog' },
+  });
+  const state = { filters: { range: 'all', query: 'West', kind: null }, set: next => { state.filters = next; } };
+  const render = () => HistoryFilters({ state, allKinds: 'All', options: [{ key: 'walk', label: 'Walk' }] });
+  const row = () => render().props.children.at(-1).props.children;
+  assert.equal(row()[0].length, 1);
+  row()[1].props.onPress();
+  const dialog = row()[2];
+  assert.equal(dialog.type, 'dialog');
+  const choices = dialog.props.children[0];
+  assert.equal(choices.length, 2);
+  choices[1].props.onPress();
+  assert.deepEqual(state.filters, { range: 'all', query: 'West', kind: 'walk' });
+  assert.equal(row()[2], false);
+});
+
+test('专注撤销条独立于滚动内容，过期后不占空间', () => {
+  const adapters = harness();
+  adapters['react-native'].ScrollView = 'scroll';
+  const { default: Running } = loadWithAdapters('src/components/pomodoro/FocusRunningView.js', {
+    ...adapters, '../Feedback': { UndoNotice: 'undo' }, '../Controls': {}, './FocusDial': {},
+  });
+  const onUndoLayout = () => {};
+  const render = undoCountdown => Running({ colors: {}, insets: { top: 0 }, selectedCategoryMeta: {},
+    t: key => key, formatTime: () => '25:00', undoCountdown, onUndoLayout }).props.children;
+  const [scroll, footer] = render(5);
+  assert.equal(scroll.type, 'scroll');
+  assert.equal(footer.props.onLayout, onUndoLayout);
+  assert.equal(footer.props.children.type, 'undo');
+  assert.equal(render(0)[1], false);
+});
+
+test('统计首次读取失败显示重试，刷新失败不继续展示旧数值，重试可复用未变快照', async () => {
+  const slots = [];
+  let cursor, onFocus, result;
+  const adapters = harness();
+  const { default: Screen } = loadWithAdapters('src/screens/InsightsScreen.js', {
+    'react/jsx-runtime': adapters['react/jsx-runtime'],
+    react: {
+      useEffect() {}, useCallback: fn => fn, useMemo: fn => fn(),
+      useRef: current => slots[cursor++] ??= { current },
+      useState(initial) {
+        const i = cursor++;
+        if (!(i in slots)) slots[i] = typeof initial === 'function' ? initial() : initial;
+        return [slots[i], next => { slots[i] = typeof next === 'function' ? next(slots[i]) : next; }];
+      },
+    },
+    'react-native': { ...adapters['react-native'], ActivityIndicator: 'spinner', ScrollView: 'scroll',
+      AppState: { addEventListener() {} }, useWindowDimensions: () => ({ width: 320, fontScale: 1.5 }) },
+    '@react-navigation/native': { useFocusEffect: fn => { onFocus = fn; } },
+    'react-native-safe-area-context': { useSafeAreaInsets: () => ({ top: 0, bottom: 0 }) },
+    '@react-native-async-storage/async-storage': {}, '@expo/vector-icons': {},
+    '../storage/store': { async readInsightsSnapshot(revision) {
+      if (result === undefined) throw Error('read failed');
+      if (result === null) assert.equal(revision, 'v1');
+      return result;
+    } },
+    '../theme': require('../src/theme.js'), '../theme/ThemeContext': { useTheme: () => ({ colors: {}, layout: { inset: 12 } }) },
+    '../i18n/LanguageContext': adapters['../../i18n/LanguageContext'],
+    '../utils/focusRules': {}, '../utils/travelInsights': { filterTravelRecords: () => [] },
+    '../utils/stats': { computePathStats: () => [] }, '../components/Surface': {},
+    '../components/Controls': { Btn: 'btn' }, '../components/insights/FocusInsights': 'focus',
+    '../components/insights/TravelInsights': {}, '../components/insights/TravelHistoryModal': {},
+    '../components/FocusHistoryModal': {}, './RouteMapScreen': {}, '../components/TripReceiptModal': {},
+    '../components/TripDetailView': {},
+  });
+  const content = () => {
+    cursor = 0;
+    return Screen({}).props.children.find(n => n?.type === 'scroll').props.children.at(-1);
+  };
+  assert.equal(content().type, 'spinner');
+  for (const next of [{ revision: 'v1', focusSessions: [{ id: 1 }], records: [] }, null]) {
+    result = undefined;
+    onFocus();
+    await new Promise(resolve => setImmediate(resolve));
+    const [error, retry] = content().props.children;
+    assert.equal(error.props.children, translate('en', 'insights_loadFailed'));
+    result = next;
+    const pending = retry.props.onPress();
+    assert.equal(content().type, 'spinner');
+    await pending;
+    assert.equal(content().type, 'focus');
+    assert.equal(content().props.focusSessions[0].id, 1);
+  }
+});
+
 test('未访问的页签不消耗提示，跳过和重进不重复展示，两项任务独立', async () => {
   const seen = new Map();
   const storage = { async getItem(key) { return seen.get(key); }, async setItem(key, value) { seen.set(key, value); } };

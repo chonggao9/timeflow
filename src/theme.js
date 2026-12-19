@@ -91,8 +91,7 @@ function makeShadows(colors, isDark = false) {
 }
 
 export function createThemeColors(isDark = false, immersive = false) {
-  isDark = isDark || immersive;
-  const t = immersive ? { ...palette.dark, ...palette.immersive } : isDark ? palette.dark : palette.light;
+  const t = isDark && immersive ? { ...palette.dark, ...palette.immersive } : isDark ? palette.dark : palette.light;
   const colors = {
     ...t,
     white: '#FFFFFF',

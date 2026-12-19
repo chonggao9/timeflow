@@ -76,6 +76,8 @@ export const translations = {
     'common_back': '返回',
     'history_reset': '清除筛选',
     'history_focusSearch': '搜索任务或用途',
+    'insights_loading': '正在加载统计',
+    'insights_loadFailed': '统计数据加载失败',
     'insights_noBase': '无可比数据',
     'insights_modes': '常用出行方式（按打卡点）',
     'insights_noMode': '暂无方式记录',
@@ -180,7 +182,6 @@ export const translations = {
     'dataBackup.chipCloudFail': '云端副本 没同步上去',
     'backup_retryUpload': '重新上传',
     'backup_uploading': '正在上传…',
-    'backup_localOnly': '仅存本机，卸载应用或丢失设备后无法找回。',
     'backup_conflict': '数据有变动，请重试',
     'backup_prefsFailed': '记录已恢复，部分设置未还原',
     'backup_deleteFailed': '删除失败，请重试',
@@ -459,6 +460,7 @@ export const translations = {
 
     // 线路轨迹地图
     'map.stops': '{n} 站',
+    'map.stops_one': '{n} 站',
 
     // 通用清除/更新
     'update.later': '稍后',
@@ -538,6 +540,7 @@ export const translations = {
     'receipt.shareTitle': 'TimeFlow 行程小票',
     'receipt.btn': '小票',
     'receipt.stops': '共 {n} 站',
+    'receipt.stops_one': '共 {n} 站',
     'receipt.duration': '全程耗时',
     'receipt.serial': '凭条编号',
     'receipt.footer': '纯本地存储 · 记录时光流转',
@@ -577,8 +580,10 @@ export const translations = {
     'pomodoro.postTitle': '🎉 专注完成！',
     'pomodoro.postCatLabel': '确认分类',
 
-    'home.statCheckins': '个打卡点',
-    'home.statTrips': '段行程',
+    'home.statCheckins': '{n} 个打卡点',
+    'home.statCheckins_one': '{n} 个打卡点',
+    'home.statTrips': '{n} 段行程',
+    'home.statTrips_one': '{n} 段行程',
     'home.statElapsed': '今日已用时',
     'home.tripOngoing': '进行中',
     'home.tripEnded': '已结束',
@@ -713,6 +718,8 @@ export const translations = {
     'common_back': 'Back',
     'history_reset': 'Reset filters',
     'history_focusSearch': 'Search tasks or categories',
+    'insights_loading': 'Loading stats',
+    'insights_loadFailed': 'Could not load stats',
     'insights_noBase': 'No baseline',
     'insights_modes': 'Top transport by check-in',
     'insights_noMode': 'No modes recorded',
@@ -813,7 +820,6 @@ export const translations = {
     'dataBackup.chipCloudFail': 'Cloud copy: not synced',
     'backup_retryUpload': 'Retry upload',
     'backup_uploading': 'Uploading…',
-    'backup_localOnly': 'Only on this device. Uninstalling the app or losing the device will remove access.',
     'backup_conflict': 'Data changed, please retry',
     'backup_prefsFailed': 'Records restored · Some settings unchanged',
     'backup_deleteFailed': 'Delete failed, try again',
@@ -1088,6 +1094,7 @@ export const translations = {
 
     // Route map
     'map.stops': '{n} stops',
+    'map.stops_one': '{n} stop',
 
     'update.later': 'Later',
     'update.go': 'Update',
@@ -1163,6 +1170,7 @@ export const translations = {
     'receipt.shareTitle': 'TimeFlow Trip Receipt',
     'receipt.btn': 'Receipt',
     'receipt.stops': '{n} stops',
+    'receipt.stops_one': '{n} stop',
     'receipt.duration': 'Duration',
     'receipt.serial': 'RECEIPT NO',
     'receipt.footer': 'Offline & Privacy First · TimeFlow',
@@ -1202,8 +1210,10 @@ export const translations = {
     'pomodoro.postTitle': '🎉 Focus Finished!',
     'pomodoro.postCatLabel': 'Confirm Category',
 
-    'home.statCheckins': 'Check-ins',
-    'home.statTrips': 'Trips',
+    'home.statCheckins': '{n} check-ins',
+    'home.statCheckins_one': '{n} check-in',
+    'home.statTrips': '{n} trips',
+    'home.statTrips_one': '{n} trip',
     'home.statElapsed': 'Time Elapsed',
     'home.tripOngoing': 'Active',
     'home.tripEnded': 'Ended',

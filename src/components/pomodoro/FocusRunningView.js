@@ -15,6 +15,7 @@ export default function FocusRunningView({
   formatTime,
   undoCountdown,
   onUndoStart,
+  onUndoLayout,
   permDeniedBanner,
   todayCountOrdinal,
   selectedCategoryMeta,
@@ -26,14 +27,14 @@ export default function FocusRunningView({
   ambientPicker,
   reduceMotion,
 }) {
-  return (
-    <ScrollView contentContainerStyle={{
+  const content = (
+    <ScrollView style={{ flex: 1 }} contentContainerStyle={{
       flexGrow: 1,
       justifyContent: 'space-between',
       paddingHorizontal: 20,
-      paddingTop: insets.top + 14,
-      paddingBottom: 24,
-      gap: 18,
+      paddingTop: insets.top + (undoCountdown > 0 ? 8 : 14),
+      paddingBottom: undoCountdown > 0 ? 8 : 24,
+      gap: undoCountdown > 0 ? 8 : 18,
       maxWidth: 540,
       width: '100%',
       alignSelf: 'center',
@@ -54,7 +55,6 @@ export default function FocusRunningView({
           <View style={{ flex: 1 }}><Btn variant="ghost" label={t('pomodoro.abandon')} onPress={onAbandon} /></View>
         </View>
         <Btn variant="ghost" label={t('pomodoro.add5Min')} onPress={onAdd5Min} />
-        {undoCountdown > 0 && <UndoNotice countdown message={t('pomodoro.undoStart', { n: undoCountdown })} onUndo={onUndoStart} />}
         {permDeniedBanner && (
           <Touch accessibilityRole="button" hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
             onPress={() => Linking.openSettings()}
@@ -66,5 +66,15 @@ export default function FocusRunningView({
         )}
       </View>
     </ScrollView>
+  );
+  return (
+    <>
+      {content}
+      {undoCountdown > 0 && (
+        <View onLayout={onUndoLayout} style={{ width: '100%', maxWidth: 540, alignSelf: 'center', paddingHorizontal: 20, paddingVertical: 8 }}>
+          <UndoNotice countdown message={t('pomodoro.undoStart', { n: undoCountdown })} onUndo={onUndoStart} />
+        </View>
+      )}
+    </>
   );
 }

@@ -71,11 +71,11 @@ export function statusInfo(state, t, lang) {
     }
     if (ui === 'ok') {
       const title = state.cloud === 'current' ? t('dataBackup.chipCloudOk') : t('dataBackup.chipLocalOk');
-      const note = !state.cloudEnabled ? t('backup_localOnly') : state.uploading ? t('backup_uploading')
+      const note = !state.cloudEnabled ? '' : state.uploading ? t('backup_uploading')
         : state.cloud === 'failed' ? t('dataBackup.chipCloudFail')
         : state.cloud === 'current' ? t('backup_uploadedAt', { time: formatTime(state.lastCloudAt, lang) })
         : t('backup_cloudPending');
-      return { tone, icon, title, sub: sub + '\n' + note, action: state.retryUpload ? 'upload' : null };
+      return { tone, icon, title, sub: note ? sub + '\n' + note : sub, action: state.retryUpload ? 'upload' : null };
     }
     return {
       tone, icon,

@@ -208,9 +208,9 @@ export default function FocusIdleView({
               {dateLabel}
             </Text>
           )}
-          <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6, flexWrap: 'wrap' }}>
+          <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
             <View style={{ width: 7, height: 7, borderRadius: 99, backgroundColor: colors.accent }} />
-            <Text numberOfLines={2} style={{ fontSize: 13.5, color: colors.textPrimary }}>
+            <Text style={{ flex: 1, fontSize: 13.5, color: colors.textPrimary }}>
               {t('focus_today')} <Text style={{ fontWeight: '600' }}>{todayDuration}</Text>
               <Text style={{ fontSize: 12.5, color: colors.textSecondary }}>{' · ' + t('insights.rangeTotalPomodoros', { n: todayCount })}</Text>
             </Text>
@@ -252,7 +252,7 @@ export default function FocusIdleView({
                 <Touch key={min || 'more'} accessibilityRole="button" accessibilityState={{ selected }}
                   hitSlop={{ top: 5, bottom: 5 }}
                   onPress={min ? () => onSelectDuration(min) : handleOpenCustom}
-                  style={[styles.quickPresetChip, selected && { backgroundColor: colors.card, ...(colors.shadow?.sm || {}) }]}>
+                  style={[styles.quickPresetChip, (width < 360 || fontScale > 1.15) && { flexDirection: 'column', alignItems: 'center' }, selected && { backgroundColor: colors.card, ...(colors.shadow?.sm || {}) }]}>
                   <Text style={{ fontSize: 14.5, fontWeight: selected ? '600' : '500', color: selected ? colors.primaryStrong : colors.textSecondary, fontVariant: ['tabular-nums'] }}>{min || (selected ? durationMin : '•••')}</Text>
                   <Text style={{ textAlign: 'center', fontSize: 11, color: selected ? colors.primaryStrong : colors.textSecondary }}>{t(min ? 'common.minutes' : 'focus_more')}</Text>
                 </Touch>

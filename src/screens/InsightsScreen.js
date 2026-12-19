@@ -10,6 +10,8 @@ import {
   Alert,
   BackHandler,
   AppState,
+  ActivityIndicator,
+  useWindowDimensions,
 } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { useFocusEffect } from '@react-navigation/native';
@@ -54,6 +56,8 @@ export default function InsightsScreen({ navigation }) {
   const insets = useSafeAreaInsets();
   const { reduced, colors, layout } = useTheme();
   const { t } = useI18n();
+  const { width, fontScale } = useWindowDimensions();
+  const compact = width < 360 || fontScale > 1.15;
   const styles = useMemo(() => makeStyles(colors, layout), [colors, layout]);
 
   const [tab, setTab] = useState('focus'); // 'focus' | 'travel'
@@ -79,6 +83,7 @@ export default function InsightsScreen({ navigation }) {
   const [renameFocusTarget, setRenameFocusTarget] = useState(null);
   const [focusDraftName, setFocusDraftName] = useState('');
 
+  const [loadStatus, setLoadStatus] = useState('loading');
   const loadedRevision = useRef(null);
   const latestLoad = useRef(0);
 
@@ -123,12 +128,19 @@ export default function InsightsScreen({ navigation }) {
 
   const loadData = useCallback(async () => {
     const request = ++latestLoad.current;
-    const snapshot = await readInsightsSnapshot(loadedRevision.current);
-    if (request !== latestLoad.current) return;
-    setNow(Date.now());
-    if (!snapshot) return;
-    loadedRevision.current = snapshot.revision;
-    setHistory(snapshot);
+    setLoadStatus(status => status === 'failed' ? 'loading' : status);
+    try {
+      const snapshot = await readInsightsSnapshot(loadedRevision.current);
+      if (request !== latestLoad.current) return;
+      if (snapshot) {
+        loadedRevision.current = snapshot.revision;
+        setHistory(snapshot);
+      }
+      setNow(Date.now());
+      setLoadStatus('ready');
+    } catch {
+      if (request === latestLoad.current) setLoadStatus('failed');
+    }
   }, []);
 
   useFocusEffect(
@@ -213,7 +225,9 @@ export default function InsightsScreen({ navigation }) {
       accessibilityRole="button"
       accessibilityLabel={t('insights.history')}
       hitSlop={{ top: 6, bottom: 6, left: 6, right: 6 }}
-      style={styles.historyBtn}
+      disabled={loadStatus !== 'ready'}
+      accessibilityState={{ disabled: loadStatus !== 'ready' }}
+      style={[styles.historyBtn, loadStatus !== 'ready' && { opacity: 0.5 }]}
       onPress={() => {
         if (tab === 'focus') setShowFocusHistory(true);
         else setShowTravelHistory(true);
@@ -223,17 +237,41 @@ export default function InsightsScreen({ navigation }) {
     </Touch>
   );
 
+  const rangeRow = (
+    <View style={[styles.rangeRow, compact && { paddingHorizontal: 0, paddingBottom: 0 }]}>
+      {rangeOptions.map((opt) => {
+        const isActive = range === opt.key;
+        return (
+          <Touch
+            key={opt.key}
+            hitSlop={{ top: 8, bottom: 8, left: 2, right: 2 }}
+            accessibilityRole="button"
+            accessibilityState={{ selected: isActive }}
+            style={[styles.rangeChip, isActive && styles.rangeChipActive]}
+            onPress={() => handleSwitchRange(opt.key)}
+            activeOpacity={0.7}
+          >
+            <Text style={[styles.rangeChipText, isActive && styles.rangeChipTextActive]}>
+              {opt.label}
+            </Text>
+          </Touch>
+        );
+      })}
+    </View>
+  );
+
   return (
     <Scene aura={colors.blue} style={[styles.screen, { paddingTop: insets.top }]}>
       {/* 合并顶栏：标题 + 内嵌专注/行程分段器 + 轻图标历史按钮 */}
       <View style={styles.topBar}>
-        <Text accessibilityRole="header" style={{ flex: 1, color: colors.textPrimary, ...typography.pageTitle, letterSpacing: -0.3 }}>
+        <Text accessibilityRole="header" style={{ color: colors.textPrimary, ...typography.pageTitle, letterSpacing: -0.3 }}>
           {t('tab.insights')}
         </Text>
-        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
-          <View style={styles.segmentedControl}>
+        {compact && historyButton}
+        <View style={[{ flexDirection: 'row', alignItems: 'center', gap: 8 }, compact && { width: '100%' }]}>
+          <View style={[styles.segmentedControl, compact && { flex: 1 }]}>
             <Touch
-              style={[styles.segmentBtn, tab === 'focus' && styles.segmentBtnActive]}
+              style={[styles.segmentBtn, compact && { flex: 1 }, tab === 'focus' && styles.segmentBtnActive]}
               hitSlop={{ top: 6, bottom: 6 }}
               accessibilityRole="tab"
               accessibilityState={{ selected: tab === 'focus' }}
@@ -245,7 +283,7 @@ export default function InsightsScreen({ navigation }) {
               </Text>
             </Touch>
             <Touch
-              style={[styles.segmentBtn, tab === 'travel' && styles.segmentBtnActive]}
+              style={[styles.segmentBtn, compact && { flex: 1 }, tab === 'travel' && styles.segmentBtnActive]}
               hitSlop={{ top: 6, bottom: 6 }}
               accessibilityRole="tab"
               accessibilityState={{ selected: tab === 'travel' }}
@@ -257,39 +295,26 @@ export default function InsightsScreen({ navigation }) {
               </Text>
             </Touch>
           </View>
-          {historyButton}
+          {!compact && historyButton}
         </View>
       </View>
 
-      {/* 无外槽轻盈时间范围胶囊筛选器 */}
-      <View style={styles.rangeRow}>
-        {rangeOptions.map((opt) => {
-          const isActive = range === opt.key;
-          return (
-            <Touch
-              key={opt.key}
-              hitSlop={{ top: 8, bottom: 8, left: 2, right: 2 }}
-              accessibilityRole="button"
-              accessibilityState={{ selected: isActive }}
-              style={[styles.rangeChip, isActive && styles.rangeChipActive]}
-              onPress={() => handleSwitchRange(opt.key)}
-              activeOpacity={0.7}
-            >
-              <Text style={[styles.rangeChipText, isActive && styles.rangeChipTextActive]}>
-                {opt.label}
-              </Text>
-            </Touch>
-          );
-        })}
-      </View>
-
-      {/* 统计主内容滚动区 */}
+      {!compact && rangeRow}
       <ScrollView
+        key={tab}
         style={styles.scroll}
         contentContainerStyle={[styles.scrollContent, { paddingBottom: insets.bottom + 24 }]}
         showsVerticalScrollIndicator={false}
       >
-        {tab === 'focus' ? (
+        {compact && rangeRow}
+        {loadStatus === 'loading' ? (
+          <ActivityIndicator accessibilityLabel={t('insights_loading')} color={colors.primary} />
+        ) : loadStatus === 'failed' ? (
+          <View style={styles.emptyCard}>
+            <Text accessibilityLiveRegion="polite" style={{ color: colors.textPrimary }}>{t('insights_loadFailed')}</Text>
+            <Btn label={t('error_reload')} onPress={loadData} />
+          </View>
+        ) : tab === 'focus' ? (
           <FocusInsights
             focusSessions={focusSessions}
             emptyState={emptyState}
@@ -343,7 +368,7 @@ export default function InsightsScreen({ navigation }) {
 
       {/* 单条行程详情弹层（从最近 3 条行程预览点击打开） */}
       {detailTrip && (
-        <Modal visible={Boolean(detailTrip)} animationType={reduced ? 'none' : 'slide'} onRequestClose={() => setDetailRecordId(null)}>
+        <Modal visible={Boolean(detailTrip)} statusBarTranslucent animationType={reduced ? 'none' : 'slide'} onRequestClose={() => setDetailRecordId(null)}>
           <View style={[styles.screen, { paddingTop: insets.top }]}>
             <TripDetailView
               trip={detailTrip}

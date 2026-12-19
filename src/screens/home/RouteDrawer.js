@@ -77,7 +77,7 @@ export default function RouteDrawer({ t, trip, active, mode, openModes, onShowMa
     backgroundColor: colors.surfaceSecondary, flexDirection: 'row', alignItems: 'center', gap: 5,
   }];
   const pillHit = { top: 6, bottom: 6, left: 4, right: 4 };
-  const summaryLine = `${summary[0]} ${t('home.statCheckins')} · ${summary[1]} ${t('home.statTrips')} · ${t('home.statElapsed')} ${summary[2]}`;
+  const summaryLine = `${t('home.statCheckins', { n: summary[0] })} · ${t('home.statTrips', { n: summary[1] })} · ${t('home.statElapsed')} ${summary[2]}`;
   return (
     <View style={{ flex: 1, justifyContent: 'space-between' }} onLayout={e => setHeight(e.nativeEvent.layout.height)}>
       <RouteBackdrop records={trip?.records || []} colors={colors} />

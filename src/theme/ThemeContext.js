@@ -48,7 +48,7 @@ function useThemeValue() {
   }, []);
 
   const isSystem = mode === 'system';
-  const isDark = immersive || (isSystem ? systemScheme === 'dark' : mode === 'dark');
+  const isDark = isSystem ? systemScheme === 'dark' : mode === 'dark';
 
   const colors = useMemo(() => createThemeColors(isDark, immersive), [isDark, immersive]);
 

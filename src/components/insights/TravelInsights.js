@@ -385,11 +385,15 @@ const styles = StyleSheet.create({
     gap: 14,
   },
   cardHeader: {
+    flexWrap: 'wrap',
+    gap: 8,
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
   },
   chartHeader: {
+    flexWrap: 'wrap',
+    gap: 8,
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
@@ -404,6 +408,7 @@ const styles = StyleSheet.create({
     fontSize: 13,
   },
   routeHeaderLeft: {
+    flexWrap: 'wrap',
     flexDirection: 'row',
     alignItems: 'center',
     gap: 8,
@@ -420,12 +425,15 @@ const styles = StyleSheet.create({
     width: 48, height: 48, alignItems: 'center', justifyContent: 'center',
   },
   routeMetaGrid: {
+    flexWrap: 'wrap',
+    gap: 8,
     flexDirection: 'row',
     borderTopWidth: 0.5,
     paddingTop: 12,
   },
   routeMetaCol: {
-    flex: 1,
+    flexBasis: 80,
+    flexGrow: 1,
     alignItems: 'center',
     gap: 2,
   },
@@ -450,6 +458,7 @@ const styles = StyleSheet.create({
     gap: 6,
   },
   modeName: {
+    flexShrink: 1,
     fontSize: 12,
   },
   modeBarTrack: {

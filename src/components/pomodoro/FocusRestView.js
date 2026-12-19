@@ -1,7 +1,7 @@
 import FocusDial from './FocusDial';
 import { Btn } from '../Controls';
 import React, { useState, useEffect } from 'react';
-import { Text, ScrollView } from 'react-native';
+import { Text, ScrollView, View } from 'react-native';
 
 export default function FocusRestView({
   colors,
@@ -45,7 +45,9 @@ export default function FocusRestView({
         label={t(isLongRest ? 'pomodoro.longRestTitle' : 'pomodoro.shortRestTitle')}
         goal={t('pomodoro.restTitle')} breathe={!reduceMotion} />
       <Text style={{ color: colors.textSecondary, textAlign: 'center', fontSize: 14, lineHeight: 20 }}>{tips[tipIndex]}</Text>
-      <Btn label={t('pomodoro.skipRest')} onPress={onSkipRest} />
+      <View style={{ flexDirection: 'row' }}>
+        <Btn label={t('pomodoro.skipRest')} onPress={onSkipRest} />
+      </View>
     </ScrollView>
   );
 }

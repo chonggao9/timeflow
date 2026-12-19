@@ -3,7 +3,7 @@ import React, { useState, useCallback, useMemo } from 'react';
 import {
   View,
   Text,
-  ScrollView,
+  ScrollView, useWindowDimensions,
   StyleSheet,
   Alert,
   Modal,
@@ -29,6 +29,8 @@ function Row({ icon, label, value, onPress }) {
   const { colors, layout } = useTheme();
   const styles = useMemo(() => makeStyles(colors, layout), [colors, layout]);
 
+  const { width, fontScale } = useWindowDimensions();
+  const stack = width < 360 || fontScale > 1.15;
   const tone = ({
     'color-palette-outline': [colors.violet, colors.violet + '20'],
     'locate-outline': [colors.warn, colors.warnBg],
@@ -40,8 +42,10 @@ function Row({ icon, label, value, onPress }) {
       <View style={[styles.iconHolder, { backgroundColor: iconBg }]}>
         <Ionicons name={icon} size={16} color={iconColor} />
       </View>
-      <Text style={styles.rowLabel}>{label}</Text>
-      {value != null && <Text style={styles.rowValue}>{value}</Text>}
+      <View style={{ flex: 1, flexDirection: stack ? 'column' : 'row', gap: 4 }}>
+        <Text style={[typography.row, { color: colors.textPrimary }, !stack && { flex: 1 }]}>{label}</Text>
+        {value != null && <Text style={[styles.rowValue, !stack && { maxWidth: '46%' }]}>{value}</Text>}
+      </View>
       <Ionicons name="chevron-forward" size={16} color={colors.textSecondary} />
     </Touch>
   );
@@ -56,6 +60,8 @@ const LANG_OPTIONS = [
 export default function ProfileScreen() {
   const insets = useSafeAreaInsets();
   const { t, lang, isSystem, setLang } = useI18n();
+  const { width, fontScale } = useWindowDimensions();
+  const stackAppearance = width < 360 || fontScale > 1.15;
   const { colors, layout, reduced, mode, setTheme } = useTheme();
   const styles = useMemo(() => makeStyles(colors, layout), [colors, layout]);
 
@@ -254,7 +260,7 @@ export default function ProfileScreen() {
       <Dialog sheet visible={showTheme} onClose={() => setShowTheme(false)}>
         <Text style={styles.dialogTitle}>{t('theme.appearanceSection')}</Text>
 
-        <View style={styles.appearanceRow}>
+        <View style={{ flexDirection: stackAppearance ? 'column' : 'row', gap: 8 }}>
           {[
             { key: 'system', icon: 'hardware-chip-outline', labelKey: 'theme.system' },
             { key: 'light', icon: 'sunny-outline', labelKey: 'theme.light' },
@@ -267,7 +273,7 @@ export default function ProfileScreen() {
                 accessibilityRole="radio"
                 accessibilityState={{ checked: active }}
                 accessibilityLabel={t(opt.labelKey)}
-                style={[styles.appearancePill, active && styles.appearancePillActive]}
+                style={[styles.appearancePill, !stackAppearance && { flex: 1 }, active && styles.appearancePillActive]}
                 onPress={() => setTheme(opt.key)}
                 activeOpacity={0.7}
               >
@@ -407,8 +413,7 @@ const makeStyles = (colors, layout) => StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
   },
-  rowLabel: { flex: 1, ...typography.row, color: colors.textPrimary },
-  rowValue: { maxWidth: '46%', fontSize: 13, color: colors.textSecondary, marginRight: 4, fontWeight: '400' },
+  rowValue: { fontSize: 13, color: colors.textSecondary, marginRight: 4, fontWeight: '400' },
   divider: { height: 0.5, backgroundColor: colors.hairline, marginLeft: 44 },
   footer: { textAlign: 'center', fontSize: 12, color: colors.textSecondary, marginTop: 20, fontWeight: '400' },
 
@@ -427,13 +432,10 @@ const makeStyles = (colors, layout) => StyleSheet.create({
   langOptionActive: { backgroundColor: colors.primaryTint },
   langOptionText: { flexShrink: 1, fontSize: 14, color: colors.textPrimary },
   langOptionTextActive: { color: colors.primaryStrong, fontWeight: '600' },
-  appearanceRow: {
-    flexDirection: 'row',
-    gap: 8,
-  },
   appearancePill: {
-    flex: 1,
-    minHeight: 48, flexWrap: 'wrap',
+    minHeight: 48,
+    paddingVertical: 10,
+    paddingHorizontal: 6,
     borderRadius: 14,
     flexDirection: 'row',
     alignItems: 'center',
@@ -448,6 +450,8 @@ const makeStyles = (colors, layout) => StyleSheet.create({
     backgroundColor: colors.primaryTint,
   },
   appearanceText: {
+    flexShrink: 1,
+    textAlign: 'center',
     fontSize: 13,
     fontWeight: '600',
     color: colors.textSecondary,
