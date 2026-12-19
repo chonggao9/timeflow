@@ -51,6 +51,19 @@ const sampleData = {
   focusSessions: [{ id: 'f1', timestamp: 3000, goalName: '编码', duration: 1500, category: 'work', note: null }],
 };
 
+test('备份拒绝非法时间、状态、坐标、出行方式与非整数时长', () => {
+  for (const [table, patch] of [
+    ['trips', { endTs: 999 }], ['trips', { isActive: true }], ['trips', { createdAt: 1.5 }],
+    ['records', { timestamp: 8640000000000001 }], ['records', { mode: 'unknown' }],
+    ['records', { lat: null }], ['records', { lat: -91 }], ['records', { lng: 181 }],
+    ['focusSessions', { duration: 1.1 }], ['focusSessions', { partial: 2 }],
+  ]) {
+    const pkg = buildPackage(JSON.parse(JSON.stringify(sampleData)));
+    Object.assign(pkg.data[table][0], patch);
+    assert.strictEqual(validatePackage(pkg).ok, false, JSON.stringify(patch));
+  }
+});
+
 // 1. 文件名生成与解析
 test('文件名生成/解析往返一致，kind 与条数可从文件名还原', () => {
   const d = new Date(2026, 9, 14, 10, 15); // 2026-10-14 10:15 本地时间

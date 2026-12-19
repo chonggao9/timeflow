@@ -75,7 +75,7 @@ function withDay(state, now) {
   return state;
 }
 
-export function start(state, now) {
+export function start(state, now, sessionId = null) {
   if (state.running) return state; // 幂等
   // 满队列守卫：超过上限拒绝开启，保持原状并打上 blocked 标记
   if (state.mode === 'focus' && (state.pendingHarvests || []).length >= MAX_PENDING_HARVESTS) {
@@ -88,7 +88,7 @@ export function start(state, now) {
     running: true,
     blocked: false,
     startTs: s.startTs || now,
-    sessionId: s.sessionId || `focus-${s.startTs || now}`,
+    sessionId: s.sessionId || sessionId || `focus-${s.startTs || now}`,
     endAt: now + remaining,
     remainingMs: remaining,
     notifId: null,

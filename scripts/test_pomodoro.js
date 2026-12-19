@@ -70,6 +70,10 @@ async function main() {
     assert.strictEqual(s1.startTs, T0);
     assert.strictEqual(s1.endAt, T0 + 25 * MIN);
     assert.strictEqual(s1.sessionId, `focus-${T0}`);
+    const first = start(s0, T0, 'focus-same-time-a');
+    const second = start(s0, T0, 'focus-same-time-b');
+    assert.notStrictEqual(first.sessionId, second.sessionId);
+    assert.strictEqual(resume(pause(first, T0 + MIN), T0 + 2 * MIN, 'unused').sessionId, first.sessionId);
     assert.strictEqual(start(s1, T0 + 1000), s1); // 幂等：原对象返回
   });
 

@@ -29,6 +29,7 @@ import {
   getCategoryMeta,
   normalizeCategory,
 } from '../utils/focusCategories';
+import { getFocusHistory } from '../storage/store';
 import FocusHistoryModal from './FocusHistoryModal';
 import { Btn, Dialog, Field } from './Controls';
 import AbandonActionModal from './AbandonActionModal';
@@ -45,7 +46,7 @@ import {
   FOCUS_MIN_LIMIT as MIN_MIN,
   FOCUS_MAX_LIMIT as MAX_MIN,
   createState,
-  start as engineStart,
+  start as startTimer,
   pause as enginePause,
   reset as engineReset,
   switchMode as engineSwitchMode,
@@ -118,12 +119,17 @@ const formatTime = (secs) => {
   return `${m.toString().padStart(2, '0')}:${s.toString().padStart(2, '0')}`;
 };
 
+// 随机部分仅在新建会话时生成，暂停、恢复及重试共用已持久化的 ID。
+function engineStart(state, now) {
+  return startTimer(state, now, state.sessionId || `focus-${now}-${Math.random().toString(36).slice(2, 12)}`);
+}
+
 export default function PomodoroTimer({
   onSaveFocus,
   todayFocusRecords = [],
   onUpdateFocusSession,
   onDeleteFocusSession,
-  focusHistory,
+  historyRevision,
   tip,
   header,
   topInset = 0,
@@ -194,6 +200,22 @@ export default function PomodoroTimer({
   const restDoneHandlingRef = useRef(false);
 
   const focused = useIsFocused();
+  const [focusHistory, setFocusHistory] = useState(null);
+  useEffect(() => {
+    if (!focused || !showHistoryModal) {
+      setFocusHistory(null);
+      return;
+    }
+    let cancelled = false;
+    getFocusHistory().then(rows => {
+      if (!cancelled) setFocusHistory(rows);
+    }).catch(() => {
+      if (cancelled) return;
+      setShowHistoryModal(false);
+      showToast(t('home.failBody'));
+    });
+    return () => { cancelled = true; };
+  }, [focused, showHistoryModal, historyRevision, showToast, t]);
 
   const todaySummary = useMemo(() => summarizeFocus(todayFocusRecords), [todayFocusRecords]);
 
@@ -1249,9 +1271,9 @@ export default function PomodoroTimer({
 
       {/* 历史专注记录弹层 */}
       <FocusHistoryModal
-        visible={focused && showHistoryModal}
+        visible={focused && showHistoryModal && focusHistory !== null}
         onClose={() => setShowHistoryModal(false)}
-        focusSessions={focusHistory}
+        focusSessions={focusHistory ?? []}
         onUpdateFocusSession={onUpdateFocusSession}
         onDeleteFocusSession={onDeleteFocusSession}
       />

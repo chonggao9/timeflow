@@ -9,6 +9,7 @@
 // 文件名：timeflow-YYYYMMDD-HHmm-{kind}-{records}.json，安全副本重名时追加 -序号。
 // kind ∈ auto | manual | safe，条数直接写在文件名里 —— 列表页扫描目录即可渲染，无需索引文件。
 
+import { TRANSPORT_MODES } from '../utils/travelRules.js';
 import { PROFILE_KEY, LANG_KEY, THEME_KEY, SKIN_KEY, TRANSPORT_MODE_KEY } from '../storage/preferenceKeys.js';
 
 const BACKUP_APP = 'timeflow';
@@ -106,9 +107,13 @@ export function buildPackage(data, prefs, meta = {}) {
 }
 
 // 时间和主键在写入前验证，避免 SQLite 类型转换改变记录。
+function validTime(value) {
+  return Number.isSafeInteger(value) && Math.abs(value) <= 8640000000000000;
+}
+
 function isRowArray(arr) {
   return Array.isArray(arr) && arr.every(
-    (r) => r && typeof r === 'object' && typeof r.id === 'string' && r.id.trim() && Number.isFinite(r.timestamp)
+    (r) => r && typeof r === 'object' && typeof r.id === 'string' && r.id.trim() && validTime(r.timestamp)
   );
 }
 
@@ -133,8 +138,8 @@ export function validatePackage(raw) {
   const d = pkg.data;
   if (!d || typeof d !== 'object') return { ok: false };
   if (!isRowArray(d.records) || !isRowArray(d.focusSessions)) return { ok: false };
-  // trips 行主键为 id + startTs（无 timestamp 字段），单独校验
-  if (!Array.isArray(d.trips) || !d.trips.every((t) => t && typeof t === 'object' && typeof t.id === 'string' && t.id.trim() && Number.isFinite(t.startTs))) {
+  // trips 使用 startTs，另外两张业务表使用 timestamp。
+  if (!Array.isArray(d.trips) || !d.trips.every((t) => t && typeof t === 'object' && typeof t.id === 'string' && t.id.trim() && validTime(t.startTs))) {
     return { ok: false };
   }
   if (d.prefs != null && (typeof d.prefs !== 'object' || Array.isArray(d.prefs))) return { ok: false };
@@ -148,14 +153,19 @@ export function validatePackage(raw) {
     }
   }
   const text = value => value == null || typeof value === 'string';
-  const number = value => value == null || Number.isFinite(value);
+  const optionalTime = value => value == null || validTime(value);
   const flag = value => value == null || typeof value === 'boolean' || value === 0 || value === 1;
-  if (d.trips.some(t => !text(t.name) || !number(t.createdAt) || !number(t.endTs) || !flag(t.isActive)) ||
-      d.records.some(r => !number(r.lat) || !number(r.lng) || !text(r.locationName) || !text(r.locationSource) || !text(r.mode)) ||
+  if (d.trips.some(t => !text(t.name) || !optionalTime(t.createdAt) || !optionalTime(t.endTs) ||
+        !flag(t.isActive) || (t.endTs != null && (t.isActive || t.endTs < t.startTs))) ||
+      d.records.some(r => !text(r.locationName) || !text(r.locationSource) ||
+        (r.mode != null && !TRANSPORT_MODES.includes(r.mode)) ||
+        (r.lat == null) !== (r.lng == null) ||
+        (r.lat != null && (!Number.isFinite(r.lat) || Math.abs(r.lat) > 90 ||
+          !Number.isFinite(r.lng) || Math.abs(r.lng) > 180))) ||
       d.focusSessions.some(f => !text(f.goalName) || !text(f.category) || !text(f.note) || !flag(f.partial))) return { ok: false };
   const trips = new Set(d.trips.map(t => t.id));
   if (d.records.some(r => !trips.has(r.tripId)) || d.trips.filter(t => t.isActive).length > 1 ||
-      d.focusSessions.some(f => !Number.isFinite(f.duration) || f.duration < 0) ||
+      d.focusSessions.some(f => !Number.isSafeInteger(f.duration) || f.duration < 0) ||
       PREF_KEYS.some(key => d.prefs?.[key] != null && typeof d.prefs[key] !== 'string')) return { ok: false };
   return { ok: true, pkg: /** @type {import('../types').BackupPackage} */ (pkg) };
 }

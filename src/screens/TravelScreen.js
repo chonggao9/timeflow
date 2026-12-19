@@ -221,7 +221,7 @@ export default function TravelScreen() {
       )}
 
       <TravelScene
-        tip={tipsEnabled && !history.records.length && <FirstUseTip task="travel" />}
+        tip={tipsEnabled && !history.hasRecords && <FirstUseTip task="travel" />}
         tripGroups={tripGroups}
         travelCount={travelCount}
         travelDurationSec={travelDurationSec}

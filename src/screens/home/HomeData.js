@@ -6,7 +6,7 @@ const HomeData = createContext(null);
 
 export function HomeDataProvider({ children, tipsEnabled }) {
   const [homeData, setHomeData] = useState({
-    today: [], focus: [], trips: [], history: { records: [], focusSessions: [] }, loadedAt: 0,
+    today: [], focus: [], trips: [], history: { records: [], hasRecords: false, hasFocus: false }, loadedAt: 0,
   });
   const loadedRevision = useRef(/** @type {string | null} */ (null));
   const latestLoad = useRef(0);
@@ -18,7 +18,7 @@ export function HomeDataProvider({ children, tipsEnabled }) {
     const { revision, today, focus, trips, history } = await readHomeSnapshot(loadedRevision.current, loadedAt);
     if (request === latestLoad.current) {
       loadedRevision.current = revision;
-      setHomeData((current) => ({ today, focus, trips, history: history ?? current.history, loadedAt }));
+      setHomeData((current) => ({ today, focus, trips, revision, history: history ?? current.history, loadedAt }));
     }
     return { today, focus, trips };
   }, []);

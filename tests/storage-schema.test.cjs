@@ -18,6 +18,22 @@ function openFixture(t, sql = '', hooks = {}) {
     rmdirSync(directory);
   });
   db.exec(sql);
+  if (db.prepare('PRAGMA user_version').get().user_version === 2) {
+    db.exec(`
+      CREATE TABLE IF NOT EXISTS trips (id TEXT PRIMARY KEY, start_ts INTEGER, end_ts INTEGER, name TEXT,
+        is_active INTEGER DEFAULT 0, created_at INTEGER);
+      CREATE TABLE IF NOT EXISTS records (id TEXT PRIMARY KEY, timestamp INTEGER, location_name TEXT,
+        lat REAL, lng REAL, location_source TEXT, mode TEXT, trip_id TEXT REFERENCES trips(id) ON DELETE CASCADE);
+      CREATE TABLE IF NOT EXISTS focus_sessions (id TEXT PRIMARY KEY, timestamp INTEGER, goal_name TEXT,
+        duration INTEGER, category TEXT, note TEXT, partial INTEGER);
+      CREATE TABLE sync_meta (user_id TEXT PRIMARY KEY, device_id TEXT);
+      INSERT INTO sync_meta VALUES ('local', 'device-v2');
+      CREATE TABLE data_revision (id INTEGER PRIMARY KEY, version INTEGER);
+      INSERT INTO data_revision VALUES (1, 42);
+      CREATE INDEX idx_records_ts ON records(timestamp);
+      CREATE TRIGGER records_revision_insert AFTER INSERT ON records BEGIN UPDATE data_revision SET version = version + 1; END;
+    `);
+  }
   const makeConnection = (handle, isolated) => ({
     execAsync: async (statement) => handle.exec(statement),
     getAllAsync: async (statement, ...args) => {
@@ -64,7 +80,6 @@ function openFixture(t, sql = '', hooks = {}) {
     '@react-native-async-storage/async-storage': {
       getItem: async () => null,
       setItem: async () => {},
-      removeItem: async () => hooks.removeLegacy?.(),
     },
     '../utils/dateUtils': require('../src/utils/dateUtils.js'),
     '../utils/focusRules': require('../src/utils/focusRules.js'),
@@ -79,8 +94,8 @@ test('SQLite 空库使用当前结构并初始化本地设备行', options, asyn
   const { db, store } = openFixture(t);
   assert.deepEqual((await store.readBackupTables()).records, []);
   assert.deepEqual((await store.readBackupTables()).focusSessions, []);
-  assert.equal(db.prepare('PRAGMA user_version').get().user_version, 2);
-  assert.equal(db.prepare('SELECT COUNT(*) AS count FROM sync_meta').get().count, 1);
+  assert.equal(db.prepare('PRAGMA user_version').get().user_version, 3);
+  assert.equal(db.prepare('SELECT COUNT(*) AS count FROM database_meta').get().count, 1);
   assert.equal(db.prepare("SELECT COUNT(*) AS count FROM sqlite_master WHERE name = 'idx_trips_one_active'").get().count, 1);
 });
 
@@ -101,26 +116,15 @@ test('SQLite 在一条查询中返回三表计数，重复合并不会增加数�
   assert.deepEqual({ ...await store.getDataCounts() }, { records: 2, focus: 1, trips: 1 });
 });
 
-test('SQLite V1 混合记录迁移保留行程、专注目标与时长', options, async (t) => {
+test('不支持的旧库不改写原表或版本', options, async t => {
   const { db, store } = openFixture(t, `
     PRAGMA user_version = 1;
-    CREATE TABLE records (
-      id TEXT PRIMARY KEY, timestamp INTEGER, location_name TEXT, mode TEXT, duration INTEGER
-    );
-    INSERT INTO records VALUES ('travel', 1700000000000, '站点', 'walk', NULL);
-    INSERT INTO records VALUES ('focus', 1700001000000, '阅读', 'focus', 1500);
+    CREATE TABLE records (id TEXT PRIMARY KEY, timestamp INTEGER, mode TEXT, duration INTEGER);
+    INSERT INTO records VALUES ('focus', 100, 'focus', 1500);
   `);
-  const { records } = await store.readBackupTables();
-  assert.equal(records.length, 1);
-  assert.equal(records[0].locationName, '站点');
-  assert.ok(records[0].tripId);
-  const focus = (await store.readBackupTables()).focusSessions;
-  assert.equal(focus.length, 1);
-  assert.equal(focus[0].goalName, '阅读');
-  assert.equal(focus[0].duration, 1500);
-  assert.equal(focus[0].partial, 0);
-  assert.equal(db.prepare('PRAGMA user_version').get().user_version, 2);
-  assert.equal(db.prepare("SELECT name FROM sqlite_master WHERE name = 'records_legacy'").get(), undefined);
+  await assert.rejects(store.getDataCounts(), /Unsupported database version/);
+  assert.equal(db.prepare('PRAGMA user_version').get().user_version, 1);
+  assert.equal(db.prepare('SELECT duration FROM records').get().duration, 1500);
 });
 
 test('SQLite V2 早期结构补齐 partial 并读取原有行', options, async (t) => {
@@ -136,7 +140,7 @@ test('SQLite V2 早期结构补齐 partial 并读取原有行', options, async (
   assert.equal(focus.length, 1);
   assert.equal(focus[0].goalName, '练习');
   assert.equal(focus[0].partial, 0);
-  assert.equal(db.prepare('PRAGMA user_version').get().user_version, 2);
+  assert.equal(db.prepare('PRAGMA user_version').get().user_version, 3);
 });
 
 test('SQLite 今日查询按本地午夜处理 23 小时和 25 小时的日期', options, async (t) => {
@@ -224,35 +228,30 @@ test('恢复写事务中途失败时，普通读取始终看到上一次提交',
   assert.equal(((await store.readBackupTables()).trips)[0].isActive, true);
 });
 
-test('清空数据和本地同步游标在同一个事务提交', options, async (t) => {
+test('清空失败整体回滚，成功后保留设备标识', options, async (t) => {
   let failClear = false;
   const { db, store } = openFixture(t, '', {
     afterWrite(statement) {
-      if (failClear && statement.startsWith('UPDATE sync_meta')) {
-        throw new Error('injected cursor reset failure');
-      }
+      if (failClear && statement === 'DELETE FROM focus_sessions') throw new Error('injected clear failure');
     },
   });
   await store.importRecords({ trips: [{ id: 'trip', startTs: 10 }] });
-  db.exec("UPDATE sync_meta SET last_sync_at = 20, sync_token = 'cursor' WHERE user_id = 'local'");
-  const readMeta = () => ({ ...db.prepare("SELECT * FROM sync_meta WHERE user_id = 'local'").get() });
+  const readMeta = () => db.prepare('SELECT device_id FROM database_meta WHERE id = 1').get().device_id;
   const before = readMeta();
+  const revision = await store.getDataRevision();
   failClear = true;
-  await assert.rejects(store.clearAll(), /injected cursor reset failure/);
+  await assert.rejects(store.clearAll(), /injected clear failure/);
   assert.equal((await store.getDataCounts()).trips, 1);
-  assert.deepEqual(readMeta(), before);
+  assert.equal(await store.getDataRevision(), revision);
+  assert.equal(readMeta(), before);
   failClear = false;
   await store.clearAll();
   assert.equal((await store.getDataCounts()).trips, 0);
-  assert.deepEqual(readMeta(), { ...before, last_sync_at: null, sync_token: null });
+  assert.equal(readMeta(), before);
 });
 
-test('旧缓存清理失败时，已提交的替换和清空仍更新页面指纹', options, async (t) => {
-  const { store } = openFixture(t, '', {
-    async removeLegacy() {
-      throw new Error('injected legacy cleanup failure');
-    },
-  });
+test('已提交的替换和清空更新页面指纹', options, async (t) => {
+  const { store } = openFixture(t);
   const payload = { trips: [{ id: 'trip', startTs: 10 }] };
   await store.importRecords(payload);
   const previous = await store.getDataRevision();
@@ -352,14 +351,16 @@ test('首页今日数据和历史来自同一版本，跨日时继续刷新今�
   const first = await store.readHomeSnapshot(null, now);
   assert.equal(first.revision, previous);
   assert.deepEqual(first.today.map((row) => row.id), ['today']);
-  assert.deepEqual(first.history.records.map((row) => row.id), ['today', 'tomorrow']);
+  assert.deepEqual(first.history.records.map((row) => row.timestamp), [now, tomorrow]);
+  assert.deepEqual(Object.keys(first.history.records[0]), ['timestamp', 'locationName']);
   assert.equal(first.focus[0].duration, 60);
-  assert.equal(first.history.focusSessions[0].duration, 60);
+  assert.equal(first.history.hasFocus, 1);
+  assert.equal(first.history.focusSessions, undefined);
 
   const second = await store.readHomeSnapshot(first.revision, now);
   assert.notEqual(second.revision, first.revision);
   assert.equal(second.focus[0].duration, 120);
-  assert.equal(second.history.focusSessions[0].duration, 120);
+  assert.equal((await store.getFocusHistory())[0].duration, 120);
 
   const nextDay = await store.readHomeSnapshot(second.revision, tomorrow);
   assert.equal(nextDay.revision, second.revision);
@@ -477,7 +478,7 @@ test('个人页签到只读取出行时间，累计超过 60 天', options, asyn
   db.prepare('INSERT INTO focus_sessions (id, timestamp, duration) VALUES (?, ?, ?)').run('focus', now, 60);
 
   assert.equal(await store.getCheckInStreak(now), 65);
-  assert.deepEqual(reads, ['SELECT timestamp FROM records WHERE timestamp < ?']);
+  assert.deepEqual(reads, ['SELECT timestamp FROM records WHERE timestamp >= ? AND timestamp < ? ORDER BY timestamp DESC']);
   add.run('today', now, 'walk', 'trip');
   assert.equal(await store.getCheckInStreak(now), 66);
 });
@@ -485,18 +486,15 @@ test('个人页签到只读取出行时间，累计超过 60 天', options, asyn
 test('洞察任务重命名使用实际分组并在失败时回滚整组', options, async (t) => {
   const { computeFocusMetrics } = require('../src/utils/analytics.js');
   let updated = 0;
-  let fail = true;
-  const { store } = openFixture(t, '', {
+  const { store, db } = openFixture(t, '', {
     afterWrite(statement) {
-      if (fail && statement.startsWith('UPDATE focus_sessions SET goal_name') && ++updated === 2) {
-        throw new Error('injected goal rename failure');
-      }
+      if (statement.startsWith('UPDATE focus_sessions SET goal_name')) updated++;
     },
   });
   const timestamp = Date.now();
   await store.importRecords({
     focusSessions: [
-      { id: 'first', timestamp, goalName: ' 阅读 ', duration: 120, category: 'study' },
+      { id: 'first', timestamp, goalName: '\t阅读　', duration: 120, category: 'study' },
       { id: 'second', timestamp, goalName: '阅读', duration: 60, category: 'study' },
       { id: 'other', timestamp, goalName: '复习', duration: 60, category: 'study' },
       { id: 'unnamed', timestamp, goalName: null, duration: 60, category: 'study' },
@@ -505,10 +503,13 @@ test('洞察任务重命名使用实际分组并在失败时回滚整组', optio
   const initial = await store.readInsightsSnapshot(null);
   const { name } = computeFocusMetrics(initial.focusSessions).categories[0].topTasks[0];
   assert.equal(name, '阅读');
+  db.exec(`CREATE TRIGGER fail_rename BEFORE UPDATE OF goal_name ON focus_sessions WHEN OLD.id = 'second'
+    BEGIN SELECT RAISE(ABORT, 'injected goal rename failure'); END`);
   await assert.rejects(store.renameFocusTask(name, '写作'), /injected goal rename failure/);
   assert.equal(await store.readInsightsSnapshot(initial.revision), null);
-  fail = false;
+  db.exec('DROP TRIGGER fail_rename');
   await store.renameFocusTask(name, '写作');
+  assert.equal(updated, 1);
   const changed = await store.readInsightsSnapshot(initial.revision);
   const byId = Object.fromEntries(changed.focusSessions.map((session) => [session.id, session.goalName]));
   assert.deepEqual(byId, { first: '写作', second: '写作', other: '复习', unnamed: null });
@@ -532,7 +533,7 @@ test('结束行程只修改操作指向且仍活跃的记录', options, async (t
   assert.equal(await store.endTrip('newer'), false);
   assert.equal(await store.getCurrentTripId(), 'active');
 
-  db.exec("UPDATE trips SET is_active = 0; UPDATE trips SET is_active = 1 WHERE id = 'newer'");
+  db.exec("UPDATE trips SET is_active = 0; UPDATE trips SET is_active = 1, end_ts = NULL WHERE id = 'newer'");
   const revision = await store.getDataRevision();
   assert.equal(await store.endTrip('active'), false);
   assert.equal(await store.getDataRevision(), revision);
@@ -549,9 +550,14 @@ test('旧坐标不换算，新增定位可备份恢复，迟到的地址不能�
     PRAGMA user_version = 2;
     CREATE TABLE records (id TEXT PRIMARY KEY, timestamp INTEGER, location_name TEXT,
       lat REAL, lng REAL, mode TEXT, trip_id TEXT);
+    CREATE TABLE trips (id TEXT PRIMARY KEY, start_ts INTEGER, end_ts INTEGER, name TEXT, is_active INTEGER, created_at INTEGER);
+    INSERT INTO trips VALUES ('trip', 120, 99, 'old', 0, 100);
     INSERT INTO records VALUES ('old', 100, 'old', 25.11, 121.22, 'walk', 'trip');
   `);
   const old = await store.getRecordById('old');
+  const upgraded = await store.readBackupTables();
+  assert.match(upgraded.revision, /^device-v2:/);
+  assert.deepEqual([upgraded.trips[0].startTs, upgraded.trips[0].endTs], [100, 100]);
   assert.deepEqual([old.lat, old.lng, old.locationSource], [25.11, 121.22, null]);
   const now = Date.now();
   await store.importRecords({ trips: [{ id: 'trip', startTs: now }],
@@ -668,4 +674,114 @@ test('重复主键覆盖回滚并释放复用语句', options, async t => {
   await assert.rejects(store.replaceAllData({ trips: [row, row] }));
   assert.equal((await store.readBackupTables()).trips[0].id, 'keep');
   assert.ok(finalized >= 2);
+});
+
+test('补记、删除首尾和合并都按实际站点维护行程边界', options, async t => {
+  const { store } = openFixture(t);
+  const now = new Date().setHours(12, 0, 0, 0);
+  t.mock.timers.enable({ apis: ['Date'], now });
+  const tripId = await store.saveRecord({ id: 'a', timestamp: now - 300000 });
+  const bounds = async () => {
+    const [trip] = (await store.readBackupTables()).trips;
+    return [trip.startTs, trip.endTs];
+  };
+  assert.deepEqual(await bounds(), [now - 300000, null]);
+  await store.saveRecord({ id: 'b', timestamp: now - 60000, tripId });
+  await store.endTrip(tripId);
+  assert.deepEqual(await bounds(), [now - 300000, now - 60000]);
+  await store.deleteRecord('b');
+  assert.deepEqual(await bounds(), [now - 300000, now - 300000]);
+  await store.importRecords({ trips: [{ id: tripId, startTs: now }],
+    records: [{ id: 'c', timestamp: now, tripId }, { id: 'd', timestamp: now - 400000, tripId }] });
+  assert.deepEqual(await bounds(), [now - 400000, now]);
+  await store.deleteRecord('d');
+  assert.deepEqual(await bounds(), [now - 300000, now]);
+});
+
+test('V3 约束拒绝非法值，行程末点查询使用复合索引且无需临时排序', options, async t => {
+  const { db, store } = openFixture(t);
+  await store.saveRecord({ id: 'a', timestamp: Date.now() });
+  for (const statement of [
+    "UPDATE trips SET start_ts = 2, end_ts = 1, is_active = 0",
+    "UPDATE trips SET is_active = -1",
+    "UPDATE records SET id = ' '",
+    "UPDATE records SET timestamp = 1.5",
+    "UPDATE records SET mode = 'other'",
+    "UPDATE records SET lat = 1",
+    "UPDATE records SET lat = 91, lng = 1",
+    "UPDATE records SET lat = 10, lng = -181",
+    "INSERT INTO focus_sessions (id, timestamp, duration) VALUES (NULL, 1, 1)",
+    "INSERT INTO focus_sessions (id, timestamp, duration) VALUES ('f', 1, -1)",
+    "INSERT INTO focus_sessions (id, timestamp, duration) VALUES ('f', 1, 1.1)",
+    "INSERT INTO focus_sessions (id, timestamp, duration, partial) VALUES ('f', 1, 1, 2)",
+  ]) assert.throws(() => db.exec(statement), /constraint failed/i, statement);
+  const plan = db.prepare(`EXPLAIN QUERY PLAN SELECT id, timestamp FROM records
+    WHERE trip_id = ? ORDER BY timestamp DESC, rowid DESC LIMIT 1`).all('trip').map(row => row.detail).join(' ');
+  assert.match(plan, /idx_records_trip_ts/);
+  assert.doesNotMatch(plan, /TEMP B-TREE/);
+  assert.deepEqual(db.prepare("SELECT name FROM sqlite_master WHERE name IN ('idx_records_trip','idx_focus_cat')").all(), []);
+});
+
+test('V2 升级失败不丢原表、设备、版本和数据，修正异常后可重试', options, async t => {
+  const { db, store } = openFixture(t, 'PRAGMA user_version = 2');
+  db.exec("INSERT INTO focus_sessions (id, timestamp, duration) VALUES ('f', 1, -1)");
+  await assert.rejects(store.getDataCounts(), /constraint failed/i);
+  assert.equal(db.prepare('PRAGMA user_version').get().user_version, 2);
+  assert.equal(db.prepare('SELECT duration FROM focus_sessions').get().duration, -1);
+  assert.equal(db.prepare('SELECT device_id FROM sync_meta').get().device_id, 'device-v2');
+  assert.equal(db.prepare('SELECT version FROM data_revision').get().version, 42);
+  db.exec('UPDATE focus_sessions SET duration = 1');
+  assert.equal((await store.getDataCounts()).focus, 1);
+  assert.match(await store.getBackupRevision(), /^device-v2:/);
+  assert.equal(db.prepare("SELECT COUNT(*) AS n FROM sqlite_master WHERE type='trigger'").get().n, 9);
+  assert.deepEqual(db.prepare('PRAGMA foreign_key_check').all(), []);
+});
+
+test('首页历史只取近 90 天地点，仍可识别更早的首次使用记录', options, async t => {
+  const { store } = openFixture(t);
+  const now = Date.now();
+  const timestamp = now - 91 * 86400000;
+  await store.importRecords({
+    trips: [{ id: 'past', startTs: timestamp }],
+    records: [{ id: 'old', tripId: 'past', timestamp }],
+    focusSessions: [{ id: 'old-focus', timestamp, duration: 120 }],
+  });
+  const home = await store.readHomeSnapshot(null, now);
+  assert.deepEqual(home.trips, []);
+  assert.deepEqual(home.history, { hasRecords: 1, hasFocus: 1, records: [] });
+  assert.equal((await store.getFocusHistory())[0].id, 'old-focus');
+});
+
+test('连续签到跨 90 日分页且在整页边界断签时停止', options, async t => {
+  const { store } = openFixture(t);
+  const now = new Date(2026, 5, 1, 12).getTime();
+  const records = Array.from({ length: 192 }, (_, i) => ({
+    id: String(i), tripId: 'trip', timestamp: new Date(2026, 5, 1 - i, 12).getTime(),
+  }));
+  await store.importRecords({ trips: [{ id: 'trip', startTs: now }], records });
+  assert.equal(await store.getCheckInStreak(now), 192);
+  await store.deleteRecord('90');
+  assert.equal(await store.getCheckInStreak(now), 90);
+  await store.deleteRecord('0');
+  assert.equal(await store.getCheckInStreak(now), 89);
+});
+
+test('独立 SQLite 连接持锁时等待释放，写入只提交一次', options, async t => {
+  const { Worker } = require('node:worker_threads');
+  const { once } = require('node:events');
+  const { db, store, filename } = openFixture(t);
+  await store.getDataCounts();
+  assert.equal(db.prepare('PRAGMA busy_timeout').get().timeout, 3000);
+  const writer = new Worker(`
+    const { parentPort, workerData } = require('node:worker_threads');
+    const db = new (require('node:sqlite').DatabaseSync)(workerData);
+    db.exec('BEGIN IMMEDIATE');
+    parentPort.postMessage('locked');
+    setTimeout(() => { db.exec('COMMIT'); db.close(); }, 150);
+  `, { eval: true, workerData: filename });
+  const exited = once(writer, 'exit');
+  await once(writer, 'message');
+  await store.saveRecord({ id: 'wait', timestamp: Date.now() });
+  assert.deepEqual(await exited, [0]);
+  assert.equal((await store.getDataCounts()).records, 1);
 });

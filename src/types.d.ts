@@ -2,7 +2,7 @@
  * TimeFlow 核心业务数据类型声明
  * 规则：
  * 1. 业务逻辑与内存状态一律使用 camelCase 规范字段。
- * 2. snake_case 只允许出现在 SQLite 和历史备份读取边界。
+ * 2. snake_case 只允许出现在 SQLite 边界。
  * 3. 时间戳一律为毫秒 (ms)；FocusSession.duration 与 Harvest.durationSec 为秒 (s)；PomodoroState.focusMin 为分钟 (min)。
  */
 
@@ -65,7 +65,7 @@ export interface FocusSession {
 
 /** 结算收获项 (对应 engine.js settle 输出的 harvested) */
 export interface Harvest {
-  /** 会话 ID，如 focus-1729000000000 */
+  /** 会话 ID，如 focus-1729000000000-kh8dy5wez1 */
   sessionId: string;
   /** 会话实际开始时间戳 (毫秒) */
   startTs: number;

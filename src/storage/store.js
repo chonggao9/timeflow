@@ -1,62 +1,60 @@
 // @ts-check
-// 数据存储层：trips + records + focus_sessions + sync_meta。
+// 数据存储层：trips + records + focus_sessions + database_meta。
 // 业务数据必须走已封装的 store 函数，禁止在业务与 UI 组件层拼接执行裸 SQL。
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import * as SQLite from 'expo-sqlite';
-import { dayStart } from '../utils/dateUtils';
+import { DAY_MS, dayStart } from '../utils/dateUtils';
 import { focusGoalGroup } from '../utils/focusRules';
-import { calculateCheckInStreak, TRIP_TIMEOUT_MS } from '../utils/travelRules';
+import { calculateCheckInStreak, TRIP_TIMEOUT_MS, TRANSPORT_MODES } from '../utils/travelRules';
 import { TRANSPORT_MODE_KEY } from './preferenceKeys';
 
-// 旧缓存仅在提交后清理，业务记录以 SQLite 为准。
-const RECORDS_KEY = 'timeflow_records';
-
 const DB_NAME = 'timeflow.db';
-const DB_VERSION = 2;
+const DB_VERSION = 3;
+const CONNECTION_SQL = 'PRAGMA busy_timeout = 3000; PRAGMA foreign_keys = ON;';
+// 时间点为 Unix 毫秒，duration 为整秒。SQLite 的 INTEGER 亲和性本身不拒绝小数。
+const timeCheck = column => `typeof(${column}) = 'integer' AND ${column} BETWEEN -8640000000000000 AND 8640000000000000`;
 const SCHEMA_SQL = `
   CREATE TABLE IF NOT EXISTS trips (
-    id TEXT PRIMARY KEY,
-    start_ts INTEGER NOT NULL,
+    id TEXT PRIMARY KEY NOT NULL CHECK(length(trim(id)) > 0),
+    start_ts INTEGER NOT NULL CHECK(${timeCheck('start_ts')}),
     end_ts INTEGER,
     name TEXT,
-    is_active INTEGER NOT NULL DEFAULT 0,
-    created_at INTEGER NOT NULL
+    is_active INTEGER NOT NULL DEFAULT 0 CHECK(is_active IN (0, 1)),
+    created_at INTEGER NOT NULL CHECK(${timeCheck('created_at')}),
+    CHECK(end_ts IS NULL OR (is_active = 0 AND end_ts >= start_ts AND ${timeCheck('end_ts')}))
   );
   CREATE INDEX IF NOT EXISTS idx_trips_start ON trips(start_ts);
   CREATE UNIQUE INDEX IF NOT EXISTS idx_trips_one_active ON trips(is_active) WHERE is_active = 1;
 
   CREATE TABLE IF NOT EXISTS records (
-    id TEXT PRIMARY KEY,
-    timestamp INTEGER NOT NULL,
+    id TEXT PRIMARY KEY NOT NULL CHECK(length(trim(id)) > 0),
+    timestamp INTEGER NOT NULL CHECK(${timeCheck('timestamp')}),
     location_name TEXT,
-    lat REAL,
-    lng REAL,
+    lat REAL CHECK(lat BETWEEN -90 AND 90),
+    lng REAL CHECK(lng BETWEEN -180 AND 180),
     location_source TEXT,
-    mode TEXT NOT NULL,
+    mode TEXT NOT NULL CHECK(mode IN ('${TRANSPORT_MODES.join("', '")}')),
     trip_id TEXT NOT NULL,
+    CHECK((lat IS NULL) = (lng IS NULL)),
     FOREIGN KEY (trip_id) REFERENCES trips(id) ON DELETE CASCADE
   );
   CREATE INDEX IF NOT EXISTS idx_records_ts ON records(timestamp);
-  CREATE INDEX IF NOT EXISTS idx_records_trip ON records(trip_id);
+  CREATE INDEX IF NOT EXISTS idx_records_trip_ts ON records(trip_id, timestamp);
 
   CREATE TABLE IF NOT EXISTS focus_sessions (
-    id TEXT PRIMARY KEY,
-    timestamp INTEGER NOT NULL,
+    id TEXT PRIMARY KEY NOT NULL CHECK(length(trim(id)) > 0),
+    timestamp INTEGER NOT NULL CHECK(${timeCheck('timestamp')}),
     goal_name TEXT,
-    duration INTEGER NOT NULL,
+    duration INTEGER NOT NULL CHECK(typeof(duration) = 'integer' AND duration BETWEEN 0 AND 9007199254740991),
     category TEXT,
     note TEXT,
-    partial INTEGER DEFAULT 0
+    partial INTEGER NOT NULL DEFAULT 0 CHECK(partial IN (0, 1))
   );
   CREATE INDEX IF NOT EXISTS idx_focus_ts ON focus_sessions(timestamp);
-  CREATE INDEX IF NOT EXISTS idx_focus_cat ON focus_sessions(category);
 
-  CREATE TABLE IF NOT EXISTS sync_meta (
-    user_id TEXT PRIMARY KEY,
-    device_id TEXT NOT NULL,
-    last_sync_at INTEGER,
-    sync_token TEXT,
-    schema_version INTEGER NOT NULL DEFAULT 2
+  CREATE TABLE IF NOT EXISTS database_meta (
+    id INTEGER PRIMARY KEY CHECK(id = 1),
+    device_id TEXT NOT NULL
   );
 
   CREATE TABLE IF NOT EXISTS data_revision (
@@ -76,8 +74,7 @@ const SCHEMA_SQL = `
   ).join('')}
 `;
 
-// 旧数据无 tripId，统一归为该值（一条历史行程）
-const makeTripId = () => `${Date.now().toString(36)}${Math.random().toString(36).slice(2, 7)}`;
+const makeId = () => `${Date.now().toString(36)}${Math.random().toString(36).slice(2, 7)}`;
 
 // SQLite 单例：打开 + 建表 + 一次性迁移。所有读写先 await 它。
 let dbPromise = null;
@@ -85,31 +82,27 @@ function getDb() {
   if (!dbPromise) {
     dbPromise = (async () => {
       const db = await SQLite.openDatabaseAsync(DB_NAME);
-      // WAL 与 foreign keys 必须在事务外执行
+      await db.execAsync(CONNECTION_SQL);
       await db.execAsync('PRAGMA journal_mode = WAL;');
-      await db.execAsync('PRAGMA foreign_keys = ON;');
-      const versionRow = await db.getFirstAsync('PRAGMA user_version');
-      const version = versionRow?.user_version || 0;
-      if (version < DB_VERSION) {
-        await migrateV1ToV2(db);
-      } else {
-        await db.execAsync(SCHEMA_SQL);
-      }
-      try {
-        await db.execAsync('ALTER TABLE focus_sessions ADD COLUMN partial INTEGER DEFAULT 0;');
-      } catch (e) {
-        // 列已存在时静默跳过
-      }
-      // 旧版没有坐标来源。保留原值，不能从经纬度推断其坐标系。
-      const hasSource = () => db.getFirstAsync("SELECT 1 FROM pragma_table_info('records') WHERE name = 'location_source'");
-      if (!await hasSource()) {
+      const current = await db.getFirstAsync('PRAGMA user_version');
+      if (current.user_version !== DB_VERSION) {
+        await db.execAsync('BEGIN IMMEDIATE');
         try {
-          await db.execAsync('ALTER TABLE records ADD COLUMN location_source TEXT');
+          // 取到写锁后复查，另一连接可能已完成初始化。
+          const { user_version: version } = await db.getFirstAsync('PRAGMA user_version');
+          if (version === 2) await upgradeV2(db);
+          else if (version === 0 && !await db.getFirstAsync("SELECT 1 FROM sqlite_master WHERE type='table' AND name='records'")) {
+            await db.execAsync(SCHEMA_SQL);
+          } else if (version !== DB_VERSION) {
+            throw new Error(`Unsupported database version: ${version}`);
+          }
+          await db.runAsync('INSERT OR IGNORE INTO database_meta (id, device_id) VALUES (1, ?)', makeId());
+          await db.execAsync(`PRAGMA user_version = ${DB_VERSION}; COMMIT;`);
         } catch (error) {
-          if (!await hasSource()) throw error; // 另一运行时可能已完成升级
+          await db.execAsync('ROLLBACK;').catch(() => {});
+          throw error;
         }
       }
-      await initSyncMeta(db);
       return db;
     })();
     dbPromise.catch(() => { dbPromise = null; });
@@ -127,7 +120,7 @@ async function withIsolatedTransaction(mode, operation) {
   await getDb();
   const db = await SQLite.openDatabaseAsync(DB_NAME, { useNewConnection: true });
   try {
-    await db.execAsync('PRAGMA foreign_keys = ON;');
+    await db.execAsync(CONNECTION_SQL);
     await db.execAsync(mode === 'write' ? 'BEGIN IMMEDIATE;' : 'BEGIN;');
     try {
       const result = await operation(db);
@@ -170,173 +163,44 @@ function withWriteTransaction(operation) {
   return enqueueWrite(() => withIsolatedTransaction('write', operation));
 }
 
-// 初始化 sync_meta：仅当不存在 'local' 行时插入 device_id。
-async function initSyncMeta(db) {
-  const existing = await db.getFirstAsync('SELECT user_id FROM sync_meta WHERE user_id = ?', 'local');
-  if (!existing) {
-    const deviceId = `${Date.now()}-${Math.random().toString(36).slice(2, 7)}`;
-    await db.runAsync(
-      'INSERT OR IGNORE INTO sync_meta (user_id, device_id, schema_version) VALUES (?, ?, ?)',
-      'local', deviceId, DB_VERSION
-    );
-  }
-}
-
-// 从旧表/旧 AsyncStorage 一次性迁移到 v2 结构
-async function migrateV1ToV2(db) {
-  // 1. 收集旧记录：优先从 legacy 表读取，否则从旧 records 表
-  let legacyRecords = [];
-  const hasLegacyTable = await db.getFirstAsync(
-    "SELECT 1 FROM sqlite_master WHERE type='table' AND name='records_legacy'"
-  );
-  if (hasLegacyTable) {
-    legacyRecords = await db.getAllAsync('SELECT * FROM records_legacy ORDER BY timestamp ASC');
-  } else {
-    const hasOldTable = await db.getFirstAsync(
-      "SELECT 1 FROM sqlite_master WHERE type='table' AND name='records'"
-    );
-    if (hasOldTable) {
-      // 先把旧 records 表重命名到 legacy，避免新 schema 创建后冲突
-      await db.execAsync('DROP INDEX IF EXISTS idx_records_ts;');
-      await db.execAsync('DROP INDEX IF EXISTS idx_records_trip;');
-      await db.execAsync('ALTER TABLE records RENAME TO records_legacy;');
-      legacyRecords = await db.getAllAsync('SELECT * FROM records_legacy ORDER BY timestamp ASC');
-    }
-  }
-
-  // 2. 创建当前版本的表
-  await db.execAsync(SCHEMA_SQL);
-
-  await initSyncMeta(db);
-
-  if (!legacyRecords.length) {
-    await db.execAsync(`PRAGMA user_version = ${DB_VERSION};`);
-    return;
-  }
-
-  // 3. 拆分记录
-  const focusSessions = [];
-  const travelRecords = [];
-  for (const r of legacyRecords) {
-    if (r.mode === 'focus') {
-      focusSessions.push(r);
-    } else {
-      travelRecords.push(r);
-    }
-  }
-
-  // 4. 聚合 trips
-  const now = Date.now();
-  const tripsMap = new Map();
-  const tripGroups = {};
-  for (const r of travelRecords) {
-    const tripId = r.trip_id || r.tripId;
-    if (tripId) {
-      if (!tripGroups[tripId]) tripGroups[tripId] = [];
-      tripGroups[tripId].push(r);
-    }
-  }
-
-  // 无 tripId 的 orphan 记录按同一自然日 + 相邻间隔 ≤ 90 分钟聚合
-  const orphanRecords = travelRecords.filter(r => !(r.trip_id || r.tripId));
-  orphanRecords.sort((a, b) => a.timestamp - b.timestamp);
-  const orphanGroups = [];
-  let currentGroup = null;
-  for (const r of orphanRecords) {
-    if (!currentGroup || r.timestamp - currentGroup.last.timestamp > TRIP_TIMEOUT_MS || dayStart(r.timestamp) !== dayStart(currentGroup.last.timestamp)) {
-      currentGroup = { id: makeTripId(), first: r, last: r, records: [r] };
-      orphanGroups.push(currentGroup);
-    } else {
-      currentGroup.records.push(r);
-      currentGroup.last = r;
-    }
-  }
-
-
-  // 有 tripId 的分组
-  for (const [tid, recs] of Object.entries(tripGroups)) {
-    recs.sort((a, b) => a.timestamp - b.timestamp);
-    const start = recs[0].timestamp;
-    const end = recs[recs.length - 1].timestamp;
-    tripsMap.set(tid, { id: tid, start, end, records: recs });
-  }
-  for (const g of orphanGroups) {
-    tripsMap.set(g.id, { id: g.id, start: g.first.timestamp, end: g.last.timestamp, records: g.records });
-  }
-
-  // 确定 active trip：最近一条记录所在 trip，且未超时/未跨日
-  const allTravelSorted = [...travelRecords].sort((a, b) => a.timestamp - b.timestamp);
-  let activeTripId = null;
-  if (allTravelSorted.length) {
-    const last = allTravelSorted[allTravelSorted.length - 1];
-    const lastTripId = last.trip_id || last.tripId;
-    if (lastTripId && tripsMap.has(lastTripId)) {
-      const lastTs = last.timestamp;
-      if (now - lastTs <= TRIP_TIMEOUT_MS && dayStart(now) === dayStart(lastTs)) {
-        activeTripId = lastTripId;
-      }
-    } else {
-      // 在 orphan 分组中找最后一条
-      for (let i = orphanGroups.length - 1; i >= 0; i--) {
-        const g = orphanGroups[i];
-        if (now - g.last.timestamp <= TRIP_TIMEOUT_MS && dayStart(now) === dayStart(g.last.timestamp)) {
-          activeTripId = g.id;
-          break;
-        }
-      }
-    }
-  }
-
-  // 5. 写入新表（整体事务）
-  await db.withTransactionAsync(async () => {
-    for (const trip of tripsMap.values()) {
-      const isActive = trip.id === activeTripId ? 1 : 0;
-      await db.runAsync(
-        'INSERT OR IGNORE INTO trips (id, start_ts, end_ts, name, is_active, created_at) VALUES (?, ?, ?, ?, ?, ?)',
-        trip.id, trip.start, trip.end, null, isActive, trip.start
-      );
-    }
-
-    for (const r of travelRecords) {
-      const tripId = r.trip_id || r.tripId;
-      let finalTripId = tripId;
-      if (!finalTripId || !tripsMap.has(finalTripId)) {
-        // 找一个时间覆盖的 orphan trip
-        const group = orphanGroups.find(g => g.records.includes(r));
-        finalTripId = group ? group.id : makeTripId();
-        if (!tripsMap.has(finalTripId)) {
-          await db.runAsync(
-            'INSERT OR IGNORE INTO trips (id, start_ts, end_ts, name, is_active, created_at) VALUES (?, ?, ?, ?, ?, ?)',
-            finalTripId, r.timestamp, r.timestamp, null, 0, r.timestamp
-          );
-          tripsMap.set(finalTripId, { id: finalTripId });
-        }
-      }
-      await db.runAsync(
-        'INSERT OR IGNORE INTO records (id, timestamp, location_name, lat, lng, location_source, mode, trip_id) VALUES (?, ?, ?, ?, ?, ?, ?, ?)',
-        r.id, r.timestamp, r.location_name ?? r.locationName ?? null, r.lat ?? null, r.lng ?? null, r.locationSource ?? r.location_source ?? null, r.mode ?? 'walk', finalTripId
-      );
-    }
-
-    for (const r of focusSessions) {
-      // 旧表把专注任务名存在 location_name 列（旧代码写入的是 locationName），
-      // 这里同时兼容 snake_case / camelCase，否则迁移后任务名全部丢失。
-      const goalName = r.goal_name ?? r.goalName ?? r.location_name ?? r.locationName ?? null;
-      await db.runAsync(
-        'INSERT OR IGNORE INTO focus_sessions (id, timestamp, goal_name, duration, category, note) VALUES (?, ?, ?, ?, ?, ?)',
-        r.id, r.timestamp, goalName, r.duration ?? 0, r.category ?? null, r.note ?? null
-      );
-    }
-  });
-
-  // 6. 清理 legacy 表并标记版本
-  await db.execAsync('DROP TABLE IF EXISTS records_legacy;');
-  await db.execAsync(`PRAGMA user_version = ${DB_VERSION};`);
+// 仅升级当前 V2 库。显式复制各列，约束失败时整库回滚，保留设备标识与版本计数。
+/** @param {SQLite.SQLiteDatabase} db */
+async function upgradeV2(db) {
+  const partial = await db.getFirstAsync("SELECT 1 FROM pragma_table_info('focus_sessions') WHERE name='partial'");
+  const source = await db.getFirstAsync("SELECT 1 FROM pragma_table_info('records') WHERE name='location_source'");
+  await db.execAsync(`
+    ALTER TABLE records RENAME TO records_v2;
+    ALTER TABLE trips RENAME TO trips_v2;
+    ALTER TABLE focus_sessions RENAME TO focus_v2;
+    ${SCHEMA_SQL}
+    INSERT INTO database_meta SELECT 1, device_id FROM sync_meta WHERE user_id = 'local';
+    INSERT INTO trips
+      SELECT t.id, COALESCE(b.first_ts, t.start_ts),
+        CASE WHEN t.is_active = 0 THEN COALESCE(b.last_ts, t.end_ts, t.start_ts) END,
+        t.name, t.is_active, t.created_at
+      FROM trips_v2 t LEFT JOIN (
+        SELECT trip_id, MIN(timestamp) first_ts, MAX(timestamp) last_ts FROM records_v2 GROUP BY trip_id
+      ) b ON b.trip_id = t.id;
+    INSERT INTO records
+      SELECT id, timestamp, location_name, lat, lng, ${source ? 'location_source' : 'NULL'}, mode, trip_id FROM records_v2;
+    INSERT INTO focus_sessions
+      SELECT id, timestamp, goal_name, duration, category, note, ${partial ? 'COALESCE(partial, 0)' : '0'} FROM focus_v2;
+    DROP TABLE records_v2;
+    DROP TABLE trips_v2;
+    DROP TABLE focus_v2;
+    DROP TABLE sync_meta;
+    -- 旧表释放同名索引和触发器后补建。
+    ${SCHEMA_SQL}
+    UPDATE data_revision SET version = version + 1 WHERE id = 1;
+  `);
 }
 
 // 记住/读取上次出行方式
 export async function getLastMode() {
-  try { return await AsyncStorage.getItem(TRANSPORT_MODE_KEY) || 'walk'; } catch (e) { return 'walk'; }
+  try {
+    const mode = await AsyncStorage.getItem(TRANSPORT_MODE_KEY);
+    return mode && TRANSPORT_MODES.some(value => value === mode) ? mode : 'walk';
+  } catch (e) { return 'walk'; }
 }
 export async function setLastMode(mode) {
   try { await AsyncStorage.setItem(TRANSPORT_MODE_KEY, mode); } catch (e) {}
@@ -346,10 +210,17 @@ export async function setLastMode(mode) {
 
 /**
  * @param {SQLite.SQLiteDatabase} db
+ * @param {[number, number] | null} [range]
  * @returns {Promise<import('../types').Trip[]>}
  */
-async function readTrips(db) {
-  const rows = await db.getAllAsync('SELECT id, start_ts AS startTs, end_ts AS endTs, name, is_active AS isActive, created_at AS createdAt FROM trips ORDER BY start_ts ASC');
+async function readTrips(db, range = null) {
+  const filter = range ? `WHERE id IN (
+    SELECT id FROM trips WHERE is_active = 1 UNION
+    SELECT trip_id FROM records WHERE timestamp >= ? AND timestamp < ?
+  ) ` : '';
+  const rows = await db.getAllAsync(`SELECT id, start_ts AS startTs, end_ts AS endTs, name,
+    is_active AS isActive, created_at AS createdAt FROM trips ${filter}ORDER BY start_ts ASC`,
+    ...(range || []));
   return rows.map(r => ({ ...r, isActive: !!r.isActive }));
 }
 
@@ -404,13 +275,13 @@ export async function getCurrentTripId() {
 }
 
 /** @param {SQLite.SQLiteDatabase} db */
-async function ensureTrip(db, now) {
+async function ensureTrip(db, now, timestamp) {
   const currentId = await resolveCurrentTrip(db, now);
   if (currentId) return currentId;
-  const id = makeTripId();
+  const id = makeId();
   await db.runAsync(
     'INSERT INTO trips (id, start_ts, end_ts, name, is_active, created_at) VALUES (?, ?, ?, ?, ?, ?)',
-    id, now, null, null, 1, now
+    id, timestamp, null, null, 1, now
   );
   return id;
 }
@@ -427,8 +298,11 @@ async function findOrCreateTripForTimestamp(ts, db) {
   const nextDay = dayStart(ts, 1);
   // 查找同一天的现有 trips
   const sameDayTrips = await db.getAllAsync(
-    'SELECT id, start_ts, end_ts, is_active FROM trips WHERE start_ts >= ? AND start_ts < ?',
-    targetDay, nextDay
+    `SELECT id, start_ts, end_ts FROM trips WHERE start_ts >= ? AND start_ts < ?
+       AND (is_active = 0 OR NOT EXISTS (
+         SELECT 1 FROM records WHERE trip_id = trips.id AND timestamp >= ?
+       ))`,
+    targetDay, nextDay, nextDay
   );
 
   if (sameDayTrips && sameDayTrips.length) {
@@ -454,19 +328,11 @@ async function findOrCreateTripForTimestamp(ts, db) {
       }
     }
 
-    if (bestTrip) {
-      // 扩展该 trip 的起止边界（若需要）
-      if (ts < bestTrip.start_ts) {
-        await db.runAsync('UPDATE trips SET start_ts = ? WHERE id = ?', ts, bestTrip.id);
-      } else if (bestTrip.end_ts !== null && ts > bestTrip.end_ts && bestTrip.is_active === 0) {
-        await db.runAsync('UPDATE trips SET end_ts = ? WHERE id = ?', ts, bestTrip.id);
-      }
-      return bestTrip.id;
-    }
+    if (bestTrip) return bestTrip.id;
   }
 
   // 没有同一天在超时范围内的行程，新建非活跃行程
-  const id = makeTripId();
+  const id = makeId();
   await db.runAsync(
     'INSERT INTO trips (id, start_ts, end_ts, name, is_active, created_at) VALUES (?, ?, ?, ?, ?, ?)',
     id, ts, ts, null, 0, ts
@@ -486,10 +352,26 @@ function readRecords(db) {
   return db.getAllAsync(`SELECT ${RECORD_COLS} FROM records ORDER BY timestamp ASC`);
 }
 
-export async function getCheckInStreak(now = Date.now()) {
-  const db = await getDb();
-  const records = await db.getAllAsync('SELECT timestamp FROM records WHERE timestamp < ?', dayStart(now, 1));
-  return calculateCheckInStreak(records, now);
+export function getCheckInStreak(now = Date.now()) {
+  return withIsolatedTransaction('read', async db => {
+    // 每批覆盖 90 个本地自然日。后续批次必须包含紧邻上一批的那一天。
+    let total = 0;
+    let anchor = now;
+    while (true) {
+      const start = dayStart(anchor, -89);
+      const rows = await db.getAllAsync(
+        'SELECT timestamp FROM records WHERE timestamp >= ? AND timestamp < ? ORDER BY timestamp DESC',
+        start, dayStart(anchor, 1)
+      );
+      const hasAnchor = rows.length && rows[0].timestamp >= dayStart(anchor);
+      if (!rows.length || (total && !hasAnchor)) break;
+      const days = calculateCheckInStreak(rows, anchor);
+      total += days;
+      if (days < (hasAnchor ? 90 : 89)) break;
+      anchor = dayStart(start, -1);
+    }
+    return total;
+  });
 }
 
 /**
@@ -531,12 +413,13 @@ export async function saveRecord(record, { attachToCurrentTrip = false, endTripI
     const isRecent = record.timestamp && (now - record.timestamp <= TRIP_TIMEOUT_MS) &&
       dayStart(now) === dayStart(record.timestamp);
     const id = endTripId || record.tripId || (attachToCurrentTrip || isRecent
-      ? await ensureTrip(db, now)
+      ? await ensureTrip(db, now, record.timestamp)
       : await findOrCreateTripForTimestamp(record.timestamp, db));
     await db.runAsync(
       'INSERT INTO records (id, timestamp, location_name, lat, lng, location_source, mode, trip_id) VALUES (?, ?, ?, ?, ?, ?, ?, ?)',
       record.id, record.timestamp, record.locationName ?? null, record.lat ?? null, record.lng ?? null, record.locationSource ?? null, record.mode ?? 'walk', id
     );
+    await refreshTripBounds(db, [id]);
     if (endTripId && !await closeActiveTrip(db, id, now)) throw new Error('Trip already closed');
     return id;
   });
@@ -560,9 +443,27 @@ export async function saveCheckInAddress(id, lat, lng, previous, address) {
   );
 }
 
+// 起止时间只由实际站点决定。新增、改时、删除和合并均在原写事务内调用。
+/**
+ * @param {SQLite.SQLiteDatabase} db
+ * @param {string[]} ids
+ */
+async function refreshTripBounds(db, ids) {
+  // 批量恢复时限制每条语句的绑定参数数量，避免每趟行程单独跨原生桥。
+  for (let i = 0; i < ids.length; i += 500) {
+    const batch = ids.slice(i, i + 500);
+    await db.runAsync(`UPDATE trips SET
+      start_ts = (SELECT MIN(timestamp) FROM records WHERE trip_id = trips.id),
+      end_ts = CASE WHEN is_active = 1 THEN NULL ELSE
+        (SELECT MAX(timestamp) FROM records WHERE trip_id = trips.id) END
+      WHERE id IN (${batch.map(() => '?').join(',')})`, ...batch);
+  }
+}
+
 /** @param {string} id @param {Partial<import('../types').TravelRecord>} patch */
 export async function updateRecord(id, patch) {
-  const colMap = { locationName: 'location_name', lat: 'lat', lng: 'lng', mode: 'mode', tripId: 'trip_id', timestamp: 'timestamp' };
+  if (patch && 'tripId' in patch) throw new Error('POINT_CHANGED');
+  const colMap = { locationName: 'location_name', lat: 'lat', lng: 'lng', mode: 'mode', timestamp: 'timestamp' };
   const validKeys = Object.keys(patch || {}).filter(k => k in colMap);
   if (!validKeys.length) return;
   const sets = validKeys.map(k => `${colMap[k]} = ?`).join(', ');
@@ -571,17 +472,13 @@ export async function updateRecord(id, patch) {
   if ('timestamp' in patch) {
     await withWriteTransaction(async db => {
       const row = await db.getFirstAsync('SELECT timestamp, trip_id FROM records WHERE id = ?', id);
-      if (!row || 'tripId' in patch) throw new Error('POINT_CHANGED');
+      if (!row) throw new Error('POINT_CHANGED');
       if (!Number.isSafeInteger(patch.timestamp) || dayStart(row.timestamp) !== dayStart(patch.timestamp)) {
         throw new Error('POINT_DATE');
       }
       await db.runAsync(sql, ...values, id);
       if (row.trip_id && row.timestamp !== patch.timestamp) {
-        await db.runAsync(`UPDATE trips SET
-          start_ts = (SELECT MIN(timestamp) FROM records WHERE trip_id = trips.id),
-          end_ts = CASE WHEN is_active = 1 THEN NULL ELSE
-            (SELECT MAX(timestamp) FROM records WHERE trip_id = trips.id) END
-          WHERE id = ?`, row.trip_id);
+        await refreshTripBounds(db, [row.trip_id]);
       }
     });
   } else {
@@ -617,10 +514,11 @@ export async function undoTripAction({ tripId, recordId, type }) {
 /** @param {SQLite.SQLiteDatabase} db */
 async function removeRecord(db, id, tripId) {
   await db.runAsync('DELETE FROM records WHERE id = ? AND trip_id IS ?', id, tripId);
-  await db.runAsync(
+  const removed = await db.runAsync(
     'DELETE FROM trips WHERE id = ? AND NOT EXISTS (SELECT 1 FROM records WHERE trip_id = ?)',
     tripId, tripId
   );
+  if (!removed.changes) await refreshTripBounds(db, [tripId]);
 }
 
 export async function deleteRecord(id) {
@@ -632,7 +530,7 @@ export async function deleteRecord(id) {
 
 // ---------------- focus_sessions ----------------
 
-const FOCUS_COLS = 'id, timestamp, goal_name AS goalName, duration, category, note, COALESCE(partial, 0) AS partial';
+const FOCUS_COLS = 'id, timestamp, goal_name AS goalName, duration, category, note, partial';
 
 /**
  * @param {SQLite.SQLiteDatabase} db
@@ -655,6 +553,10 @@ function readFocusSessionsBetween(db, start, end) {
   );
 }
 
+export async function getFocusHistory() {
+  return readFocusSessions(await getDb());
+}
+
 export async function getTodayFocusSessions() {
   const db = await getDb();
   const now = Date.now();
@@ -662,27 +564,22 @@ export async function getTodayFocusSessions() {
 }
 
 /**
- * @param {import('../types').FocusSession & { locationName?: string | null }} record
+ * @param {import('../types').FocusSession} record
  * @returns {Promise<void>}
  */
 export async function saveFocusSession(record) {
   await runWrite(
     'INSERT INTO focus_sessions (id, timestamp, goal_name, duration, category, note, partial) VALUES (?, ?, ?, ?, ?, ?, ?) ON CONFLICT(id) DO NOTHING',
-    record.id, record.timestamp, record.goalName ?? record.locationName ?? null, record.duration ?? 0, record.category ?? null, record.note ?? null, record.partial ? 1 : 0
+    record.id, record.timestamp, record.goalName ?? null, record.duration ?? 0, record.category ?? null, record.note ?? null, record.partial ? 1 : 0
   );
 }
 
 export async function updateFocusSession(id, patch) {
-  const normalized = { ...patch };
-  if ('locationName' in normalized) {
-    normalized.goalName = normalized.locationName;
-    delete normalized.locationName;
-  }
   const colMap = { goalName: 'goal_name', duration: 'duration', category: 'category', note: 'note' };
-  const keys = Object.keys(normalized).filter(k => colMap[k]);
+  const keys = Object.keys(patch).filter(k => colMap[k]);
   if (!keys.length) return;
   const sets = keys.map(k => `${colMap[k]} = ?`).join(', ');
-  const values = keys.map(k => normalized[k] ?? null);
+  const values = keys.map(k => patch[k] ?? null);
   await runWrite(`UPDATE focus_sessions SET ${sets} WHERE id = ?`, ...values, id);
 }
 
@@ -691,15 +588,11 @@ export async function updateFocusSession(id, patch) {
  * @param {string} goalName
  */
 export async function renameFocusTask(group, goalName) {
-  await withWriteTransaction(async (db) => {
-    /** @type {Array<{id: string, goalName: string | null}>} */
-    const sessions = await db.getAllAsync('SELECT id, goal_name AS goalName FROM focus_sessions');
-    for (const session of sessions) {
-      if (focusGoalGroup(session.goalName) === group) {
-        await db.runAsync('UPDATE focus_sessions SET goal_name = ? WHERE id = ?', goalName, session.id);
-      }
-    }
-  });
+  // SQLite trim 默认只去掉半角空格，显式对齐 focusGoalGroup 使用的 JS trim。
+  const spaces = '\t\n\v\f\r \u00a0\u1680\u2000\u2001\u2002\u2003\u2004\u2005\u2006\u2007\u2008\u2009\u200a\u2028\u2029\u202f\u205f\u3000\ufeff';
+  await runWrite(`UPDATE focus_sessions SET goal_name = ?
+    WHERE trim(COALESCE(NULLIF(goal_name, ''), ?), ?) = ?`,
+    goalName, focusGoalGroup(null), spaces, group);
 }
 
 export async function deleteFocusSession(id) {
@@ -770,8 +663,13 @@ export function readHomeSnapshot(previousRevision, now = Date.now()) {
       revision,
       today: await readRecordsBetween(db, start, end),
       focus: await readFocusSessionsBetween(db, start, end),
-      trips: await readTrips(db),
-      history: revision === previousRevision ? null : await readHistory(db),
+      trips: await readTrips(db, [start, end]),
+      history: revision === previousRevision ? null : {
+        ...await db.getFirstAsync(`SELECT EXISTS(SELECT 1 FROM records) AS hasRecords,
+          EXISTS(SELECT 1 FROM focus_sessions) AS hasFocus`),
+        records: await db.getAllAsync(`SELECT timestamp, location_name AS locationName FROM records
+          WHERE timestamp >= ? ORDER BY timestamp ASC`, now - 90 * DAY_MS),
+      },
     };
   });
 }
@@ -780,7 +678,7 @@ export function readHomeSnapshot(previousRevision, now = Date.now()) {
 /** @param {SQLite.SQLiteDatabase} db */
 async function readBackupRevision(db) {
   const row = /** @type {{revision: string} | null} */ (await db.getFirstAsync(
-    "SELECT device_id || ':' || version AS revision FROM sync_meta, data_revision WHERE user_id = 'local' AND id = 1"
+    "SELECT device_id || ':' || version AS revision FROM database_meta, data_revision WHERE database_meta.id = 1 AND data_revision.id = 1"
   ));
   if (!row?.revision) throw new Error('Missing backup revision');
   return row.revision;
@@ -811,18 +709,14 @@ function commitBackupChange(expected, change) {
 
 /** @param {string} [expected] */
 export async function clearAll(expected = undefined) {
-  const revision = await commitBackupChange(expected, async (db) => {
+  return commitBackupChange(expected, async (db) => {
     await db.runAsync('DELETE FROM trips');
-    await db.runAsync('DELETE FROM records');
     await db.runAsync('DELETE FROM focus_sessions');
-    await db.runAsync("UPDATE sync_meta SET last_sync_at = NULL, sync_token = NULL WHERE user_id = 'local'");
   });
-  await AsyncStorage.removeItem(RECORDS_KEY).catch(() => {});
-  return revision;
 }
 
 // 共享插入逻辑（须在事务内调用）：replaceAllData 与 importRecords 复用，
-// 列清单与 camel/snake 兜底只维护这一份，避免两处漂移导致恢复丢字段。
+// 输入沿用备份格式的 camelCase 字段。
 async function insertPayloadRows(db, payload, merge = false) {
   const statements = new Map();
   async function insert(sql, ...values) {
@@ -831,81 +725,44 @@ async function insertPayloadRows(db, payload, merge = false) {
     }
     const result = await statements.get(sql).executeAsync(...values);
     if (!merge && result.changes !== 1) throw new Error('Missing backup row');
+    return result;
   }
   try {
-    await insertRows(db, payload, insert, merge);
+    await insertRows(db, payload, insert);
   } finally {
     await Promise.all([...statements.values()].map(statement => statement.finalizeAsync()));
   }
 }
 
-async function insertRows(db, payload, insert, merge) {
+async function insertRows(db, payload, insert) {
   const { trips = [], records = [], focusSessions = [] } = payload || {};
 
-  // 检查当前库中是否已有 active trip
-  const activeRow = await db.getFirstAsync('SELECT id FROM trips WHERE is_active = 1 LIMIT 1');
-  let hasActiveTrip = !!activeRow;
+  // 合并时保留本地活动行程，新增的其他活动行程按末站归档。
+  let hasActiveTrip = !!await db.getFirstAsync('SELECT id FROM trips WHERE is_active = 1 LIMIT 1');
 
-  // 预先建立属于各个 trip 的记录最大时间戳映射，用于归档未结束行程时兜底 end_ts
-  const tripMaxTs = new Map();
-  for (const r of records) {
-    const tid = r.tripId || r.trip_id;
-    if (tid && r.timestamp) {
-      const prev = tripMaxTs.get(tid) || 0;
-      if (r.timestamp > prev) tripMaxTs.set(tid, r.timestamp);
-    }
-  }
-
-  const knownTrips = merge ? new Set((await db.getAllAsync('SELECT id FROM trips')).map(row => row.id)) : null;
+  const changedTrips = new Set();
   for (const trip of trips) {
-    if (knownTrips?.has(trip.id)) continue;
-    const startTs = trip.startTs ?? trip.start_ts ?? 0;
-    let endTs = trip.endTs ?? trip.end_ts ?? null;
-    let isActive = trip.isActive ?? trip.is_active ?? false;
-    isActive = (isActive === 1 || isActive === true);
-
-    // 若当前已存在活跃行程，导入的进行中行程须降级为已结束，避免 idx_trips_one_active 冲突
-    if (isActive) {
-      if (hasActiveTrip) {
-        if (!activeRow || activeRow.id !== trip.id) {
-          isActive = false;
-          if (!endTs) {
-            endTs = tripMaxTs.get(trip.id) || startTs || Date.now();
-          }
-        }
-      } else {
-        hasActiveTrip = true;
-      }
-    }
-
-    await insert(
+    const isActive = !!trip.isActive && !hasActiveTrip;
+    const result = await insert(
       'INSERT INTO trips (id, start_ts, end_ts, name, is_active, created_at) VALUES (?, ?, ?, ?, ?, ?)',
-      trip.id, startTs, endTs, trip.name ?? null, isActive ? 1 : 0, trip.createdAt ?? trip.created_at ?? Date.now()
+      trip.id, trip.startTs, isActive ? null : trip.endTs ?? trip.startTs,
+      trip.name ?? null, isActive ? 1 : 0, trip.createdAt ?? Date.now()
     );
+    if (result.changes && isActive) hasActiveTrip = true;
   }
 
-  // 收集当前库中已存在的所有合法 trip id，避免孤立 record 触发外键异常
-  const existingTrips = await db.getAllAsync('SELECT id FROM trips');
-  const validTripIds = new Set((existingTrips || []).map((t) => t.id));
-
-  const knownRecords = merge ? new Set((await db.getAllAsync('SELECT id FROM records')).map(row => row.id)) : null;
   for (const r of records) {
-    if (knownRecords?.has(r.id)) continue;
-    let tripId = r.tripId || r.trip_id;
-    if (!tripId || !validTripIds.has(tripId)) {
-      if (!merge) throw new Error("Invalid trip reference");
-      tripId = await findOrCreateTripForTimestamp(r.timestamp, db);
-      validTripIds.add(tripId);
-    }
-    await insert(
+    const result = await insert(
       'INSERT INTO records (id, timestamp, location_name, lat, lng, location_source, mode, trip_id) VALUES (?, ?, ?, ?, ?, ?, ?, ?)',
-      r.id, r.timestamp, r.locationName ?? r.location_name ?? null, r.lat ?? null, r.lng ?? null, r.locationSource ?? r.location_source ?? null, r.mode ?? 'walk', tripId
+      r.id, r.timestamp, r.locationName ?? null, r.lat ?? null, r.lng ?? null, r.locationSource ?? null, r.mode ?? 'walk', r.tripId
     );
+    if (result.changes) changedTrips.add(r.tripId);
   }
+  await refreshTripBounds(db, [...changedTrips]);
   for (const f of focusSessions) {
     await insert(
       'INSERT INTO focus_sessions (id, timestamp, goal_name, duration, category, note, partial) VALUES (?, ?, ?, ?, ?, ?, ?)',
-      f.id, f.timestamp, f.goalName ?? f.goal_name ?? f.locationName ?? null, f.duration ?? 0, f.category ?? null, f.note ?? null, f.partial ? 1 : 0
+      f.id, f.timestamp, f.goalName ?? null, f.duration ?? 0, f.category ?? null, f.note ?? null, f.partial ? 1 : 0
     );
   }
 }
@@ -914,20 +771,17 @@ async function insertRows(db, payload, insert, merge) {
 // 清空 + 插入在同一事务内完成，中途失败时当前数据保持原样。
 /** @param {string} [expected] */
 export async function replaceAllData(payload, expected = undefined) {
-  const revision = await commitBackupChange(expected, async (db) => {
+  return commitBackupChange(expected, async (db) => {
     await db.runAsync('DELETE FROM records');
     await db.runAsync('DELETE FROM focus_sessions');
     await db.runAsync('DELETE FROM trips');
     await insertPayloadRows(db, payload);
   });
-  await AsyncStorage.removeItem(RECORDS_KEY).catch(() => {});
-  return revision;
 }
 
 /** @param {string} [expected] */
 export async function importRecords(payload, expected = undefined) {
-  const revision = await commitBackupChange(expected, async (db) => {
+  return commitBackupChange(expected, async (db) => {
     await insertPayloadRows(db, payload, true);
   });
-  return revision;
 }

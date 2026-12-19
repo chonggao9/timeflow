@@ -16,7 +16,7 @@ export default function FocusScreen({ navigation, route }) {
   const { t, formatDate } = useI18n();
   const { colors, layout, isDark, setTheme } = useTheme();
   const insets = useSafeAreaInsets();
-  const { focus, history, loadToday, tipsEnabled } = useHomeData();
+  const { focus, history, revision, loadToday, tipsEnabled } = useHomeData();
   const scene = route.params?.scene;
 
   useFocusEffect(React.useCallback(() => {
@@ -75,8 +75,8 @@ export default function FocusScreen({ navigation, route }) {
         todayFocusRecords={focus}
         onUpdateFocusSession={handleUpdateFocusSession}
         onDeleteFocusSession={handleDeleteFocusSession}
-        focusHistory={history.focusSessions}
-        tip={tipsEnabled && !history.focusSessions.length && <FirstUseTip task="focus" />}
+        historyRevision={revision}
+        tip={tipsEnabled && !history.hasFocus && <FirstUseTip task="focus" />}
       />
     </Scene>
   );
