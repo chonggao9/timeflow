@@ -7,6 +7,7 @@
 | 如何安装和运行？ | [项目说明](../README.md) |
 | Agent 可以改哪些文件，交付前要做什么？ | [开发规则](../AGENTS.md) |
 | 数据归谁管理，哪些决策仍有影响？ | [架构地图](architecture.md)、[架构决策](decisions/README.md) |
+| SQLite V3 如何升级、验证和回退？ | [存储决策与升级验收](decisions/storage.md)、[仓储回归测试](../tests/storage-schema.test.cjs) |
 | 新增界面如何设计与验收？ | [界面与交互规范](specs/ui-ux.md)、[Apple 皮肤验收记录](changes/apple-design/verification.md) |
 | 打卡如何获取位置？ | [定位规格](specs/location.md) |
 | 如何换机、重传、恢复或撤销？ | [备份规格与验收用例](specs/backup.md) |

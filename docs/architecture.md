@@ -42,6 +42,10 @@ flowchart LR
 | 备份、恢复和凭证 | `backup/format.js` 定义格式，`plan.js` 定义保留与合并策略，`restore.js` 管理安全副本和恢复，`state.js` 管理任务状态 | 文件与 WebDAV 是独立适配器。WebDAV 地址、账号和密码由 SecureStore 成组保存，备份偏好使用明确白名单 |
 | 洞察指标 | `utils/analytics.js`、`utils/stats.js` 和 `utils/dateUtils.js` | 调整前确认统计时间窗和口径 |
 
+### 本地数据读取
+
+[SQLite V3](decisions/storage.md) 用 `records.timestamp` 派生行程边界，`database_meta` 和 `data_revision` 共同标识备份快照。首页只取今日记录、相关行程和活动行程。常用地点只读取近 90 天的时间与地名，首次使用提示单独检查全库是否有记录。打开专注历史时再取完整列表。个人页连续打卡按每批 90 个本地自然日回溯，遇到断签停止。洞察和备份继续使用完整历史快照。
+
 ## 工具链与生产契约
 
 - `app.json` 与 Expo Config Plugins 配置 Android 发布。定位模块位于 [modules/timeflow-location](../modules/timeflow-location/)。原生权限、版本分发及本地文件格式属于兼容边界。
