@@ -15,7 +15,7 @@ test('恢复预览在同一张表内按主键去重，只请求一次快照', as
     records: [{ id: 'shared' }, { id: 'shared' }, { id: 'focus' }],
     focusSessions: [{ id: 'shared' }],
   };
-  let reads = 0;
+  let reads = 0, hashes = 0;
   const store = {
     readRestoreImpact: async data => {
       assert.equal(process.env.EXPO_PUBLIC_RESTORE_COUNTS, '1');
@@ -37,7 +37,10 @@ test('恢复预览在同一张表内按主键去重，只请求一次快照', as
     '@react-native-async-storage/async-storage': { multiGet: async keys => keys.map(k => [k, null]) },
     '../storage/store': store,
     './format': format,
-    './hash': require('../src/backup/hash.js'),
+    './hash': { computeBackupFingerprint(pkg) {
+      hashes++;
+      return require('../src/backup/hash.js').computeBackupFingerprint(pkg);
+    } },
     './files': {},
     './plan': plan,
   };
@@ -46,7 +49,11 @@ test('恢复预览在同一张表内按主键去重，只请求一次快照', as
   });
   const restore = loadWithAdapters('src/backup/restore.js', { ...common, './backup': backup });
 
-  const { replaceOverwritten, mergeAdded, currentCounts, tables } = await restore.previewRestore({ data: incoming });
+  const { replaceOverwritten, mergeAdded, currentCounts, tables, matchesPackage } = await restore.previewRestore({ data: incoming });
+  assert.ok(matchesPackage({ data: structuredClone(incoming) }));
+  incoming.records[0].locationName = '更改地名';
+  assert.equal(matchesPackage({ data: incoming }), false);
+  assert.equal(hashes, process.env.EXPO_PUBLIC_RESTORE_COUNTS === '1' ? 0 : 3);
   assert.deepEqual(tables.trips, { removed: 1, added: 0, shared: 1 });
   assert.deepEqual({ replaceOverwritten, mergeAdded, currentCounts }, {
     replaceOverwritten: 3,

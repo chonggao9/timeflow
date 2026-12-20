@@ -204,8 +204,11 @@ async function performBackup(kind, force) {
     const baseName = makeBackupFilename(kind, now, counts.records);
     const name = kind === 'safe' ? nextSafeFilename(baseName, await listVersions()) : baseName;
     const written = await writeBackupAtomic(name, JSON.stringify(pkg));
+    // 撤销只回退本机索引。云端任务、连接配置和用户设置仍以当前状态为准。
+    const { lastName, lastHash, lastFingerprint, lastSuccessAt, lastCounts } = state;
     const result = { status: 'done', name, counts, size: written.size, fingerprint,
-      revision: data.revision, prefs: data.prefs };
+      revision: data.revision, prefs: data.prefs,
+      previous: kind === 'safe' ? { lastName, lastHash, lastFingerprint, lastSuccessAt, lastCounts } : undefined };
     const job = { name, hash, fingerprint, target: state.cloudRevision };
     let pendingUpload;
     try {
@@ -230,4 +233,13 @@ async function performBackup(kind, force) {
     await updateBackupState(s => ({ ...s, lastError: { code, at: Date.now() } })).catch(() => {});
     return { status: 'error', code };
   }
+}
+
+// 先解除安全副本的引用再删除文件。概况查询仍需重新校验旧文件和当前数据。
+export async function discardUndoBackup(token) {
+  await updateBackupState(state => {
+    if (state.lastName !== token.name || state.lastFingerprint !== token.fingerprint) return state;
+    return { ...state, ...token.previous, pendingUpload: null };
+  });
+  await removeBackup(token.name);
 }

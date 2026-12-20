@@ -18,6 +18,12 @@ function fixture(hooks = {}) {
   let clearCalls = 0;
   const store = {
     getBackupRevision: async () => String(revision),
+    readBackupIds: async () => ({ revision: String(revision), trips: [], records: [], focusSessions: goal ? [goal] : [] }),
+    readRestoreImpact: async () => {
+      const empty = { removed: 0, added: 0, shared: 0 };
+      return { revision: String(revision), tables: { trips: empty, records: empty,
+        focusSessions: { ...empty, removed: goal ? 1 : 0 } } };
+    },
     async getDataCounts() {
       if (countsFail) throw new Error('count failed');
       return { records: 0, focus: goal ? 1 : 0, trips: 0 };
@@ -84,6 +90,46 @@ function fixture(hooks = {}) {
     interceptReplace(callback) { onReplace = callback; },
   };
 }
+
+test('撤销后重新核验此前的本机版本，保留设置且不误报同名替换或丢失的文件', async () => {
+  for (const change of ['none', 'replace', 'remove']) {
+    const io = fixture();
+    const manual = await io.runBackup();
+    const restored = await io.restoreFromPackage(format.buildPackage({}));
+    io.configure({ autoEnabled: false, cloudRevision: 9 });
+    if (change === 'replace') io.files.set(manual.name, JSON.stringify(format.buildPackage({})));
+    if (change === 'remove') io.files.delete(manual.name);
+    assert.deepEqual(await io.undoRestore(restored.safeName, restored.safeFingerprint), { ok: true });
+    assert.equal(io.state().autoEnabled, false);
+    assert.equal(io.state().cloudRevision, 9);
+    assert.equal(io.state().lastName, manual.name);
+    assert.equal((await io.readBackupOverview()).local,
+      change === 'none' ? 'current' : change === 'replace' ? 'unknown' : 'empty');
+  }
+});
+
+test('撤销不覆盖恢复后另行创建的版本', async () => {
+  const io = fixture();
+  const restored = await io.restoreFromPackage(format.buildPackage({}));
+  const later = await io.runBackup({ force: true });
+  assert.equal((await io.undoRestore(restored.safeName, restored.safeFingerprint)).ok, true);
+  assert.equal(io.state().lastName, later.name);
+  assert.equal((await io.readBackupOverview()).local, 'changed');
+});
+
+test('预览后同条数的包内容或同名文件变化均拒绝恢复', async () => {
+  for (const file of [true, false]) {
+    const io = fixture();
+    const pkg = format.buildPackage({});
+    const preview = await io.previewRestore(pkg);
+    const name = 'timeflow-20261215-1200-manual-0.json';
+    if (file) io.files.set(name, JSON.stringify({ ...pkg, device: 'other' }));
+    else pkg.device = 'other';
+    const result = await io.restoreFromPackage(pkg, 'replace', preview, file ? name : undefined);
+    assert.equal(result.code, file ? 'SAFE_GONE' : 'CONFLICT');
+    assert.equal(io.replacements(), 0);
+  }
+});
 
 test('同一毫秒连续恢复保留独立安全副本，旧撤销不覆盖中间修改', async (t) => {
   t.mock.timers.enable({ apis: ['Date'], now: new Date(2026, 11, 15, 12) });
@@ -355,7 +401,8 @@ test('重启只续传仍匹配的文件，轮转异常保留 PUT 成功状态', 
 test('恢复确认前数据改变时不写安全副本，过期的删除操作拒绝同名新文件', async () => {
   const io = fixture();
   const pkg = format.buildPackage({});
-  const stale = { revision: '0', prefs: await io.collectPreferences(), fingerprint: hash.computeBackupFingerprint(pkg) };
+  const stale = await io.previewRestore(pkg);
+  assert.equal(stale.revision, '0');
   io.setPartial(true);
   assert.equal((await io.restoreFromPackage(pkg, 'replace', stale)).code, 'CONFLICT');
   assert.equal(io.files.size, 0);

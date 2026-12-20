@@ -139,7 +139,7 @@ export interface BackupUpload {
 export interface BackupPreview {
   revision: string;
   prefs: BackupPackage['data']['prefs'];
-  fingerprint: string;
+  matchesPackage: (candidate: BackupPackage) => boolean;
   tables: Record<'records' | 'trips' | 'focusSessions', { added: number; removed: number; shared: number }>;
   replaceOverwritten: number;
   mergeAdded: number;

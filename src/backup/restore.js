@@ -7,7 +7,7 @@ import { PREF_KEYS, validatePackage } from './format';
 import { computeBackupFingerprint } from './hash';
 import { planRestore } from './plan';
 import { readPackage, removeBackup } from './files';
-import { collectPreferences, withBackupOperation, withSafetyBackup } from './backup';
+import { collectPreferences, discardUndoBackup, withBackupOperation, withSafetyBackup } from './backup';
 
 let undoToken;
 
@@ -35,13 +35,17 @@ async function restorePreferences(prefs, before) {
 /** @param {import('../types').BackupPackage} pkg
  * @returns {Promise<import('../types').BackupPreview>} */
 export async function previewRestore(pkg) {
+  const optimized = process.env.EXPO_PUBLIC_RESTORE_COUNTS === '1';
   const [current, prefs] = await Promise.all([
-    process.env.EXPO_PUBLIC_RESTORE_COUNTS === '1' ? readRestoreImpact(pkg.data) : legacyImpact(pkg.data),
+    optimized ? readRestoreImpact(pkg.data) : legacyImpact(pkg.data),
     collectPreferences(),
   ]);
   const { tables, revision } = current;
   const { records, trips, focusSessions } = tables;
-  return { tables, revision, prefs, fingerprint: computeBackupFingerprint(pkg),
+  // 弹层仅在内存里持有本次预览。直接比较完整序列化结果，避免在 JS 线程重复散列大包。
+  const identify = optimized ? JSON.stringify : computeBackupFingerprint;
+  const snapshot = identify(pkg);
+  return { tables, revision, prefs, matchesPackage: candidate => identify(candidate) === snapshot,
     replaceOverwritten: records.removed + trips.removed + focusSessions.removed,
     mergeAdded: records.added + trips.added + focusSessions.added,
     currentCounts: { records: records.removed + records.shared, trips: trips.removed + trips.shared,
@@ -79,11 +83,11 @@ export async function restoreFromPackage(pkg, mode = 'replace', preview, name) {
     }
   }
   return withSafetyBackup(async safe => {
-    if (preview && (preview.revision !== safe.revision || preview.fingerprint !== computeBackupFingerprint(pkg) ||
+    if (preview && (preview.revision !== safe.revision || !preview.matchesPackage(pkg) ||
         PREF_KEYS.some(key => preview.prefs[key] !== safe.prefs[key]))) return { ok: false, code: 'CONFLICT' };
     if (name) {
       const file = await readPackage(name);
-      if (!file || computeBackupFingerprint(file) !== preview?.fingerprint) return { ok: false, code: 'SAFE_GONE' };
+      if (!file || !preview?.matchesPackage(file)) return { ok: false, code: 'SAFE_GONE' };
     }
     await checkPreferences(safe.prefs);
     const replace = mode === 'replace';
@@ -91,7 +95,7 @@ export async function restoreFromPackage(pkg, mode = 'replace', preview, name) {
     undoToken = null;
     try {
       const prefs = replace ? await restorePreferences(pkg.data.prefs, safe.prefs) : safe.prefs;
-      undoToken = { revision, prefs, fingerprint: safe.fingerprint, name: safe.name };
+      undoToken = { revision, prefs, fingerprint: safe.fingerprint, name: safe.name, previous: safe.previous };
     } catch {
       return { ok: false, committed: true, code: 'PREF_FAIL', safeName: safe.name };
     }
@@ -142,7 +146,7 @@ export function undoRestore(safeName, safeFingerprint) {
       return { ok: false, committed: true, code: 'PREF_FAIL', safeName };
     }
     try {
-      await removeBackup(safeName);
+      await discardUndoBackup(token);
     } catch {
       return { ok: true, warning: 'DELETE_FAIL' };
     }
