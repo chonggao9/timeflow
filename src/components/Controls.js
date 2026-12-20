@@ -59,13 +59,13 @@ export function Field({ label, ...props }) {
 }
 
 export function Dialog({ visible, onClose, children, sheet = false, busy = false, dismissOnBackdrop = true }) {
-  const { colors, layout } = useTheme();
+  const { colors, layout, modalBounds } = useTheme();
   const Panel = sheet ? Sheet : View;
   return (
     <Modal visible={visible} transparent animationType={'none'}
       onRequestClose={() => { if (!busy) onClose(); }}>
       <KeyboardAvoidingView behavior={Platform.OS === 'ios' ? 'padding' : undefined}
-        style={[styles.overlay, sheet && styles.bottom, { backgroundColor: colors.scrim }]}>
+        style={[styles.overlay, sheet && styles.bottom, modalBounds, { backgroundColor: colors.scrim }]}>
         <Pressable accessible={false} disabled={busy || !dismissOnBackdrop} style={StyleSheet.absoluteFill} onPress={onClose} />
         <Panel {...(sheet ? { busy: busy || !dismissOnBackdrop, onDismiss: onClose } : {})} accessibilityViewIsModal style={[sheet ? styles.sheet : styles.dialog, { backgroundColor: colors.card }]}>
           <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={{ padding: layout.inset, paddingBottom: sheet ? 30 : layout.inset, gap: sheet ? 12 : layout.gap }}>

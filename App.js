@@ -484,11 +484,14 @@ const errStyles = StyleSheet.create({
 });
 
 export default function App() {
+  const [viewport, setViewport] = useState(null);
   return (
-    <GestureHandlerRootView style={{ flex: 1 }}>
+    <GestureHandlerRootView style={{ flex: 1 }} onLayout={({ nativeEvent: { layout } }) => {
+      if (layout.width > 0 && layout.height > 0) setViewport(layout);
+    }}>
       <SafeAreaProvider>
         <ErrorBoundary>
-          <ThemeProvider>
+          <ThemeProvider viewport={viewport}>
             <LanguageProvider>
               <Root />
             </LanguageProvider>

@@ -17,7 +17,7 @@ import { Btn, Field } from '../components/Controls';
 
 export default function CloudCopyScreen({ visible, onClose, onChanged }) {
   const insets = useSafeAreaInsets();
-  const { reduced, colors } = useTheme();
+  const { reduced, colors, modalBounds } = useTheme();
   const { t } = useI18n();
   const styles = useMemo(() => makeStyles(colors), [colors]);
   const state = useBackupState();
@@ -100,7 +100,7 @@ export default function CloudCopyScreen({ visible, onClose, onChanged }) {
 
   return (
     <Modal visible={visible} animationType={reduced ? 'none' : 'slide'} statusBarTranslucent onRequestClose={onClose}>
-      <View style={styles.screen}>
+      <View style={[styles.screen, modalBounds]}>
         <View style={[styles.nav, { paddingTop: insets.top + 8 }]}>
           <Touch accessibilityRole="button" accessibilityLabel={t('common_back')} onPress={onClose} style={styles.backBtn} activeOpacity={0.6}>
             <Ionicons name="chevron-back" size={24} color={colors.textPrimary} />

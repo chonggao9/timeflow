@@ -34,6 +34,28 @@ for (const dark of [false, true]) {
   });
 }
 
+test('显示密度变化期间弹层以实测根视图为上限，尺寸同步后解除限制', () => {
+  const { loadWithAdapters } = require('./fixtures/load-with-adapters.cjs');
+  let width = 480;
+  const { ThemeProvider } = loadWithAdapters('src/theme/ThemeContext.js', {
+    'react/jsx-runtime': require('react/jsx-runtime'),
+    react: { ...require('react'), useEffect() {}, useMemo: fn => fn(), useCallback: fn => fn,
+      useState: value => [value, () => {}] },
+    'react-native': { useColorScheme: () => 'light', useWindowDimensions: () => ({ width }) },
+    'react-native-reanimated': { useReducedMotion: () => false },
+    '@react-native-async-storage/async-storage': {},
+    '../theme': require('../src/theme.js'), '../storage/preferenceKeys': require('../src/storage/preferenceKeys.js'),
+  });
+  const render = viewport => ThemeProvider({ viewport }).props.value;
+  assert.equal(render().modalBounds, undefined);
+  const small = { width: 320, height: 640 };
+  assert.deepEqual(render(small).modalBounds, { maxWidth: 320, maxHeight: 640 });
+  assert.equal(render(small).layout, layoutForWidth(320));
+  width = 320;
+  assert.equal(render(small).modalBounds, undefined);
+  assert.equal(render({ width: 600, height: 900 }).modalBounds, undefined);
+});
+
 test('专注沉浸效果遵循手动外观和系统变化，不改写偏好', async () => {
   const { loadWithAdapters } = require('./fixtures/load-with-adapters.cjs');
   let scheme = 'light', cursor;

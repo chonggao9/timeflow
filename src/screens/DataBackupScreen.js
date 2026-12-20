@@ -31,7 +31,7 @@ import CloudCopyScreen from './CloudCopyScreen';
 
 export default function DataBackupScreen({ overview, visible, onReload, onClose }) {
   const insets = useSafeAreaInsets();
-  const { reduced, colors, reloadTheme } = useTheme();
+  const { reduced, colors, reloadTheme, modalBounds } = useTheme();
   const { t, lang, reloadLanguage } = useI18n();
   const styles = useMemo(() => makeStyles(colors), [colors]);
   const { state, versions, counts, refresh, start, versionAt } = overview;
@@ -168,7 +168,7 @@ export default function DataBackupScreen({ overview, visible, onReload, onClose 
 
   return (
     <Modal visible={visible} animationType={reduced ? 'none' : 'slide'} statusBarTranslucent onRequestClose={onClose}>
-      <View style={styles.screen}>
+      <View style={[styles.screen, modalBounds]}>
         {/* 导航行 */}
         <View style={[styles.nav, { paddingTop: insets.top + 8 }]}>
           <Touch accessibilityRole="button" accessibilityLabel={t('common_back')} onPress={onClose} style={styles.backBtn} activeOpacity={0.6}>
