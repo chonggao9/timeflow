@@ -2,8 +2,8 @@
 // 恢复：replace（回到这个时间点）/ merge（只补回缺少的记录），事务化执行，
 // 恢复前自动生成 safe 备份，完成后可一键撤销。
 import AsyncStorage from '@react-native-async-storage/async-storage';
-import { clearAll, getBackupRevision, getDataCounts, importRecords, readBackupIds, replaceAllData } from '../storage/store';
-import { extractCounts, PREF_KEYS, validatePackage } from './format';
+import { clearAll, getBackupRevision, getDataCounts, importRecords, readBackupIds, readRestoreImpact, replaceAllData } from '../storage/store';
+import { PREF_KEYS, validatePackage } from './format';
 import { computeBackupFingerprint } from './hash';
 import { planRestore } from './plan';
 import { readPackage, removeBackup } from './files';
@@ -35,20 +35,29 @@ async function restorePreferences(prefs, before) {
 /** @param {import('../types').BackupPackage} pkg
  * @returns {Promise<import('../types').BackupPreview>} */
 export async function previewRestore(pkg) {
-  const [current, prefs] = await Promise.all([readBackupIds(), collectPreferences()]);
+  const [current, prefs] = await Promise.all([
+    process.env.EXPO_PUBLIC_RESTORE_COUNTS === '1' ? readRestoreImpact(pkg.data) : legacyImpact(pkg.data),
+    collectPreferences(),
+  ]);
+  const { tables, revision } = current;
+  const { records, trips, focusSessions } = tables;
+  return { tables, revision, prefs, fingerprint: computeBackupFingerprint(pkg),
+    replaceOverwritten: records.removed + trips.removed + focusSessions.removed,
+    mergeAdded: records.added + trips.added + focusSessions.added,
+    currentCounts: { records: records.removed + records.shared, trips: trips.removed + trips.shared,
+      focus: focusSessions.removed + focusSessions.shared } };
+}
 
-  let replaceOverwritten = 0;
-  let mergeAdded = 0;
+/** @param {import('../types').BackupPackage['data']} data */
+async function legacyImpact(data) {
+  const current = await readBackupIds();
   function impact(table) {
-    const plan = planRestore(current[table].map(row => row.id), pkg.data[table].map(row => row.id));
-    replaceOverwritten += plan.replaceOverwritten;
-    mergeAdded += plan.mergeAdded;
+    const plan = planRestore(current[table].map(row => row.id), data[table].map(row => row.id));
     return { removed: plan.replaceOverwritten, added: plan.mergeAdded,
       shared: current[table].length - plan.replaceOverwritten };
   }
   const tables = { records: impact('records'), trips: impact('trips'), focusSessions: impact('focusSessions') };
-  return { tables, replaceOverwritten, mergeAdded, currentCounts: extractCounts(current),
-    revision: current.revision, prefs, fingerprint: computeBackupFingerprint(pkg) };
+  return { tables, revision: current.revision };
 }
 
 /**

@@ -12,8 +12,9 @@ function openFixture(t, sql = '', hooks = {}) {
   const directory = mkdtempSync(join(tmpdir(), 'timeflow-sqlite-'));
   const filename = join(directory, 'timeflow.db');
   const db = new sqlite.DatabaseSync(filename);
+  let current = db;
   t.after(() => {
-    db.close();
+    current.close();
     for (const name of readdirSync(directory)) unlinkSync(join(directory, name));
     rmdirSync(directory);
   });
@@ -81,13 +82,45 @@ function openFixture(t, sql = '', hooks = {}) {
       getItem: async () => null,
       setItem: async () => {},
     },
-    '../utils/dateUtils': require('../src/utils/dateUtils.js'),
-    '../utils/focusRules': require('../src/utils/focusRules.js'),
     '../utils/travelRules': require('../src/utils/travelRules.js'),
-    './preferenceKeys': require('../src/storage/preferenceKeys.js'),
+    './repositoryFlags': { ...require('../src/storage/repositoryFlags.js'), ...hooks.flags },
+    './focusRepository': require('../src/storage/focusRepository.js'),
+    './snapshotRepository': require('../src/storage/snapshotRepository.js'),
+    './backupRepository': require('../src/storage/backupRepository.js'),
+    './legacyRepositories': require('../src/storage/legacyRepositories.js'),
+    './travelRepository': require('../src/storage/travelRepository.js'),
   };
+  if (hooks.routes) {
+    for (const name of ['Focus', 'Travel', 'Snapshot', 'Backup']) {
+      const key = name.toLowerCase();
+      for (const [path, method, enabled] of [
+        ['./legacyRepositories', 'legacy' + name, false],
+        ['./' + key + 'Repository', 'create' + name + 'Repository', true],
+      ]) {
+        const factory = adapters[path][method];
+        adapters[path] = { ...adapters[path], [method]: access => {
+          assert.equal(Object.hasOwn(hooks.routes, key), false);
+          hooks.routes[key] = enabled;
+          return factory(access);
+        } };
+      }
+    }
+  }
   const store = loadWithAdapters('src/storage/store.js', adapters);
-  return { db, store, filename };
+  function reload(flags) {
+    current.close();
+    current = new sqlite.DatabaseSync(filename, { enableForeignKeyConstraints: false });
+    return loadWithAdapters('src/storage/store.js', {
+      ...adapters,
+      './repositoryFlags': { ...adapters['./repositoryFlags'], ...flags },
+      'expo-sqlite': {
+        openDatabaseAsync: async (name, opts) => opts?.useNewConnection
+          ? adapters['expo-sqlite'].openDatabaseAsync(name, opts)
+          : makeConnection(current, false),
+      },
+    });
+  }
+  return { db, store, filename, reload };
 }
 
 test('SQLite 空库使用当前结构并初始化本地设备行', options, async (t) => {
@@ -784,4 +817,146 @@ test('独立 SQLite 连接持锁时等待释放，写入只提交一次', option
   await store.saveRecord({ id: 'wait', timestamp: Date.now() });
   assert.deepEqual(await exited, [0]);
   assert.equal((await store.getDataCounts()).records, 1);
+});
+
+test('恢复预览按表分批统计，跨批去重并与同一快照的版本对应', options, async t => {
+  const { store } = openFixture(t);
+  const revision = await store.importRecords({ trips: [{ id: 'same', startTs: 1 }],
+    records: [{ id: 'local', tripId: 'same', timestamp: 1 }],
+    focusSessions: [{ id: '500', timestamp: 1 }] });
+  const focusSessions = Array.from({ length: 501 }, (_, i) => ({ id: String(i) }));
+  assert.deepEqual(await store.readRestoreImpact({
+    trips: [{ id: 'same' }, { id: 'new' }], records: [], focusSessions: [...focusSessions, { id: '500' }],
+  }), { revision, tables: {
+    trips: { removed: 0, added: 1, shared: 1 },
+    records: { removed: 1, added: 0, shared: 0 },
+    focusSessions: { removed: 0, added: 500, shared: 1 },
+  } });
+});
+
+function restorePayload() {
+  return {
+    trips: [{ id: 'trip', startTs: 1, createdAt: 1 }],
+    records: Array.from({ length: 201 }, (_, i) => ({
+      id: 'r' + i, tripId: 'trip', timestamp: i, locationName: '站' + i, lat: 0, lng: 1,
+    })),
+    focusSessions: Array.from({ length: 101 }, (_, i) => ({
+      id: 'f' + i, timestamp: i, duration: i, partial: i % 2, note: '记' + i,
+    })),
+  };
+}
+
+test('分批覆盖与单行结果、版本增量一致，第二批失败恢复全部旧数据', options, async t => {
+  const payload = restorePayload();
+  const legacy = openFixture(t, '', { flags: { batchReplace: false } }).store;
+  let writes = 0;
+  const { store } = openFixture(t, '', { flags: { batchReplace: true },
+    afterWrite: sql => { if (/^INSERT INTO (records|focus_sessions)/.test(sql)) writes++; } });
+  await legacy.replaceAllData(payload);
+  await store.replaceAllData(payload);
+  assert.equal(writes, 5);
+  const before = await store.readBackupTables();
+  assert.deepEqual({ ...before, revision: await store.getDataRevision() },
+    { ...await legacy.readBackupTables(), revision: await legacy.getDataRevision() });
+  payload.focusSessions[100].duration = -1;
+  await assert.rejects(store.replaceAllData(payload, before.revision), /CHECK/);
+  assert.deepEqual(await store.readBackupTables(), before);
+});
+
+test('分批合并只刷新新增站点所属行程，重试幂等，外键错误整批回滚', options, async t => {
+  const payload = restorePayload();
+  const initial = {
+    trips: [{ id: 'other', startTs: 42, createdAt: 1, isActive: true }],
+    records: [{ id: 'r0', tripId: 'other', timestamp: 42 }],
+    focusSessions: [{ id: 'f0', timestamp: 42, duration: 999 }],
+  };
+  payload.trips.push({ id: 'empty', startTs: 10, createdAt: 1 });
+  payload.records[0].tripId = 'empty';
+  const legacy = openFixture(t, '', { flags: { batchMerge: false } }).store;
+  let batches = 0;
+  const { store } = openFixture(t, '', { flags: { batchMerge: true },
+    afterRead: sql => { if (sql.endsWith('RETURNING trip_id')) batches++; } });
+  for (const repo of [legacy, store]) {
+    await repo.replaceAllData(initial);
+    await repo.importRecords(payload);
+  }
+  assert.equal(batches, 3);
+  const before = await store.readBackupTables();
+  assert.deepEqual({ ...before, revision: await store.getDataRevision() },
+    { ...await legacy.readBackupTables(), revision: await legacy.getDataRevision() });
+  assert.equal(await store.importRecords(payload, before.revision), before.revision);
+  payload.records[0] = { id: 'added', tripId: 'trip', timestamp: 0 };
+  payload.records[200] = { id: 'broken', tripId: 'missing', timestamp: 1 };
+  await assert.rejects(store.importRecords(payload), /FOREIGN KEY/);
+  assert.deepEqual(await store.readBackupTables(), before);
+});
+
+test('恢复构建开关独立控制覆盖与合并的写入次数', options, async t => {
+  let writes = 0;
+  const count = sql => { if (sql.startsWith('INSERT INTO records')) writes++; };
+  const { store } = openFixture(t, '', { afterWrite: count, afterRead: count });
+  const data = restorePayload();
+  await store.replaceAllData(data);
+  assert.equal(writes, process.env.EXPO_PUBLIC_RESTORE_REPLACE === '1' ? 3 : 201);
+  writes = 0;
+  await store.importRecords(data);
+  assert.equal(writes, process.env.EXPO_PUBLIC_RESTORE_MERGE === '1' ? 3 : 201);
+});
+
+test('四组仓储可独立切换，混合读写、冲突回滚和备份内容与全关一致', options, async t => {
+  const now = new Date(2026, 4, 9, 12).getTime();
+  t.mock.timers.enable({ apis: ['Date'], now });
+  const keys = ['focus', 'travel', 'snapshot', 'backup'];
+  let baseline;
+  for (let mask = 0; mask < 16; mask++) {
+    const flags = Object.fromEntries(keys.map((key, i) => [key, Boolean(mask & (1 << i))]));
+    const routes = {};
+    const { store } = openFixture(t, '', { flags, routes });
+    assert.deepEqual(routes, flags);
+    const seed = {
+      trips: [{ id: 'trip', startTs: now, createdAt: now, isActive: true }],
+      records: [{ id: 'stop', tripId: 'trip', timestamp: now }],
+      focusSessions: [],
+    };
+    const original = await store.replaceAllData(seed);
+    const write = store.saveRecord({ id: 'next', timestamp: now + 1, tripId: 'trip' });
+    const stale = store.clearAll(original);
+    const focus = store.saveFocusSession({ id: 'focus', timestamp: now, duration: 20 });
+    await Promise.all([write, assert.rejects(stale, { code: 'CONFLICT' }), focus]);
+    await store.updateFocusSession('focus', { goalName: '集中' });
+    await store.updateRecord('next', { timestamp: now + 2, locationName: '末站' });
+    assert.equal(await store.endTrip('trip'), true);
+    const home = await store.readHomeSnapshot(null, now);
+    const insights = await store.readInsightsSnapshot(null);
+    const { revision, ...data } = await store.readBackupTables();
+    assert.equal(revision, await store.getBackupRevision());
+    assert.equal(home.revision, insights.revision);
+    assert.deepEqual(home.today, data.records);
+    assert.deepEqual(insights.focusSessions, data.focusSessions);
+    assert.equal(home.focus[0].goalName, '集中');
+    assert.equal(home.trips[0].endTs, now + 2);
+    const current = { home, insights, data, counts: { ...await store.getDataCounts() } };
+    if (!mask) baseline = current;
+    assert.deepEqual(current, baseline, JSON.stringify(flags));
+  }
+});
+
+test('已写入的 V3 库可逐项关闭仓储再重新开启，设备凭据与业务版本连续', options, async t => {
+  const flags = { focus: true, travel: true, snapshot: true, backup: true };
+  const { store, reload } = openFixture(t, '', { flags });
+  await store.replaceAllData(restorePayload());
+  let expected = await store.readBackupTables();
+  for (const key of Object.keys(flags)) {
+    const rolledBack = reload({ [key]: false });
+    assert.deepEqual(await rolledBack.readBackupTables(), expected);
+    assert.equal((await rolledBack.getDataCounts()).records, 201);
+    await rolledBack.updateTripName('trip', key);
+    await rolledBack.updateFocusSession('f0', { note: key });
+    const updated = await rolledBack.readBackupTables();
+    assert.notEqual(updated.revision, expected.revision);
+    assert.equal(updated.trips[0].name, key);
+    assert.equal(updated.focusSessions[0].note, key);
+    expected = updated;
+    assert.deepEqual(await reload(flags).readBackupTables(), expected);
+  }
 });

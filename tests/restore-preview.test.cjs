@@ -4,7 +4,7 @@ const { loadWithAdapters } = require('./fixtures/load-with-adapters.cjs');
 const format = require('../src/backup/format.js');
 const plan = require('../src/backup/plan.js');
 
-test('恢复预览在同一张表内按主键去重，每表只读取一次', async () => {
+test('恢复预览在同一张表内按主键去重，只请求一次快照', async () => {
   const current = {
     trips: [{ id: 'trip' }, { id: 'shared' }],
     records: [{ id: 'current' }],
@@ -17,7 +17,21 @@ test('恢复预览在同一张表内按主键去重，每表只读取一次', as
   };
   let reads = 0;
   const store = {
-    readBackupIds: async () => { reads++; return current; },
+    readRestoreImpact: async data => {
+      assert.equal(process.env.EXPO_PUBLIC_RESTORE_COUNTS, '1');
+      reads++;
+      assert.equal(data, incoming);
+      return { tables: {
+        trips: { removed: 1, added: 0, shared: 1 },
+        records: { removed: 1, added: 2, shared: 0 },
+        focusSessions: { removed: 1, added: 1, shared: 0 },
+      } };
+    },
+    readBackupIds: async () => {
+      assert.notEqual(process.env.EXPO_PUBLIC_RESTORE_COUNTS, '1');
+      reads++;
+      return current;
+    },
   };
   const common = {
     '@react-native-async-storage/async-storage': { multiGet: async keys => keys.map(k => [k, null]) },

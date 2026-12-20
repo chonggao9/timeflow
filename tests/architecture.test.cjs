@@ -95,6 +95,22 @@ test('SQLite 原生包只由仓储持有', () => {
   assert.deepEqual(owners, [path.join(ROOT, 'src/storage/store.js')]);
 });
 
+test('业务代码通过 store 访问 SQLite 仓储，开关和回退实现只在入口装配', () => {
+  const files = runtimeFiles();
+  const storage = path.join(ROOT, 'src/storage');
+  const entry = path.join(storage, 'store.js');
+  const publicFiles = new Set(['store.js', 'preferenceKeys.js', 'profile.js']);
+  for (const file of files) {
+    if (file === entry) continue;
+    for (const dependency of runtimeImports(file, files)) {
+      if (path.dirname(dependency) !== storage) continue;
+      const name = path.basename(dependency);
+      if (path.dirname(file) !== storage) assert.ok(publicFiles.has(name), file + ' → ' + name);
+      assert.ok(!['repositoryFlags.js', 'legacyRepositories.js'].includes(name), file + ' → ' + name);
+    }
+  }
+});
+
 test('共享偏好键有唯一来源且备份白名单兼容既有文件', () => {
   const owner = path.join(ROOT, 'src/storage/preferenceKeys.js');
   const sharedKeys = Object.values(require(owner));
