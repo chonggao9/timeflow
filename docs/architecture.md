@@ -23,6 +23,19 @@ flowchart LR
   Domain --> State["番茄状态 / 懒结算"]
   State -->|"旧状态迁移时读当日专注条数"| Repo
   Backup --> Repo
+  Repo --> Legacy["legacyRepositories · 各组回退入口"]
+  Repo --> FocusRepo["focusRepository · 专注"]
+  Repo --> TravelRepo["travelRepository · 行程和站点"]
+  Repo --> SnapshotRepo["snapshotRepository · 首页与洞察"]
+  Repo --> BackupRepo["backupRepository · 备份读写"]
+  BackupRepo --> SnapshotRepo
+  BackupRepo --> RestoreQueries["restoreQueries · 恢复计数和写入"]
+  FocusRepo --> FocusQueries["focusQueries · 专注读写参数"]
+  TravelRepo --> TravelQueries["travelQueries · 行程与站点操作"]
+  SnapshotRepo --> FocusQueries
+  SnapshotRepo --> TravelQueries
+  RestoreQueries --> TravelQueries
+  RestoreQueries --> FocusQueries
   Backup --> Files["原子落位与文件核验"]
   Backup --> Queue["待传凭据与串行上传"]
   Queue --> Cloud["WebDAV"]
@@ -43,6 +56,8 @@ flowchart LR
 | 洞察指标 | `utils/analytics.js`、`utils/stats.js` 和 `utils/dateUtils.js` | 调整前确认统计时间窗和口径 |
 
 ### 本地数据读取
+
+[业务仓储分步发布](changes/backup/repository-rollout.md)保留统一的 `storage/store.js` 入口。四组仓储按构建开关选择，各组共用一个写队列和事务管理器。
 
 [SQLite V3](decisions/storage.md) 用 `records.timestamp` 派生行程边界，`database_meta` 和 `data_revision` 共同标识备份快照。首页只取今日记录、相关行程和活动行程。常用地点只读取近 90 天的时间与地名，首次使用提示单独检查全库是否有记录。打开专注历史时再取完整列表。个人页连续打卡按每批 90 个本地自然日回溯，遇到断签停止。洞察和备份继续使用完整历史快照。
 
