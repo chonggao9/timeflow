@@ -61,7 +61,9 @@ flowchart LR
 
 [业务仓储分步发布](changes/backup/repository-rollout.md)保留统一的 `storage/store.js` 入口。四组仓储按构建开关选择，各组共用一个写队列和事务管理器。
 
-[SQLite V3](decisions/storage.md) 用 `records.timestamp` 派生行程边界，`database_meta` 和 `data_revision` 共同标识备份快照。首页只取今日记录、相关行程和活动行程。常用地点只读取近 90 天的时间与地名，首次使用提示单独检查全库是否有记录。打开专注历史时再取完整列表。个人页连续打卡按每批 90 个本地自然日回溯，遇到断签停止。洞察和备份继续使用完整历史快照。
+[SQLite V3](decisions/storage.md) 用 `records.timestamp` 派生行程边界，`database_meta` 和 `data_revision` 共同标识备份快照。首页只取今日记录、相关行程和活动行程。常用地点只读取近 90 天的时间与地名，首次使用提示单独检查全库是否有记录。个人页连续打卡按每批 90 个本地自然日回溯，遇到断签停止。
+
+专注页与统计页的[专注历史弹窗](../src/components/FocusHistoryModal.js)共用 `store.readFocusPage`，每页 100 条，首屏汇总覆盖全部匹配记录。搜索或分类筛选时[分批读取](../src/storage/focusQueries.js)并沿用本地化匹配规则。翻页时数据版本发生变化会重新加载第一页。统计主页面与备份仍使用完整快照，按范围查询的接口尚未接入统计主页面。详见[专项进度](changes/large-data-performance/progress.md)。
 
 ## 工具链与生产契约
 

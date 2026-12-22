@@ -1,7 +1,7 @@
 // @ts-check
 // 仅供分阶段回退。保留原有调用顺序，放量验收后按业务逐项移除。
 import { countRestoreImpact, insertPayloadRows, readBackupRevision } from './restoreQueries.js';
-import { readHistory } from './snapshotRepository.js';
+import { readHistory, readInsights } from './snapshotRepository.js';
 import { TRANSPORT_MODES } from '../utils/travelRules.js';
 import { TRANSPORT_MODE_KEY } from './preferenceKeys.js';
 import {
@@ -10,10 +10,14 @@ import {
 } from './travelQueries.js';
 import { DAY_MS, dayStart } from '../utils/dateUtils.js';
 import { focusGoalGroup } from '../utils/focusRules.js';
-import { readFocusSessions, readFocusSessionsBetween } from './focusQueries.js';
+import { readFocusPageRows, readFocusSessions, readFocusSessionsBetween } from './focusQueries.js';
 
 /** @param {import('./store').LegacyAccess} access */
-export function legacyFocus({ getDb, runWrite }) {
+export function legacyFocus({ getDb, runWrite, withIsolatedTransaction }) {
+  /** @param {import('./focusQueries').HistoryQuery} query @param {import('./focusQueries').HistoryCursor} [cursor] */
+  function readFocusPage(query, cursor) {
+    return withIsolatedTransaction('read', db => readFocusPageRows(db, query, cursor));
+  }
   async function getFocusHistory() {
     return readFocusSessions(await getDb());
   }
@@ -61,7 +65,7 @@ export function legacyFocus({ getDb, runWrite }) {
   }
 
   return {
-    getFocusHistory, getTodayFocusSessions, saveFocusSession, updateFocusSession,
+    getFocusHistory, readFocusPage, getTodayFocusSessions, saveFocusSession, updateFocusSession,
     renameFocusTask, deleteFocusSession,
   };
 }
@@ -213,13 +217,13 @@ export function legacySnapshot({ getDb, withIsolatedTransaction }) {
     return readDataRevision(await getDb());
   }
 
-  /** @param {string | null} previousRevision */
-  async function readInsightsSnapshot(previousRevision) {
+  /** @param {string | null} previousRevision @param {import('./snapshotRepository').InsightScope} [scope] */
+  async function readInsightsSnapshot(previousRevision, scope) {
     if (await getDataRevision() === previousRevision) return null;
 
     return withIsolatedTransaction('read', async (db) => ({
       revision: await readDataRevision(db),
-      ...await readHistory(db),
+      ...await readInsights(db, scope),
     }));
   }
 

@@ -1,10 +1,14 @@
 // @ts-check
 import { dayStart } from '../utils/dateUtils.js';
 import { focusGoalGroup } from '../utils/focusRules.js';
-import { focusValues, readFocusSessions, readFocusSessionsBetween } from './focusQueries.js';
+import { focusValues, readFocusPageRows, readFocusSessions, readFocusSessionsBetween } from './focusQueries.js';
 
-/** @param {Pick<import('./store').StorageAccess, 'read' | 'runWrite'>} access */
-export function createFocusRepository({ read, runWrite }) {
+/** @param {Pick<import('./store').StorageAccess, 'read' | 'readSnapshot' | 'runWrite'>} access */
+export function createFocusRepository({ read, readSnapshot, runWrite }) {
+  /** @param {import('./focusQueries').HistoryQuery} query @param {import('./focusQueries').HistoryCursor} [cursor] */
+  function readFocusPage(query, cursor) {
+    return readSnapshot(db => readFocusPageRows(db, query, cursor));
+  }
   async function getFocusHistory() {
     return read(readFocusSessions);
   }
@@ -54,7 +58,7 @@ export function createFocusRepository({ read, runWrite }) {
   }
 
   return {
-    getFocusHistory, getTodayFocusSessions, saveFocusSession, updateFocusSession,
+    getFocusHistory, readFocusPage, getTodayFocusSessions, saveFocusSession, updateFocusSession,
     renameFocusTask, deleteFocusSession,
   };
 }

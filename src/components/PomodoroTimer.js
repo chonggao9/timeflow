@@ -31,7 +31,6 @@ import {
   getCategoryMeta,
   normalizeCategory,
 } from '../utils/focusCategories';
-import { getFocusHistory } from '../storage/store';
 import FocusHistoryModal from './FocusHistoryModal';
 import { Btn, Dialog, Field } from './Controls';
 import AbandonActionModal from './AbandonActionModal';
@@ -188,23 +187,6 @@ export default function PomodoroTimer({
   const restDoneHandlingRef = useRef(false);
 
   const focused = useIsFocused();
-  const [focusHistory, setFocusHistory] = useState(null);
-  useEffect(() => {
-    if (!focused || !showHistoryModal) {
-      setFocusHistory(null);
-      return;
-    }
-    let cancelled = false;
-    getFocusHistory().then(rows => {
-      if (!cancelled) setFocusHistory(rows);
-    }).catch(() => {
-      if (cancelled) return;
-      setShowHistoryModal(false);
-      showToast(t('home.failBody'));
-    });
-    return () => { cancelled = true; };
-  }, [focused, showHistoryModal, historyRevision, showToast, t]);
-
   const todaySummary = useMemo(() => summarizeFocus(todayFocusRecords), [todayFocusRecords]);
 
   const selectedCategoryMeta = useMemo(
@@ -1168,9 +1150,9 @@ export default function PomodoroTimer({
 
       {/* 历史专注记录弹层 */}
       <FocusHistoryModal
-        visible={focused && showHistoryModal && focusHistory !== null}
+        visible={focused && showHistoryModal}
         onClose={() => setShowHistoryModal(false)}
-        focusSessions={focusHistory ?? []}
+        historyRevision={historyRevision}
         onUpdateFocusSession={onUpdateFocusSession}
         onDeleteFocusSession={onDeleteFocusSession}
       />

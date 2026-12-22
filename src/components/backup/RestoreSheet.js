@@ -11,7 +11,7 @@ import { previewRestore, restoreFromPackage, undoRestore } from '../../backup/re
 import { Btn, Dialog } from '../Controls';
 import { CountTiles, SafeNote, SheetTitle } from './Buttons';
 
-export default function RestoreSheet({ visible, source, onClose, onUndoToast, onFinished }) {
+export default function RestoreSheet({ visible, source, onReleaseSource, onClose, onUndoToast, onFinished }) {
   const { colors } = useTheme();
   const { t } = useI18n();
   const [step, setStep] = useState('choose'); // choose | running | done | error
@@ -32,7 +32,7 @@ export default function RestoreSheet({ visible, source, onClose, onUndoToast, on
     setStep('choose');
     setMode('replace');
     setResult(null);
-    previewRestore(source.pkg).then(value => {
+    previewRestore(source.pkg, () => active).then(value => {
       if (active) setLoaded({ source, attempt, preview: value });
     }).catch(() => {
       if (active) setLoaded({ source, attempt, failed: true });
@@ -40,9 +40,8 @@ export default function RestoreSheet({ visible, source, onClose, onUndoToast, on
     return () => { active = false; };
   }, [visible, source, attempt]);
 
-  if (!source?.pkg) return null;
-  const pkg = source.pkg;
-  const counts = extractCounts(pkg.data);
+  const pkg = source?.pkg;
+  if (!pkg && step === 'choose') return null;
 
   const startRestore = async () => {
     if (!preview || step !== 'choose') return;
@@ -54,6 +53,9 @@ export default function RestoreSheet({ visible, source, onClose, onUndoToast, on
       setAttempt(n => n + 1);
       return;
     }
+    // 完成和错误页只用结果。撤销按安全副本名称和指纹重新读取。
+    setLoaded(null);
+    onReleaseSource(source);
     if (res.ok) {
       setResult(res);
       setStep('done');
@@ -123,7 +125,7 @@ export default function RestoreSheet({ visible, source, onClose, onUndoToast, on
             title={t('restore.title')}
             sub={source.fromFile ? t('restore.sourceFile') : t('restore.sourceLocal')}
           />
-          <CountTiles counts={counts} />
+          <CountTiles counts={extractCounts(pkg.data)} />
           {!!errMsg && <Text accessibilityLiveRegion="polite" style={{ color: colors.warn }}>{errMsg}</Text>}
           {!preview ? failed
             ? <Btn label={t('dataBackup.btnRetry')} onPress={() => setAttempt(n => n + 1)} />

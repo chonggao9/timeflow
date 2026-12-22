@@ -290,6 +290,7 @@ export default function DataBackupScreen({ overview, visible, onReload, onClose 
         {restoreSrc && <RestoreSheet
           visible={!!restoreSrc}
           source={restoreSrc}
+          onReleaseSource={used => setRestoreSrc(current => current === used ? { pkg: null } : current)}
           onClose={() => setRestoreSrc(null)}
           onUndoToast={warning => show(t(warning ? 'backup_deleteFailed' : 'restore.undoToast'))}
           onFinished={refreshAfterChange}

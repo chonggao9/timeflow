@@ -1,6 +1,65 @@
 // @ts-check
 const FOCUS_COLS = 'id, timestamp, goal_name AS goalName, duration, category, note, partial';
 
+/** @typedef {Pick<import('../types').FocusSession, 'id'|'timestamp'|'goalName'|'duration'|'category'>} HistoryRow */
+/** @typedef {{start:number, now:number, matches?:(row:HistoryRow)=>boolean, active?:()=>boolean}} HistoryQuery */
+/** @typedef {{revision:string, timestamp:number, position:string, remaining:number}} HistoryCursor */
+
+/**
+ * 仅首屏计算筛选范围汇总。翻页前复核同一数据库快照版本，变化后重新读取首页。
+ * @param {import('expo-sqlite').SQLiteDatabase} db
+ * @param {HistoryQuery} query
+ * @param {HistoryCursor} [cursor]
+ */
+export async function readFocusPageRows(db, query, cursor) {
+  const version = /** @type {{revision:string}} */ (await db.getFirstAsync(
+    'SELECT CAST(version AS TEXT) AS revision FROM data_revision WHERE id = 1'));
+  const revision = version.revision;
+  const previous = cursor?.revision === revision ? cursor : undefined;
+  const bounds = [query.start, query.now];
+  const where = 'FROM focus_sessions WHERE timestamp BETWEEN ? AND ?';
+  const limit = 100;
+  /** @type {(HistoryRow & {position:string})[]} */
+  const rows = [];
+  /** @type {Map<string|null, number>} */
+  const categories = new Map();
+  let totalCount = 0, totalSec = 0, maxSec = 0;
+  function add(category, count, sec, max) {
+    totalCount += count;
+    totalSec += sec;
+    maxSec = Math.max(maxSec, max);
+    categories.set(category, (categories.get(category) ?? 0) + sec);
+  }
+  if (!previous && !query.matches) {
+    const groups = await db.getAllAsync(`SELECT category, COUNT(*) AS n, TOTAL(duration) AS sec,
+      MAX(duration) AS longest ${where} GROUP BY category ORDER BY MAX(timestamp) DESC, MIN(rowid)`, ...bounds);
+    for (const group of groups) add(group.category, group.n, group.sec, group.longest);
+  }
+  // 搜索包含本地化占位名与历史别名，分批沿用 JS 匹配规则。首屏只保留前 100 条。
+  const size = query.matches ? 500 : limit;
+  let after = previous;
+  for (;;) {
+    if (query.active && !query.active()) throw new Error('CANCELLED');
+    const batch = await db.getAllAsync(`SELECT id, timestamp, goal_name AS goalName, duration, category,
+      CAST(rowid AS TEXT) AS position ${where} ${after ? 'AND (timestamp < ? OR rowid > ?)' : ''}
+      ORDER BY timestamp DESC, rowid ASC LIMIT ?`, query.start, after?.timestamp ?? query.now,
+      ...(after ? [after.timestamp, after.position] : []), size);
+    for (const row of batch) {
+      if (query.matches && !query.matches(row)) continue;
+      if (!previous && query.matches) add(row.category, 1, row.duration, row.duration);
+      if (rows.length < limit) rows.push(row);
+    }
+    if (!query.matches || batch.length < size || (previous && rows.length === limit)) break;
+    after = batch[batch.length - 1];
+  }
+  const remaining = (previous?.remaining ?? totalCount) - rows.length;
+  const last = rows[rows.length - 1];
+  const next = remaining > 0 && last ? { revision, timestamp: last.timestamp, position: last.position, remaining } : undefined;
+  if (previous) return { rows, next, append: true };
+  const hasRecords = !!totalCount || !!await db.getFirstAsync('SELECT 1 FROM focus_sessions LIMIT 1');
+  return { rows, next, append: false, hasRecords, totalCount, totalSec, maxSec, categories };
+}
+
 /**
  * @param {import('expo-sqlite').SQLiteDatabase} db
  * @returns {Promise<import('../types').FocusSession[]>}

@@ -69,15 +69,15 @@ export async function readBackupOverview() {
 
 async function inspectOverview(state, revision, prefs) {
   const cached = revision && summary?.revision === revision && summary.prefs === JSON.stringify(prefs);
-  const [versions, pkg, current] = await Promise.all([
-    listVersions(), verifiedPackage(state),
+  const [versions, createdAt, current] = await Promise.all([
+    listVersions(), verifiedPackage(state).then(pkg => pkg?.createdAt),
     cached ? summary : readBackupTables().then(data => summarize({ ...data, prefs })),
   ]);
   const [latest, nextRevision, nextPrefs] = await Promise.all([getBackupState(), getBackupRevision(), collectPreferences()]);
   if (nextRevision !== current.revision || JSON.stringify(nextPrefs) !== current.prefs ||
       JSON.stringify(latest) !== JSON.stringify(state)) return null;
   const local = !versions.length ? 'empty'
-    : !pkg || !versions.some(v => v.name === state.lastName) ? 'unknown'
+    : !createdAt || !versions.some(v => v.name === state.lastName) ? 'unknown'
     : state.lastHash === current.hash ? 'current' : 'changed';
   const cloud = !state.cloudEnabled ? 'off'
     : local !== 'current' ? 'pending'
@@ -85,7 +85,7 @@ async function inspectOverview(state, revision, prefs) {
     : state.lastCloudAt && state.lastCloudHash === current.hash &&
       state.lastCloudFingerprint === state.lastFingerprint ? 'current' : 'pending';
   return { local, cloud, versions, uploading: uploads.has(JSON.stringify(state.pendingUpload)), counts: current.counts, revision: current.revision,
-    versionAt: pkg ? Date.parse(pkg.createdAt) : null };
+    versionAt: createdAt ? Date.parse(createdAt) : null };
 }
 
 async function getDeviceName() {

@@ -16,6 +16,73 @@ function harness() {
   };
 }
 
+test('恢复冲突后保留来源供重新预览，成功后释放来源仍能撤销', async () => {
+  const adapters = harness();
+  const slots = [];
+  let i, effect, attempts = 0, closed = false;
+  const source = { pkg: { data: {} }, name: 'local' };
+  const props = {
+    source, visible: true,
+    onReleaseSource(value) {
+      assert.equal(value, source);
+      props.source = { pkg: null };
+    },
+    onClose() { closed = true; },
+  };
+  const { default: Sheet } = loadWithAdapters('src/components/backup/RestoreSheet.js', {
+    ...adapters, '@expo/vector-icons': {}, '../Controls': { Btn: 'btn' }, './Buttons': {},
+    '../../backup/format': require('../src/backup/format.js'),
+    react: {
+      useEffect(fn) { effect = fn; },
+      useState(initial) {
+        const index = i++;
+        if (!(index in slots)) slots[index] = initial;
+        return [slots[index], value => {
+          slots[index] = typeof value === 'function' ? value(slots[index]) : value;
+        }];
+      },
+    },
+    '../../backup/restore': {
+      async previewRestore(pkg, active) {
+        assert.equal(pkg, source.pkg);
+        assert.ok(active());
+        return { tables: {} };
+      },
+      async restoreFromPackage() {
+        return ++attempts === 1 ? { code: 'CONFLICT' } : { ok: true, safeName: 'safe', safeFingerprint: 'fp' };
+      },
+      async undoRestore(...args) {
+        assert.deepEqual(args, ['safe', 'fp']);
+        return { ok: true };
+      },
+    },
+  });
+  function button(label) {
+    i = 0;
+    function find(node) {
+      if (Array.isArray(node)) return node.map(find).find(Boolean);
+      if (node?.type === 'btn' && node.props.label === translate('en', label)) return node.props;
+      if (node?.props) return find(node.props.children);
+    }
+    return find(Sheet(props));
+  }
+  for (let attempt = 0; attempt < 2; attempt++) {
+    assert.equal(props.source, source);
+    button('restore.confirm');
+    const cleanup = effect();
+    assert.ok(button('restore.confirm').disabled);
+    await Promise.resolve();
+    await button('restore.confirm').onPress();
+    cleanup();
+  }
+  assert.equal(props.source.pkg, null);
+  button('restore.undo');
+  effect();
+  assert.ok(!slots.some(value => value?.source === source));
+  await button('restore.undo').onPress();
+  assert.equal(closed, true);
+});
+
 test('历史筛选一键恢复全部，不影响记录', () => {
   const { useHistoryFilters } = loadWithAdapters('src/components/insights/HistoryFilters.js', {
     ...harness(), '@expo/vector-icons': {}, '../Controls': {},
@@ -100,7 +167,7 @@ test('统计失败隐藏旧数值并支持重试，批量改名核对范围、�
     '../backup/schedule': { notifyDataChanged() {} },
     '../utils/focusRules': require('../src/utils/focusRules.js'),
     '../utils/analytics': require('../src/utils/analytics.js'), '../utils/travelInsights': { filterTravelRecords: () => [] },
-    '../utils/stats': { computePathStats: () => [] }, '../components/Surface': {},
+    '../utils/stats': { computePathStats: () => assert.fail('专注页不应计算出行路段') }, '../components/Surface': {},
     '../components/Controls': { Btn: 'btn', Dialog: 'dialog', Field: 'field' }, '../components/insights/FocusInsights': 'focus',
     '../components/insights/TravelInsights': {}, '../components/insights/TravelHistoryModal': {},
     '../components/FocusHistoryModal': {}, './RouteMapScreen': {}, '../components/TripReceiptModal': {},

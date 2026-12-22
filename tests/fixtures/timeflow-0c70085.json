@@ -1,0 +1,49 @@
+{
+  "app": "timeflow",
+  "v": 1,
+  "createdAt": "2026-01-01T00:00:00.000Z",
+  "device": "test-fixture",
+  "counts": {
+    "records": 1,
+    "focus": 1,
+    "trips": 1
+  },
+  "data": {
+    "records": [
+      {
+        "id": "stop",
+        "tripId": "trip",
+        "timestamp": 100,
+        "lat": 25,
+        "lng": 121,
+        "locationName": "起点",
+        "mode": "walk"
+      }
+    ],
+    "trips": [
+      {
+        "id": "trip",
+        "startTs": 100,
+        "endTs": 100,
+        "isActive": 0,
+        "createdAt": 90,
+        "name": "上班"
+      }
+    ],
+    "focusSessions": [
+      {
+        "id": "focus",
+        "timestamp": 200,
+        "duration": 300,
+        "goalName": "阅读",
+        "category": "study",
+        "note": "历史备注",
+        "partial": 1
+      }
+    ],
+    "prefs": {
+      "timeflow_profile": "{\"nickname\":\"合成样本\"}",
+      "timeflow_skin": "test"
+    }
+  }
+}

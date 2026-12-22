@@ -1,11 +1,12 @@
 import { Touch } from './Surface';
-import React, { useMemo, useState } from 'react';
+import React, { useMemo, useState, useRef, useEffect } from 'react';
 import {
   View,
   Text,
   StyleSheet,
   Modal,
   FlatList,
+  ActivityIndicator,
   useWindowDimensions,
   Alert,
 } from 'react-native';
@@ -24,12 +25,13 @@ import {
   getCategoryMeta,
   normalizeCategory,
 } from '../utils/focusCategories';
+import { readFocusPage } from '../storage/store';
 import { startOfCalendarRange } from '../utils/dateUtils';
 
 export default function FocusHistoryModal({
   visible,
   onClose,
-  focusSessions = [],
+  historyRevision,
   onUpdateFocusSession,
   onDeleteFocusSession,
 }) {
@@ -46,33 +48,61 @@ export default function FocusHistoryModal({
   const [draftCat, setDraftCat] = useState(null);
   const [draftName, setDraftName] = useState('');
 
-  // 1. 按时间范围筛选专注记录并倒序排序（focus_sessions 只含专注数据）
-  const sortedRecords = useMemo(() => {
-    if (!visible) return [];
+  const [page, setPage] = useState(null);
+  const [failed, setFailed] = useState(false);
+  const [retry, setRetry] = useState(0);
+  const pending = useRef(null);
+  const request = useMemo(() => {
+    if (!visible) return null;
     const now = Date.now();
-    const start = startOfCalendarRange(now, range);
     const search = query.trim().toLowerCase();
-    return focusSessions.filter(r => {
-      if (!(r.timestamp >= start && r.timestamp <= now)) return false;
-      const category = getCategoryMeta(r.category, t);
+    const matches = row => {
+      const category = getCategoryMeta(row.category, t);
       if (kind && kind !== category.key) return false;
-      const name = r.goalName || r.locationName;
-      return !search || [isUnnamedFocus(name) ? t('home.unnamedFocus') : name, category.name]
-        .some(value => value?.toLowerCase().includes(search));
-    }).sort((a, b) => b.timestamp - a.timestamp);
-  }, [focusSessions, range, query, kind, visible, t]);
+      const name = isUnnamedFocus(row.goalName) ? t('home.unnamedFocus') : row.goalName;
+      return !search || [name, category.name].some(value => value?.toLowerCase().includes(search));
+    };
+    return { start: Math.max(-8640000000000000, startOfCalendarRange(now, range)), now,
+      matches: search || kind ? matches : undefined };
+  }, [visible, historyRevision, range, query, kind, t, retry]);
 
-  // 2. 统计数据：总次数、总时长、最长一次
-  const totalCount = sortedRecords.length;
-  const totalSec = sortedRecords.reduce((sum, r) => sum + (Number(r.duration) || 0), 0);
-  const maxSec = sortedRecords.reduce((max, r) => Math.max(max, Number(r.duration) || 0), 0) || 1;
+  useEffect(() => {
+    setPage(null);
+    setFailed(false);
+    if (!request) return;
+    let active = true;
+    const load = async cursor => {
+      if (!active || pending.current) return;
+      pending.current = request;
+      try {
+        const result = await readFocusPage({ ...request, active: () => active }, cursor);
+        if (active) setPage(previous => {
+          if (!result.append) return { ...result, request, load };
+          if (previous?.next !== cursor) return previous;
+          return { ...previous, rows: previous.rows.concat(result.rows), next: result.next };
+        });
+      } catch {
+        if (active) setFailed(true);
+      } finally {
+        if (pending.current === request) pending.current = null;
+      }
+    };
+    const timer = setTimeout(() => load(), query.trim() ? 150 : 0);
+    return () => {
+      active = false;
+      pending.current = null;
+      clearTimeout(timer);
+    };
+  }, [request, query]);
 
-  // 3. 用途分布计算（按分类归集时长）
+  const current = page?.request === request ? page : null;
+  const { rows: sortedRecords = [], totalCount = 0, totalSec = 0, categories } = current || {};
+  const maxSec = current?.maxSec || 1;
   const distribution = useMemo(() => {
     if (!totalSec) return [];
     const map = {};
-    for (const r of sortedRecords) {
-      const meta = getCategoryMeta(r.category, t);
+    for (const [category, seconds] of categories) {
+      const meta = getCategoryMeta(category, t);
       const key = meta.key;
       if (!map[key]) {
         map[key] = {
@@ -81,7 +111,7 @@ export default function FocusHistoryModal({
           sec: 0,
         };
       }
-      map[key].sec += Number(r.duration) || 0;
+      map[key].sec += seconds;
     }
     return Object.values(map)
       .map(item => ({
@@ -90,7 +120,7 @@ export default function FocusHistoryModal({
         percent: Math.round((item.sec / totalSec) * 100),
       }))
       .sort((a, b) => b.sec - a.sec);
-  }, [sortedRecords, totalSec, t]);
+  }, [categories, totalSec, t]);
 
   const openEdit = (record) => {
     setEditItem(record);
@@ -151,7 +181,11 @@ export default function FocusHistoryModal({
           placeholder={t('history_focusSearch')}
           options={[...FOCUS_CATEGORIES, UNCATEGORIZED].map(c => ({ key: c.key, label: t(c.i18nKey) }))} />
         <FlatList data={sortedRecords} keyExtractor={r => r.id} contentContainerStyle={{ paddingHorizontal: 16 }}
-          ListEmptyComponent={<HistoryEmpty hasRecords={!!focusSessions.length} label={t('focusHistory.empty')} />}
+          onEndReached={() => { if (!failed && current?.next) current.load(current.next); }}
+          onEndReachedThreshold={0.5}
+          ListFooterComponent={failed ? <Btn label={t('error_reload')} onPress={() => setRetry(n => n + 1)} /> : null}
+          ListEmptyComponent={current ? <HistoryEmpty hasRecords={current.hasRecords} label={t('focusHistory.empty')} />
+            : !failed ? <ActivityIndicator accessibilityLabel={t('insights_loading')} color={colors.primary} /> : null}
           ListHeaderComponent={totalCount ? (
             <>
               {/* 1. 汇总卡片 */}

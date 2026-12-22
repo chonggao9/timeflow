@@ -37,7 +37,10 @@ test('恢复预览在同一张表内按主键去重，只请求一次快照', as
     '@react-native-async-storage/async-storage': { multiGet: async keys => keys.map(k => [k, null]) },
     '../storage/store': store,
     './format': format,
-    './hash': { computeBackupFingerprint(pkg) {
+    './hash': { previewFingerprint(json, active) {
+      hashes++;
+      return require('../src/backup/hash.js').previewFingerprint(json, active);
+    }, computeBackupFingerprint(pkg) {
       hashes++;
       return require('../src/backup/hash.js').computeBackupFingerprint(pkg);
     } },
@@ -61,4 +64,13 @@ test('恢复预览在同一张表内按主键去重，只请求一次快照', as
     currentCounts: { records: 1, focus: 1, trips: 2 },
   });
   assert.equal(reads, 1);
+
+  const large = { data: incoming, device: '站'.repeat(1024 * 1024) };
+  const before = hashes;
+  const preview = await restore.previewRestore(large);
+  assert.ok(preview.matchesPackage(structuredClone(large)));
+  large.data.records[0].locationName = '另一地名';
+  assert.equal(preview.matchesPackage(large), false);
+  assert.equal(hashes, before);
+  await assert.rejects(restore.previewRestore(large, () => false), /CANCELLED/);
 });

@@ -4,7 +4,7 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { clearAll, getBackupRevision, getDataCounts, importRecords, readBackupIds, readRestoreImpact, replaceAllData } from '../storage/store';
 import { PREF_KEYS, validatePackage } from './format';
-import { computeBackupFingerprint } from './hash';
+import { computeBackupFingerprint, previewFingerprint } from './hash';
 import { planRestore } from './plan';
 import { readPackage, removeBackup } from './files';
 import { collectPreferences, discardUndoBackup, withBackupOperation, withSafetyBackup } from './backup';
@@ -33,18 +33,22 @@ async function restorePreferences(prefs, before) {
 }
 
 /** @param {import('../types').BackupPackage} pkg
+ * @param {() => boolean} [active]
  * @returns {Promise<import('../types').BackupPreview>} */
-export async function previewRestore(pkg) {
+export async function previewRestore(pkg, active = () => true) {
   const optimized = process.env.EXPO_PUBLIC_RESTORE_COUNTS === '1';
   const [current, prefs] = await Promise.all([
     optimized ? readRestoreImpact(pkg.data) : legacyImpact(pkg.data),
     collectPreferences(),
   ]);
+  if (!active()) throw new Error('CANCELLED');
   const { tables, revision } = current;
   const { records, trips, focusSessions } = tables;
-  // 弹层仅在内存里持有本次预览。直接比较完整序列化结果，避免在 JS 线程重复散列大包。
-  const identify = optimized ? JSON.stringify : computeBackupFingerprint;
-  const snapshot = identify(pkg);
+  // 大包只在预览期间保留序列化快照，避免两次同步散列。持久化指纹不变。
+  const json = JSON.stringify(pkg);
+  const exact = optimized || json.length >= 1024 * 1024;
+  const identify = exact ? JSON.stringify : computeBackupFingerprint;
+  const snapshot = exact ? json : await previewFingerprint(json, active);
   return { tables, revision, prefs, matchesPackage: candidate => identify(candidate) === snapshot,
     replaceOverwritten: records.removed + trips.removed + focusSessions.removed,
     mergeAdded: records.added + trips.added + focusSessions.added,

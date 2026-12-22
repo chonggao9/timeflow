@@ -232,7 +232,7 @@ export const {
   : legacyTravel(legacyAccess);
 
 export const {
-  getFocusHistory, getTodayFocusSessions, saveFocusSession, updateFocusSession,
+  getFocusHistory, readFocusPage, getTodayFocusSessions, saveFocusSession, updateFocusSession,
   renameFocusTask, deleteFocusSession,
 } = focus
   ? createFocusRepository(access)

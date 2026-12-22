@@ -67,8 +67,9 @@ export default function InsightsScreen({ navigation }) {
   const [range, setRange] = useState('week'); // 'today' | 'week' | 'month' | 'all'
   const [{ records, focusSessions }, setHistory] = useState({ records: [], focusSessions: [] });
   const [now, setNow] = useState(Date.now);
-  const scopedRecords = useMemo(() => filterTravelRecords(records, range, now), [records, range, now]);
-  const paths = useMemo(() => computePathStats(scopedRecords), [scopedRecords]);
+  const scopedRecords = useMemo(() => tab === 'travel' ? filterTravelRecords(records, range, now) : [],
+    [tab, records, range, now]);
+  const paths = useMemo(() => scopedRecords.length ? computePathStats(scopedRecords) : [], [scopedRecords]);
 
   // 弹窗状态
   const [showTravelHistory, setShowTravelHistory] = useState(false);
@@ -391,7 +392,7 @@ export default function InsightsScreen({ navigation }) {
       <FocusHistoryModal
         visible={showFocusHistory}
         onClose={() => setShowFocusHistory(false)}
-        focusSessions={focusSessions}
+        historyRevision={loadedRevision.current}
         onUpdateFocusSession={async (id, patch) => {
           await updateFocusSession(id, patch);
           notifyDataChanged();

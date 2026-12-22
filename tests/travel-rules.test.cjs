@@ -36,6 +36,18 @@ test('历史行程标记和跨行程聚合时间阈值保持兼容', () => {
   assert.deepEqual(computePathStats([from, { ...to, timestamp: to.timestamp + 1 }, ...pair]), []);
 });
 
+test('常用路段保留真名和占位名，过滤只有一次的样本', () => {
+  const rows = ['Unknown', '未命名'].flatMap((locationName, i) => [
+    { timestamp: i * 86400000, tripId: String(i), locationName, lat: 25, lng: 121 },
+    { timestamp: i * 86400000 + 60000, tripId: String(i), locationName: 'n:公园', mode: 'walk' },
+  ]);
+  rows.push({ timestamp: 86500000, tripId: '1', locationName: '终点', mode: 'walk' });
+  assert.deepEqual(computePathStats(rows.reverse()), [{
+    fromName: '未命名', toName: 'n:公园', fromKey: 'g:5000:24200', toKey: 'n:n:公园',
+    mode: 'walk', medianSec: 60, p25Sec: 60, p75Sec: 60, sampleCount: 2,
+  }]);
+});
+
 test('跨夏令时的打卡趋势仍显示前一自然周的打卡样本', (t) => {
   const originalTz = process.env.TZ;
   process.env.TZ = 'America/Los_Angeles';

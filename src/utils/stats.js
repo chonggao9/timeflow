@@ -35,14 +35,11 @@ export function placeKey(r) {
   return `n:${name || UNNAMED}`;
 }
 
-// 从一堆记录里挑最有代表性的地名标签（非占位、出现最多）；全占位则用占位
-function pickLabel(counter) {
-  let best = null, bestC = 0;
-  for (const name in counter) {
-    if (isPlaceholderName(name)) continue;
-    if (counter[name] > bestC) { bestC = counter[name]; best = name; }
-  }
-  return best || UNNAMED;
+// 真名已完整包含在地点键中，坐标格点只对应占位名。
+/** @param {string} key */
+function placeLabel(key) {
+  const name = key.startsWith('n:') ? key.slice(2) : '';
+  return isPlaceholderName(name) ? UNNAMED : name;
 }
 
 // ---- 路段统计 ----
@@ -50,13 +47,6 @@ function pickLabel(counter) {
 export function computePathStats(allRecords) {
   const travelRecords = allRecords.filter(r => r.mode !== 'focus'); // 专注记录不参与路段统计
   const pathMap = {};
-  const placeNames = {}; // placeKey -> { 地名: 次数 }
-
-  const countPlace = (key, name) => {
-    if (!placeNames[key]) placeNames[key] = {};
-    const nm = name || UNNAMED;
-    placeNames[key][nm] = (placeNames[key][nm] || 0) + 1;
-  };
 
   function addSegment(from, to, crossTrip) {
     const elapsed = to.timestamp - from.timestamp;
@@ -69,10 +59,7 @@ export function computePathStats(allRecords) {
   }
 
   for (const { records } of groupTripRecords(travelRecords)) {
-    records.forEach((record, index) => {
-      countPlace(placeKey(record), record.locationName);
-      if (index) addSegment(records[index - 1], record, false);
-    });
+    for (let i = 1; i < records.length; i++) addSegment(records[i - 1], records[i], false);
   }
 
   // 时间紧邻的跨行程打卡也计入通勤样本。
@@ -82,11 +69,11 @@ export function computePathStats(allRecords) {
     if ((from.tripId || LEGACY_TRIP_ID) !== (to.tripId || LEGACY_TRIP_ID)) addSegment(from, to, true);
   }
 
-  return Object.values(pathMap).map(p => {
+  return Object.values(pathMap).filter(p => p.durations.length >= 2).map(p => {
     const sorted = filterOutliers(p.durations.sort((a, b) => a - b));
     return {
-      fromName: pickLabel(placeNames[p.fromKey]),
-      toName: pickLabel(placeNames[p.toKey]),
+      fromName: placeLabel(p.fromKey),
+      toName: placeLabel(p.toKey),
       fromKey: p.fromKey,
       toKey: p.toKey,
       mode: p.mode,
