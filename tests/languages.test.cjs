@@ -130,7 +130,7 @@ test('番茄结束和暂停提醒使用同一语言偏好，未保存时跟随�
     '../i18n/languages': config,
     '../storage/preferenceKeys': { LANG_KEY },
     'expo-notifications': {
-      setNotificationHandler() {}, setNotificationChannelAsync: async () => {}, AndroidImportance: {},
+      SchedulableTriggerInputTypes: { DATE: 'date' }, setNotificationHandler() {}, setNotificationChannelAsync: async () => {}, AndroidImportance: {},
       scheduleNotificationAsync: async ({ content }) => content,
     },
   });

@@ -304,7 +304,7 @@ test('偏好读取异常阻止清空，回写异常报告已提交，冲突保�
   assert.equal((await blocked.clearWithBackup()).ok, false);
   assert.equal(blocked.clearCalls(), 0);
   const io = fixture({ setPref: fail });
-  const partial = await io.restoreFromPackage(format.buildPackage({}, { [format.PREF_KEYS[0]]: 'value' }));
+  const partial = await io.restoreFromPackage(format.buildPackage({}, { [format.PREF_KEYS[0]]: JSON.stringify({ nickname: 'value' }) }));
   assert.equal(partial.committed, true);
   assert.equal(partial.code, 'PREF_FAIL');
   assert.ok(io.files.has(partial.safeName));

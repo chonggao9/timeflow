@@ -13,13 +13,11 @@ import {
   undoTripAction,
   endTrip,
   setLastMode,
-  getCurrentTripId,
-  getTodayRecords,
 } from '../../storage/store';
 import { hasPermission, requestForegroundPermission, servicesEnabled } from '../../utils/location';
 import { quickCheckIn, fillCheckInLocation, retryCheckInLocation } from '../../services/quickCheckIn';
 import { notifyDataChanged } from '../../backup/schedule';
-import { scheduleTripReminder, cancelTripReminder, REMINDER_DELAY_SEC } from '../../services/tripNotifications';
+import { scheduleTripReminder, cancelTripReminder } from '../../services/tripNotifications';
 
 /**
  * @typedef {import('../../types').UndoState} UndoState
@@ -30,7 +28,7 @@ import { scheduleTripReminder, cancelTripReminder, REMINDER_DELAY_SEC } from '..
  * @param {Object} params
  * @param {TransportMode | string} params.mode
  * @param {string | null} params.activeTripId
- * @param {() => Promise<any>} params.loadToday
+ * @param {(committed?: boolean) => Promise<any>} params.loadToday
  * @param {(key: string, defaultVal?: any, opt?: any) => string} params.t
  */
 export function useTripCheckIn({ mode, activeTripId, loadToday, t }) {
@@ -66,10 +64,12 @@ export function useTripCheckIn({ mode, activeTripId, loadToday, t }) {
     setLocStatus('pending');
     try {
       const reason = await (retry ? retryCheckInLocation(id) : fillCheckInLocation(id));
+      const updated = !reason || reason === 'no-address';
+      if (updated) notifyDataChanged();
       if (seq !== fillSeqRef.current) return;
       setLocStatus(reason || null);
-      if (!reason || reason === 'no-address') {
-        await loadToday();
+      if (updated) {
+        await loadToday(true);
       }
     } catch {
       if (seq === fillSeqRef.current) setLocStatus('unavailable');
@@ -77,33 +77,8 @@ export function useTripCheckIn({ mode, activeTripId, loadToday, t }) {
   }, [loadToday]);
 
   // ---- 行程提醒对账逻辑 ----
-  const reconcileTripReminder = useCallback(async () => {
-    try {
-      const activeTripId = await getCurrentTripId();
-      if (!activeTripId) {
-        await cancelTripReminder();
-        return;
-      }
-      const today = await getTodayRecords();
-      const tripRecords = today.filter((r) => r.tripId === activeTripId);
-      if (!tripRecords.length) {
-        await cancelTripReminder();
-        return;
-      }
-      const lastRecord = tripRecords[tripRecords.length - 1];
-      const elapsedSec = (Date.now() - lastRecord.timestamp) / 1000;
-      const remainingSec = REMINDER_DELAY_SEC - elapsedSec;
-      if (remainingSec > 0) {
-        await scheduleTripReminder(
-          t('notification.tripReminderTitle'),
-          t('notification.tripReminderBody'),
-          remainingSec
-        );
-      } else {
-        await cancelTripReminder();
-      }
-    } catch (e) {}
-  }, [t]);
+  const reconcileTripReminder = useCallback(() =>
+    scheduleTripReminder(t('notification.tripReminderTitle'), t('notification.tripReminderBody')), [t]);
 
   // 前台唤醒时静默补定位与行程提醒对账
   useEffect(() => {
@@ -123,7 +98,8 @@ export function useTripCheckIn({ mode, activeTripId, loadToday, t }) {
             const result = await fillCheckInLocation(latest.id, true).catch(() => 'unavailable');
             if (!result || result === 'no-address') {
               if (latest.id === locTargetRef.current) setLocStatus(result || null);
-              await loadToday();
+              notifyDataChanged();
+              await loadToday(true);
             }
           }
         }
@@ -178,7 +154,7 @@ export function useTripCheckIn({ mode, activeTripId, loadToday, t }) {
         expiresAt: Date.now() + 5000,
         message: didEndTrip ? t('trip.undoEnded') : t('trip.undoCheckIn'),
       });
-      await loadToday();
+      await loadToday(true);
     } catch (e) {
       setLoading(false);
       Vibration.vibrate([0, 40, 30, 40]);
@@ -279,8 +255,8 @@ export function useTripCheckIn({ mode, activeTripId, loadToday, t }) {
         expiresAt: Date.now() + 5000,
         message: t('trip.undoEnded'),
       });
-      await loadToday();
       notifyDataChanged();
+      await loadToday(true);
     } catch {
       Alert.alert(t('trip.end'), t('trip.refreshHint'));
     } finally {
@@ -303,9 +279,9 @@ export function useTripCheckIn({ mode, activeTripId, loadToday, t }) {
       if (undoAction.recordId) clearLocation(undoAction.recordId);
       setSuccess(false);
       Vibration.vibrate(20);
-      await reconcileTripReminder();
-      await loadToday();
       notifyDataChanged();
+      await reconcileTripReminder();
+      await loadToday(true);
     } catch {
       Alert.alert(t('trip.undoUnavailable'), t('trip.refreshHint'));
     } finally {

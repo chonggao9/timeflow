@@ -109,7 +109,12 @@ export default function FocusHistoryModal({
     if (!editItem) return;
     const patch = focusEditPatch(editItem, draftCat, draftName);
     if (onUpdateFocusSession && Object.keys(patch).length) {
-      await onUpdateFocusSession(editItem.id, patch);
+      try {
+        await onUpdateFocusSession(editItem.id, patch);
+      } catch {
+        Alert.alert(t('home.failTitle'), t('home.failBody'));
+        return;
+      }
     }
     closeEdit();
   };
@@ -122,8 +127,12 @@ export default function FocusHistoryModal({
         text: t('common.delete'),
         style: 'destructive',
         onPress: async () => {
-          if (onDeleteFocusSession) await onDeleteFocusSession(editItem.id);
-          closeEdit();
+          try {
+            if (onDeleteFocusSession) await onDeleteFocusSession(editItem.id);
+            closeEdit();
+          } catch {
+            Alert.alert(t('home.failTitle'), t('home.failBody'));
+          }
         },
       },
     ]);

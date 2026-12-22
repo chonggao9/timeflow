@@ -1,4 +1,7 @@
 {
+  "home_loadFailed": "ホームのデータを読み込めませんでした",
+  "backup_largeFile": "約 {size} MiB のファイルです。読み込みに時間とメモリを要します。続けますか？",
+  "map_coverage": "全 {total} 地点中 {n} 地点の位置を取得。連続して位置を取得できた地点間のみ距離を計算します。",
   "common_back": "戻る",
   "history_reset": "絞り込みを解除",
   "history_focusSearch": "タスクや用途を検索",

@@ -9,6 +9,7 @@
 // 文件名：timeflow-YYYYMMDD-HHmm-{kind}-{records}.json，安全副本重名时追加 -序号。
 // kind ∈ auto | manual | safe，条数直接写在文件名里 —— 列表页扫描目录即可渲染，无需索引文件。
 
+import { parseProfile } from '../utils/profileData.js';
 import { TRANSPORT_MODES } from '../utils/travelRules.js';
 import { PROFILE_KEY, LANG_KEY, THEME_KEY, SKIN_KEY, TRANSPORT_MODE_KEY } from '../storage/preferenceKeys.js';
 
@@ -163,6 +164,8 @@ export function validatePackage(raw) {
         (r.lat != null && (!Number.isFinite(r.lat) || Math.abs(r.lat) > 90 ||
           !Number.isFinite(r.lng) || Math.abs(r.lng) > 180))) ||
       d.focusSessions.some(f => !text(f.goalName) || !text(f.category) || !text(f.note) || !flag(f.partial))) return { ok: false };
+  const profile = d.prefs?.[PROFILE_KEY];
+  if (profile != null && (typeof profile !== 'string' || !parseProfile(profile))) return { ok: false };
   const trips = new Set(d.trips.map(t => t.id));
   if (d.records.some(r => !trips.has(r.tripId)) || d.trips.filter(t => t.isActive).length > 1 ||
       d.focusSessions.some(f => !Number.isSafeInteger(f.duration) || f.duration < 0) ||

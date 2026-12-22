@@ -7,20 +7,20 @@
  * 用法：
  *   npm run release                   # 自动 patch+1（1.0.11 → 1.0.12）
  *   npm run release -- --version 1.1.0    # 指定版本号
- *   npm run release -- --commit --push    # 同时提交并推送 app.json 版本改动
+ *   npm run release -- --commit --push    # 同时提交并推送版本文件和说明
  *
  * 需要环境变量：
  *   EXPO_TOKEN  EAS 访问令牌（构建用；expo.dev/settings/access-tokens）
  *   GH_TOKEN    GitHub classic token（repo 权限；github.com/settings/tokens）
  *
+ * ANDROID_SIGNER_SHA256 指定预期签名证书摘要。先准备匹配目标版本的 release_notes.txt。
  * 前置要求：本地已登录/可调 EAS（eas CLI 在 PATH）；构建走 eas.json 的 preview profile（APK）。
  */
-const { execSync } = require('child_process');
+const { execSync, execFileSync } = require('child_process');
 const fs = require('fs');
 const path = require('path');
 
 const ROOT = path.resolve(__dirname, '..');
-const APP_JSON = path.join(ROOT, 'app.json');
 const REPO = 'chonggao9/timeflow';
 
 const args = process.argv.slice(2);
@@ -54,82 +54,6 @@ const GH_TOKEN = resolveEnv('GH_TOKEN');
 function fail(msg) { console.error('\n[release] ✗ ' + msg); process.exit(1); }
 function step(msg) { console.log('\n[release] ▶ ' + msg); }
 
-// ---- 1. 前置检查 ----
-if (!EXPO_TOKEN) fail('缺少 EXPO_TOKEN 环境变量');
-if (!GH_TOKEN) fail('缺少 GH_TOKEN 环境变量');
-
-// ---- 1.5 静态代码审查与未声明变量门禁 ----
-step('执行代码静态审查与未声明变量扫描');
-try {
-  execSync(`node "${path.join(__dirname, 'audit_code.js')}"`, { stdio: 'inherit' });
-} catch (e) {
-  fail('代码静态审查未通过，已终止发版！请修复上述代码问题后重试。');
-}
-
-// ---- 2. 版本号（app.json 里在 expo.version 下）----
-const app = JSON.parse(fs.readFileSync(APP_JSON, 'utf8'));
-const cur = app.expo.version;
-let next;
-if (versionArg) {
-  if (!/^\d+\.\d+\.\d+$/.test(versionArg)) fail(`非法版本号: ${versionArg}`);
-  next = versionArg;
-} else {
-  const [maj, min, pat] = cur.split('.').map(Number);
-  next = `${maj}.${min}.${pat + 1}`;
-}
-step(`版本 ${cur} → ${next}`);
-app.expo.version = next;
-fs.writeFileSync(APP_JSON, JSON.stringify(app, null, 2) + '\n');
-
-// ---- 3. 可选：提交/推送 app.json ----
-if (doCommit) {
-  step('提交 app.json');
-  execSync('git add app.json', { cwd: ROOT, stdio: 'inherit' });
-  execSync(`git commit -m "release v${next}"`, { cwd: ROOT, stdio: 'inherit' });
-  if (doPush) { step('推送 origin'); execSync('git push', { cwd: ROOT, stdio: 'inherit' }); }
-}
-
-// ---- 4. EAS 构建（走 shell，Windows 下能正确找到 eas.cmd）----
-step('EAS 构建 Android APK（preview profile），约 15-30 分钟');
-try {
-  execSync('eas build --platform android --profile preview --non-interactive', {
-    cwd: ROOT, env: { ...process.env, EXPO_TOKEN }, stdio: 'inherit',
-  });
-} catch (e) {
-  fail('EAS 构建失败（检查额度/登录）');
-}
-
-// ---- 5. 取最新构建并下载 APK ----
-let builds;
-try {
-  builds = JSON.parse(execSync(
-    'eas build:list --platform android --limit 1 --json --non-interactive',
-    { cwd: ROOT, env: { ...process.env, EXPO_TOKEN }, encoding: 'utf8' }
-  ));
-} catch (e) {
-  fail('查询构建列表失败');
-}
-const b = builds && builds[0];
-if (!b) fail('未找到构建记录');
-if (b.status !== 'FINISHED') fail(`最新构建状态为 ${b.status}，不是 FINISHED`);
-step(`构建完成 ${b.id}（appVersion ${b.appVersion || '-'}）`);
-
-let dlOut;
-try {
-  dlOut = execSync(`eas build:download --build-id ${b.id} --non-interactive`, {
-    cwd: ROOT, env: { ...process.env, EXPO_TOKEN }, encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'],
-  });
-} catch (e) {
-  fail('APK 下载失败');
-}
-const dl = dlOut.match(/downloaded to (.+\.apk)/i);
-if (!dl) fail('未能定位下载的 APK 路径');
-const apkName = `timeflow-v${next}.apk`;
-const apkPath = path.join(ROOT, apkName);
-fs.copyFileSync(dl[1].trim(), apkPath);
-step(`APK → ${apkName}（${(fs.statSync(apkPath).size / 1024 / 1024).toFixed(1)} MB）`);
-
-// ---- 6. 发布 GitHub Release + 上传 APK ----
 async function gh(url, opts = {}) {
   const res = await fetch(url, {
     ...opts,
@@ -141,38 +65,130 @@ async function gh(url, opts = {}) {
     },
   });
   const j = await res.json().catch(() => ({}));
-  if (!res.ok) throw new Error(`HTTP ${res.status} ${j.message || ''}`);
+  if (!res.ok) throw new Error(`HTTP ${res.status}`);
   return j;
 }
 
-(async () => {
-  try {
-    const defaultNotes = `TimeFlow v${next}\n\n### 🚀 更新与优化内容\n- 优化离线恢复与合并导入事务稳定性\n- 统一高德与系统定位坐标系，消除轨迹与反查偏移\n- 优化首页数据加载性能，杜绝全表扫描\n- 优化通知权限申请时机与版本更新检测合规分流\n\n安装：下载下方 APK 即可直接安装。`;
-    const releaseBody = notesArg || (notesFileArg && fs.existsSync(notesFileArg) ? fs.readFileSync(notesFileArg, 'utf8') : defaultNotes);
+class ReleaseError extends Error {}
 
-    step(`创建 GitHub Release v${next}`);
-    const release = await gh(`https://api.github.com/repos/${REPO}/releases`, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({
-        tag_name: `v${next}`,
-        name: `v${next}`,
-        body: releaseBody,
-        draft: false,
-        prerelease: false,
-      }),
-    });
-    const uploadBase = release.upload_url.split('{')[0];
-    step(`上传 APK 资产（${(fs.statSync(apkPath).size / 1024 / 1024).toFixed(1)} MB）`);
-    const asset = await gh(`${uploadBase}?name=${encodeURIComponent(apkName)}`, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/vnd.android.package-archive' },
-      body: fs.readFileSync(apkPath),
-    });
-    console.log('\n[release] ✔ 完成');
-    console.log('   Release:', release.html_url);
-    console.log('   APK:    ', asset.browser_download_url);
-  } catch (e) {
-    fail(`GitHub 发布失败：${e.message}`);
+function check(ok, message) {
+  if (!ok) throw new ReleaseError(message);
+}
+
+function prepareVersions([app, pkg, lock], notes, requested) {
+  const { expo } = app;
+  const [major, minor, patch] = expo.version.split('.').map(Number);
+  const version = requested ?? [major, minor, patch + 1].join('.');
+  const code = expo.android.versionCode + 1;
+  check(/^\d+\.\d+\.\d+$/.test(version) && Number.isSafeInteger(code), '版本无效');
+  const header = notes.match(/^TimeFlow v(\S+) Release Notes \(Google Play - versionCode: (\d+)\)\r?$/m);
+  check(header?.[1] === version && Number(header[2]) === code, '请先准备对应版本及 versionCode 的 release_notes.txt');
+  expo.version = pkg.version = lock.version = lock.packages[''].version = version;
+  expo.android.versionCode = code;
+  return expo;
+}
+
+function artifactUrl(builds, version) {
+  const b = builds?.[0];
+  check(Array.isArray(builds) && builds.length === 1 && b?.id && b.status === 'FINISHED' &&
+    b.platform === 'ANDROID' && b.appVersion === version, 'EAS 构建结果不匹配');
+  const url = new URL(b.artifacts.applicationArchiveUrl || b.artifacts.buildUrl);
+  check(url.protocol === 'https:' && !url.username && !url.password, '构建地址无效');
+  return url;
+}
+
+function verifyApk(file, expo, signer) {
+  const sdk = process.env.ANDROID_HOME || process.env.ANDROID_SDK_ROOT;
+  const config = expo.plugins.find(plugin => plugin[0] === 'expo-build-properties')[1];
+  const bin = path.join(sdk, 'build-tools', config.android.buildToolsVersion);
+  const options = { encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'] };
+  const info = execFileSync(path.join(bin, process.platform === 'win32' ? 'aapt.exe' : 'aapt'), ['dump', 'badging', file], options);
+  const expected = "package: name='" + expo.android.package + "' versionCode='" + expo.android.versionCode + "' versionName='" + expo.version + "'";
+  check(info.startsWith(expected), 'APK 包名或版本不符');
+  const certs = execFileSync('java', ['-jar', path.join(bin, 'lib', 'apksigner.jar'), 'verify', '--print-certs', file], options);
+  verifySigner(certs, signer);
+}
+
+function verifySigner(certs, signer) {
+  const hashes = [...certs.matchAll(/^Signer #\d+ certificate SHA-256 digest: ([a-f0-9]+)\r?$/gmi)];
+  check(hashes.length === 1 && hashes[0][1].toLowerCase() === signer, 'APK 签名不符');
+}
+
+async function publish(version, body, name, bytes, api = gh) {
+  const base = 'https://api.github.com/repos/' + REPO + '/releases';
+  const headers = { 'Content-Type': 'application/json' };
+  const tag = 'v' + version;
+  const release = await api(base, {
+    method: 'POST', headers, body: JSON.stringify({ tag_name: tag, name: tag, body, draft: true }),
+  });
+  check(release.draft && Number.isSafeInteger(release.id), '创建草稿失败');
+  const upload = 'https://uploads.github.com/repos/' + REPO + '/releases/' + release.id + '/assets';
+  const asset = await api(upload + '?name=' + encodeURIComponent(name), {
+    method: 'POST', headers: { 'Content-Type': 'application/vnd.android.package-archive' }, body: bytes,
+  });
+  check(asset.name === name && asset.state === 'uploaded' && asset.size === bytes.length, '上传不完整，保留草稿');
+  const result = await api(base + '/' + release.id, { method: 'PATCH', headers, body: JSON.stringify({ draft: false }) });
+  check(result.draft === false, '未确认公开状态');
+}
+
+async function main() {
+  const signer = resolveEnv('ANDROID_SIGNER_SHA256')?.replaceAll(':', '').toLowerCase();
+  check(EXPO_TOKEN && GH_TOKEN && /^[a-f0-9]{64}$/.test(signer || ''), '缺少令牌或预期签名');
+  check(process.env.ANDROID_HOME || process.env.ANDROID_SDK_ROOT, '未设置 Android SDK 路径');
+  check(!doPush || doCommit, '--push 需配合 --commit');
+  for (const flag of ['--version', '--notes', '--notes-file']) {
+    check(!args.includes(flag) || (val(flag)?.trim() && !val(flag).startsWith('--')), '参数缺失');
   }
-})();
+  const files = ['app.json', 'package.json', 'package-lock.json'];
+  const paths = files.map(file => path.join(ROOT, file));
+  const originals = paths.map(file => fs.readFileSync(file, 'utf8'));
+  const data = originals.map(source => JSON.parse(source));
+  const notes = fs.readFileSync(path.join(ROOT, 'release_notes.txt'), 'utf8');
+  const body = notesArg || (notesFileArg ? fs.readFileSync(notesFileArg, 'utf8') : notes);
+  check(body.trim(), '发布说明为空');
+  const expo = prepareVersions(data, notes, versionArg);
+  const name = 'timeflow-v' + expo.version + '.apk';
+  const dest = path.join(ROOT, name);
+  check(!fs.existsSync(dest), '目标 APK 已存在');
+  const run = cmd => execSync(cmd, { cwd: ROOT, stdio: 'inherit' });
+  if (doCommit) run('git diff --quiet HEAD -- app.json package.json package-lock.json');
+  const updated = data.map(value => JSON.stringify(value, null, 2) + '\n');
+  let bytes;
+  try {
+    paths.forEach((file, i) => fs.writeFileSync(file, updated[i]));
+    step('运行完整审计');
+    run('npm run audit');
+    step('构建 Android APK');
+    const output = execSync('eas build --platform android --profile preview --non-interactive --wait --json', {
+      cwd: ROOT, env: { ...process.env, EXPO_TOKEN }, encoding: 'utf8', stdio: ['ignore', 'pipe', 'inherit'],
+    });
+    const response = await fetch(artifactUrl(JSON.parse(output), expo.version));
+    check(response.ok, '下载失败');
+    bytes = Buffer.from(await response.arrayBuffer());
+    const temporary = dest + '.partial';
+    fs.writeFileSync(temporary, bytes, { flag: 'wx' });
+    try {
+      verifyApk(temporary, expo, signer);
+      fs.copyFileSync(temporary, dest, fs.constants.COPYFILE_EXCL);
+    } finally {
+      fs.unlinkSync(temporary);
+    }
+    check(paths.every((file, i) => fs.readFileSync(file, 'utf8') === updated[i]) &&
+      fs.readFileSync(path.join(ROOT, 'release_notes.txt'), 'utf8') === notes, '构建期间版本或说明被修改');
+  } catch (error) {
+    paths.forEach((file, i) => {
+      if (fs.readFileSync(file, 'utf8') === updated[i]) fs.writeFileSync(file, originals[i]);
+    });
+    throw error;
+  }
+  if (doCommit) run('git commit --only -m "release v' + expo.version + '" -- app.json package.json package-lock.json release_notes.txt');
+  if (doPush) run('git push');
+  step('创建草稿并上传已验证的 APK');
+  await publish(expo.version, body, name, bytes);
+  step('发布完成');
+}
+
+module.exports = { prepareVersions, artifactUrl, verifySigner, publish };
+if (require.main === module) main().catch(error => {
+  fail(error instanceof ReleaseError ? error.message : '操作失败，请检查构建环境、版本文件及草稿状态');
+});

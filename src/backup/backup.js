@@ -5,7 +5,7 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
 import Constants from 'expo-constants';
 import { readBackupTables, getBackupRevision } from '../storage/store';
 import { PREF_KEYS, buildPackage, makeBackupFilename, nextSafeFilename, extractCounts } from './format';
-import { computeBackupFingerprint, computeContentHash } from './hash';
+import { computeBackupFingerprint, computeContentHash, fingerprintJson } from './hash';
 import { listVersions, readPackage, writeBackupAtomic, removeBackup } from './files';
 import { planPrune } from './plan';
 import { getBackupState, updateBackupState } from './state';
@@ -200,10 +200,11 @@ async function performBackup(kind, force) {
     const { hash, counts } = check?.data ? check : summarize(data);
     const now = new Date();
     const pkg = buildPackage(data, data.prefs, { device: await getDeviceName(), createdAt: now.toISOString() });
-    const fingerprint = computeBackupFingerprint(pkg);
+    const json = JSON.stringify(pkg);
+    const fingerprint = fingerprintJson(json);
     const baseName = makeBackupFilename(kind, now, counts.records);
     const name = kind === 'safe' ? nextSafeFilename(baseName, await listVersions()) : baseName;
-    const written = await writeBackupAtomic(name, JSON.stringify(pkg));
+    const written = await writeBackupAtomic(name, json);
     // 撤销只回退本机索引。云端任务、连接配置和用户设置仍以当前状态为准。
     const { lastName, lastHash, lastFingerprint, lastSuccessAt, lastCounts } = state;
     const result = { status: 'done', name, counts, size: written.size, fingerprint,

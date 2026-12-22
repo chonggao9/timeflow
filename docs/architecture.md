@@ -55,6 +55,8 @@ flowchart LR
 | 备份、恢复和凭证 | `backup/format.js` 定义格式，`plan.js` 定义保留与合并策略，`restore.js` 管理安全副本和恢复，`state.js` 管理任务状态 | 文件与 WebDAV 是独立适配器。WebDAV 地址、账号和密码由 SecureStore 成组保存，备份偏好使用明确白名单 |
 | 洞察指标 | `utils/analytics.js`、`utils/stats.js` 和 `utils/dateUtils.js` | 调整前确认统计时间窗和口径 |
 
+专注计时器由 `PomodoroTimer` 维护界面阶段，`useFocusSession` 协调状态写入与暂停提醒，`useAmbientAudio` 管理声音实例。前台同步和异步写入返回时须检查会话是否已变化。
+
 ### 本地数据读取
 
 [业务仓储分步发布](changes/backup/repository-rollout.md)保留统一的 `storage/store.js` 入口。四组仓储按构建开关选择，各组共用一个写队列和事务管理器。

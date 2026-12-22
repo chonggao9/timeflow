@@ -97,6 +97,7 @@ test('统计失败隐藏旧数值并支持重试，批量改名核对范围、�
     } },
     '../theme': require('../src/theme.js'), '../theme/ThemeContext': { useTheme: () => ({ colors: {}, layout: { inset: 12 } }) },
     '../i18n/LanguageContext': { useI18n: () => ({ t: (key, params) => translate('en', key, params) }) },
+    '../backup/schedule': { notifyDataChanged() {} },
     '../utils/focusRules': require('../src/utils/focusRules.js'),
     '../utils/analytics': require('../src/utils/analytics.js'), '../utils/travelInsights': { filterTravelRecords: () => [] },
     '../utils/stats': { computePathStats: () => [] }, '../components/Surface': {},

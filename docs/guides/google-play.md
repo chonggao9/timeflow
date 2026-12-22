@@ -7,7 +7,7 @@
 3. [本地构建工具](../../tools/build-release.cjs)仅在缺少 Gradle Wrapper 时调用 Expo 生成原生工程。变更原生依赖或 Expo 插件后，重新预构建并核对最终产物的权限和插件输出。手工修改原生工程或插件前遵守[开发规则](../../AGENTS.md)。
 4. 核对本机 release 签名配置。[Gradle 初始化脚本](../../tools/release.gradle)拒绝缺少签名配置或使用默认 debug 签名的 release 构建。不要将私钥、口令或本机签名文件写入仓库。
 
-仅在明确授权升版、EAS 构建和发布 GitHub Release 后运行 `npm run release`。[发布脚本](../../scripts/release.js)会改写版本名，但不会同步 Android versionCode 或发布说明。不要用它代替 Play 更新流程。
+仅在明确授权升版、EAS 构建和发布 GitHub Release 后运行 `npm run release`。[发布脚本](../../scripts/release.js)默认将补丁号和 Android versionCode 各加一，可用 `--version` 指定版本名。先按目标版本准备 release_notes.txt，并在本机配置 ANDROID_SIGNER_SHA256、Android SDK 和 Java。脚本同步 app.json、package.json 和锁文件后运行完整审计，只下载本次 EAS 返回的 APK，检查包名、版本和签名。仅显式传入 `--commit` 才会提交这三个文件及发布说明，追加 `--push` 才会推送。GitHub 草稿在上传校验通过后公开，失败时先核对本地产物及远端草稿再重试。Play 更新仍按下列步骤执行。
 
 ## 品牌资源与截图
 
@@ -45,6 +45,12 @@ AAB 生成后复制到根目录并输出 SHA-256，上传前继续以下检查�
 - 用 bundletool 的 validate 和 dump manifest 核对 AAB 结构、包名、版本与目标 SDK。检查 ABI 和原生库，记录成品 SHA-256。
 - 用 `jarsigner -verify` 验签，用 `keytool -printcert -jarfile` 读取证书，与 Play Console **上传证书**比对。设备覆盖测试另核对已安装应用的签名。遇到警告保留输出并复核。
 - 在测试轨道验证旧版本升级、数据保留、专注通知、打卡和恢复。未通过项记录到[任务池](../backlog.md)。
+
+## 本地验收记录
+
+用户已确认签名 APK `timeflow-v2.0.0-37-review.apk` 整体验收通过。包名 `com.chonggao.timeflow`，版本 2.0.0（37），与上一版签名一致。文件 SHA-256 为 `69de26ad3042961c63a4a095ecfb027b956121faa6b7af715b87f37e41ffa864`。
+
+本地构建前审计通过，Node 测试 187 项通过。已核对 APK 中的 Google 地图配置、前台精确与近似定位权限，未申请后台定位。未记录设备型号和逐项测试结果，专项验收及托管 CI 见[任务池](../backlog.md)。此包未上传商店。
 
 ## 发布前
 

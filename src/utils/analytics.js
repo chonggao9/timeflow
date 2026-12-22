@@ -41,7 +41,9 @@ export function computeLikeForLikeProgress(records = [], range = 'week', nowInpu
     daysCount = now.getDate();
   } else {
     curStart = records.length ? records.reduce((first, row) => Math.min(first, row.timestamp), Infinity) : dayStart(now);
-    daysCount = Math.max(1, Math.ceil((nowTs - curStart) / DAY_MS));
+    // 按本地日历计算，避免按 24 小时切分跨午夜或夏令时的记录。
+    const ordinal = d => Date.UTC(d.getFullYear(), d.getMonth(), d.getDate()) / DAY_MS;
+    daysCount = Math.max(1, ordinal(now) - ordinal(new Date(curStart)) + 1);
   }
 
   const curRecords = records.filter(r => r.timestamp >= curStart && r.timestamp <= curEnd);

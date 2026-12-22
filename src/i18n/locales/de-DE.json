@@ -1,4 +1,7 @@
 {
+  "home_loadFailed": "Startseite konnte nicht geladen werden",
+  "backup_largeFile": "Die Datei ist etwa {size} MiB groß. Das Lesen kann Zeit und viel Speicher benötigen. Fortfahren?",
+  "map_coverage": "{n} von {total} Stopps geortet. Nur Abstände zwischen aufeinanderfolgenden georteten Stopps zählen.",
   "common_back": "Zurück",
   "history_reset": "Filter zurücksetzen",
   "history_focusSearch": "Aufgaben oder Kategorien suchen",

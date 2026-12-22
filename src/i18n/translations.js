@@ -1,6 +1,9 @@
 import locales from './locales/index.js';
 export const translations = {
   zh: {
+    'home_loadFailed': "首页数据加载失败",
+    'backup_largeFile': "该文件约 {size} MiB，读取可能较慢并占用较多内存。继续吗？",
+    'map_coverage': "共 {total} 站，已定位 {n} 站。仅估算相邻已定位站点间的距离。",
     'duration_underMinute': "不到1分钟",
     'duration_minutes': "{m}分钟",
     'duration_hours': "{h}小时",
@@ -651,6 +654,9 @@ export const translations = {
   },
 
   en: {
+    'home_loadFailed': "Could not load home data",
+    'backup_largeFile': "This file is about {size} MiB. Reading it may take time and use a lot of memory. Continue?",
+    'map_coverage': "Located {n} of {total} stops. Distance includes only consecutive located stops.",
     'duration_underMinute': "<1 min",
     'duration_minutes': "{m} min",
     'duration_hours': "{h}h",

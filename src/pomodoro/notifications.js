@@ -1,3 +1,4 @@
+// @ts-check
 // 番茄结束通知的唯一封装：expo-notifications 只在这里 import。
 // 原则：通知只是提醒通道，状态正确性从不依赖它——所有调用 try-catch 吞错。
 // 用 state.notifId 精确取消，不用 cancelAll。
@@ -125,7 +126,7 @@ const NOTIF_STRINGS = {
 async function getLang() {
   try {
     const saved = await AsyncStorage.getItem(LANG_KEY);
-    return languages.includes(saved) ? saved : systemLang();
+    return saved && languages.includes(saved) ? saved : systemLang();
   } catch (e) {
     return systemLang();
   }
@@ -226,7 +227,7 @@ export async function scheduleEndNotification(state, texts) {
         body: resolvedTexts.body,
         sound: playSound ? 'default' : false,
       },
-      trigger: { type: 'date', date: new Date(state.endAt), channelId },
+      trigger: { type: Notifications.SchedulableTriggerInputTypes.DATE, date: new Date(state.endAt), channelId },
     });
   } catch (e) {
     return null;
@@ -296,7 +297,7 @@ export async function schedulePauseReminder(minutes = 10, customTexts) {
         body: resolvedTexts.body,
         sound: playSound ? 'default' : false,
       },
-      trigger: { type: 'date', date: triggerDate, channelId },
+      trigger: { type: Notifications.SchedulableTriggerInputTypes.DATE, date: triggerDate, channelId },
     });
   } catch (e) {
     return null;

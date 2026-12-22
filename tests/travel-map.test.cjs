@@ -40,16 +40,19 @@ function harness(lang = 'zh') {
 
 function mountMap(enabled) {
   const { adapters, render, useTheme, useI18n } = harness();
-  const { GoogleTripMap: Map, validPoints } = loadWithAdapters('src/components/travel/TripMap.js', {
+  const { GoogleTripMap: Map, validPoints, routeSegments } = loadWithAdapters('src/components/travel/TripMap.js', {
     ...adapters, 'expo-constants': { expoConfig: { extra: { googleMapsEnabled: enabled } } },
     'react-native-maps': { __esModule: true, default: 'map', Marker: 'pin', Polyline: 'line' },
     '../../theme/ThemeContext': { useTheme }, '../../i18n/LanguageContext': { useI18n },
     '../../utils/dateUtils': { formatLocalTime: () => '09:00' },
     '../../utils/travelRules': { isPlaceholderName: () => true }, '../Surface': { Touch: 'press' },
   });
-  const points = validPoints([{ lat: 0, lng: 0 }, { lat: 90.1, lng: 0 }, { lat: null, lng: 1 },
+  const sparse = validPoints([{ lat: 0, lng: 0 }, { lat: 90.1, lng: 0 }, { lat: null, lng: 1 },
     { lat: 23, lng: 181 }, { lat: 1, lng: 2 }]);
-  assert.equal(points.length, 2);
+  assert.equal(sparse.length, 2);
+  assert.deepEqual(routeSegments(sparse, sparse), []);
+  assert.deepEqual(sparse.map(p => p.stopIndex), [0, 4]);
+  const points = validPoints([{ lat: 0, lng: 0 }, { lat: 1, lng: 2 }]);
   return (preview = false) => render(() => Map({ points: preview ? points.slice(0, 1) : points,
     preview, children: { type: 'diagram', props: {} } }));
 }

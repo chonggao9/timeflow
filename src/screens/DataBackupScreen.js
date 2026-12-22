@@ -1,7 +1,7 @@
 import { Touch } from '../components/Surface';
 import React, { useMemo, useRef, useState } from 'react';
 import {
-  Modal, ScrollView, StyleSheet, Switch, Text, View,
+  Alert, Modal, ScrollView, StyleSheet, Switch, Text, View,
 } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -10,6 +10,7 @@ import * as DocumentPicker from 'expo-document-picker';
 import { useI18n } from '../i18n/LanguageContext';
 import { useTheme } from '../theme/ThemeContext';
 import { radius, typography } from '../theme';
+import * as FileSystem from 'expo-file-system';
 import { readPackage, readPackageFromUri, writeCacheFile } from '../backup/files';
 import { computeBackupFingerprint } from '../backup/hash';
 import { formatStamp } from '../backup/format';
@@ -17,6 +18,7 @@ import { planPrune } from '../backup/plan';
 import { collectData } from '../backup/backup';
 import { buildCsv } from '../backup/csv';
 import { updateBackupState } from '../backup/state';
+import { scheduleTripReminder } from '../services/tripNotifications';
 import { clearWithBackup } from '../backup/restore';
 import { Btn } from '../components/Controls';
 import HeroCard from '../components/backup/HeroCard';
@@ -46,6 +48,7 @@ export default function DataBackupScreen({ overview, visible, onReload, onClose 
   const [detailVer, setDetailVer] = useState(null);
   const [restoreSrc, setRestoreSrc] = useState(null);
   const [showImport, setShowImport] = useState(false);
+  const [reading, setReading] = useState(false);
   const [importPicked, setImportPicked] = useState(null);
   const [importInvalid, setImportInvalid] = useState(false);
   const [exporting, setExporting] = useState(false);
@@ -56,6 +59,7 @@ export default function DataBackupScreen({ overview, visible, onReload, onClose 
   const starName = prune.starName;
 
   const refreshAfterChange = async () => {
+    scheduleTripReminder(t('notification.tripReminderTitle'), t('notification.tripReminderBody'));
     try {
       await Promise.all([onReload(), reloadLanguage(), reloadTheme()]);
       setRefreshFailed(false);
@@ -118,6 +122,8 @@ export default function DataBackupScreen({ overview, visible, onReload, onClose 
 
   // 从文件导入：选 .json → 校验（无效文件行内红字提示，可重选）
   const handlePickFile = async () => {
+    if (reading) return;
+    setReading(true);
     const id = ++picking.current;
     try {
       const res = await DocumentPicker.getDocumentAsync({
@@ -127,7 +133,18 @@ export default function DataBackupScreen({ overview, visible, onReload, onClose 
         copyToCacheDirectory: true,
       });
       const asset = res?.assets?.[0];
-      if (!asset) return; // 用户取消
+      if (!asset || id !== picking.current) return;
+      const info = await FileSystem.getInfoAsync(asset.uri);
+      if (!info.exists || info.isDirectory || !info.size) throw new Error('Empty file');
+      if (info.size >= 10 * 1024 * 1024) {
+        const proceed = await new Promise(resolve => Alert.alert(t('import.title'),
+          t('backup_largeFile', { size: Math.ceil(info.size / 1048576) }), [
+            { text: t('common.cancel'), style: 'cancel', onPress: () => resolve(false) },
+            { text: t('import.cont'), onPress: () => resolve(true) },
+          ]));
+        if (!proceed) return;
+      }
+      if (id !== picking.current) return;
       const pkg = await readPackageFromUri(asset.uri);
       if (id !== picking.current) return;
       if (!pkg) {
@@ -135,12 +152,14 @@ export default function DataBackupScreen({ overview, visible, onReload, onClose 
         setImportInvalid(true);
         return;
       }
-      setImportPicked({ pkg, name: asset.name || 'backup.json', size: asset.size || 0 });
+      setImportPicked({ pkg, name: asset.name || 'backup.json', size: info.size });
       setImportInvalid(false);
     } catch (e) {
       if (id !== picking.current) return;
       setImportPicked(null);
       setImportInvalid(true);
+    } finally {
+      if (id === picking.current) setReading(false);
     }
   };
 
@@ -277,9 +296,10 @@ export default function DataBackupScreen({ overview, visible, onReload, onClose 
         />}
         <ImportSheet
           visible={showImport}
+          busy={reading}
           picked={importPicked}
           invalid={importInvalid}
-          onClose={() => { picking.current++; setShowImport(false); setImportPicked(null); }}
+          onClose={() => { picking.current++; setReading(false); setShowImport(false); setImportPicked(null); }}
           onPickFile={handlePickFile}
           onProceed={(picked) => { setShowImport(false); setImportPicked(null); setRestoreSrc({ pkg: picked.pkg, fromFile: true }); }}
         />

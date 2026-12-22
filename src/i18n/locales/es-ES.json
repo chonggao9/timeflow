@@ -1,4 +1,7 @@
 {
+  "home_loadFailed": "No se pudieron cargar los datos de inicio",
+  "backup_largeFile": "Este archivo de unos {size} MiB puede tardar en leerse y consumir mucha memoria. ¿Continuar?",
+  "map_coverage": "{n} de {total} paradas ubicadas. Solo se mide la distancia entre paradas consecutivas ubicadas.",
   "common_back": "Volver",
   "history_reset": "Restablecer filtros",
   "history_focusSearch": "Buscar tareas o categorías",

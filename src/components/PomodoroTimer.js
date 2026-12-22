@@ -17,7 +17,9 @@ import {
 } from 'react-native-reanimated';
 import { Ionicons } from '@expo/vector-icons';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { Audio } from 'expo-av';
+import { useAmbientAudio } from './pomodoro/useAmbientAudio';
+import { useFocusSession } from './pomodoro/useFocusSession';
+import { localDateKey } from '../utils/dateUtils';
 import * as Haptics from 'expo-haptics';
 import * as Notifications from 'expo-notifications';
 import AsyncStorage from '@react-native-async-storage/async-storage';
@@ -54,6 +56,7 @@ import {
   nextModeAfterEnd,
   SHORT_MS,
   LONG_MS,
+  isEnded,
   deriveDisplay,
   ackHarvest,
   addExtraMinutes,
@@ -64,8 +67,6 @@ import { loadState, saveState } from '../pomodoro/stateStore';
 import { reconcileEndNotification, settleAndPersist } from '../pomodoro/settle';
 import {
   ensureNotificationSetup,
-  schedulePauseReminder,
-  cancelPauseReminder,
 } from '../pomodoro/notifications';
 
 // 时长与手势参数
@@ -87,16 +88,6 @@ const formatOrdinal = (num, currentLang) => {
   const s = ['th', 'st', 'nd', 'rd'];
   const v = num % 100;
   return num + (s[(v - 20) % 10] || s[v] || s[0]);
-};
-
-const AMBIENT_SOUND_FILES = {
-  rain: require('../../assets/sounds/rain.mp3'),
-  forest: require('../../assets/sounds/forest.mp3'),
-  ocean: require('../../assets/sounds/ocean.mp3'),
-  fire: require('../../assets/sounds/fire.mp3'),
-  cafe: require('../../assets/sounds/cafe.mp3'),
-  train: require('../../assets/sounds/train.mp3'),
-  stream: require('../../assets/sounds/stream.mp3'),
 };
 
 const STORAGE_KEY_LAST_CATEGORY = 'timeflow_last_focus_category';
@@ -171,9 +162,7 @@ export default function PomodoroTimer({
     setPhase(next);
   }, []);
 
-  // Ambient sound refs
-  const soundRef = useRef(null);
-  const playReqIdRef = useRef(0);
+  const { playAmbientSound, stopAmbientSound, pauseAmbientSound, resumeAmbientSound } = useAmbientAudio(ambient);
 
   const { show: showToast, node: toastNode } = useToast();
 
@@ -191,7 +180,6 @@ export default function PomodoroTimer({
 
   // 休息倒计时
   const [restTimeLeftSec, setRestTimeLeftSec] = useState(REST_DURATION_SEC);
-  const pauseNotifIdRef = useRef(null);
   const feedbackTypeRef = useRef('sound');
 
   // 模态弹窗
@@ -240,20 +228,6 @@ export default function PomodoroTimer({
   }, []);
 
   // ==================== Effects ====================
-
-  useEffect(() => {
-    Audio.setAudioModeAsync({
-      allowsRecordingIOS: false,
-      staysActiveInBackground: true,
-      playsInSilentModeIOS: true,
-      shouldDuckAndroid: true,
-      playThroughEarpieceAndroid: false,
-    }).catch(() => {});
-
-    return () => {
-      stopAmbientSound();
-    };
-  }, []);
 
   // 只有用户主动选择才写偏好，初始默认值不能覆盖恢复中的会话。
   useEffect(() => {
@@ -395,6 +369,7 @@ export default function PomodoroTimer({
     try {
       loaded = await loadState(now);
     } catch (e) {}
+    if (engineRef.current) return engineRef.current;
     engineRef.current = loaded || createState({ now, focusMin: durationMin });
     return engineRef.current;
   }, [durationMin]);
@@ -427,15 +402,7 @@ export default function PomodoroTimer({
         }
   ), [t]);
 
-  const persistEngine = useCallback(async (next, prev = null) => {
-    let saved = next;
-    try {
-      const committed = await saveState(next);
-      saved = await reconcileEndNotification(committed, endNotificationTexts(committed.mode), prev);
-    } catch (e) {}
-    engineRef.current = saved;
-    return saved;
-  }, [endNotificationTexts]);
+  const { persistEngine, clearPauseReminder, remindIfPaused } = useFocusSession(engineRef, endNotificationTexts);
 
   const showPendingHarvest = useCallback(harvest => {
     harvestedRef.current = harvest;
@@ -451,11 +418,14 @@ export default function PomodoroTimer({
   // 统一同步（首次挂载 / AppState 回前台共用）：
   const syncEngineToUi = useCallback(async () => {
     let state = await ensureEngine();
+    const original = state;
     try {
       const settled = await settleAndPersist(Date.now()); // 含惰性结算 + CAS 防双写
+      if (engineRef.current !== original) return;
       state = await reconcileEndNotification(settled.state, endNotificationTexts(settled.state.mode));
-      engineRef.current = state;
     } catch (e) { /* 用内存态兜底 */ }
+    if (engineRef.current !== original) return;
+    engineRef.current = state;
 
     const now = Date.now();
     const d = deriveDisplay(state, now);
@@ -498,69 +468,6 @@ export default function PomodoroTimer({
 
   syncEngineToUiRef.current = syncEngineToUi;
 
-  const playAmbientSound = useCallback(async (key) => {
-    const reqId = ++playReqIdRef.current;
-
-    if (soundRef.current) {
-      const prev = soundRef.current;
-      soundRef.current = null;
-      try {
-        await prev.stopAsync();
-        await prev.unloadAsync();
-      } catch (e) {}
-    }
-
-    if (key === 'none' || !AMBIENT_SOUND_FILES[key]) return;
-
-    try {
-      const { sound } = await Audio.Sound.createAsync(
-        AMBIENT_SOUND_FILES[key],
-        {
-          shouldPlay: true,
-          isLooping: true,
-          volume: 0.7,
-        }
-      );
-      if (reqId !== playReqIdRef.current) {
-        await sound.stopAsync().catch(() => {});
-        await sound.unloadAsync().catch(() => {});
-        return;
-      }
-      soundRef.current = sound;
-      await sound.playAsync();
-    } catch (err) {}
-  }, []);
-
-  const stopAmbientSound = useCallback(async () => {
-    playReqIdRef.current++;
-    if (soundRef.current) {
-      const cur = soundRef.current;
-      soundRef.current = null;
-      try {
-        await cur.stopAsync();
-        await cur.unloadAsync();
-      } catch (e) {}
-    }
-  }, []);
-
-  const pauseAmbientSound = useCallback(async () => {
-    if (soundRef.current) {
-      try {
-        await soundRef.current.pauseAsync();
-      } catch (e) {}
-    }
-  }, []);
-
-  const resumeAmbientSound = useCallback(async () => {
-    if (soundRef.current) {
-      try {
-        await soundRef.current.playAsync();
-      } catch (e) {}
-    } else if (ambient !== 'none') {
-      await playAmbientSound(ambient);
-    }
-  }, [ambient, playAmbientSound]);
-
   const startUndoTimer = useCallback(() => {
     if (undoTimerRef.current) return;
     let count = 5;
@@ -597,7 +504,7 @@ export default function PomodoroTimer({
     try {
       const { status } = await Notifications.getPermissionsAsync();
       if (status === 'denied') {
-        const today = new Date().toISOString().slice(0, 10);
+        const today = localDateKey(Date.now());
         const lastWarn = await AsyncStorage.getItem(STORAGE_KEY_PERM_WARN_DATE);
         if (lastWarn !== today) {
           setPermDeniedBanner(true);
@@ -655,7 +562,7 @@ export default function PomodoroTimer({
     const persistPromise = persistEngine(st, prev);
     startPersistPromiseRef.current = persistPromise;
     await persistPromise; // 落盘 + 排期结束通知
-    if (ambient !== 'none') {
+    if (phaseRef.current === 'running' && ambient !== 'none') {
       await playAmbientSound(ambient);
     }
   }, [durationMin, goalName, t, ambient, ensureEngine, persistEngine, playAmbientSound, checkPermStatusOnRun, showPendingHarvest, showToast]);
@@ -687,13 +594,6 @@ export default function PomodoroTimer({
   }, [executeStartFocus]);
 
   const startFocus = handleStartPress;
-
-  const clearPauseReminder = useCallback(() => {
-    if (pauseNotifIdRef.current) {
-      cancelPauseReminder(pauseNotifIdRef.current);
-      pauseNotifIdRef.current = null;
-    }
-  }, []);
 
   // 前台计时到点：settle 推进状态机（completedToday++、模式循环、取消通知），
   // 会话进 pendingHarvests——收获页手动保存仍是 focus_sessions 唯一写入口径。
@@ -747,23 +647,20 @@ export default function PomodoroTimer({
   }, []);
 
   const pauseFocus = useCallback(async () => {
-    if (phase !== 'running') return;
+    if (phaseRef.current !== 'running') return;
     const prev = engineRef.current;
     if (!prev) return;
     const now = Date.now();
+    if (isEnded(prev, now)) return handleTimerDone();
     const next = enginePause(prev, now);
     setPhaseAndRef('paused');
     setTimeLeftSec(deriveDisplay(next, now).remainingSec);
-    await pauseAmbientSound();
-    await persistEngine(next, prev); // prev 携带 notifId：精确取消结束通知
-    // P2-1: 调度 10 分钟暂停超时提醒
-    clearPauseReminder();
-    const notifId = await schedulePauseReminder(10);
-    pauseNotifIdRef.current = notifId;
-  }, [phase, pauseAmbientSound, persistEngine, clearPauseReminder]);
+    pauseAmbientSound();
+    await Promise.all([persistEngine(next, prev), remindIfPaused()]);
+  }, [pauseAmbientSound, persistEngine, remindIfPaused, handleTimerDone]);
 
   const resumeFocus = useCallback(async () => {
-    if (phase !== 'paused') return;
+    if (phaseRef.current !== 'paused') return;
     clearPauseReminder();
     const prev = engineRef.current;
     if (!prev) return;
@@ -771,7 +668,7 @@ export default function PomodoroTimer({
     const next = engineStart(prev, now); // start = resume：按 remainingMs 重算 endAt
     setPhaseAndRef('running');
     setTimeLeftSec(deriveDisplay(next, now).remainingSec);
-    await resumeAmbientSound();
+    resumeAmbientSound();
     await persistEngine(next, prev); // 重新排期结束通知
   }, [phase, resumeAmbientSound, persistEngine, clearPauseReminder]);
 
@@ -1014,7 +911,7 @@ export default function PomodoroTimer({
       const persistPromise = persistEngine(started, prev);
       startPersistPromiseRef.current = persistPromise;
       await persistPromise;
-      if (ambient && ambient !== 'none') {
+      if (phaseRef.current === 'running' && ambient && ambient !== 'none') {
         playAmbientSound(ambient);
       }
     }

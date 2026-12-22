@@ -10,6 +10,7 @@ function backupFiles({ failMove = false, failTempInfo = false } = {}) {
   const entries = new Map();
   const operations = [];
   const expo = {
+    readDirectoryAsync: async () => [],
     documentDirectory: 'file:///documents/',
     EncodingType: { UTF8: 'utf8' },
     async getInfoAsync(uri) {
@@ -40,7 +41,7 @@ function backupFiles({ failMove = false, failTempInfo = false } = {}) {
     'expo-file-system': expo,
     './format': format,
   });
-  return { api, entries, operations };
+  return { api, entries, operations, expo };
 }
 
 const oldBackup = JSON.stringify(format.buildPackage({}, {}, { device: '旧设备' }));
@@ -81,4 +82,21 @@ test('同名备份只用一次改名完成替换，保留返回文件名和大�
     ['stat', DIR + NAME + '.tmp'],
     ['move', DIR + NAME + '.tmp', DIR + NAME],
   ]);
+});
+
+test('100 份备份分批查询，最多同时读取 4 份元数据', async () => {
+  const { api, expo } = backupFiles();
+  expo.readDirectoryAsync = async () => Array.from({ length: 100 }, (_, i) =>
+    NAME.replace('1200', String(1200 + Math.floor(i / 60) * 100 + i % 60)));
+  let active = 0, peak = 0;
+  expo.getInfoAsync = async () => {
+    peak = Math.max(peak, ++active);
+    await Promise.resolve();
+    active--;
+    return { exists: true, size: 42 };
+  };
+  const rows = await api.listVersions();
+  assert.equal(rows.length, 100);
+  assert.equal(peak, 4);
+  assert.ok(rows[0].at > rows[99].at);
 });

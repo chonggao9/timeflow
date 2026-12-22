@@ -11,7 +11,7 @@ import { Touch } from '../Surface';
 export const mapsEnabled = Constants.expoConfig?.extra?.googleMapsEnabled === true;
 
 export function validPoints(records) {
-  return (records || []).filter(p => Number.isFinite(p.lat) && Math.abs(p.lat) <= 90
+  return (records || []).map((p, stopIndex) => ({ ...p, stopIndex })).filter(p => Number.isFinite(p.lat) && Math.abs(p.lat) <= 90
     && Number.isFinite(p.lng) && Math.abs(p.lng) <= 180);
 }
 
@@ -23,6 +23,16 @@ function regionOf(pts) {
   const latDelta = Math.max((Math.max(...lats) - Math.min(...lats)) * 1.4, 0.01);
   const lngDelta = Math.max((Math.max(...lngs) - Math.min(...lngs)) * 1.4, 0.01);
   return { latitude: lat, longitude: lng, latitudeDelta: latDelta, longitudeDelta: lngDelta };
+}
+
+// 缺少定位的站点会断开轨迹，保留原站序。
+export function routeSegments(points, values) {
+  const segments = [];
+  points.forEach((point, i) => {
+    if (!i || point.stopIndex !== points[i - 1].stopIndex + 1) segments.push([]);
+    segments[segments.length - 1].push(values[i]);
+  });
+  return segments.filter(segment => segment.length > 1);
 }
 
 export default function TripMap({ offline = false, ...props }) {
@@ -83,10 +93,12 @@ export function GoogleTripMap({ points, preview = false, children, footer = null
           pitchEnabled={!preview} toolbarEnabled={false} zoomControlEnabled={false}
           onMapReady={() => setReady(true)}
           onMapLoaded={() => setState(current => current === 'loading' ? 'loaded' : current)}>
-          {coords.length > 1 && <Polyline coordinates={coords} strokeColor={colors.primary} strokeWidth={4} />}
+          {routeSegments(points, coords).map((line, i) => (
+            <Polyline key={i} coordinates={line} strokeColor={colors.primary} strokeWidth={4} />
+          ))}
           {points.map((p, i) => (
             <Marker key={p.id || i} coordinate={coords[i]}
-              pinColor={i === 0 ? colors.success : colors.primaryStrong}
+              pinColor={p.stopIndex === 0 ? colors.success : colors.primaryStrong}
               title={isPlaceholderName(p.locationName) ? t('common.unnamed') : p.locationName}
               description={formatLocalTime(p.timestamp)} />
           ))}

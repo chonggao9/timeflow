@@ -1,3 +1,4 @@
+// @ts-check
 // 本机备份文件存取：目录扫描即列表（无索引文件），原子写保证失败不伤及已有备份。
 // expo-file-system 沿用项目 legacy API 惯例。
 import * as FileSystem from 'expo-file-system';
@@ -18,21 +19,21 @@ export async function listVersions() {
   await ensureBackupDir();
   const names = await FileSystem.readDirectoryAsync(BACKUP_DIR);
   const out = [];
-  for (const name of names) {
-    const meta = parseBackupFilename(name);
-    if (!meta) continue;
-    let size = 0;
-    try {
-      const info = await FileSystem.getInfoAsync(BACKUP_DIR + name);
-      size = info.size || 0;
-    } catch (e) { /* 单个文件信息失败不影响列表 */ }
-    out.push({ ...meta, size });
+  // 限制同时进行的原生文件查询，避免一次发起整个目录的请求。
+  const versions = names.map(name => parseBackupFilename(name)).filter(meta => meta != null);
+  for (let i = 0; i < versions.length; i += 4) {
+    const batch = await Promise.all(versions.slice(i, i + 4).map(async meta => {
+      const info = await FileSystem.getInfoAsync(BACKUP_DIR + meta.name).catch(() => null);
+      return { ...meta, size: info?.exists ? info.size : 0 };
+    }));
+    out.push(...batch);
   }
   out.sort((a, b) => b.at - a.at);
   return out;
 }
 
 // 写临时文件 → 读回校验 JSON+格式 → 改名落位。任何一步失败都清掉 tmp，不触碰已有备份。
+/** @param {string} name @param {string} jsonString */
 export async function writeBackupAtomic(name, jsonString) {
   await ensureBackupDir();
   const tmp = `${BACKUP_DIR}${name}.tmp`;
@@ -43,6 +44,7 @@ export async function writeBackupAtomic(name, jsonString) {
     const check = validatePackage(readBack);
     if (readBack !== jsonString || !check.ok) throw new Error('backup verify failed');
     const info = await FileSystem.getInfoAsync(tmp);
+    if (!info.exists) throw new Error('Missing temporary backup');
     // Android 的本地 moveAsync 直接改名并替换目标，预删会破坏失败时的旧文件。
     await FileSystem.moveAsync({ from: tmp, to: final });
     return { name, size: info.size || 0 };
@@ -58,6 +60,7 @@ export function readPackage(name) {
 }
 
 // 读取任意 uri 的文件并校验（供「从文件导入」使用）
+/** @param {string} uri */
 export async function readPackageFromUri(uri) {
   try {
     const raw = await FileSystem.readAsStringAsync(uri, { encoding: FileSystem.EncodingType.UTF8 });
@@ -69,6 +72,7 @@ export async function readPackageFromUri(uri) {
 }
 
 // 写临时导出文件（CSV 等）到 cacheDirectory，返回 uri 供分享；失败抛出
+/** @param {string} name @param {string} content */
 export async function writeCacheFile(name, content) {
   const uri = `${FileSystem.cacheDirectory}${name}`;
   await FileSystem.writeAsStringAsync(uri, content, { encoding: FileSystem.EncodingType.UTF8 });

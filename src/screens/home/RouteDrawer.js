@@ -9,7 +9,7 @@ import { useTheme } from '../../theme/ThemeContext';
 import { motion, radius } from '../../theme';
 import { Touch } from '../../components/Surface';
 import { useIsFocused } from '@react-navigation/native';
-import TripMap, { validPoints } from '../../components/travel/TripMap';
+import TripMap, { validPoints, routeSegments } from '../../components/travel/TripMap';
 import ModeIcon from '../../components/ModeIcon';
 
 function RouteBackdrop({ points, colors }) {
@@ -19,15 +19,15 @@ function RouteBackdrop({ points, colors }) {
   const midY = (Math.min(...lat) + Math.max(...lat)) / 2;
   const scale = Math.min(270 / (Math.max(...lng) - Math.min(...lng)), 110 / (Math.max(...lat) - Math.min(...lat)), 1e6);
   const route = points.map(p => [200 + (p.lng - midX) * scale, 88 + (midY - p.lat) * scale]);
-  const path = route.map(p => p.join(',')).join(' ');
+  const paths = routeSegments(points, route).map(line => line.map(p => p.join(',')).join(' '));
   return (
     <View style={[StyleSheet.absoluteFill, { backgroundColor: colors.land }]} pointerEvents="none">
       <View style={{ flex: 1 }}>
         <Svg width="100%" height="100%" viewBox="0 0 400 176">
-          {route.length > 1 && <>
+          {paths.map((path, i) => <React.Fragment key={i}>
             <Polyline points={path} stroke={colors.blue} strokeWidth={6} fill="none" />
             <Polyline points={path} stroke={colors.white} strokeDasharray="3 7" strokeWidth={2} fill="none" />
-          </>}
+          </React.Fragment>)}
           {route.map(([x, y], i) => (
             <Circle key={i} cx={x} cy={y} r={7} fill={i === route.length - 1 ? colors.accent : colors.white}
               stroke={colors.blue} strokeWidth={3} />

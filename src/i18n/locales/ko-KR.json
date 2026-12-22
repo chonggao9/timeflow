@@ -1,4 +1,7 @@
 {
+  "home_loadFailed": "홈 데이터를 불러오지 못했습니다",
+  "backup_largeFile": "약 {size} MiB 파일로 읽는 데 시간과 메모리가 많이 필요할 수 있습니다. 계속할까요?",
+  "map_coverage": "총 {total}곳 중 {n}곳의 위치를 확인했습니다. 위치가 확인된 연속 지점 간 거리만 계산합니다.",
   "common_back": "뒤로",
   "history_reset": "필터 초기화",
   "history_focusSearch": "할 일 또는 용도 검색",

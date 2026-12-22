@@ -1,29 +1,46 @@
 import React, { createContext, useCallback, useContext, useRef, useState } from 'react';
+import { Alert } from 'react-native';
+import { useI18n } from '../../i18n/LanguageContext';
 import { useFocusEffect } from '@react-navigation/native';
 import { getCurrentTripId, readHomeSnapshot } from '../../storage/store';
 
 const HomeData = createContext(null);
 
 export function HomeDataProvider({ children, tipsEnabled }) {
+  const { t } = useI18n();
+  const [loadStatus, setLoadStatus] = useState('loading');
   const [homeData, setHomeData] = useState({
     today: [], focus: [], trips: [], history: { records: [], hasRecords: false, hasFocus: false }, loadedAt: 0,
   });
   const loadedRevision = useRef(/** @type {string | null} */ (null));
   const latestLoad = useRef(0);
 
-  const loadToday = useCallback(async () => {
+  const loadToday = useCallback(async (committed = false) => {
     const request = ++latestLoad.current;
-    await getCurrentTripId();
-    const loadedAt = Date.now();
-    const { revision, today, focus, trips, history } = await readHomeSnapshot(loadedRevision.current, loadedAt);
-    if (request === latestLoad.current) {
-      loadedRevision.current = revision;
-      setHomeData((current) => ({ today, focus, trips, revision, history: history ?? current.history, loadedAt }));
+    setLoadStatus('loading');
+    try {
+      await getCurrentTripId();
+      const loadedAt = Date.now();
+      const result = await readHomeSnapshot(loadedRevision.current, loadedAt);
+      if (request === latestLoad.current) {
+        loadedRevision.current = result.revision;
+        setHomeData(current => ({ ...result, history: result.history ?? current.history, loadedAt }));
+        setLoadStatus('ready');
+      }
+      return result;
+    } catch {
+      if (request === latestLoad.current) {
+        setLoadStatus('failed');
+        Alert.alert(t(committed ? 'backup_refreshFailed' : 'home_loadFailed'), undefined, [
+          { text: t('common.cancel'), style: 'cancel' },
+          { text: t('dataBackup.btnRetry'), onPress: () => loadToday() },
+        ]);
+      }
+      return { today: [], failed: true };
     }
-    return { today, focus, trips };
-  }, []);
+  }, [t]);
 
-  return <HomeData.Provider value={{ ...homeData, loadToday, tipsEnabled: tipsEnabled && !!homeData.loadedAt }}>{children}</HomeData.Provider>;
+  return <HomeData.Provider value={{ ...homeData, loadToday, loadStatus, tipsEnabled: tipsEnabled && loadStatus === 'ready' }}>{children}</HomeData.Provider>;
 }
 
 export function useHomeData() {

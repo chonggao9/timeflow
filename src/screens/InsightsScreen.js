@@ -26,6 +26,7 @@ import {
   deleteFocusSession,
 } from '../storage/store';
 import { computeLikeForLikeProgress } from '../utils/analytics';
+import { notifyDataChanged } from '../backup/schedule';
 import { focusGoalGroup, isUnnamedFocus } from '../utils/focusRules';
 import { filterTravelRecords, groupTrips } from '../utils/travelInsights';
 import { computePathStats, isPlaceholderName } from '../utils/stats';
@@ -179,7 +180,13 @@ export default function InsightsScreen({ navigation }) {
       Alert.alert(t('common.tip'), t('home.renameEmpty'));
       return;
     }
-    await updateRecord(namingRecord.id, { locationName: name });
+    try {
+      await updateRecord(namingRecord.id, { locationName: name });
+    } catch {
+      Alert.alert(t('home.failTitle'), t('home.failBody'));
+      return;
+    }
+    notifyDataChanged();
     setNamingRecord(null);
     setPlaceDraftName('');
     await loadData();
@@ -210,6 +217,7 @@ export default function InsightsScreen({ navigation }) {
         return;
       }
       await renameFocusTask(renameFocusTarget, name);
+      notifyDataChanged();
       setRenameFocusTarget(null);
       setFocusDraftName('');
       await loadData();
@@ -386,10 +394,12 @@ export default function InsightsScreen({ navigation }) {
         focusSessions={focusSessions}
         onUpdateFocusSession={async (id, patch) => {
           await updateFocusSession(id, patch);
+          notifyDataChanged();
           await loadData();
         }}
         onDeleteFocusSession={async (id) => {
           await deleteFocusSession(id);
+          notifyDataChanged();
           await loadData();
         }}
       />

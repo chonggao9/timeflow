@@ -78,7 +78,7 @@ export function start(state, now, sessionId = null) {
     return { ...state, blocked: true };
   }
   let s = withDay(state, now);
-  const remaining = s.remainingMs > 0 ? s.remainingMs : durationMs(s);
+  const remaining = s.remainingMs === 0 && s.startTs != null ? 0 : s.remainingMs || durationMs(s);
   return {
     ...s,
     running: true,
@@ -93,6 +93,7 @@ export function start(state, now, sessionId = null) {
 
 export function pause(state, now) {
   if (!state.running) return state;
+  if (isEnded(state, now)) return { ...state, remainingMs: 0 };
   const remaining = Math.max(0, (state.endAt || now) - now);
   return { ...state, running: false, endAt: null, remainingMs: remaining, notifId: null };
 }

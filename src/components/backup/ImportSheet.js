@@ -10,7 +10,7 @@ import { Btn, Dialog } from '../Controls';
 import { CountTiles, SheetTitle } from './Buttons';
 import { formatSize, formatTime } from './util';
 
-export default function ImportSheet({ visible, picked, invalid, onClose, onPickFile, onProceed }) {
+export default function ImportSheet({ visible, busy, picked, invalid, onClose, onPickFile, onProceed }) {
   const { colors } = useTheme();
   const { t, lang } = useI18n();
 
@@ -27,7 +27,7 @@ export default function ImportSheet({ visible, picked, invalid, onClose, onPickF
           )}
           <View style={styles.row}>
             <Btn variant="ghost" label={t('common.cancel')} onPress={onClose} />
-            <Btn label={t('import.pick')} onPress={onPickFile} />
+            <Btn loading={busy} label={t('import.pick')} onPress={onPickFile} />
           </View>
         </>
       ) : (

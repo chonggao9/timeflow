@@ -1,4 +1,7 @@
 {
+  "home_loadFailed": "Chargement des données d’accueil impossible",
+  "backup_largeFile": "Ce fichier d’environ {size} Mio peut demander du temps et beaucoup de mémoire. Continuer ?",
+  "map_coverage": "{n} arrêts localisés sur {total}. Seuls les trajets entre arrêts consécutifs localisés sont comptés.",
   "common_back": "Retour",
   "history_reset": "Réinitialiser les filtres",
   "history_focusSearch": "Rechercher une tâche ou une catégorie",

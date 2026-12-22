@@ -1,3 +1,4 @@
+// @ts-check
 // AsyncStorage 中跨运行时或备份复用的偏好键。字符串同时属于已有设备和备份契约。
 export const PROFILE_KEY = 'timeflow_profile';
 export const LANG_KEY = 'timeflow_lang';

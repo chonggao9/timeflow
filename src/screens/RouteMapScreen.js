@@ -11,7 +11,7 @@ import {
   useWindowDimensions,
 } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
-import TripMap, { validPoints, mapsEnabled } from '../components/travel/TripMap';
+import TripMap, { validPoints, mapsEnabled, routeSegments } from '../components/travel/TripMap';
 import Svg, {
   Circle,
   Polyline as SvgPolyline,
@@ -48,6 +48,7 @@ function calculateTotalDistanceKm(points) {
   if (!points || points.length < 2) return 0;
   let totalMeters = 0;
   for (let i = 1; i < points.length; i++) {
+    if (points[i].stopIndex !== points[i - 1].stopIndex + 1) continue;
     totalMeters += getDistanceMeters(points[i - 1], points[i]);
   }
   return totalMeters / 1000;
@@ -120,9 +121,10 @@ export default function RouteMapScreen({ visible, onClose, tripRecords }) {
   const [canvasSize, setCanvasSize] = useState({ width: 0, height: 0 });
   const [activeStopIndex, setActiveStopIndex] = useState(null);
   const pts = useMemo(() => validPoints(tripRecords), [tripRecords]);
-  const first = pts[0];
-  const last = pts[pts.length - 1];
-  const spanSec = pts.length > 1 ? Math.max(0, (pts[pts.length - 1].timestamp - pts[0].timestamp) / 1000) : 0;
+  const stops = tripRecords || [];
+  const first = stops[0];
+  const last = stops[stops.length - 1];
+  const spanSec = stops.length > 1 ? Math.max(0, (last.timestamp - first.timestamp) / 1000) : 0;
   const totalKm = useMemo(() => calculateTotalDistanceKm(pts), [pts]);
 
   // 几何投影点
@@ -130,10 +132,8 @@ export default function RouteMapScreen({ visible, onClose, tripRecords }) {
     () => projectPoints(pts, canvasSize.width, canvasSize.height),
     [pts, canvasSize]
   );
-  const pointsString = useMemo(
-    () => projected.map(p => `${p.x.toFixed(1)},${p.y.toFixed(1)}`).join(' '),
-    [projected]
-  );
+  const paths = useMemo(() => routeSegments(projected, projected)
+    .map(line => line.map(p => [p.x, p.y].join(',')).join(' ')), [projected]);
 
   // 计算相邻站点的中间点与行进指示微点（用于悬浮耗时胶囊与行进方向微标记）
   const legMetaList = useMemo(() => {
@@ -142,6 +142,7 @@ export default function RouteMapScreen({ visible, onClose, tripRecords }) {
     for (let i = 1; i < projected.length; i++) {
       const pPrev = projected[i - 1];
       const pCurr = projected[i];
+      if (pCurr.stopIndex !== pPrev.stopIndex + 1) continue;
       const midX = (pPrev.x + pCurr.x) / 2;
       const midY = (pPrev.y + pCurr.y) / 2;
       const legSec = Math.max(0, (pCurr.timestamp - pPrev.timestamp) / 1000);
@@ -250,6 +251,11 @@ export default function RouteMapScreen({ visible, onClose, tripRecords }) {
           {!compact && <View style={styles.back} />}
         </View>
 
+        {pts.length < stops.length && (
+          <Text style={[styles.gmsSummaryText, { textAlign: 'center', paddingHorizontal: 12 }]}>
+            {t('map_coverage', { n: pts.length, total: stops.length })}
+          </Text>
+        )}
         {!pts.length ? (
           <View style={styles.empty}>
             <View style={styles.emptyRing}>
@@ -262,7 +268,7 @@ export default function RouteMapScreen({ visible, onClose, tripRecords }) {
             <View style={[styles.gmsSummary, { paddingBottom: insets.bottom + 8 }]}>
               <Text style={styles.gmsSummaryText}>
                 {t('map.start')} {first ? formatLocalTime(first.timestamp) : '—'} · {t('map.end')}{' '}
-                {last ? formatLocalTime(last.timestamp) : '—'} · {formatKm(totalKm)}
+                {last ? formatLocalTime(last.timestamp) : '—'} · {t('map.estDistance')} {formatKm(totalKm)}
               </Text>
             </View>
           )}>
@@ -325,23 +331,14 @@ export default function RouteMapScreen({ visible, onClose, tripRecords }) {
                     />
                   ))}
 
-                  {/* 2. 双层流体轨道线 */}
-                  {/* 外层半透明呼吸光晕带 */}
-                  <SvgPolyline
-                    points={pointsString}
-                    stroke={isDark ? 'rgba(91, 130, 255, 0.22)' : 'rgba(59, 99, 251, 0.16)'}
-                    strokeWidth={14}
-                    strokeLinecap="round"
-                    strokeLinejoin="round"
-                  />
-                  {/* 核心主轨道渐变线 */}
-                  <SvgPolyline
-                    points={pointsString}
-                    stroke="url(#trackGrad)"
-                    strokeWidth={4.5}
-                    strokeLinecap="round"
-                    strokeLinejoin="round"
-                  />
+                  {paths.map((path, i) => (
+                    <G key={i}>
+                      <SvgPolyline points={path} stroke={isDark ? 'rgba(91, 130, 255, 0.22)' : 'rgba(59, 99, 251, 0.16)'}
+                        strokeWidth={14} strokeLinecap="round" strokeLinejoin="round" />
+                      <SvgPolyline points={path} stroke="url(#trackGrad)" strokeWidth={4.5}
+                        strokeLinecap="round" strokeLinejoin="round" />
+                    </G>
+                  ))}
 
                   {/* 3. 沿途前进方向微指示（两小圆点） */}
                   {legMetaList.map((leg, idx) => (
@@ -353,7 +350,7 @@ export default function RouteMapScreen({ visible, onClose, tripRecords }) {
 
                   {/* 4. 底层站点选中光环 */}
                   {projected.map((p, i) => {
-                    const isSelected = activeStopIndex === i;
+                    const isSelected = activeStopIndex === p.stopIndex;
                     return isSelected ? (
                       <Circle
                         key={`sel-${i}`}
@@ -370,9 +367,9 @@ export default function RouteMapScreen({ visible, onClose, tripRecords }) {
 
               {/* 5. 悬浮覆盖层：立体站点气泡卡片 */}
               {projected.map((p, i) => {
-                const isFirst = i === 0;
-                const isLast = i === projected.length - 1;
-                const isSelected = activeStopIndex === i;
+                const isFirst = p.stopIndex === 0;
+                const isLast = p.stopIndex === stops.length - 1;
+                const isSelected = activeStopIndex === p.stopIndex;
                 const label = isPlaceholderName(p.locationName) ? t('common.unnamed') : p.locationName;
                 const timeStr = formatLocalTime(p.timestamp);
 
@@ -400,7 +397,7 @@ export default function RouteMapScreen({ visible, onClose, tripRecords }) {
                     key={p.id || i}
                     style={bubbleStyle}
                     activeOpacity={0.8}
-                    onPress={() => setActiveStopIndex(isSelected ? null : i)}
+                    onPress={() => setActiveStopIndex(isSelected ? null : p.stopIndex)}
                   >
                     <View style={styles.bubbleIconWrap}>
                       {isFirst ? (
@@ -482,17 +479,17 @@ export default function RouteMapScreen({ visible, onClose, tripRecords }) {
 
                   <View style={styles.summaryCol}>
                     <Text style={styles.sumVal}>
-                      {pts.length}{' '}
+                      {stops.length}{' '}
                       <Text style={styles.sumUnit}>{t('map.stopsUnit')}</Text>
                     </Text>
                     <Text style={styles.sumLabel}>{t('map.stopCount')}</Text>
                   </View>
                 </View>
 
-                {pts.map((p, i) => {
+                {stops.map((p, i) => {
                   const isFirst = i === 0;
-                  const isLast = i === pts.length - 1;
-                  const prev = i > 0 ? pts[i - 1] : null;
+                  const isLast = i === stops.length - 1;
+                  const prev = i > 0 ? stops[i - 1] : null;
                   const legSec = prev ? Math.max(0, (p.timestamp - prev.timestamp) / 1000) : 0;
                   const label = isPlaceholderName(p.locationName) ? t('common.unnamed') : p.locationName;
                   const isSelected = activeStopIndex === i;

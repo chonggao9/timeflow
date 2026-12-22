@@ -59,7 +59,8 @@ export default function TravelScreen() {
   // 弹窗与抽屉状态
   const [renameTripTarget, setRenameTripTarget] = useState(/** @type {any} */ (null));
   const [renameTarget, setRenameTarget] = useState(/** @type {any} */ (null));
-  const [backfill, setBackfill] = useState(/** @type {{mode: string, timestamp?: number, tripId?: string} | null} */ (null));
+  const [backfill, setBackfill] = useState(/** @type {{id: string, mode: string, timestamp?: number, tripId?: string} | null} */ (null));
+  const openBackfill = data => setBackfill({ ...data, id: makeRecordId() });
   const [segmentTarget, setSegmentTarget] = useState(/** @type {any} */ (null));
   const [mapTrip, setMapTrip] = useState(/** @type {any} */ (null));
   const [receiptTrip, setReceiptTrip] = useState(/** @type {any} */ (null));
@@ -92,7 +93,7 @@ export default function TravelScreen() {
 
   // 定位状态提示条稳定后 3 秒自动收起（站点卡片仍保留无定位标记）
   useEffect(() => {
-    if (!locStatus || !locationRecordId) return undefined;
+    if (!locStatus || locStatus === 'pending' || !locationRecordId) return undefined;
     const timer = setTimeout(() => {
       clearLocation(locationRecordId);
     }, 3000);
@@ -128,59 +129,65 @@ export default function TravelScreen() {
     if (locStatus === 'no-address' && data.locationName) clearLocation(data.id);
     setRenameTarget(null);
     if (changedTime) await reconcileTripReminder();
-    await loadToday();
+    await loadToday(true);
+  };
+
+  const saveChange = async write => {
+    try {
+      await write();
+      notifyDataChanged();
+      return true;
+    } catch {
+      Alert.alert(t('home.failTitle'), t('home.failBody'));
+      return false;
+    }
   };
 
   const handleDeletePoint = async (id) => {
     if (!id) return;
-    await deleteRecord(id);
+    if (!await saveChange(() => deleteRecord(id))) return;
+    dismissUndo();
+    reconcileTripReminder();
     clearLocation(id);
     setRenameTarget(null);
-    await loadToday();
+    await loadToday(true);
   };
 
   // ---- 行内快捷设常用地点 ----
   const handleQuickName = async (recordId, placeName) => {
-    await updateRecord(recordId, { locationName: placeName });
+    if (!await saveChange(() => updateRecord(recordId, { locationName: placeName }))) return;
     if (locStatus === 'no-address') clearLocation(recordId);
-    await loadToday();
+    await loadToday(true);
   };
 
   // ---- 行程重命名 ----
   const handleSaveTripName = async (tripId, name) => {
-    await updateTripName(tripId, name);
+    if (!await saveChange(() => updateTripName(tripId, name))) return;
     setRenameTripTarget(null);
-    await loadToday();
+    await loadToday(true);
   };
 
   // ---- 补记打卡（BackfillModal） ----
   const handleSaveBackfill = async (data) => {
-    try {
-      const id = makeRecordId();
-      await saveRecord({
-        id,
-        timestamp: data.timestamp,
-        tripId: data.tripId,
-        locationName: data.locationName,
-        lat: null,
-        lng: null,
-        mode: data.mode,
-      });
-      Vibration.vibrate(25);
-      setBackfill(null);
-      await loadToday();
-      notifyDataChanged();
-    } catch (e) {
-      Alert.alert(t('home.failTitle'), t('home.failBody'));
-    }
+    if (!await saveChange(() => saveRecord({
+      id: backfill.id,
+      timestamp: data.timestamp,
+      tripId: data.tripId,
+      locationName: data.locationName,
+      lat: null, lng: null, mode: data.mode,
+    }))) return;
+    setBackfill(null);
+    reconcileTripReminder();
+    Vibration.vibrate(25);
+    await loadToday(true);
   };
 
   // ---- 修改路段出行方式 ----
   const handleConfirmSegmentMode = async (newMode) => {
     if (!segmentTarget) return;
-    await updateRecord(segmentTarget.id, { mode: newMode });
+    if (!await saveChange(() => updateRecord(segmentTarget.id, { mode: newMode }))) return;
     setSegmentTarget(null);
-    await loadToday();
+    await loadToday(true);
   };
 
   // ---- 统计计算 ----
@@ -245,14 +252,14 @@ export default function TravelScreen() {
         onCheckinPressOut={handleCheckinPressOut}
         onCheckinPress={handleCheckinPress}
         onCheckinLongPress={handleCheckinLongPress}
-        onOpenBackfill={() => setBackfill({ mode })}
+        onOpenBackfill={() => openBackfill({ mode })}
         onRenamePoint={setRenameTarget}
         onShowMap={setMapTrip}
         onShowReceipt={setReceiptTrip}
         onChangeSegmentMode={setSegmentTarget}
         onEndTrip={confirmEndTrip}
         onRenameTrip={setRenameTripTarget}
-        onAddStopBetween={setBackfill}
+        onAddStopBetween={openBackfill}
         onQuickName={handleQuickName}
       >
         <UndoBar

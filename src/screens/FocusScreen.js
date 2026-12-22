@@ -38,24 +38,26 @@ export default function FocusScreen({ navigation, route }) {
         note: data.note,
         partial: data.partial ? 1 : 0,
       });
-      Vibration.vibrate(40);
-      await loadToday();
-      notifyDataChanged();
-      return true;
     } catch (e) {
       Alert.alert(t('home.failTitle'), t('home.failBody'));
       return false;
     }
+    notifyDataChanged();
+    Vibration.vibrate(40);
+    await loadToday(true);
+    return true;
   };
 
   const handleUpdateFocusSession = async (id, patch) => {
     await updateFocusSession(id, patch);
-    await loadToday();
+    notifyDataChanged();
+    await loadToday(true);
   };
 
   const handleDeleteFocusSession = async (id) => {
     await deleteFocusSession(id);
-    await loadToday();
+    notifyDataChanged();
+    await loadToday(true);
   };
 
   return (

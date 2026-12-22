@@ -1,3 +1,4 @@
+// @ts-check
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { AppState } from 'react-native';
 import { useFocusEffect } from '@react-navigation/native';
@@ -8,11 +9,11 @@ import { readBackupOverview, runBackup } from './backup';
 export function useBackupOverview(visible, nickname, lang, theme) {
   const state = useBackupState();
   const [running, setRunning] = useState(false);
-  const [feedback, setFeedback] = useState(null);
-  const feedbackTimer = useRef(null);
+  const [feedback, setFeedback] = useState(/** @type {string | null} */ (null));
+  const feedbackTimer = useRef(/** @type {ReturnType<typeof setTimeout> | null} */ (null));
   useEffect(() => () => { if (feedbackTimer.current) clearTimeout(feedbackTimer.current); }, []);
   const [overview, setOverview] = useState({
-    versions: [], counts: null, local: 'checking', cloud: 'pending',
+    versions: [], counts: null, uploading: false, versionAt: null, local: 'checking', cloud: 'pending',
   });
   const request = useRef(0);
   const refresh = useCallback(async () => {
