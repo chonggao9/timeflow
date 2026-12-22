@@ -9,9 +9,21 @@
 
 注意，[GitHub 发布脚本](../../scripts/release.js)会改写版本名，未同步 Android versionCode 或发布说明。不要用它代替 Play 更新流程。
 
-## 定位迁移后的首次构建
+## 品牌资源与截图
 
-品牌资源由项目根目录执行 `python -B scripts/generate_app_icons.py` 和 `python -B scripts/generate_splash.py` 生成，需要 Pillow。前者重建桌面图标、渐变背景、透明前景、高清母版和商店图标，后者重建透明启动标志。两个脚本只写入 `assets/` 和 `store_assets/`，由 Expo 预构建生成原生资源。变更启动模块或图标后应在独立目录重新预构建并安装原生包，按[品牌与启动验收](../specs/ui-ux.md)检查。商店预览中折叠的旧版截图只供参考，上传前换为候选版本截图。
+在项目根目录运行以下命令，生成图片需要 Pillow。
+
+| 操作 | 输出或检查内容 |
+| --- | --- |
+| `python -B scripts/generate_app_icons.py` | [应用图标与自适应图层](../../assets/)、[高清母版](../../store_assets/app_icon_master_1254.png)和 [Play 商店图标](../../store_assets/app_icon_512x512.png) |
+| `python -B scripts/generate_splash.py` | [透明启动标志](../../assets/splash.png) |
+| `node --test tests/brand-assets.test.cjs` | 图标尺寸、配色、透明区域和自适应图标安全区 |
+
+变更图标或启动资源后，在独立目录重新执行 Expo Android 预构建并安装候选包，按[品牌与启动验收](../specs/ui-ux.md#品牌与启动验收)检查。打开[商店预览](../../store_assets/store_listing_preview.html)，核对图标、单独维护的[置顶图](../../store_assets/feature_graphic_1024x500.jpg)和中英文文案。宣传截图需从候选包分别采集中英文真机画面，上传前检查个人信息和位置数据。
+
+## 定位与地图配置
+
+按[平台支持](../../README.md#平台支持)配置地图密钥。变更密钥后重新生成原生工程，分别验证出行首页和轨迹详情的街道底图、超时回退及重试。
 
 旧工作区可能保留高德链接、expo-location 安装目录或旧的原生注册表。使用新检出的候选提交与锁文件安装依赖，在独立目录生成原生工程。不要直接沿用旧 android 目录或覆盖本地签名文件。仅更新 JS 无法安装新定位模块。
 

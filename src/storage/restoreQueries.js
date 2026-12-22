@@ -31,7 +31,7 @@ export async function countRestoreImpact(db, data) {
 }
 
 /** @param {import('../types').TravelRecord} r */
-export function recordValues(r) {
+function recordValues(r) {
   return [r.id, r.timestamp, r.locationName ?? null, r.lat ?? null, r.lng ?? null,
     r.locationSource ?? null, r.mode ?? 'walk', r.tripId];
 }

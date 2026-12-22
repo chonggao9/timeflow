@@ -115,7 +115,7 @@ export default function RouteMapScreen({ visible, onClose, tripRecords }) {
   const { reduced, colors, isDark } = useTheme();
   const { width, fontScale } = useWindowDimensions();
   const compact = width < 360 || fontScale > 1.15;
-  const styles = useMemo(() => makeStyles(colors, isDark, compact), [colors, isDark, compact]);
+  const styles = useMemo(() => makeStyles(colors, compact), [colors, compact]);
   const [viewMode, setViewMode] = useState(mapsEnabled ? 'map' : 'trajectory');
   const [canvasSize, setCanvasSize] = useState({ width: 0, height: 0 });
   const [activeStopIndex, setActiveStopIndex] = useState(null);
@@ -565,7 +565,7 @@ export default function RouteMapScreen({ visible, onClose, tripRecords }) {
   );
 }
 
-const makeStyles = (colors, isDark, compact) =>
+const makeStyles = (colors, compact) =>
   StyleSheet.create({
     screen: {
       flex: 1,

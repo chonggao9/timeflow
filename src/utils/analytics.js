@@ -4,8 +4,7 @@ import { focusGoalGroup } from './focusRules.js';
 import { FOCUS_CATEGORIES, UNCATEGORIZED, normalizeCategory } from './focusCategories.js';
 import { addDays, DAY_MS, dayStart, localDateKey, startOfCalendarRange } from './dateUtils.js';
 
-export { startOfDay, startOfWeek, startOfMonth } from './dateUtils.js';
-export { computeTravelTrendBars } from './travelInsights.js';
+export { startOfWeek } from './dateUtils.js';
 
 // ---------------- 洞察与统计优化核心纯函数 (无 RN 依赖) ----------------
 

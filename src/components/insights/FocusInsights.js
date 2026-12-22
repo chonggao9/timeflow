@@ -15,7 +15,7 @@ import {
 import { isUnnamedFocus } from '../../utils/focusRules';
 import CalendarHeatmap from './CalendarHeatmap';
 import ChartDrilldownList from './ChartDrilldownList';
-import { radius, shadow, typography } from '../../theme';
+import { radius, typography } from '../../theme';
 
 const PERIOD_I18N_MAP = {
   morning: { label: 'insights.timeMorning', span: 'insights.timeMorningSpan' },

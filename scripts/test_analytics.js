@@ -11,14 +11,11 @@
 
 const assert = require('assert');
 const {
-  startOfDay,
   startOfWeek,
-  startOfMonth,
   computeLikeForLikeProgress,
   computeFocusMetrics,
   computeMonthHeatmap,
   computeTrendBars,
-  computeTravelTrendBars,
   formatShortDuration,
 } = require('../src/utils/analytics');
 

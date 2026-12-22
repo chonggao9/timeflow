@@ -12,11 +12,12 @@
  */
 
 const assert = require('assert');
+const { formatLocalTime, localDateKey } = require('../src/utils/dateUtils');
 
 const {
-  createState, start, pause, resume, reset, switchMode, setFocusMin,
+  createState, start, pause, reset, switchMode, setFocusMin,
   isEnded, nextModeAfterEnd, settle, deriveDisplay, ackHarvest,
-  normalizeState, todayKey, durationMs, fmtHHMM,
+  normalizeState, durationMs,
   SHORT_MS, LONG_MS, MAX_PENDING_HARVESTS, LEGACY_ACTIVE_KEY,
 } = require('../src/pomodoro/engine');
 
@@ -59,7 +60,7 @@ async function main() {
     assert.strictEqual(s.endAt, null);
     assert.strictEqual(s.remainingMs, 25 * MIN);
     assert.strictEqual(s.completedToday, 0);
-    assert.strictEqual(s.completedDate, todayKey(T0));
+    assert.strictEqual(s.completedDate, localDateKey(T0));
     assert.deepStrictEqual(s.pendingHarvests, []);
   });
 
@@ -73,7 +74,7 @@ async function main() {
     const first = start(s0, T0, 'focus-same-time-a');
     const second = start(s0, T0, 'focus-same-time-b');
     assert.notStrictEqual(first.sessionId, second.sessionId);
-    assert.strictEqual(resume(pause(first, T0 + MIN), T0 + 2 * MIN, 'unused').sessionId, first.sessionId);
+    assert.strictEqual(start(pause(first, T0 + MIN), T0 + 2 * MIN, 'unused').sessionId, first.sessionId);
     assert.strictEqual(start(s1, T0 + 1000), s1); // 幂等：原对象返回
   });
 
@@ -83,11 +84,11 @@ async function main() {
     assert.strictEqual(s.remainingMs, 20 * MIN);
     assert.strictEqual(s.running, false);
     assert.strictEqual(s.endAt, null);
-    s = resume(s, T0 + 10 * MIN);
+    s = start(s, T0 + 10 * MIN);
     assert.strictEqual(s.endAt, T0 + 10 * MIN + 20 * MIN); // 暂停的 5 分钟被"退还"
     s = pause(s, T0 + 20 * MIN);
     assert.strictEqual(s.remainingMs, 10 * MIN);
-    s = resume(s, T0 + 60 * MIN);
+    s = start(s, T0 + 60 * MIN);
     assert.strictEqual(s.endAt, T0 + 70 * MIN);
   });
 
@@ -124,7 +125,7 @@ async function main() {
     assert.strictEqual(d1.remainingMs, 20 * MIN);
     assert.ok(Math.abs(d1.progress - 0.2) < 1e-9);
     assert.strictEqual(d1.status, 'focusing');
-    assert.strictEqual(d1.endsAtHHMM, fmtHHMM(T0 + 25 * MIN));
+    assert.strictEqual(d1.endsAtHHMM, formatLocalTime(T0 + 25 * MIN));
     const rest = start(switchMode(s, 'short', T0), T0);
     assert.strictEqual(deriveDisplay(rest, T0 + MIN).status, 'resting');
   });
@@ -211,7 +212,7 @@ async function main() {
     assert.strictEqual(isEnded(s, muchLater), true);
     const { state, harvested } = settle(s, muchLater);
     assert.strictEqual(harvested.durationSec, 1500); // 非墙钟差值 2100
-    assert.strictEqual(state.completedDate, todayKey(s.endAt)); // 归属日按结束时刻
+    assert.strictEqual(state.completedDate, localDateKey(s.endAt)); // 归属日按结束时刻
   });
 
   await test('focusMin 自定义：setFocusMin(45) 后 start/settle 全链路', () => {

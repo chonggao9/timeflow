@@ -51,4 +51,4 @@ npm run android
 
 ## 参与开发
 
-先读[开发规范](AGENTS.md)。依赖和可用命令见 [package.json](package.json)。旧版功能说明见[历史记录](docs/archive/releases.md)。
+先读[开发规范](AGENTS.md)。依赖和可用命令见 [package.json](package.json)。

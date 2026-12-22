@@ -80,5 +80,3 @@ if __name__ == '__main__':
     emblem(1024, 0.66).save(ASSETS / 'adaptive-icon.png')
     play = icon(512)
     play.save(STORE / 'app_icon_512x512.png')
-    play.save(STORE / 'timeflow_icon_512.png')
-    play.save(STORE / 'app_icon_512x512.jpg', quality=98, subsampling=0)

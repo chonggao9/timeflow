@@ -29,8 +29,10 @@ test('Claude 入口只引用共享规则', () => {
   assert.ok(read('AGENTS.md').trim());
 });
 
-test('决策编号在当前记录和历史档案中唯一', () => {
-  const owners = new Map();
+test('决策编号唯一且不复用已撤档编号', () => {
+  const retired = read('docs/decisions/README.md').match(/已撤档编号（不复用） ([\d、]+)/)[1].split('、');
+  const owners = new Map(retired.map(id => [Number(id), '已撤档']));
+  assert.equal(owners.size, retired.length);
   for (const file of documents) {
     for (const [, id] of read(file).matchAll(/^## 决策 (\d+)\b/gm)) {
       const number = Number(id);
@@ -38,7 +40,7 @@ test('决策编号在当前记录和历史档案中唯一', () => {
       owners.set(number, file);
     }
   }
-  assert.ok(owners.size > 0, '未找到决策标题，请检查编号格式');
+  assert.ok(owners.size > retired.length, '未找到决策标题，请检查编号格式');
 });
 
 test('发布说明的版本和 Android 版本代码与 Expo 配置一致', () => {

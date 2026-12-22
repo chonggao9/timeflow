@@ -1,7 +1,7 @@
 import { Scene, Touch } from '../components/Surface';
 import { Ionicons } from '@expo/vector-icons';
 import React from 'react';
-import { Alert, Text, View, Vibration } from 'react-native';
+import { Alert, Vibration } from 'react-native';
 import { useFocusEffect } from '@react-navigation/native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { saveFocusSession, updateFocusSession, deleteFocusSession } from '../storage/store';
@@ -14,7 +14,7 @@ import { useHomeData } from './home/HomeData';
 
 export default function FocusScreen({ navigation, route }) {
   const { t, formatDate } = useI18n();
-  const { colors, layout, isDark, setTheme } = useTheme();
+  const { colors, isDark, setTheme } = useTheme();
   const insets = useSafeAreaInsets();
   const { focus, history, revision, loadToday, tipsEnabled } = useHomeData();
   const scene = route.params?.scene;

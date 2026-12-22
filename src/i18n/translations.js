@@ -335,7 +335,6 @@ export const translations = {
     'pomodoro.pendingLimitDesc': '请先保存上一轮记录',
     'focus_today': '今日专注',
     'focus_more': '更多',
-    'pomodoro.historyTitle': '历史记录',
     'pomodoro.recentGoals': '最近：',
     'pomodoro.customDuration': '自定义专注时长',
 
@@ -479,7 +478,6 @@ export const translations = {
 
     // 我的
     'profile.title': '我的',
-    'profile.subtitle': '个人信息与偏好',
     'profile.nickname': '昵称',
     'profile.defaultNickname': '时空旅行者',
     'profile.nicknamePlaceholder': '给自己起个名字',
@@ -495,7 +493,6 @@ export const translations = {
     'profile.streakDays': '已连续记录 {n} 天',
     'profile.streakDays_one': '已记录 {n} 天',
     'profile.streakToday': '开启探索第一天',
-    'profile.editProfile': '编辑',
     'profile.sectionGeneral': '通用',
     'profile.sectionCheckin': '打卡',
 
@@ -981,7 +978,6 @@ export const translations = {
     'pomodoro.pendingLimitDesc': 'Save pending sessions first',
     'focus_today': 'Focus today',
     'focus_more': 'More',
-    'pomodoro.historyTitle': 'History',
     'pomodoro.recentGoals': 'Recent:',
     'pomodoro.customDuration': 'Custom Duration',
 
@@ -1121,7 +1117,6 @@ export const translations = {
     'trip.endConfirmBody': 'After ending, the next check-in will start a new trip.',
 
     'profile.title': 'Profile',
-    'profile.subtitle': 'Personal info & preferences',
     'profile.nickname': 'Nickname',
     'profile.defaultNickname': 'Time Traveler',
     'profile.nicknamePlaceholder': 'Enter a nickname',
@@ -1137,7 +1132,6 @@ export const translations = {
     'profile.streakDays': 'Logged {n} days in a row',
     'profile.streakDays_one': 'Logged {n} day',
     'profile.streakToday': 'Day 1 of exploration',
-    'profile.editProfile': 'Edit',
     'profile.sectionGeneral': 'General',
     'profile.sectionCheckin': 'Check-in',
 

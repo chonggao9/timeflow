@@ -21,6 +21,7 @@ test('明暗启动背景对应首屏，图标、启动标志与商店母版采�
   const listing = fs.readFileSync(path.join(__dirname, '../store_assets/store_listing_preview.html'), 'utf8');
   assert.match(listing, /src="app_icon_512x512\.png"/);
   assert.match(listing, /href="app_icon_512x512\.png" download="app_icon_512x512\.png"/);
+  assert.doesNotMatch(listing, /screenshot_\d|exportCanvas|exportShot/);
   assert.equal(splash.backgroundColor, light.background);
   assert.equal(splash.dark.backgroundColor, dark.background);
   assert.equal(splash.dark.image, splash.image);
@@ -31,7 +32,6 @@ test('明暗启动背景对应首屏，图标、启动标志与商店母版采�
   for (const [file, size] of [
     [expo.icon, 1024], [adaptive.backgroundImage, 1024], [splash.image, 384],
     ['store_assets/app_icon_master_1254.png', 1254], ['store_assets/app_icon_512x512.png', 512],
-    ['store_assets/timeflow_icon_512.png', 512],
   ]) {
     const data = png(file, size);
     const rgb = offset => '#' + data.toString('hex', offset, offset + 3).toUpperCase();

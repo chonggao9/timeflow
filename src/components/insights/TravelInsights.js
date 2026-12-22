@@ -13,7 +13,7 @@ import { formatLocalTime } from '../../utils/dateUtils';
 import CalendarHeatmap from './CalendarHeatmap';
 import ChartDrilldownList from './ChartDrilldownList';
 import ModeIcon from '../ModeIcon';
-import { radius, shadow, typography } from '../../theme';
+import { radius, typography } from '../../theme';
 
 export default function TravelInsights({
   travelRecords = [],

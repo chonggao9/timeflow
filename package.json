@@ -60,8 +60,7 @@
   "devDependencies": {
     "@babel/core": "^7.20.0",
     "babel-plugin-react-compiler": "^19.0.0-beta-ebf51a3-20250411",
-    "dotenv": "^16.4.7",
-    "patch-package": "^8.0.1"
+    "dotenv": "^16.4.7"
   },
   "overrides": {
     "expo-font": "~13.3.2"

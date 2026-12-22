@@ -1,7 +1,5 @@
 // @ts-check
-import { formatLocalTime, localDateKey as todayKey } from '../utils/dateUtils.js';
-
-export { formatLocalTime as fmtHHMM } from '../utils/dateUtils.js';
+import { formatLocalTime, localDateKey } from '../utils/dateUtils.js';
 
 // 番茄专注状态机（纯函数）。
 // 持久化于 AsyncStorage（见 stateStore.js），以 endAt 时间戳为准，杀进程可恢复。
@@ -33,8 +31,6 @@ export function durationMs(state) {
   return baseMs + (state.extraMs || 0);
 }
 
-export { todayKey };
-
 /**
  * @param {object} [opts]
  * @returns {import('../types').PomodoroState}
@@ -52,7 +48,7 @@ export function createState(opts = {}) {
     updatedAt: now,
     focusMin,
     extraMs: 0,
-    completedDate: now ? todayKey(now) : null,
+    completedDate: now ? localDateKey(now) : null,
     settledEndAt: null,
     sessionId: null,
     startTs: null,
@@ -68,7 +64,7 @@ export function createState(opts = {}) {
 
 function withDay(state, now) {
   // completedToday 跨天惰性归零（不落盘也可，显示层同样补正）
-  const key = todayKey(now);
+  const key = localDateKey(now);
   if (state.completedDate !== key) {
     return { ...state, completedToday: 0, completedDate: key };
   }
@@ -94,8 +90,6 @@ export function start(state, now, sessionId = null) {
     notifId: null,
   };
 }
-
-export const resume = start; // 语义别名：用 remainingMs 重新起算 endAt
 
 export function pause(state, now) {
   if (!state.running) return state;
@@ -210,7 +204,7 @@ export function settle(state, now) {
       runMs: null,
       blocked: false,
       completedToday: s.completedToday + 1,
-      completedDate: todayKey(endedAt),
+      completedDate: localDateKey(endedAt),
       remainingMs: nextMode === 'focus' ? s.focusMin * 60 * 1000 : nextMode === 'short' ? SHORT_MS : LONG_MS,
       pendingHarvests: queue,
     };
@@ -333,7 +327,7 @@ export function normalizeState(raw, now, opts = {}) {
   const s = createState(ctx);
   s.sessionId = raw.sessionId || `focus-${raw.startTs}`;
   s.startTs = raw.startTs;
-  s.completedDate = todayKey(now);
+  s.completedDate = localDateKey(now);
 
   if (raw.phase === 'running') {
     const endAt = raw.startTs + total + pausedTotal;

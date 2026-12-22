@@ -1,13 +1,15 @@
 const assert = require('node:assert/strict');
 const test = require('node:test');
 const { formatLocalTime, localDateKey } = require('../src/utils/dateUtils.js');
-const { fmtHHMM, todayKey } = require('../src/pomodoro/engine.js');
+const { createState, start, deriveDisplay } = require('../src/pomodoro/engine.js');
 const { formatShortDuration } = require('../src/utils/analytics.js');
 const { formatDuration } = require('../src/utils/stats.js');
 
-test('本地时刻固定为 HH:mm，番茄旧导出指向同一实现', () => {
-  assert.equal(fmtHHMM, formatLocalTime);
-  assert.equal(todayKey, localDateKey);
+test('本地时刻固定为 HH:mm，番茄跨午夜时区分开始日期与结束时刻', () => {
+  const now = +new Date(2026, 0, 2, 23, 55);
+  const state = start(createState({ now, focusMin: 10 }), now);
+  assert.equal(state.completedDate, '2026-01-02');
+  assert.equal(deriveDisplay(state, now).endsAtHHMM, '00:05');
   assert.equal(localDateKey(+new Date(2026, 0, 2, 0, 5)), '2026-01-02');
   assert.equal(formatLocalTime(new Date(2026, 0, 2, 0, 5)), '00:05');
   assert.equal(formatLocalTime(new Date(2026, 0, 2, 9, 7).getTime()), '09:07');
