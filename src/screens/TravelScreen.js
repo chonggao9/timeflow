@@ -1,6 +1,8 @@
+import { Btn, Dialog } from '../components/Controls';
 import { Scene, Touch } from '../components/Surface';
 import React, { useState, useEffect, useMemo } from 'react';
 import {
+  View,
   Text,
   StyleSheet,
   Alert,
@@ -16,7 +18,8 @@ import {
   updateTripName,
   getLastMode,
 } from '../storage/store';
-import { groupTripRecords } from '../utils/travelRules';
+import { formatLocalTime } from '../utils/dateUtils';
+import { groupTripRecords, isPlaceholderName } from '../utils/travelRules';
 import { getTimeContextPlaceOptions } from '../utils/travelInsights';
 import { useTheme } from '../theme/ThemeContext';
 import { useI18n } from '../i18n/LanguageContext';
@@ -136,11 +139,6 @@ export default function TravelScreen() {
     await loadToday();
   };
 
-  const handleModalEndTrip = () => {
-    if (renameTarget?.tripId) handleDirectEndTrip(renameTarget.tripId);
-    setRenameTarget(null);
-  };
-
   // ---- 行内快捷设常用地点 ----
   const handleQuickName = async (recordId, placeName) => {
     await updateRecord(recordId, { locationName: placeName });
@@ -197,6 +195,16 @@ export default function TravelScreen() {
       .map((group) => ({ ...group, name: names.get(group.tripId) || null }));
   }, [travelRecords, trips]);
 
+  const activeStops = tripGroups.find(group => group.tripId === activeTripId)?.records;
+  const lastStop = activeStops?.[activeStops.length - 1];
+  const [endingTrip, setEndingTrip] = useState(null);
+  const confirmEndTrip = () => {
+    if (lastStop && !savingPoint.current && !loading && !success) setEndingTrip(activeTripId);
+  };
+  useEffect(() => {
+    if (!focused || endingTrip !== activeTripId || !lastStop) setEndingTrip(null);
+  }, [focused, endingTrip, activeTripId, lastStop]);
+
   const travelDurationSec = useMemo(() => {
     if (travelRecords.length < 2) return 0;
     const minT = Math.min(...travelRecords.map((r) => r.timestamp));
@@ -242,7 +250,7 @@ export default function TravelScreen() {
         onShowMap={setMapTrip}
         onShowReceipt={setReceiptTrip}
         onChangeSegmentMode={setSegmentTarget}
-        onEndTrip={handleDirectEndTrip}
+        onEndTrip={confirmEndTrip}
         onRenameTrip={setRenameTripTarget}
         onAddStopBetween={setBackfill}
         onQuickName={handleQuickName}
@@ -271,12 +279,37 @@ export default function TravelScreen() {
         visible={focused && !!renameTarget}
         record={renameTarget}
         commonPlaces={commonPlaces}
-        hasActiveTrip={activeTripId !== null && renameTarget?.tripId === activeTripId}
+        isLastActiveStop={!!lastStop && renameTarget?.id === lastStop.id}
         onSave={handleSavePointEdit}
         onDelete={handleDeletePoint}
-        onEndTrip={handleModalEndTrip}
+        onEndTrip={confirmEndTrip}
         onClose={() => setRenameTarget(null)}
       />
+
+      {endingTrip && endingTrip === activeTripId && lastStop && (
+        <Dialog visible={focused} busy={loading} onClose={() => setEndingTrip(null)}>
+          <Text accessibilityRole="header" style={{ color: colors.textPrimary, fontSize: 19, fontWeight: '700' }}>
+            {t('trip.endConfirmTitle')}
+          </Text>
+          <View style={{ backgroundColor: colors.surfaceSecondary, borderRadius: 14, padding: 14, gap: 6 }}>
+            <Text style={{ color: colors.primaryStrong, fontWeight: '600', fontSize: 13 }}>{t('map.end')}</Text>
+            <Text style={{ color: colors.textPrimary, fontWeight: '600', fontSize: 17 }}>
+              {isPlaceholderName(lastStop.locationName) ? t('common.unnamed') : lastStop.locationName}
+            </Text>
+            <Text style={{ color: colors.textSecondary, fontSize: 14 }}>
+              {formatLocalTime(lastStop.timestamp)} · {t('map.stops', { n: activeStops.length })}
+            </Text>
+          </View>
+          <Text style={{ color: colors.textSecondary, fontSize: 14 }}>{t('trip.endConfirmBody')}</Text>
+          <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 10 }}>
+            <Btn variant="secondary" label={t('common.cancel')} disabled={loading} onPress={() => setEndingTrip(null)} />
+            <Btn label={t('trip.end')} loading={loading} onPress={() => handleDirectEndTrip(endingTrip, () => {
+              setEndingTrip(null);
+              setRenameTarget(null);
+            })} />
+          </View>
+        </Dialog>
+      )}
 
       {/* 修改路段出行方式抽屉 */}
       <SegmentModeSheet

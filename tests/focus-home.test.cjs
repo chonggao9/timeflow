@@ -14,11 +14,13 @@ test('首页与统计共用累计规则，提前结束只计时长', () => {
   assert.equal(translate('en', 'insights.rangeTotalPomodoros', { n: 1 }), '1 Pomodoro in total');
 });
 
-test('四个常用时长、更多预设与自定义输入共享 2–120 分钟范围', () => {
+test('专注首页时长范围 2–120 分钟，历史入口唯一，目标与分类仅在完成时应用', () => {
   const state = [];
   let cursor;
   const jsx = (type, props) => ({ type, props });
   const selected = [];
+  const changes = [];
+  const openHistory = () => changes.push('history');
   const { default: Idle } = loadWithAdapters('src/components/pomodoro/FocusIdleView.js', {
     'react/jsx-runtime': { jsx, jsxs: jsx },
     react: { useState(initial) {
@@ -28,7 +30,7 @@ test('四个常用时长、更多预设与自定义输入共享 2–120 分钟�
     } },
     'react-native': {
       StyleSheet: { create: styles => styles }, useWindowDimensions: () => ({ height: 600, width: 320 }),
-      TouchableOpacity: 'press', Text: 'text',
+      TouchableOpacity: 'press', Text: 'text', TextInput: 'input',
     },
     'react-native-reanimated': {}, 'react-native-gesture-handler': {}, '@expo/vector-icons': {},
     '../Controls': { Btn: 'btn', Field: 'field', Dialog: 'dialog' },
@@ -46,7 +48,8 @@ test('四个常用时长、更多预设与自定义输入共享 2–120 分钟�
       if (node.type !== 'dialog' || node.props.visible) visit(node.props.children);
     }
     visit(Idle({ colors: {}, selectedCategoryMeta: { color: '#3A62D8', name: 'Work' }, t: (key, params) => translate('en', key, params), durationMin: 37,
-      todayCount: 0, goalName: '', onSelectDuration: value => selected.push(value) }));
+      todayCount: 0, goalName: 'Read', category: 'work', onOpenHistory: openHistory,
+      onChangeGoal: goal => changes.push(goal), onSelectCategory: key => changes.push(key), onSelectDuration: value => selected.push(value) }));
     return nodes;
   }
   const minutes = () => render().filter(n => n.type === 'press' && /^\d+ min$/.test(n.props.accessibilityLabel))
@@ -69,6 +72,21 @@ test('四个常用时长、更多预设与自定义输入共享 2–120 分钟�
   assert.equal(dial.props.ratio, 37 / 60);
   dial.props.onEdit();
   assert.equal(render().filter(n => n.props.accessibilityRole === 'radio').length, 6);
+  assert.equal(render().filter(n => n.props.onPress === openHistory).length, 1);
+  const categories = require('../src/utils/focusCategories.js').FOCUS_CATEGORIES;
+  const index = categories.findIndex(c => c.key !== 'work');
+  const edit = () => {
+    render().find(n => n.type === 'input').props.onChangeText('Code');
+    render().filter(n => n.props.accessibilityRole === 'radio')[index].props.onPress();
+    assert.deepEqual(changes, []);
+  };
+  edit();
+  render().find(n => n.type === 'dialog' && n.props.visible).props.onClose();
+  dial.props.onEdit();
+  assert.equal(render().find(n => n.type === 'input').props.value, 'Read');
+  edit();
+  render().find(n => n.props.label === translate('en', 'common.done')).props.onPress();
+  assert.deepEqual(changes, ['Code', categories[index].key]);
 });
 
 test('背景声音显示八个本地化名称，小屏或大字切换两列，关闭不误选', () => {

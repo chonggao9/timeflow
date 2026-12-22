@@ -2,7 +2,7 @@ const assert = require('node:assert/strict');
 const test = require('node:test');
 const { loadWithAdapters } = require('./fixtures/load-with-adapters.cjs');
 
-function mount(activeTripId, requestForegroundPermission = async () => false) {
+function mount(activeTripId, requestForegroundPermission = async () => false, alert = assert.fail) {
   const calls = [];
   const undo = [];
   const { useTripCheckIn } = loadWithAdapters('src/screens/home/useTripCheckIn.js', {
@@ -15,9 +15,9 @@ function mount(activeTripId, requestForegroundPermission = async () => false) {
     'react-native': {
       Animated: { Value: class {} },
       Vibration: { vibrate() {} },
-      Alert: { alert: assert.fail },
+      Alert: { alert },
     },
-    '../../storage/store': { setLastMode: async () => {} },
+    '../../storage/store': { setLastMode: async () => {}, endTrip: async id => calls.push(id) },
     '../../services/quickCheckIn': {
       quickCheckIn: async options => {
         calls.push(options);
@@ -66,4 +66,13 @@ test('权限弹窗停留超过五秒仍能获得完整撤销时间', async t => 
   await new Promise(resolve => setImmediate(resolve));
   assert.equal(undo.length, 1);
   assert.equal(undo[0].expiresAt, Date.now() + 5000);
+});
+
+test('显式结束仅在写入后关闭编辑，重复确认只写一次并提供撤销', async () => {
+  const { actions, calls, undo } = mount('active');
+  const submit = () => actions.handleDirectEndTrip('active', () => calls.push('closed'));
+  assert.deepEqual(calls, []);
+  await Promise.all([submit(), submit()]);
+  assert.deepEqual(calls, ['active', 'closed', 'cancel']);
+  assert.equal(undo[0].type, 'endTrip');
 });

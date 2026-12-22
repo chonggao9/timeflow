@@ -1,3 +1,4 @@
+// @ts-check
 import { Linking } from 'react-native';
 import Constants from 'expo-constants';
 
@@ -11,10 +12,12 @@ function getAppVersion() {
 }
 
 // "1.0.1" / "v1.0.1" -> [1,0,1]
+/** @param {string} v */
 function parseVersion(v) {
   return String(v).replace(/^v/i, '').split('.').map(n => parseInt(n, 10) || 0);
 }
 // 版本后缀，如 1.0.18-eas8 -> "eas8"。用于宽松规则：核心版本相同时，有后缀视为新版本。
+/** @param {string} v */
 function parseSuffix(v) {
   const s = String(v).replace(/^v/i, '');
   const i = s.indexOf('-');
@@ -25,6 +28,7 @@ function parseSuffix(v) {
 // 1. 核心版本号逐段比较，大的新；
 // 2. 核心相同但 a 带后缀、b 不带 → a 视为新（如 1.0.18-eas8 > 1.0.18）；
 //    后缀都存在则按字典序判，都不带后缀则视为相同（无更新）。
+/** @param {string} a @param {string} b */
 function isNewer(a, b) {
   const A = parseVersion(a), B = parseVersion(b);
   const len = Math.max(A.length, B.length);
@@ -41,28 +45,31 @@ function isNewer(a, b) {
   return false;                    // 都不带后缀且核心相同 → 无更新
 }
 
-// 检查是否有新版本。出错/无新版返回 null，静默失败不打扰用户。
-export async function checkForUpdate() {
-  if (__DEV__) return null; // 开发模式跳过，避免 Expo Go 里误弹
+// 自动检查由启动流程静默处理错误，手动检查需要区分请求失败与确实没有新版。
+export async function checkForUpdate({ manual = false } = {}) {
+  if (__DEV__ && !manual) return null;
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), 15000);
   try {
     const res = await fetch(`https://api.github.com/repos/${REPO}/releases/latest`, {
       headers: { Accept: 'application/vnd.github+json', 'User-Agent': 'timeflow-app' },
-    });
-    if (!res.ok) return null;
+      signal: controller.signal,
+    }).catch(() => { throw new Error('UPDATE_NETWORK'); });
+    if (!res.ok) throw new Error('UPDATE_SERVICE');
     const release = await res.json();
     const latestVersion = String(release.tag_name || '').replace(/^v/i, '');
+    if (!/^\d+(?:\.\d+)*(?:[-+].+)?$/.test(latestVersion)) throw new Error('UPDATE_SERVICE');
+    const current = getAppVersion();
+    if (!isNewer(latestVersion, current)) return null;
     const asset = (release.assets || []).find(a => /\.apk$/i.test(a.name)) || (release.assets || [])[0];
     const downloadUrl = asset ? asset.browser_download_url : (release.html_url || '');
-    const current = getAppVersion();
-    if (latestVersion && isNewer(latestVersion, current)) {
-      return { currentVersion: current, latestVersion, downloadUrl, releaseUrl: release.html_url || downloadUrl };
-    }
-    return null;
-  } catch (e) {
-    return null;
+    return { currentVersion: current, latestVersion, downloadUrl, releaseUrl: release.html_url || downloadUrl };
+  } finally {
+    clearTimeout(timer);
   }
 }
 
+/** @param {NonNullable<Awaited<ReturnType<typeof checkForUpdate>>>} updateInfo */
 export async function openUpdateUrl(updateInfo) {
   if (!updateInfo) return;
   const playUrl = 'market://details?id=com.chonggao.timeflow';

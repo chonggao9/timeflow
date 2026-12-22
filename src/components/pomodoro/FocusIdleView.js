@@ -42,11 +42,11 @@ export default function FocusIdleView({
   ambientPicker,
   onOpenHistory,
 }) {
-  // P1-1 折叠「这次做什么」，默认折叠
   const { height, width, fontScale = 1 } = useWindowDimensions();
   const layout = layoutForWidth(width);
   const hint = t('pomodoro.customDurHint', { min: FOCUS_MIN_LIMIT, max: FOCUS_MAX_LIMIT });
-  const [isTaskExpanded, setIsTaskExpanded] = useState(false);
+  const [draftGoal, setDraftGoal] = useState(null);
+  const [draftCategory, setDraftCategory] = useState(category);
 
   // 自定义时长弹窗
   const [showCustomModal, setShowCustomModal] = useState(false);
@@ -76,7 +76,7 @@ export default function FocusIdleView({
     return (
       <Touch key={minutes} accessibilityRole="button" accessibilityState={{ selected }}
         accessibilityLabel={minutes + ' ' + t('common.minutes')}
-        style={[styles.presetChip, { width: '30%', flexGrow: 0 },
+        style={[styles.presetChip, { width: width < 360 || fontScale > 1.15 ? '46%' : '30%', flexGrow: 0 },
           { backgroundColor: selected ? colors.primary : colors.surfaceSecondary }]}
         onPress={() => { onSelectDuration(minutes); setShowCustomModal(false); }}>
         <Text style={[styles.presetText, { color: selected ? colors.onPrimary : colors.textPrimary }]}>{minutes}</Text>
@@ -105,16 +105,16 @@ export default function FocusIdleView({
         <TextInput
           style={[styles.goalInput, { color: colors.textPrimary }]}
           accessibilityLabel={t('pomodoro.notePlaceholder')}
-          value={goalName}
-          onChangeText={onChangeGoal}
+          value={draftGoal ?? ''}
+          onChangeText={setDraftGoal}
           placeholder={t('pomodoro.notePlaceholder')}
           placeholderTextColor={colors.textSecondary}
           maxLength={40}
           returnKeyType="done"
         />
-        {goalName.length > 0 && (
+        {!!draftGoal && (
           <Touch accessibilityRole="button" accessibilityLabel={t('pomodoro_clearGoal')}
-            onPress={() => onChangeGoal('')} style={{ width: 48, minHeight: 48, alignItems: 'center', justifyContent: 'center' }}>
+            onPress={() => setDraftGoal('')} style={{ width: 48, minHeight: 48, alignItems: 'center', justifyContent: 'center' }}>
             <Ionicons name="close-circle" size={16} color={colors.textSecondary} />
           </Touch>
         )}
@@ -138,7 +138,7 @@ export default function FocusIdleView({
                   },
                 ]}
                 accessibilityRole="button"
-                onPress={() => onChangeGoal(rg)}
+                onPress={() => setDraftGoal(rg)}
                 activeOpacity={0.7}
               >
                 <Text
@@ -186,10 +186,16 @@ export default function FocusIdleView({
     </Dialog>
   );
 
-  const edit = () => setIsTaskExpanded(true);
-  const close = () => setIsTaskExpanded(false);
-  const iconCircle = { width: 36, minHeight: 36, borderRadius: 99, backgroundColor: colors.surfaceSecondary, alignItems: 'center', justifyContent: 'center' };
-  const pillHitSlop = { top: 6, bottom: 6, left: 6, right: 6 };
+  const edit = () => {
+    setDraftGoal(goalName);
+    setDraftCategory(category);
+  };
+  const close = () => setDraftGoal(null);
+  const apply = () => {
+    onChangeGoal(draftGoal);
+    if (draftCategory !== category) onSelectCategory(draftCategory);
+    close();
+  };
   const goal = currentGoalTrimmed || t('pomodoro.foldGoalSummaryEmpty');
   return (
     <View style={{ flex: 1, width: '100%', maxWidth: 540, alignSelf: 'center' }}>
@@ -202,27 +208,26 @@ export default function FocusIdleView({
         justifyContent: 'space-between',
         gap: 10,
       }}>
-        <Touch style={{ flex: 1, gap: 3 }} hitSlop={pillHitSlop} accessibilityRole="button" onPress={onOpenHistory}>
-          {!!dateLabel && (
-            <Text style={{ color: colors.textSecondary, fontSize: 12, fontWeight: '500', letterSpacing: 0.2 }}>
-              {dateLabel}
-            </Text>
-          )}
-          <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
-            <View style={{ width: 7, height: 7, borderRadius: 99, backgroundColor: colors.accent }} />
-            <Text style={{ flex: 1, fontSize: 13.5, color: colors.textPrimary }}>
-              {t('focus_today')} <Text style={{ fontWeight: '600' }}>{todayDuration}</Text>
-              <Text style={{ fontSize: 12.5, color: colors.textSecondary }}>{' · ' + t('insights.rangeTotalPomodoros', { n: todayCount })}</Text>
-            </Text>
+        <Touch style={{ flex: 1, minHeight: 48, flexDirection: 'row', alignItems: 'center', gap: 8 }}
+          accessibilityRole="button" onPress={onOpenHistory}>
+          <View style={{ flex: 1, gap: 3 }}>
+            {!!dateLabel && (
+              <Text style={{ color: colors.textSecondary, fontSize: 12, fontWeight: '500', letterSpacing: 0.2 }}>
+                {dateLabel}
+              </Text>
+            )}
+            <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
+              <View style={{ width: 7, height: 7, borderRadius: 99, backgroundColor: colors.accent }} />
+              <Text style={{ flex: 1, fontSize: 13.5, color: colors.textPrimary }}>
+                {t('focus_today')} <Text style={{ fontWeight: '600' }}>{todayDuration}</Text>
+                <Text style={{ fontSize: 12.5, color: colors.textSecondary }}>{' · ' + t('insights.rangeTotalPomodoros', { n: todayCount })}</Text>
+              </Text>
+            </View>
           </View>
+          <Text style={{ maxWidth: '35%', color: colors.primaryStrong, fontSize: 13, fontWeight: '500' }}>{t('insights.history')}</Text>
+          <Ionicons name="chevron-forward" size={15} color={colors.primaryStrong} />
         </Touch>
-        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
-          <Touch style={iconCircle} hitSlop={pillHitSlop} accessibilityRole="button"
-            accessibilityLabel={t('pomodoro.historyTitle')} onPress={onOpenHistory}>
-            <Ionicons name="time-outline" size={17} color={colors.textPrimary} />
-          </Touch>
-          {themeAction}
-        </View>
+        {themeAction}
       </View>
 
       <ScrollView
@@ -284,12 +289,12 @@ export default function FocusIdleView({
       <View style={{ paddingHorizontal: layout.inset + 2, paddingTop: 2, paddingBottom: 14 }}>
         <Btn label={t('pomodoro.startFocus')} onPress={onStartFocus} />
       </View>
-      <Dialog sheet visible={isTaskExpanded} onClose={close}>
+      <Dialog sheet visible={draftGoal !== null} onClose={close}>
         <Text accessibilityRole="header" style={{ color: colors.textPrimary, ...typography.heading }}>{t('home.renameFocusTitle')}</Text>
         {goalFields}
         <View style={[styles.presets, { marginVertical: 8 }]}>
           {FOCUS_CATEGORIES.map(item => {
-            const checked = category === item.key;
+            const checked = draftCategory === item.key;
             return (
               <Touch key={item.key} accessibilityRole="radio" accessibilityState={{ checked }}
                 style={[styles.presetChip, {
@@ -300,14 +305,19 @@ export default function FocusIdleView({
                   borderColor: checked ? item.color : 'transparent',
                   backgroundColor: checked ? colors.primaryTint : colors.surfaceSecondary,
                 }]}
-                onPress={() => onSelectCategory(item.key)}>
-                <View style={{ width: 7, height: 7, borderRadius: 99, backgroundColor: item.color }} />
-                <Text style={{ color: colors.textPrimary, fontWeight: checked ? '600' : '500', fontSize: 13 }}>{t(item.i18nKey)}</Text>
+                onPress={() => setDraftCategory(item.key)}>
+                {checked
+                  ? <Ionicons name="checkmark" size={15} color={colors.primaryStrong} />
+                  : <View style={{ width: 7, height: 7, borderRadius: 99, backgroundColor: item.color }} />}
+                <Text style={{ flexShrink: 1, color: colors.textPrimary, fontWeight: checked ? '600' : '500', fontSize: 13 }}>{t(item.i18nKey)}</Text>
               </Touch>
             );
           })}
         </View>
-        <Btn label={t('common.done')} onPress={close} />
+        <View style={{ flexDirection: 'row', gap: 10 }}>
+          <Btn variant="ghost" label={t('common.cancel')} onPress={close} />
+          <Btn label={t('common.done')} onPress={apply} />
+        </View>
       </Dialog>
       {customDialog}
     </View>

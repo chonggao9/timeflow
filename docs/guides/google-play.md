@@ -11,6 +11,8 @@
 
 ## 定位迁移后的首次构建
 
+品牌资源由项目根目录执行 `python -B scripts/generate_app_icons.py` 和 `python -B scripts/generate_splash.py` 生成，需要 Pillow。前者重建桌面图标、渐变背景、透明前景、高清母版和商店图标，后者重建透明启动标志。两个脚本只写入 `assets/` 和 `store_assets/`，由 Expo 预构建生成原生资源。变更启动模块或图标后应在独立目录重新预构建并安装原生包，按[品牌与启动验收](../specs/ui-ux.md)检查。商店预览中折叠的旧版截图只供参考，上传前换为候选版本截图。
+
 旧工作区可能保留高德链接、expo-location 安装目录或旧的原生注册表。使用新检出的候选提交与锁文件安装依赖，在独立目录生成原生工程。不要直接沿用旧 android 目录或覆盖本地签名文件。仅更新 JS 无法安装新定位模块。
 
 用 `npx expo-modules-autolinking resolve --platform android` 核对 timeflow-location 注册，检查 Gradle 的 releaseRuntimeClasspath 与合并清单。应有 Google Play services location 和精确、近似前台权限，不应有旧定位 SDK 或后台定位权限。按[定位规格](../specs/location.md)在有、无 Google Play 服务的设备上分别验证。

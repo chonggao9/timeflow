@@ -64,9 +64,10 @@ test('专注撤销条独立于滚动内容，过期后不占空间', () => {
   assert.equal(render(0)[1], false);
 });
 
-test('统计首次读取失败显示重试，刷新失败不继续展示旧数值，重试可复用未变快照', async () => {
+test('统计失败隐藏旧数值并支持重试，批量改名核对范围、版本和重复提交', async () => {
   const slots = [];
-  let cursor, onFocus, result;
+  let cursor, onFocus, result, revision = 'v1';
+  const writes = [];
   const adapters = harness();
   const { default: Screen } = loadWithAdapters('src/screens/InsightsScreen.js', {
     'react/jsx-runtime': adapters['react/jsx-runtime'],
@@ -84,24 +85,31 @@ test('统计首次读取失败显示重试，刷新失败不继续展示旧数�
     '@react-navigation/native': { useFocusEffect: fn => { onFocus = fn; } },
     'react-native-safe-area-context': { useSafeAreaInsets: () => ({ top: 0, bottom: 0 }) },
     '@react-native-async-storage/async-storage': {}, '@expo/vector-icons': {},
-    '../storage/store': { async readInsightsSnapshot(revision) {
+    '../storage/store': { getDataRevision: async () => revision,
+      async renameFocusTask(...args) {
+        writes.push(args);
+        if (writes.length === 1) throw Error('write failed');
+      },
+      async readInsightsSnapshot(revision) {
       if (result === undefined) throw Error('read failed');
       if (result === null) assert.equal(revision, 'v1');
       return result;
     } },
     '../theme': require('../src/theme.js'), '../theme/ThemeContext': { useTheme: () => ({ colors: {}, layout: { inset: 12 } }) },
-    '../i18n/LanguageContext': adapters['../../i18n/LanguageContext'],
-    '../utils/focusRules': {}, '../utils/travelInsights': { filterTravelRecords: () => [] },
+    '../i18n/LanguageContext': { useI18n: () => ({ t: (key, params) => translate('en', key, params) }) },
+    '../utils/focusRules': require('../src/utils/focusRules.js'),
+    '../utils/analytics': require('../src/utils/analytics.js'), '../utils/travelInsights': { filterTravelRecords: () => [] },
     '../utils/stats': { computePathStats: () => [] }, '../components/Surface': {},
-    '../components/Controls': { Btn: 'btn' }, '../components/insights/FocusInsights': 'focus',
+    '../components/Controls': { Btn: 'btn', Dialog: 'dialog', Field: 'field' }, '../components/insights/FocusInsights': 'focus',
     '../components/insights/TravelInsights': {}, '../components/insights/TravelHistoryModal': {},
     '../components/FocusHistoryModal': {}, './RouteMapScreen': {}, '../components/TripReceiptModal': {},
     '../components/TripDetailView': {},
   });
-  const content = () => {
+  const render = () => {
     cursor = 0;
-    return Screen({}).props.children.find(n => n?.type === 'scroll').props.children.at(-1);
+    return Screen({}).props.children;
   };
+  const content = () => render().find(n => n?.type === 'scroll').props.children.at(-1);
   assert.equal(content().type, 'spinner');
   for (const next of [{ revision: 'v1', focusSessions: [{ id: 1 }], records: [] }, null]) {
     result = undefined;
@@ -116,6 +124,35 @@ test('统计首次读取失败显示重试，刷新失败不继续展示旧数�
     assert.equal(content().type, 'focus');
     assert.equal(content().props.focusSessions[0].id, 1);
   }
+
+  revision = 'v2';
+  result = { revision, records: [], focusSessions: [
+    { goalName: ' Read ', timestamp: Date.now() }, { goalName: 'Read', timestamp: 1 },
+    { goalName: 'Other', timestamp: 1 },
+  ] };
+  onFocus();
+  await new Promise(resolve => setImmediate(resolve));
+  content().props.onRenameTask('Read');
+  const dialog = () => render().find(n => n?.type === 'dialog' && n.props.visible)?.props;
+  const field = () => dialog().children.find(n => n?.type === 'field').props;
+  const save = () => dialog().children.at(-1).props.children.at(-1).props;
+  assert.equal(save().label, 'Rename 2 sessions');
+  assert.ok(dialog().children.some(n => n?.props?.children === '1 session is outside this date range.'));
+  field().onChangeText('Study');
+  const submit = save().onPress;
+  const pending = submit();
+  assert.equal(dialog().busy, true);
+  await Promise.all([pending, submit()]);
+  assert.deepEqual(writes, [['Read', 'Study']]);
+  assert.equal(field().value, 'Study');
+  revision = 'v3';
+  result = { ...result, revision, focusSessions: result.focusSessions.slice(0, 1) };
+  await save().onPress();
+  assert.equal(writes.length, 1);
+  assert.equal(save().label, 'Rename 1 session');
+  await save().onPress();
+  assert.equal(writes.length, 2);
+  assert.equal(dialog(), undefined);
 });
 
 test('未访问的页签不消耗提示，跳过和重进不重复展示，两项任务独立', async () => {

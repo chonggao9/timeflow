@@ -1,10 +1,11 @@
 // Apple 浅色、深色与专注沉浸模式
+const brandGradient = ['#2B50EC', '#4F46E5'];
 const palette = {
   light: {
     background: '#F5F6FA', card: '#FFFFFF', surfaceSecondary: '#EEF1F7',
     hairline: 'rgba(15,23,42,0.058)', divider: '#DFE4EF', glass: 'rgba(255,255,255,0.88)',
     textPrimary: '#0F172A', textSecondary: '#526077',
-    blue: '#3B63FB', primary2: '#6366F1', primaryTint: '#E8EDFF',
+    blue: brandGradient[0], primary2: brandGradient[1], primaryTint: '#E8EDFF',
     primary: '#294ACA', primaryStrong: '#243EAC', onPrimary: '#FFFFFF', accent: '#10B981',
     land: '#E8EEF5', water: '#CBDDF2', park: '#D6EBDD', road: '#FFFFFF',
   },
@@ -108,9 +109,9 @@ export function createThemeColors(isDark = false, immersive = false) {
     infoBg: isDark ? '#22303F' : '#E7EFFB',
     feedback: t.textPrimary, onFeedback: t.background,
     feedbackAction: isDark ? '#243EAC' : '#A1B8FF',
-    buttonShade: 'rgba(0,0,30,0.04)', violet: '#8B5CF6',
-    gradient: ['#2B50EC', '#4F46E5'],
-    wash: [mix('#2B50EC', t.card, 0.1), mix('#10B981', t.card, 0.08)],
+    buttonShade: 'rgba(0,0,30,0.04)',
+    gradient: brandGradient,
+    wash: [mix(brandGradient[0], t.card, 0.1), mix('#10B981', t.card, 0.08)],
   };
   const shadow = makeShadows(colors, isDark);
   const panel = {

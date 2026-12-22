@@ -61,3 +61,50 @@ test('窄屏或大字体下长站名可完整换行，状态标签与站名在�
     assert.ok(nodes(row).some(n => n.props.children === 'home.tripCurrent'));
   }
 });
+
+test('编辑中间站不提供结束，末站草稿未保存时保留输入并阻止结束', () => {
+  const jsx = (type, props) => ({ type, props });
+  const record = { timestamp: 1000, mode: 'walk', locationName: 'A' };
+  const slots = [];
+  const calls = [];
+  let cursor, initialized;
+  const { default: Sheet } = loadWithAdapters('src/components/travel/PointEditSheet.js', {
+    'react/jsx-runtime': { jsx, jsxs: jsx },
+    react: {
+      useEffect(fn) { if (!initialized) fn(); initialized = true; },
+      useState(initial) {
+        const i = cursor++;
+        if (!(i in slots)) slots[i] = initial;
+        return [slots[i], value => { slots[i] = typeof value === 'function' ? value(slots[i]) : value; }];
+      },
+    },
+    'react-native': { StyleSheet: { create: s => s }, Alert: { alert: key => calls.push(key) } },
+    '@expo/vector-icons': {}, '../Surface': { Touch: 'press' }, '../ModeIcon': {},
+    '../Controls': { Field: 'input' }, '../../theme/ThemeContext': { useTheme: () => ({ colors: {} }) },
+    '../../i18n/LanguageContext': { useI18n: () => ({ t: key => key }) },
+    '../../utils/travelRules': require('../src/utils/travelRules.js'),
+    '../../utils/stats': require('../src/utils/stats.js'), '../../utils/dateUtils': require('../src/utils/dateUtils.js'),
+  });
+  function render(last) {
+    cursor = 0;
+    const nodes = [];
+    function visit(node) {
+      if (Array.isArray(node)) return node.forEach(visit);
+      if (!node?.props) return;
+      nodes.push(node);
+      visit(node.props.children);
+    }
+    visit(Sheet({ visible: true, record, isLastActiveStop: last, onEndTrip: () => calls.push('end') }));
+    return nodes;
+  }
+  const button = (last, key) => render(last).find(n => n.type === 'press'
+    && [n.props.children].flat().some(child => child?.props?.children === key));
+  button(false, 'home.editMore').props.onPress();
+  assert.equal(button(false, 'trip.markAsEnd'), undefined);
+  button(true, 'trip.markAsEnd').props.onPress();
+  const field = () => render(true).find(n => n.type === 'input').props;
+  field().onChangeText('B');
+  button(true, 'trip.markAsEnd').props.onPress();
+  assert.equal(field().value, 'B');
+  assert.deepEqual(calls, ['end', 'trip_saveFirst']);
+});

@@ -9,27 +9,29 @@
   <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&family=Noto+Sans+SC:wght@400;500;700;800&display=swap" rel="stylesheet">
   <style>
     :root {
-      --bg: #0F1115;
-      --surface: #181B22;
-      --surface-card: #20242E;
-      --primary: #FF6B6B;
-      --primary-strong: #F24E4E;
-      --primary-soft: rgba(255, 107, 107, 0.15);
-      --text: #F3F5F8;
-      --text-sub: #9EABB8;
-      --text-muted: #647080;
-      --border: #2B313E;
+      --bg: #090B10;
+      --surface: #131620;
+      --surface-card: #1B2030;
+      --primary: #2B50EC;
+      --accent: #A1B8FF;
+      --gradient: linear-gradient(#2B50EC, #4F46E5);
+      --primary-strong: #243EAC;
+      --primary-soft: rgba(161, 184, 255, 0.15);
+      --text: #F8FAFC;
+      --text-sub: #9AA6BC;
+      --text-muted: #9AA6BC;
+      --border: #2B3142;
       --radius-lg: 20px;
       --radius-md: 14px;
-      --app-bg: #FBF5EF;
+      --app-bg: #F5F6FA;
       --app-surface: #FFFFFF;
-      --app-ink: #2B231E;
-      --app-ink2: #7A6F66;
-      --app-ink3: #B6A99E;
-      --app-line: #F1E7DD;
-      --app-primary: #FF6B6B;
-      --app-soft: #FFE9E4;
-      --app-success: #4CAE7F;
+      --app-ink: #0F172A;
+      --app-ink2: #526077;
+      --app-ink3: #526077;
+      --app-line: #DFE4EF;
+      --app-primary: #2B50EC;
+      --app-soft: #E8EDFF;
+      --app-success: #207148;
     }
 
     * { box-sizing: border-box; margin: 0; padding: 0; }
@@ -61,7 +63,7 @@
       align-items: center;
       gap: 6px;
       background: var(--primary-soft);
-      color: var(--primary);
+      color: var(--accent);
       padding: 6px 14px;
       border-radius: 999px;
       font-size: 13px;
@@ -168,12 +170,12 @@
       transition: all 0.2s;
     }
     .btn:hover {
-      background: var(--primary);
+      background: var(--gradient);
       color: #fff;
       border-color: var(--primary);
     }
     .btn-primary {
-      background: var(--primary);
+      background: var(--gradient);
       color: #fff;
       border-color: var(--primary);
     }
@@ -200,7 +202,7 @@
     .shot-tag {
       font-size: 11px;
       font-weight: 700;
-      color: var(--primary);
+      color: var(--accent);
       margin-bottom: 4px;
     }
     .shot-title {
@@ -264,7 +266,7 @@
       cursor: pointer;
     }
     .copy-tab-btn.active {
-      background: var(--primary);
+      background: var(--gradient);
       color: #fff;
       border-color: var(--primary);
     }
@@ -322,8 +324,8 @@
     /* 快捷提示卡片 */
     .tips-box {
       margin-top: 40px;
-      background: rgba(255, 107, 107, 0.08);
-      border: 1px solid rgba(255, 107, 107, 0.25);
+      background: rgba(161, 184, 255, 0.08);
+      border: 1px solid rgba(161, 184, 255, 0.25);
       border-radius: var(--radius-lg);
       padding: 24px;
       display: flex;
@@ -335,7 +337,7 @@
     }
     .tips-box-content h3 {
       font-size: 16px;
-      color: var(--primary);
+      color: var(--accent);
       margin-bottom: 6px;
       font-weight: 700;
     }
@@ -361,7 +363,7 @@
     <header class="header">
       <div class="badge-pill">⚡ GOOGLE PLAY CONSOLE ASSETS</div>
       <h1>TimeFlow · 谷歌商店上架全套资料与图片生成中心</h1>
-      <p>为 Google Play 商店专门定制：包含 512x512 高清应用图标、1024x500 置顶大图（Feature Graphic）、5 张 9:16 旗舰机展示上架图，以及 ASO 优化版中英文商品详情元数据。</p>
+      <p>包含 512 × 512 应用图标、1024 × 500 置顶大图和中英文商店文案。历史海报仅供参考。</p>
     </header>
 
     <!-- 一、品牌与置顶图 -->
@@ -378,10 +380,10 @@
           <span class="spec-tag">512 × 512 px · PNG</span>
         </div>
         <div class="asset-box" style="aspect-ratio: 1 / 1;">
-          <img src="app_icon_512x512.jpg" alt="TimeFlow App Icon" id="appIconImg" />
+          <img src="app_icon_512x512.png" alt="TimeFlow App Icon" id="appIconImg" />
         </div>
         <div class="btn-row">
-          <a href="app_icon_512x512.jpg" download="app_icon_512x512.jpg" class="btn btn-primary" style="flex: 1;">
+          <a href="app_icon_512x512.png" download="app_icon_512x512.png" class="btn btn-primary" style="flex: 1;">
             📥 下载图标 (512x512)
           </a>
         </div>
@@ -406,19 +408,23 @@
 
     <!-- 二、手机屏幕截图 -->
     <div class="section-title">
-      <h2>2. 手机宣传截图 (Phone Screenshots)</h2>
-      <span class="spec-tag">1080 × 1920 (9:16) · 5张超清海报</span>
+      <h2>2. 手机宣传截图存档 (Previous Screenshots)</h2>
+      <span class="spec-tag">历史版本 · 待更新</span>
     </div>
 
+    <details>
+    <summary>查看旧版宣传截图（暖色界面，仅供历史参考）</summary>
     <div class="copy-tabs" style="margin-bottom: 18px;">
       <button class="copy-tab-btn shot-tab-btn active" id="shotTabZh" onclick="switchShotLang('zh')">🇨🇳 中文宣传海报 (5张 1080x1920)</button>
       <button class="copy-tab-btn shot-tab-btn" id="shotTabEn" onclick="switchShotLang('en')">🇺🇸 English Screenshots (5 items 1080x1920)</button>
     </div>
 
-    <p>第 5 张备份海报的旧文案已过时，更新图片前暂不提供下载。</p>
+    <p>以下历史截图与当前界面不一致，发布时请使用候选版本的真机截图。旧版备份海报已停用。</p>
     <div class="screenshots-scroll" id="screenshotsContainer">
       <!-- 动态根据当前选中的语言渲染 -->
     </div>
+
+    </details>
 
     <!-- 三、商店文案与数据安全声明 -->
     <div class="section-title">
@@ -726,20 +732,20 @@ With zero ads, zero accounts, and 100% local-first data storage, TimeFlow turns 
       canvas.width = 1080;
       canvas.height = 1920;
 
-      // 1. 背景暖米白到珊瑚粉微渐变
+      // 1. 浅灰到淡蓝背景
       const grad = ctx.createLinearGradient(0, 0, 1080, 1920);
-      grad.addColorStop(0, '#FBF5EF');
-      grad.addColorStop(0.4, '#FDF9F5');
-      grad.addColorStop(1, '#FFEDE8');
+      grad.addColorStop(0, '#F5F6FA');
+      grad.addColorStop(0.4, '#EEF1F7');
+      grad.addColorStop(1, '#E8EDFF');
       ctx.fillStyle = grad;
       ctx.fillRect(0, 0, 1080, 1920);
 
       // 2. 顶部大标题与副标
-      ctx.fillStyle = '#2B231E';
+      ctx.fillStyle = '#0F172A';
       ctx.textAlign = 'center';
       
       let title = "极简秒级打卡";
-      let sub = "珊瑚水波微动效 · 轻触秒级落库 · 长按一步结程";
+      let sub = "轻触秒级落库 · 长按一步结程";
       if (idx === 2) {
         title = "今日流体时间轴";
         sub = "途经点自动成链 · 耗时与空间轨迹清晰直观";
@@ -755,7 +761,7 @@ With zero ads, zero accounts, and 100% local-first data storage, TimeFlow turns 
       ctx.fillText(title, 540, 200);
 
       ctx.font = '500 34px "Plus Jakarta Sans", "Noto Sans SC", sans-serif';
-      ctx.fillStyle = '#7A6F66';
+      ctx.fillStyle = '#526077';
       ctx.fillText(sub, 540, 280);
 
       // 3. 手机屏幕框架 (模拟旗舰大屏 860x1460，圆角64px)
@@ -765,18 +771,18 @@ With zero ads, zero accounts, and 100% local-first data storage, TimeFlow turns 
       const phoneH = 1540;
 
       // 阴影
-      ctx.shadowColor = 'rgba(43, 35, 30, 0.16)';
+      ctx.shadowColor = 'rgba(15, 23, 42, 0.16)';
       ctx.shadowBlur = 60;
       ctx.shadowOffsetY = 30;
 
       // 机身外框
-      ctx.fillStyle = '#1A1817';
+      ctx.fillStyle = '#090B10';
       roundRect(ctx, phoneX, phoneY, phoneW, phoneH, 72);
       ctx.fill();
 
       // 屏幕区域
       ctx.shadowColor = 'transparent';
-      ctx.fillStyle = '#FBF5EF';
+      ctx.fillStyle = '#F5F6FA';
       roundRect(ctx, phoneX + 16, phoneY + 16, phoneW - 32, phoneH - 32, 60);
       ctx.fill();
 
@@ -811,7 +817,7 @@ With zero ads, zero accounts, and 100% local-first data storage, TimeFlow turns 
 
     function drawScreenContent(ctx, idx, x, y, w, h) {
       // 头部标题栏
-      ctx.fillStyle = '#2B231E';
+      ctx.fillStyle = '#0F172A';
       ctx.font = '800 42px "Plus Jakarta Sans", sans-serif';
       ctx.textAlign = 'left';
       ctx.fillText(idx === 3 ? "洞察" : "今天", x + 48, y + 140);
@@ -819,21 +825,21 @@ With zero ads, zero accounts, and 100% local-first data storage, TimeFlow turns 
       if (idx === 2) {
         // 时间轴绘制
         drawCard(ctx, x + 40, y + 200, w - 80, 240, '#FFFFFF');
-        ctx.fillStyle = '#FF6B6B';
+        ctx.fillStyle = '#2B50EC';
         ctx.font = '700 24px sans-serif';
         ctx.fillText("● 行程 2 · 28分钟", x + 70, y + 250);
-        ctx.fillStyle = '#2B231E';
+        ctx.fillStyle = '#0F172A';
         ctx.font = '800 32px sans-serif';
         ctx.fillText("科技园创意大厦 14F", x + 70, y + 310);
-        ctx.fillStyle = '#7A6F66';
+        ctx.fillStyle = '#526077';
         ctx.font = '500 24px sans-serif';
         ctx.fillText("🚇 地铁 · 耗时 24 分钟", x + 70, y + 370);
 
         drawCard(ctx, x + 40, y + 470, w - 80, 220, '#FFFFFF');
-        ctx.fillStyle = '#7A6F66';
+        ctx.fillStyle = '#526077';
         ctx.font = '700 24px sans-serif';
         ctx.fillText("● 行程 1 · 15分钟", x + 70, y + 520);
-        ctx.fillStyle = '#2B231E';
+        ctx.fillStyle = '#0F172A';
         ctx.font = '800 32px sans-serif';
         ctx.fillText("阳光棕榈园东门", x + 70, y + 580);
       } else if (idx === 3) {
@@ -844,14 +850,14 @@ With zero ads, zero accounts, and 100% local-first data storage, TimeFlow turns 
         drawCard(ctx, x + 40 + (cw + 16)*2, y + 190, cw, 140, '#FFFFFF');
         
         ctx.textAlign = 'center';
-        ctx.fillStyle = '#FF6B6B';
+        ctx.fillStyle = '#2B50EC';
         ctx.font = '800 42px sans-serif';
         ctx.fillText("128", x + 40 + cw/2, y + 255);
-        ctx.fillStyle = '#7A6F66';
+        ctx.fillStyle = '#526077';
         ctx.font = '600 20px sans-serif';
         ctx.fillText("打卡总数", x + 40 + cw/2, y + 295);
 
-        ctx.fillStyle = '#2B231E';
+        ctx.fillStyle = '#0F172A';
         ctx.font = '800 42px sans-serif';
         ctx.fillText("14", x + 40 + cw + 16 + cw/2, y + 255);
         ctx.fillText("常去地点", x + 40 + cw + 16 + cw/2, y + 295);
@@ -861,45 +867,45 @@ With zero ads, zero accounts, and 100% local-first data storage, TimeFlow turns 
 
         drawCard(ctx, x + 40, y + 360, w - 80, 220, '#FFFFFF');
         ctx.textAlign = 'left';
-        ctx.fillStyle = '#7A6F66';
+        ctx.fillStyle = '#526077';
         ctx.font = '700 22px sans-serif';
         ctx.fillText("高频通勤 · 典型耗时", x + 70, y + 410);
-        ctx.fillStyle = '#2B231E';
+        ctx.fillStyle = '#0F172A';
         ctx.font = '800 32px sans-serif';
         ctx.fillText("家 ➔ 科技园公司", x + 70, y + 470);
-        ctx.fillStyle = '#FF6B6B';
+        ctx.fillStyle = '#2B50EC';
         ctx.fillText("32 分钟", x + w - 240, y + 470);
       } else if (idx === 5) {
         // 补卡弹层
         drawCard(ctx, x + 40, y + 380, w - 80, 520, '#FFFFFF');
-        ctx.fillStyle = '#2B231E';
+        ctx.fillStyle = '#0F172A';
         ctx.font = '800 36px sans-serif';
         ctx.fillText("补记打卡", x + 80, y + 450);
-        ctx.fillStyle = '#7A6F66';
+        ctx.fillStyle = '#526077';
         ctx.font = '500 24px sans-serif';
         ctx.fillText("自如调节时间偏移与快速选地", x + 80, y + 500);
 
-        drawCard(ctx, x + 80, y + 540, 180, 60, '#FFE9E4');
-        ctx.fillStyle = '#F24E4E';
+        drawCard(ctx, x + 80, y + 540, 180, 60, '#E8EDFF');
+        ctx.fillStyle = '#243EAC';
         ctx.font = '700 22px sans-serif';
         ctx.fillText("15分钟前", x + 120, y + 578);
 
-        drawCard(ctx, x + 280, y + 540, 180, 60, '#FAF6F1');
-        ctx.fillStyle = '#7A6F66';
+        drawCard(ctx, x + 280, y + 540, 180, 60, '#EEF1F7');
+        ctx.fillStyle = '#526077';
         ctx.fillText("30分钟前", x + 320, y + 578);
 
-        ctx.fillStyle = '#2B231E';
+        ctx.fillStyle = '#0F172A';
         ctx.font = '700 24px sans-serif';
         ctx.fillText("常用地点一触即选：", x + 80, y + 660);
-        drawCard(ctx, x + 80, y + 690, 130, 56, '#FFE9E4');
-        ctx.fillStyle = '#F24E4E';
+        drawCard(ctx, x + 80, y + 690, 130, 56, '#E8EDFF');
+        ctx.fillStyle = '#243EAC';
         ctx.fillText("📍 家", x + 110, y + 726);
 
-        drawCard(ctx, x + 230, y + 690, 150, 56, '#FAF6F1');
-        ctx.fillStyle = '#7A6F66';
+        drawCard(ctx, x + 230, y + 690, 150, 56, '#EEF1F7');
+        ctx.fillStyle = '#526077';
         ctx.fillText("📍 公司", x + 260, y + 726);
 
-        drawCard(ctx, x + 80, y + 780, w - 160, 80, '#FF6B6B');
+        drawCard(ctx, x + 80, y + 780, w - 160, 80, '#2B50EC');
         ctx.fillStyle = '#FFFFFF';
         ctx.textAlign = 'center';
         ctx.font = '800 28px sans-serif';

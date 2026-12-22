@@ -261,40 +261,32 @@ export function useTripCheckIn({ mode, activeTripId, loadToday, t }) {
   }, [handleCheckIn]);
 
   // 显式结束当前行程
-  const handleDirectEndTrip = useCallback((tripId) => {
+  const handleDirectEndTrip = useCallback(async (tripId, onEnded) => {
     if (loading || success) return;
-    Alert.alert(t('trip.endConfirmTitle'), t('trip.endConfirmBody'), [
-      { text: t('common.cancel'), style: 'cancel' },
-      {
-        text: t('trip.end'),
-        style: 'destructive',
-        onPress: async () => {
-          if (checkingInRef.current || undoing.current) return;
-          checkingInRef.current = true;
-          setLoading(true);
-          try {
-            if (!await endTrip(tripId)) {
-              await loadToday();
-              return;
-            }
-            await cancelTripReminder();
-            setUndoAction({
-              type: 'endTrip',
-              tripId,
-              expiresAt: Date.now() + 5000,
-              message: t('trip.undoEnded'),
-            });
-            await loadToday();
-            notifyDataChanged();
-          } catch {
-            Alert.alert(t('trip.end'), t('trip.refreshHint'));
-          } finally {
-            checkingInRef.current = false;
-            setLoading(false);
-          }
-        },
-      },
-    ]);
+    if (checkingInRef.current || undoing.current) return;
+    checkingInRef.current = true;
+    setLoading(true);
+    try {
+      if (!await endTrip(tripId)) {
+        await loadToday();
+        return;
+      }
+      onEnded();
+      await cancelTripReminder();
+      setUndoAction({
+        type: 'endTrip',
+        tripId,
+        expiresAt: Date.now() + 5000,
+        message: t('trip.undoEnded'),
+      });
+      await loadToday();
+      notifyDataChanged();
+    } catch {
+      Alert.alert(t('trip.end'), t('trip.refreshHint'));
+    } finally {
+      checkingInRef.current = false;
+      setLoading(false);
+    }
   }, [loadToday, t, loading, success]);
 
   const dismissUndo = useCallback(() => setUndoAction(null), []);

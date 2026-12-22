@@ -1,7 +1,7 @@
 # TimeFlow · 时光流
 
 [![Google Play](https://img.shields.io/badge/Google%20Play-TimeFlow-414141?style=flat-square&logo=google-play&logoColor=white)](https://play.google.com/store/apps/details?id=com.chonggao.timeflow)
-[![GitHub Release](https://img.shields.io/github/v/release/chonggao9/timeflow?color=FF6B6B&style=flat-square)](https://github.com/chonggao9/timeflow/releases/latest)
+[![GitHub Release](https://img.shields.io/github/v/release/chonggao9/timeflow?color=2B50EC&style=flat-square)](https://github.com/chonggao9/timeflow/releases/latest)
 [![Platform](https://img.shields.io/badge/Platform-Android-green?style=flat-square)](#平台支持)
 
 TimeFlow 是一款 Android 应用，支持出行打卡、番茄专注和统计回顾。数据优先保存在本机，无需注册账号。
@@ -19,7 +19,7 @@ TimeFlow 是一款 Android 应用，支持出行打卡、番茄专注和统计�
 
 ## 平台支持
 
-使用 React Native 和 Expo，依赖 [Android 定位模块](modules/timeflow-location/)。暂不支持 iOS 或 Expo Go。出行页使用示意底图，查看实际行程轨迹时使用 Google Maps。
+使用 React Native 和 Expo，依赖 [Android 定位模块](modules/timeflow-location/)。暂不支持 iOS 或 Expo Go。出行首页和轨迹详情使用 Google Maps。构建前在本地 .env.local 中设置 `GOOGLE_MAPS_ANDROID_API_KEY`，为 Maps SDK for Android 配置包名与对应的签名证书 SHA-1 限制。密钥变动后须重新执行 Expo Android 预构建并重新打包，已有原生目录不会在本地构建时自动更新。请勿提交密钥或生成的含密钥文件。未配置或底图超时会显示本地路线图。
 
 ## 快速开始
 

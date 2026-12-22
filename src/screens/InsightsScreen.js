@@ -20,11 +20,13 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
 import {
   readInsightsSnapshot,
   renameFocusTask,
+  getDataRevision,
   updateRecord,
   updateFocusSession,
   deleteFocusSession,
 } from '../storage/store';
-import { isUnnamedFocus } from '../utils/focusRules';
+import { computeLikeForLikeProgress } from '../utils/analytics';
+import { focusGoalGroup, isUnnamedFocus } from '../utils/focusRules';
 import { filterTravelRecords, groupTrips } from '../utils/travelInsights';
 import { computePathStats, isPlaceholderName } from '../utils/stats';
 import { useTheme } from '../theme/ThemeContext';
@@ -82,6 +84,16 @@ export default function InsightsScreen({ navigation }) {
   const [placeDraftName, setPlaceDraftName] = useState('');
   const [renameFocusTarget, setRenameFocusTarget] = useState(null);
   const [focusDraftName, setFocusDraftName] = useState('');
+
+  const renaming = useRef(false);
+  const [renameBusy, setRenameBusy] = useState(false);
+  const [renameError, setRenameError] = useState(null);
+  const renameScope = useMemo(() => {
+    if (!renameFocusTarget) return { total: 0, outside: 0 };
+    const matches = focusSessions.filter(row => focusGoalGroup(row.goalName) === renameFocusTarget);
+    const { curRecords } = computeLikeForLikeProgress(matches, range, now);
+    return { total: matches.length, outside: matches.length - curRecords.length };
+  }, [focusSessions, renameFocusTarget, range, now]);
 
   const [loadStatus, setLoadStatus] = useState('loading');
   const loadedRevision = useRef(null);
@@ -176,22 +188,38 @@ export default function InsightsScreen({ navigation }) {
   // 专注任务重命名
   const handleStartRenameFocus = useCallback((taskName) => {
     if (!taskName) return;
+    setRenameError(null);
     setRenameFocusTarget(taskName);
     setFocusDraftName(isUnnamedFocus(taskName) ? '' : taskName);
   }, []);
 
   const confirmRenameFocus = useCallback(async () => {
-    if (!renameFocusTarget) return;
+    if (!renameFocusTarget || renaming.current || !renameScope.total) return;
     const name = focusDraftName.trim();
     if (!name) {
       Alert.alert(t('common.tip'), t('home.renameEmpty'));
       return;
     }
-    await renameFocusTask(renameFocusTarget, name);
-    setRenameFocusTarget(null);
-    setFocusDraftName('');
-    await loadData();
-  }, [renameFocusTarget, focusDraftName, t, loadData]);
+    renaming.current = true;
+    setRenameBusy(true);
+    setRenameError(null);
+    try {
+      if (await getDataRevision() !== loadedRevision.current) {
+        await loadData();
+        setRenameError('backup_conflict');
+        return;
+      }
+      await renameFocusTask(renameFocusTarget, name);
+      setRenameFocusTarget(null);
+      setFocusDraftName('');
+      await loadData();
+    } catch {
+      setRenameError('home.failBody');
+    } finally {
+      renaming.current = false;
+      setRenameBusy(false);
+    }
+  }, [renameFocusTarget, renameScope.total, focusDraftName, t, loadData]);
 
   const rangeOptions = [
     { key: 'today', label: t('insights.rangeToday') },
@@ -431,10 +459,16 @@ export default function InsightsScreen({ navigation }) {
       </Dialog>
 
       {/* 专注任务批量重命名 Modal */}
-      <Dialog visible={Boolean(renameFocusTarget)} onClose={() => setRenameFocusTarget(null)}>
-        <Text style={styles.dialogTitle}>{t('home.renameFocusTitle')}</Text>
+      <Dialog busy={renameBusy} visible={Boolean(renameFocusTarget)} onClose={() => setRenameFocusTarget(null)}>
+        <Text style={styles.dialogTitle}>{t('insights_batchTitle')}</Text>
+        <Text style={[styles.dialogSubTitle, { fontWeight: '600' }]}>
+          {isUnnamedFocus(renameFocusTarget) ? t('home.unnamedFocus') : renameFocusTarget}
+        </Text>
         <Text style={styles.dialogSubTitle}>{t('insights.renameBatchDesc')}</Text>
-        <Field label={t('home.renameFocusTitle')}
+        {renameScope.outside > 0 && (
+          <Text style={styles.dialogSubTitle}>{t('insights_outsideRange', { n: renameScope.outside })}</Text>
+        )}
+        <Field label={t('home.renameFocusTitle')} editable={!renameBusy}
           value={focusDraftName}
           onChangeText={setFocusDraftName}
           placeholder={t('home.renameFocusPlaceholder')}
@@ -447,16 +481,18 @@ export default function InsightsScreen({ navigation }) {
               <Touch
                 key={k}
                 accessibilityRole="button" style={styles.presetChip}
-                onPress={() => setFocusDraftName(label)}
+                disabled={renameBusy} onPress={() => setFocusDraftName(label)}
               >
                 <Text style={styles.presetText}>{label}</Text>
               </Touch>
             );
           })}
         </View>
-        <View style={styles.dialogActions}>
-          <Btn variant="ghost" label={t('common.cancel')} onPress={() => setRenameFocusTarget(null)} />
-          <Btn label={t('common.save')} onPress={confirmRenameFocus} />
+        {renameError && <Text accessibilityLiveRegion="polite" style={{ color: colors.err }}>{t(renameError)}</Text>}
+        <View style={[styles.dialogActions, compact && { flexWrap: 'wrap' }]}>
+          <Btn variant="ghost" disabled={renameBusy} label={t('common.cancel')} onPress={() => setRenameFocusTarget(null)} />
+          <Btn label={t('insights_batchSave', { n: renameScope.total })} loading={renameBusy}
+            disabled={!renameScope.total} onPress={confirmRenameFocus} />
         </View>
       </Dialog>
     </Scene>
@@ -562,7 +598,6 @@ const makeStyles = (colors, layout) =>
     dialogSubTitle: {
       fontSize: 13,
       color: colors.textSecondary,
-      marginTop: -8,
     },
     presetRow: {
       flexDirection: 'row',

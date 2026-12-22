@@ -6,12 +6,8 @@
     "version": "2.0.0",
     "orientation": "portrait",
     "icon": "./assets/icon.png",
+    "primaryColor": "#2B50EC",
     "userInterfaceStyle": "automatic",
-    "splash": {
-      "image": "./assets/splash.png",
-      "resizeMode": "contain",
-      "backgroundColor": "#FBF5EF"
-    },
     "ios": {
       "supportsTablet": false,
       "bundleIdentifier": "com.chonggao.timeflow",
@@ -22,7 +18,9 @@
     "android": {
       "adaptiveIcon": {
         "foregroundImage": "./assets/adaptive-icon.png",
-        "backgroundColor": "#F63437"
+        "monochromeImage": "./assets/adaptive-icon.png",
+        "backgroundImage": "./assets/adaptive-background.png",
+        "backgroundColor": "#2B50EC"
       },
       "package": "com.chonggao.timeflow",
       "permissions": [
@@ -30,15 +28,22 @@
         "android.permission.ACCESS_FINE_LOCATION",
         "android.permission.WRITE_EXTERNAL_STORAGE"
       ],
-      "config": {
-        "googleMaps": {
-          "apiKey": "REPLACE_WITH_YOUR_GOOGLE_MAPS_ANDROID_KEY"
-        }
-      },
       "versionCode": 37
     },
     "plugins": [
       "./plugins/withRemoveMediaPermissions",
+      [
+        "expo-splash-screen",
+        {
+          "image": "./assets/splash.png",
+          "imageWidth": 96,
+          "backgroundColor": "#F5F6FA",
+          "dark": {
+            "image": "./assets/splash.png",
+            "backgroundColor": "#090B10"
+          }
+        }
+      ],
       [
         "expo-media-library",
         {

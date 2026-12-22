@@ -20,7 +20,7 @@ export default function PointEditSheet({
   visible,
   record,
   commonPlaces = [],
-  hasActiveTrip = false,
+  isLastActiveStop = false,
   onSave,
   onDelete,
   onEndTrip,
@@ -44,6 +44,10 @@ export default function PointEditSheet({
   }, [record, visible]);
 
   if (!visible || !record) return null;
+
+  const originalName = isPlaceholderName(record.locationName) ? '' : record.locationName;
+  const hasChanges = draftName !== originalName || draftMode !== (record.mode || 'walk')
+    || draftTimestamp !== record.timestamp;
 
   const handleSave = () => {
     const name = draftName.trim();
@@ -189,8 +193,11 @@ export default function PointEditSheet({
 
           {/* 设为终点与删除点 */}
           <View style={styles.dialogActionRow}>
-            {hasActiveTrip && onEndTrip && (
-              <Touch accessibilityRole="button" style={styles.endTripBtn} onPress={onEndTrip} activeOpacity={0.7}>
+            {isLastActiveStop && onEndTrip && (
+              <Touch accessibilityRole="button" style={styles.endTripBtn} onPress={() => {
+                if (hasChanges) Alert.alert(t('trip_saveFirst'));
+                else onEndTrip();
+              }} activeOpacity={0.7}>
                 <Ionicons name="flag-outline" size={13} color={colors.textSecondary} />
                 <Text style={styles.endTripBtnText}>{t('trip.markAsEnd')}</Text>
               </Touch>
@@ -351,23 +358,26 @@ const makeStyles = (colors) =>
       fontWeight: '600',
     },
     dialogActionRow: {
-      flexDirection: 'row',
+      flexDirection: 'row', flexWrap: 'wrap', gap: 8,
       alignItems: 'center',
       justifyContent: 'space-between',
       marginVertical: 6,
     },
     endTripBtn: {
+      minHeight: 48,
       flexDirection: 'row',
       alignItems: 'center',
       gap: 4,
       paddingVertical: 4,
     },
     endTripBtnText: {
+      flexShrink: 1,
       fontSize: 12,
       fontWeight: '600',
       color: colors.textSecondary,
     },
     deleteLink: {
+      minHeight: 48,
       flexDirection: 'row',
       alignItems: 'center',
       gap: 4,

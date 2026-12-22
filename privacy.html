@@ -5,18 +5,21 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>TimeFlow 隐私政策 · Privacy Policy</title>
 <style>
-  :root { --ink:#2B231E; --ink2:#5c554e; --ink3:#9b9188; --primary:#F24E4E; --primarySoft:#FFE9E4; --bg:#FBF5EF; --card:#fff; }
+  :root { color-scheme:light dark; --ink:#0F172A; --ink2:#526077; --ink3:#526077; --primary:#294ACA; --primarySoft:#E8EDFF; --bg:#F5F6FA; --card:#fff; --glass:rgba(245,246,250,.92); --line:#DFE4EF; }
+  @media (prefers-color-scheme:dark) {
+    :root { --ink:#F8FAFC; --ink2:#9AA6BC; --ink3:#9AA6BC; --primary:#A1B8FF; --primarySoft:#202D52; --bg:#090B10; --card:#131620; --glass:rgba(9,11,16,.92); --line:#2B3142; }
+  }
   * { box-sizing: border-box; }
   html { scroll-behavior: smooth; }
   body { margin:0; background:var(--bg); color:var(--ink); font-family:-apple-system,BlinkMacSystemFont,"Segoe UI","PingFang SC","Hiragino Sans GB","Microsoft YaHei",sans-serif; line-height:1.75; }
-  .topbar { position:sticky; top:0; z-index:10; background:rgba(251,245,239,.92); backdrop-filter:blur(8px); border-bottom:1px solid #eee; }
+  .topbar { position:sticky; top:0; z-index:10; background:var(--glass); backdrop-filter:blur(8px); border-bottom:1px solid var(--line); }
   .topbar-inner { max-width:760px; margin:0 auto; padding:12px 20px; display:flex; align-items:center; justify-content:space-between; gap:12px; }
   .brand { font-size:16px; font-weight:800; }
-  .lang-toggle { display:flex; background:#f0e8df; border-radius:20px; padding:3px; }
+  .lang-toggle { display:flex; background:var(--primarySoft); border-radius:20px; padding:3px; }
   .lang-btn { border:0; background:transparent; padding:6px 16px; border-radius:17px; font-size:13px; font-weight:600; color:var(--ink2); cursor:pointer; }
-  .lang-btn.active { background:var(--card); color:var(--primary); box-shadow:0 1px 3px rgba(43,35,30,.12); }
+  .lang-btn.active { background:var(--card); color:var(--primary); box-shadow:0 1px 3px rgba(15,23,42,.12); }
   .wrap { max-width:760px; margin:0 auto; padding:24px 20px 64px; }
-  .card { background:var(--card); border-radius:16px; padding:8px 24px 24px; box-shadow:0 1px 4px rgba(43,35,30,.05); }
+  .card { background:var(--card); border-radius:16px; padding:8px 24px 24px; box-shadow:0 1px 4px rgba(15,23,42,.05); }
   h1 { font-size:25px; margin:12px 0 4px; }
   h2 { font-size:18px; margin:28px 0 10px; padding-left:10px; border-left:3px solid var(--primary); }
   .date { color:var(--ink3); font-size:13px; margin-bottom:8px; }
@@ -65,11 +68,12 @@
           <ul>
             <li>服务提供商：Google LLC</li>
             <li>优先使用 Google Play 服务融合定位，不可用时尝试 Android 系统定位。系统地名解析可能将坐标发送至设备的地名服务提供方。</li>
+            <li>出行首页和轨迹详情加载 Google 地图时会向 Google 请求所查看区域的地图数据。</li>
             <li>第三方隐私政策链接：<a href="https://policies.google.com/privacy" target="_blank" rel="noopener">https://policies.google.com/privacy</a></li>
           </ul>
         </li>
       </ul>
-      <p><b>特别声明：</b>除上述定位与逆地理必要组件外，TimeFlow <b>没有自建业务服务器</b>，不会将您的个人信息上传至任何集中式数据库；本应用<b>未集成任何第三方商业广告 SDK、未集成任何用户行为追踪/画像 SDK（如 Google Analytics、Firebase、Facebook SDK 等）</b>，不会出售您的个人数据。</p>
+      <p><b>特别声明：</b>除上述定位、逆地理与地图组件外，TimeFlow <b>没有自建业务服务器</b>，不会将您的个人信息上传至任何集中式数据库；本应用<b>未集成任何第三方商业广告 SDK、未集成任何用户行为追踪/画像 SDK（如 Google Analytics、Firebase、Facebook SDK 等）</b>，不会出售您的个人数据。</p>
 
       <h2>三、信息的存储、加密与安全</h2>
       <ul>
@@ -135,11 +139,12 @@
           <ul>
             <li>Provider: Google LLC</li>
             <li>We use Google Play services for fused location with Android location providers as fallback. Android Geocoder may send coordinates to the device’s geocoding provider.</li>
+            <li>Travel previews and route details request map data from Google for the area in view when loading Google Maps.</li>
             <li>Privacy Policy: <a href="https://policies.google.com/privacy" target="_blank" rel="noopener">https://policies.google.com/privacy</a></li>
           </ul>
         </li>
       </ul>
-      <p><b>Important Disclosure:</b> Other than the technical location components listed above, TimeFlow <b>operates with NO centralized backend servers</b> and stores no user data on remote databases. Furthermore, TimeFlow contains <b>ZERO advertising SDKs, and ZERO behavioral analytics or tracking SDKs (such as Google Analytics, Firebase, Facebook SDK, etc.)</b>. We never sell, rent, or trade your personal data.</p>
+      <p><b>Important Disclosure:</b> Other than the location and map components listed above, TimeFlow <b>operates with NO centralized backend servers</b> and stores no user data on remote databases. Furthermore, TimeFlow contains <b>ZERO advertising SDKs, and ZERO behavioral analytics or tracking SDKs (such as Google Analytics, Firebase, Facebook SDK, etc.)</b>. We never sell, rent, or trade your personal data.</p>
 
       <h2>3. Data Storage, Encryption &amp; Security</h2>
       <ul>

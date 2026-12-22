@@ -8,6 +8,7 @@ import { StatusBar } from 'expo-status-bar';
 import { Alert, Platform, View, Text, Modal, TouchableOpacity, StyleSheet, BackHandler, ScrollView } from 'react-native';
 import * as Clipboard from 'expo-clipboard';
 import AsyncStorage from '@react-native-async-storage/async-storage';
+import * as SplashScreen from 'expo-splash-screen';
 import * as NavigationBar from 'expo-navigation-bar';
 import FocusScreen from './src/screens/FocusScreen';
 import TravelScreen from './src/screens/TravelScreen';
@@ -25,6 +26,8 @@ import { checkForUpdate, openUpdateUrl } from './src/utils/updater';
 import { initBackupSchedule } from './src/backup/schedule';
 
 import { Touch } from './src/components/Surface';
+
+SplashScreen.preventAutoHideAsync().catch(() => {});
 
 function Dock({ state, descriptors, navigation }) {
   const { colors } = useTheme();
@@ -323,7 +326,7 @@ function AppInner() {
 
 // 主题根组件：状态栏 + Android 系统导航栏随主题切换；水合前不渲染避免闪色
 function Root() {
-  const { colors, isDark, hydrated } = useTheme();
+  const { colors, isDark, hydrated, reduced } = useTheme();
 
   useEffect(() => {
     if (!hydrated) return; // 水合前不写系统导航栏，避免闪色
@@ -335,10 +338,18 @@ function Root() {
     }
   }, [colors.background, isDark, hydrated]);
 
+  const shown = React.useRef(false);
+  const onReady = React.useCallback(() => {
+    if (shown.current) return;
+    shown.current = true;
+    SplashScreen.setOptions({ fade: !reduced, duration: reduced ? 0 : 180 });
+    SplashScreen.hide();
+  }, [reduced]);
+
   if (!hydrated) return null;
 
   return (
-    <View style={{ flex: 1, backgroundColor: colors.background }}>
+    <View onLayout={onReady} style={{ flex: 1, backgroundColor: colors.background }}>
       <StatusBar style={isDark ? 'light' : 'dark'} backgroundColor={colors.background} />
       <AppInner />
     </View>
@@ -380,7 +391,7 @@ class ErrorBoundary extends React.Component {
       const errorMsg = this.state.error?.message || this.errorText('error_unknown');
       const stack = this.state.error?.stack || '';
       return (
-        <View style={errStyles.container}>
+        <View onLayout={SplashScreen.hide} style={errStyles.container}>
           <Ionicons name="alert-circle" size={52} color="#B02D32" style={errStyles.icon} />
           <Text style={errStyles.title}>{this.errorText('error_screen')}</Text>
           <Text style={errStyles.msg}>{errorMsg}</Text>

@@ -1,5 +1,6 @@
 import { Gradient, Touch, Scene } from '../components/Surface';
-import React, { useState, useCallback, useMemo } from 'react';
+import { useFocusEffect } from '@react-navigation/native';
+import React, { useState, useCallback, useMemo, useRef } from 'react';
 import {
   View,
   Text,
@@ -25,20 +26,22 @@ import { useBackupOverview } from '../backup/useBackupOverview';
 import BackupStatusCard from '../components/backup/BackupStatusCard';
 import DataBackupScreen from './DataBackupScreen';
 
-function Row({ icon, label, value, onPress }) {
+function Row({ icon, label, value, onPress, busy = false, announce = false }) {
   const { colors, layout } = useTheme();
   const styles = useMemo(() => makeStyles(colors, layout), [colors, layout]);
 
   const { width, fontScale } = useWindowDimensions();
   const stack = width < 360 || fontScale > 1.15;
   const tone = ({
-    'color-palette-outline': [colors.violet, colors.violet + '20'],
+    'color-palette-outline': [colors.primary2, colors.primary2 + '20'],
     'locate-outline': [colors.warn, colors.warnBg],
   })[icon];
   const [iconColor, iconBg] = tone || [colors.primary, colors.primaryTint];
 
   return (
-    <Touch accessibilityRole="button" accessibilityLabel={[label, value].filter(Boolean).join(", ")} style={styles.row} onPress={onPress} activeOpacity={0.6}>
+    <Touch accessibilityRole="button" accessibilityLabel={[label, value].filter(Boolean).join(", ")}
+      accessibilityLiveRegion={announce ? 'polite' : 'none'}
+      disabled={busy} accessibilityState={{ busy, disabled: busy }} style={styles.row} onPress={onPress} activeOpacity={0.6}>
       <View style={[styles.iconHolder, { backgroundColor: iconBg }]}>
         <Ionicons name={icon} size={16} color={iconColor} />
       </View>
@@ -80,18 +83,39 @@ export default function ProfileScreen() {
   const [showDataBackup, setShowDataBackup] = useState(false);
   const overview = useBackupOverview(showDataBackup, nickname, lang, mode);
 
+  const profileRequest = useRef(0);
+  const saving = useRef(false);
+  const [savingNickname, setSavingNickname] = useState(false);
+  const [nicknameError, setNicknameError] = useState(false);
   const loadProfile = useCallback(async () => {
-    const [p, streak] = await Promise.all([getProfile(), getCheckInStreak()]);
-    setNickname(p?.nickname || '');
-    setStreakDays(streak);
+    const request = ++profileRequest.current;
+    try {
+      const [p, streak] = await Promise.all([getProfile(), getCheckInStreak()]);
+      if (request !== profileRequest.current) return;
+      setNickname(p?.nickname || '');
+      setStreakDays(streak);
+    } catch {
+      // 读取失败时保留上一次成功显示的资料，下一次聚焦重试。
+    }
   }, []);
-  React.useEffect(() => { loadProfile(); }, [loadProfile]);
+  useFocusEffect(useCallback(() => { loadProfile(); }, [loadProfile]));
 
   const persistNickname = async () => {
-    const val = nicknameDraft.trim();
-    setNickname(val);
-    await saveProfile({ nickname: val });
-    setShowEditNickname(false);
+    if (saving.current) return;
+    saving.current = true;
+    setSavingNickname(true);
+    setNicknameError(false);
+    try {
+      const saved = await saveProfile({ nickname: nicknameDraft.trim() });
+      profileRequest.current++;
+      setNickname(saved.nickname);
+      setShowEditNickname(false);
+    } catch {
+      setNicknameError(true);
+    } finally {
+      saving.current = false;
+      setSavingNickname(false);
+    }
   };
 
   // 定位自检排查
@@ -110,20 +134,32 @@ export default function ProfileScreen() {
 
   const version = Constants?.expoConfig?.version || '1.0.0';
 
+  const checking = useRef(false);
+  const [updateStatus, setUpdateStatus] = useState(null);
   const handleCheckUpdate = async () => {
-    const u = await checkForUpdate();
-    if (!u) Alert.alert(t('profile.upToDate'), t('profile.version', { v: version }));
-    else Alert.alert(t('update.title'), `${t('update.latest', { l: u.latestVersion })}\n${t('update.downloadHint')}`, [
-      { text: t('update.later'), style: 'cancel' },
-      { text: t('update.go'), onPress: () => openUpdateUrl(u) },
-    ]);
+    if (checking.current) return;
+    checking.current = true;
+    setUpdateStatus('profile_checking');
+    try {
+      const u = await checkForUpdate({ manual: true });
+      setUpdateStatus(null);
+      if (!u) Alert.alert(t('profile.upToDate'), t('profile.version', { v: version }));
+      else Alert.alert(t('update.title'), `${t('update.latest', { l: u.latestVersion })}\n${t('update.downloadHint')}`, [
+        { text: t('update.later'), style: 'cancel' },
+        { text: t('update.go'), onPress: () => openUpdateUrl(u) },
+      ]);
+    } catch (error) {
+      setUpdateStatus(error.message === 'UPDATE_NETWORK' ? 'profile_networkError' : 'profile_serviceError');
+    } finally {
+      checking.current = false;
+    }
   };
 
   const languageValue = isSystem ? t('language.system') : t(languageKey(lang));
   const themeValue = t(mode === 'system' ? 'theme.system' : mode === 'dark' ? 'theme.dark' : 'theme.light');
 
   return (
-    <Scene aura={colors.violet} style={styles.screen}>
+    <Scene aura={colors.primary2} style={styles.screen}>
       <View style={[styles.header, { paddingTop: insets.top + 10 }]}>
         <Text style={styles.title}>{t('profile.title')}</Text>
       </View>
@@ -133,11 +169,11 @@ export default function ProfileScreen() {
         <View style={[styles.fancyProfileCard, colors.panel]}>
           <View style={styles.avatarFancyWrap}>
             <View style={[styles.avatarFancy, { width: 54, height: 54, borderRadius: 18 }]}>
-              <Gradient diagonal rounded={18} stops={[colors.blue, colors.violet]} />
-              <Ionicons name="person" size={23} color="#FFFFFF" />
+              <Gradient rounded={18} stops={colors.gradient} />
+              <Ionicons name="person" size={23} color={colors.white} />
             </View>
             <View style={styles.badgeStar}>
-              <Ionicons name="star" size={10} color="#FFFFFF" />
+              <Ionicons name="star" size={10} color={colors.white} />
             </View>
           </View>
 
@@ -156,6 +192,7 @@ export default function ProfileScreen() {
             hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
             style={styles.editProfileBtn}
             onPress={() => {
+              setNicknameError(false);
               setNicknameDraft(nickname);
               setShowEditNickname(true);
             }}
@@ -206,6 +243,9 @@ export default function ProfileScreen() {
           <Row
             icon="cloud-download-outline"
             label={t('profile.checkUpdate')}
+            announce
+            value={updateStatus ? t(updateStatus) : version}
+            busy={updateStatus === 'profile_checking'}
             onPress={handleCheckUpdate}
           />
           <View style={styles.divider} />
@@ -294,18 +334,20 @@ export default function ProfileScreen() {
       </Dialog>
 
       {/* 昵称编辑 Modal */}
-      <Dialog visible={showEditNickname} onClose={() => setShowEditNickname(false)}>
+      <Dialog busy={savingNickname} visible={showEditNickname} onClose={() => setShowEditNickname(false)}>
         <Text style={styles.dialogTitle}>{t('profile.nickname')}</Text>
         <Field label={t('profile.nickname')}
+          editable={!savingNickname}
           value={nicknameDraft}
           onChangeText={setNicknameDraft}
           placeholder={t('profile.nicknamePlaceholder')}
           maxLength={20}
           autoFocus
         />
+        {nicknameError && <Text accessibilityLiveRegion="polite" style={{ color: colors.err }}>{t('home.failBody')}</Text>}
         <View style={styles.dialogRow}>
-          <Btn variant="ghost" label={t('common.cancel')} onPress={() => setShowEditNickname(false)} />
-          <Btn label={t('common.save')} onPress={persistNickname} />
+          <Btn variant="ghost" disabled={savingNickname} label={t('common.cancel')} onPress={() => setShowEditNickname(false)} />
+          <Btn loading={savingNickname} label={t('common.save')} onPress={persistNickname} />
         </View>
       </Dialog>
 
@@ -371,7 +413,7 @@ const makeStyles = (colors, layout) => StyleSheet.create({
     width: 19,
     height: 19,
     borderRadius: 10,
-    backgroundColor: '#F59E0B',
+    backgroundColor: colors.gradient[1],
     alignItems: 'center',
     justifyContent: 'center',
     borderWidth: 2,

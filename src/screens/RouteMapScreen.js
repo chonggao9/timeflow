@@ -1,7 +1,6 @@
-// 线路轨迹：现代探索拓扑图（Metro / Transit 工业探索美学）与原生地图底图（Google Maps）双模切换
-// 彻底解决旧版大白屏单薄折线问题，支持科技微网格底纹、渐变呼吸轨道、立体气泡、耗时胶囊与 6:4 黄金分割抽屉
+// 行程轨迹支持本地示意图和 Google Maps。
 import { Touch } from '../components/Surface';
-import React, { useMemo, useRef, useState } from 'react';
+import React, { useMemo, useState } from 'react';
 import {
   View,
   Text,
@@ -12,7 +11,7 @@ import {
   useWindowDimensions,
 } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
-import MapView, { PROVIDER_GOOGLE, Marker, Polyline as MapPolyline } from 'react-native-maps';
+import TripMap, { validPoints, mapsEnabled } from '../components/travel/TripMap';
 import Svg, {
   Circle,
   Polyline as SvgPolyline,
@@ -29,24 +28,6 @@ import { formatDuration, isPlaceholderName } from '../utils/stats';
 import { formatLocalTime } from '../utils/dateUtils';
 import ModeIcon from '../components/ModeIcon';
 import { radius, shadow } from '../theme';
-
-// 过滤仅保留有效坐标点
-function validPoints(records) {
-  return (records || []).filter(
-    r => r.lat != null && r.lng != null && Number.isFinite(r.lat) && Number.isFinite(r.lng)
-  );
-}
-
-// 原始地图初始视野计算
-function regionOf(pts) {
-  const lats = pts.map(p => p.lat);
-  const lngs = pts.map(p => p.lng);
-  const lat = (Math.min(...lats) + Math.max(...lats)) / 2;
-  const lng = (Math.min(...lngs) + Math.max(...lngs)) / 2;
-  const latDelta = Math.max((Math.max(...lats) - Math.min(...lats)) * 1.4, 0.01);
-  const lngDelta = Math.max((Math.max(...lngs) - Math.min(...lngs)) * 1.4, 0.01);
-  return { latitude: lat, longitude: lng, latitudeDelta: latDelta, longitudeDelta: lngDelta };
-}
 
 // Haversine 两点地表距离计算（单位：米）
 function getDistanceMeters(p1, p2) {
@@ -135,27 +116,10 @@ export default function RouteMapScreen({ visible, onClose, tripRecords }) {
   const { width, fontScale } = useWindowDimensions();
   const compact = width < 360 || fontScale > 1.15;
   const styles = useMemo(() => makeStyles(colors, isDark, compact), [colors, isDark, compact]);
-  const mapRef = useRef(null);
-
-  // 模式切换：默认使用现代探索拓扑图（无需 GMS，视觉现代），可切原生地图底图
-  const [viewMode, setViewMode] = useState('trajectory'); // 'trajectory' | 'map'
+  const [viewMode, setViewMode] = useState(mapsEnabled ? 'map' : 'trajectory');
   const [canvasSize, setCanvasSize] = useState({ width: 0, height: 0 });
   const [activeStopIndex, setActiveStopIndex] = useState(null);
-
   const pts = useMemo(() => validPoints(tripRecords), [tripRecords]);
-  const coords = useMemo(() => pts.map(p => ({ latitude: p.lat, longitude: p.lng })), [pts]);
-
-  const coordsRef = useRef(coords);
-  coordsRef.current = coords;
-  const fitRegion = () => {
-    const c = coordsRef.current;
-    if (!mapRef.current || c.length < 2) return;
-    mapRef.current.fitToCoordinates(c, {
-      edgePadding: { top: 90, bottom: 90, left: 40, right: 40 },
-      animated: true,
-    });
-  };
-
   const first = pts[0];
   const last = pts[pts.length - 1];
   const spanSec = pts.length > 1 ? Math.max(0, (pts[pts.length - 1].timestamp - pts[0].timestamp) / 1000) : 0;
@@ -248,7 +212,7 @@ export default function RouteMapScreen({ visible, onClose, tripRecords }) {
             <Ionicons name="chevron-back" size={26} color={colors.textPrimary} />
           </Touch>
 
-          {/* 顶栏切换胶囊：探索拓扑 / 高精底图 */}
+          {/* 顶栏切换胶囊：探索拓扑 / 街道地图 */}
           <View style={styles.tabToggle}>
             <Touch
               style={[styles.tabBtn, viewMode === 'trajectory' && styles.tabBtnActive]}
@@ -278,7 +242,7 @@ export default function RouteMapScreen({ visible, onClose, tripRecords }) {
                 color={viewMode === 'map' ? colors.primaryStrong : colors.textSecondary}
               />
               <Text style={[styles.tabText, viewMode === 'map' && styles.tabTextActive]}>
-                {t('map.satellite')}
+                {t('map.street')}
               </Text>
             </Touch>
           </View>
@@ -286,15 +250,22 @@ export default function RouteMapScreen({ visible, onClose, tripRecords }) {
           {!compact && <View style={styles.back} />}
         </View>
 
-        {pts.length < 2 ? (
+        {!pts.length ? (
           <View style={styles.empty}>
             <View style={styles.emptyRing}>
               <Ionicons name="git-network-outline" size={34} color={colors.primary} />
             </View>
             <Text style={styles.emptyText}>{t('map.noData')}</Text>
           </View>
-        ) : viewMode === 'trajectory' ? (
-          /* 模式 A：现代探索拓扑图（方案 A 工业探索美学） */
+        ) : (
+          <TripMap offline={viewMode === 'trajectory'} points={pts} footer={(
+            <View style={[styles.gmsSummary, { paddingBottom: insets.bottom + 8 }]}>
+              <Text style={styles.gmsSummaryText}>
+                {t('map.start')} {first ? formatLocalTime(first.timestamp) : '—'} · {t('map.end')}{' '}
+                {last ? formatLocalTime(last.timestamp) : '—'} · {formatKm(totalKm)}
+              </Text>
+            </View>
+          )}>
           <View style={styles.contentWrap}>
             {/* 上半部：SVG 拓扑探索舞台（占约 58% 高度） */}
             <View
@@ -480,17 +451,6 @@ export default function RouteMapScreen({ visible, onClose, tripRecords }) {
                 );
               })}
 
-              {/* 7. 右上角科技罗盘徽标 */}
-              <View style={styles.techCompass}>
-                <Ionicons name="compass" size={13} color={colors.primary} />
-                <Text style={styles.compassText}>N 18°</Text>
-              </View>
-
-              {/* 8. 左下角比例尺标尺 */}
-              <View style={styles.scaleBar}>
-                <View style={styles.scaleLine} />
-                <Text style={styles.scaleText}>{t('map.scale')}</Text>
-              </View>
             </View>
 
             {/* 下半部：6:4 黄金分割半展开流体抽屉 (BottomSheet) */}
@@ -598,56 +558,7 @@ export default function RouteMapScreen({ visible, onClose, tripRecords }) {
               </ScrollView>
             </View>
           </View>
-        ) : (
-          /* 模式 B：Google 原生底图模式（具备 GMS 框架时使用） */
-          <View style={styles.mapWrap}>
-            <View style={styles.gmsBanner}>
-              <Ionicons name="information-circle-outline" size={14} color={colors.textSecondary} />
-              <Text style={styles.gmsBannerText} numberOfLines={1}>
-                {t('map.gmsNotice')}
-              </Text>
-              <Touch onPress={() => setViewMode('trajectory')}>
-                <Text style={styles.gmsBannerAction}>{t('map.trajectory')}</Text>
-              </Touch>
-            </View>
-
-            <MapView
-              ref={mapRef}
-              style={styles.map}
-              provider={PROVIDER_GOOGLE}
-              userInterfaceStyle={isDark ? 'dark' : 'light'}
-              initialRegion={regionOf(pts)}
-              onMapReady={fitRegion}
-            >
-              <MapPolyline coordinates={coords} strokeColor={colors.primary} strokeWidth={4} />
-              {pts.map((p, i) => {
-                const label = isPlaceholderName(p.locationName) ? t('common.unnamed') : p.locationName;
-                const pinColor =
-                  i === 0
-                    ? colors.success
-                    : i === pts.length - 1
-                    ? colors.primaryStrong
-                    : colors.primary;
-                return (
-                  <Marker
-                    key={p.id || i}
-                    coordinate={{ latitude: p.lat, longitude: p.lng }}
-                    pinColor={pinColor}
-                    title={label}
-                    description={formatLocalTime(p.timestamp)}
-                  />
-                );
-              })}
-            </MapView>
-
-            {/* 原生地图模式的底部紧凑汇总 */}
-            <View style={[styles.gmsSummary, { paddingBottom: insets.bottom + 8 }]}>
-              <Text style={styles.gmsSummaryText}>
-                {t('map.start')} {first ? formatLocalTime(first.timestamp) : '—'} · {t('map.end')}{' '}
-                {last ? formatLocalTime(last.timestamp) : '—'} · {formatKm(totalKm)}
-              </Text>
-            </View>
-          </View>
+          </TripMap>
         )}
       </View>
     </Modal>
@@ -804,53 +715,6 @@ const makeStyles = (colors, isDark, compact) =>
     },
 
     // 科技罗盘
-    techCompass: {
-      position: 'absolute',
-      top: 12,
-      right: 14,
-      flexDirection: 'row',
-      alignItems: 'center',
-      gap: 4,
-      paddingHorizontal: 8,
-      paddingVertical: 4,
-      borderRadius: 8,
-      backgroundColor: colors.glass,
-      borderWidth: 1,
-      borderColor: colors.hairline,
-      ...shadow.sm,
-    },
-    compassText: {
-      fontSize: 11,
-      fontWeight: '500',
-      color: colors.textSecondary,
-    },
-
-    // 比例尺
-    scaleBar: {
-      position: 'absolute',
-      bottom: 12,
-      left: 14,
-      gap: 3,
-      paddingHorizontal: 6,
-      paddingVertical: 3,
-      borderRadius: 6,
-      backgroundColor: colors.glass,
-    },
-    scaleLine: {
-      width: 44,
-      height: 2,
-      backgroundColor: colors.textSecondary,
-      borderLeftWidth: 2,
-      borderRightWidth: 2,
-      borderLeftColor: colors.textSecondary,
-      borderRightColor: colors.textSecondary,
-    },
-    scaleText: {
-      fontSize: 11,
-      fontWeight: '500',
-      color: colors.textSecondary,
-    },
-
     // 下半部分：现代流体抽屉 (BottomSheet)
     bottomSheet: {
       flex: 1,
@@ -1005,32 +869,7 @@ const makeStyles = (colors, isDark, compact) =>
     },
 
     // MapView 容器与提示条
-    mapWrap: { flex: 1 },
-    map: { flex: 1 },
-    gmsBanner: {
-      flexDirection: 'row',
-      alignItems: 'center',
-      justifyContent: 'space-between',
-      paddingHorizontal: 12,
-      paddingVertical: 6,
-      backgroundColor: colors.primaryTint,
-      gap: 6,
-    },
-    gmsBannerText: {
-      fontSize: 11,
-      color: colors.textSecondary,
-      flex: 1,
-    },
-    gmsBannerAction: {
-      fontSize: 11,
-      fontWeight: '500',
-      color: colors.primaryStrong,
-    },
     gmsSummary: {
-      position: 'absolute',
-      left: 0,
-      right: 0,
-      bottom: 0,
       paddingHorizontal: 16,
       paddingTop: 10,
       backgroundColor: colors.card,

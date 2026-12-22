@@ -254,16 +254,18 @@ export default function FocusInsights({
                         {cat.topTasks.map((task, tIdx) => (
                           <Touch
                             key={tIdx}
+                            accessibilityLabel={[t('insights_batchTitle'), getTaskDisplayName(task.name, t), formatShortDuration(task.sec)].join(', ')}
                             style={styles.catTaskRow}
                             onPress={() => onRenameTask && onRenameTask(task.name)}
                             activeOpacity={0.7}
                           >
-                            <Text style={[styles.catTaskName, { color: colors.textPrimary }]} numberOfLines={1}>
-                              • {getTaskDisplayName(task.name, t)}
+                            <Text style={[styles.catTaskName, { color: colors.textPrimary }]}>
+                              {getTaskDisplayName(task.name, t)}
                             </Text>
                             <Text style={[styles.catTaskDur, { color: colors.textSecondary }]}>
                               {formatShortDuration(task.sec)}
                             </Text>
+                            <Ionicons name="create-outline" color={colors.primaryStrong} size={16} />
                           </Touch>
                         ))}
                       </View>
@@ -425,7 +427,7 @@ const styles = StyleSheet.create({
     fontWeight: '500',
   },
   catTaskRow: {
-    minHeight: 48,
+    minHeight: 48, gap: 8,
     alignItems: 'center',
     flexDirection: 'row',
     justifyContent: 'space-between',
@@ -434,9 +436,9 @@ const styles = StyleSheet.create({
   catTaskName: {
     fontSize: 12,
     flex: 1,
-    marginRight: 8,
   },
   catTaskDur: {
+    maxWidth: '45%',
     fontSize: 12,
   },
   distNote: {
