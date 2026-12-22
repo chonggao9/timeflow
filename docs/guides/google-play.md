@@ -4,10 +4,10 @@
 
 1. 从干净的候选提交开始，记录提交号。在 [app.json](../../app.json) 核对包名、版本和 Android versionCode，并与 Play Console 已用版本代码比较。将中英文[更新说明](../../release_notes.txt)与候选版本对齐。
 2. 按[快速开始](../../README.md)安装依赖并执行完整审计。Windows 设置 JAVA_HOME、ANDROID_HOME、GRADLE_USER_HOME。Kotlin 遇到跨盘 relativeTo 错误时，将 Gradle 缓存与工程放在同一盘符。
-3. [本地构建工具](../../tools/build-release.cjs)在缺少 Gradle Wrapper 时调用 Expo 生成原生工程。已有工程须核对权限和插件输出。修改原生工程或插件前遵守[开发规则](../../AGENTS.md)。
+3. [本地构建工具](../../tools/build-release.cjs)仅在缺少 Gradle Wrapper 时调用 Expo 生成原生工程。变更原生依赖或 Expo 插件后，重新预构建并核对最终产物的权限和插件输出。手工修改原生工程或插件前遵守[开发规则](../../AGENTS.md)。
 4. 核对本机 release 签名配置。[Gradle 初始化脚本](../../tools/release.gradle)拒绝缺少签名配置或使用默认 debug 签名的 release 构建。不要将私钥、口令或本机签名文件写入仓库。
 
-注意，[GitHub 发布脚本](../../scripts/release.js)会改写版本名，未同步 Android versionCode 或发布说明。不要用它代替 Play 更新流程。
+仅在明确授权升版、EAS 构建和发布 GitHub Release 后运行 `npm run release`。[发布脚本](../../scripts/release.js)会改写版本名，但不会同步 Android versionCode 或发布说明。不要用它代替 Play 更新流程。
 
 ## 品牌资源与截图
 
@@ -36,7 +36,7 @@
 | 设备测试 | `npm run build:local` | `assembleRelease` |
 | Play 上传 | `npm run build:aab` | `bundleRelease` |
 
-两个命令均先执行完整的 `npm run audit`，再检查包清单与 Expo 版本。Gradle 使用构建缓存，最多并发四个工作线程。构建时从 app.json 注入版本名与 versionCode，不修改原生版本文件。直接运行 Gradle 时需带上 `-I ../tools/release.gradle`（从 android 目录运行）。
+两个命令均先执行完整的 `npm run audit`，再检查包清单与 Expo 版本。构建成功后会覆盖根目录同名产物，需保留旧包时先另名备份或在独立目录构建。Gradle 使用构建缓存，最多并发四个工作线程。构建时从 app.json 注入版本名与 versionCode，不修改原生版本文件。直接运行 Gradle 时需带上 `-I ../tools/release.gradle`（从 android 目录运行）。
 
 APK 使用 Android Build Tools 的 aapt 检查包名、版本及调试标志，用 apksigner 验签。根目录已有同名 APK 时还会比对签名证书，校验失败保留原文件。成功后输出根目录文件名及 SHA-256。不同版本升级仍需自行比对证书。
 
@@ -48,4 +48,4 @@ AAB 生成后复制到根目录并输出 SHA-256，上传前继续以下检查�
 
 ## 发布前
 
-核对[隐私政策](../../privacy.html)、权限和数据安全表，检查[商店素材](../../store_assets/)是否仍符合实际界面。上传与发布是独立操作，须获得明确授权。记录轨道、审核结果及对应提交，不能用本地构建成功代替上架确认。
+核对[隐私政策](../../privacy.html)、权限和数据安全表，检查[商店素材](../../store_assets/)是否仍符合实际界面。本地打包、提交或推送代码不包含升版、上传或发布授权，这些操作须分别获得明确授权。记录轨道、审核结果及对应提交，不能用本地构建成功代替上架确认。

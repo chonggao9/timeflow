@@ -29,6 +29,15 @@ test('Claude 入口只引用共享规则', () => {
   assert.ok(read('AGENTS.md').trim());
 });
 
+test('主规则中的 npm run 命令均指向已声明的脚本', () => {
+  const { scripts } = JSON.parse(read('package.json'));
+  const commands = [...read('AGENTS.md').matchAll(/\bnpm run ([\w:.-]+)/g)];
+  assert.ok(commands.length > 0, '未找到主规则中的 npm run 命令');
+  for (const [, name] of commands) {
+    assert.ok(Object.hasOwn(scripts, name), 'package.json 缺少脚本 ' + name);
+  }
+});
+
 test('决策编号唯一且不复用已撤档编号', () => {
   const retired = read('docs/decisions/README.md').match(/已撤档编号（不复用） ([\d、]+)/)[1].split('、');
   const owners = new Map(retired.map(id => [Number(id), '已撤档']));

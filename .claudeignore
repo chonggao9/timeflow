@@ -1,27 +1,42 @@
-# Dependencies & Package Managers
+# Dependencies and caches
 node_modules/
 package-lock.json
-
-# Builds & Native Artifacts
-android/
-ios/
 .expo/
+.gradle/
+.git/
+
+# Generated projects and build outputs
+/android/
+/ios/
 dist/
 web-build/
+**/build/
 *.apk
 *.aab
 *.log
-npm-debug.*
 
-# Large Design Prototypes & Images (防止几兆的 HTML 原型与图片被全量读入上下文)
-docs/design/**/*.html
-docs/design/**/*.png
-docs/design/**/*.jpg
+# Binary media
+*.png
+*.jpg
+*.jpeg
+*.webp
+*.mp3
+*.wav
+*.ttf
+*.otf
 
-# Static Media & Assets
-assets/
-store_assets/
+# Local credentials
+.env
+.env.*
+!.env.example
+*.jks
+*.keystore
+keystore.properties
+*.p8
+*.p12
+*.key
+*.mobileprovision
 
-# Git & Cache
-.git/
-.gradle/
+# OS metadata
+.DS_Store
+Thumbs.db
