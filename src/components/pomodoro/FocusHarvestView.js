@@ -1,5 +1,5 @@
 import { Touch } from '../Surface';
-import React from 'react';
+import React, { useState } from 'react';
 import {
   View,
   Text,
@@ -25,17 +25,29 @@ export default function FocusHarvestView({
   shortRestMin,
   selectedCategoryMeta,
   isSavingRecord,
+  savingAction,
+  saveFailed,
+  plannedSec,
   onSaveAndRest,
   onSaveAndAnother,
   onSaveAndAnother5Min,
   onSaveOnly,
 }) {
 
+  const [editingCategory, setEditingCategory] = useState(false);
   const displayMin = harvestDurationSec
     ? Math.max(1, Math.floor(harvestDurationSec / 60))
     : durationMin;
 
   const restMin = isLongRest ? longRestMin : shortRestMin;
+
+  const saveButton = (action, label, onPress, primary = false) => (
+    <Btn label={label} variant={primary ? 'primary' : 'ghost'} onPress={onPress}
+      disabled={isSavingRecord} loading={savingAction === action} />
+  );
+  const saveOnly = saveButton('only', t(isPartialHarvest ? 'pomodoro.saveAndEnd' : 'pomodoro.saveOnlyLink'),
+    onSaveOnly, isPartialHarvest);
+  const rest = saveButton('rest', t('pomodoro.saveAndRestBtn', { min: restMin }), onSaveAndRest, !isPartialHarvest);
 
   return (
     <View
@@ -53,18 +65,26 @@ export default function FocusHarvestView({
         contentContainerStyle={styles.doneScroll}
         showsVerticalScrollIndicator={false}
       >
-        <FocusDial compact ratio={1} color={colors.accent} label={t('pomodoro.postTitle')}
-          time={'+' + displayMin} goal={t('common.minutes')} />
+        {isPartialHarvest ? (
+          plannedSec > 0 && (
+            <FocusDial compact ratio={harvestDurationSec / plannedSec} color={selectedCategoryMeta.color}
+              label={t('insights_partial')} time={String(displayMin)}
+              goal={t('pomodoro.planned', { min: plannedSec / 60 })} />
+          )
+        ) : (
+          <FocusDial compact ratio={1} color={colors.accent} label={t('pomodoro.postTitle')}
+            time={'+' + displayMin} goal={t('common.minutes')} />
+        )}
 
         <Text accessibilityRole="header" accessibilityLiveRegion="polite" style={[styles.harvestTitle, { color: colors.textPrimary }]}>
           {isPartialHarvest
-            ? t('pomodoro.partialHarvestTitle')
+            ? t('pomodoro.partialHarvestTitle', { min: displayMin })
             : t('pomodoro.harvestTitle')}
         </Text>
 
         <Text style={[styles.harvestSub, { color: colors.textSecondary }]}>
           {isPartialHarvest
-            ? t('pomodoro.partialHarvestSub', { min: displayMin })
+            ? t('pomodoro.partialHarvestSub')
             : isLongRest
             ? t('pomodoro.harvestSubLong', { n: todayCount + 1, min: longRestMin })
             : t('pomodoro.harvestSub', {
@@ -80,58 +100,67 @@ export default function FocusHarvestView({
           </Text>
         ) : null}
 
-        {/* 分类快捷微调 */}
-        <Text style={[styles.postCatHint, { color: colors.textSecondary }]}>
-          {t('pomodoro.changeCatHint')}
-        </Text>
-        <View style={styles.catGridDone}>
-          {FOCUS_CATEGORIES.map((item) => {
-            const isSelected = category === item.key;
-            return (
-              <Touch
-                key={`done-cat-${item.key}`}
-                hitSlop={{ top: 4, bottom: 4, left: 2, right: 2 }}
-                style={[
-                  styles.catBtnDone,
-                  {
-                    backgroundColor: (isSelected ? colors.primaryTint : colors.surfaceSecondary),
-                    borderColor: (isSelected ? colors.primary : 'transparent'),
-                  },
-                ]}
-                disabled={isSavingRecord}
-                onPress={() => onChangeCategory(item.key)}
-                activeOpacity={0.7}
-                accessibilityRole="radio"
-                accessibilityState={{ selected: isSelected }}
-              >
-                <View style={[styles.catChipDot, { backgroundColor: item.color }]} />
-                <Text
+        <Touch accessibilityRole="button" accessibilityState={{ expanded: editingCategory, disabled: isSavingRecord }}
+          disabled={isSavingRecord} onPress={() => setEditingCategory(!editingCategory)}
+          style={styles.categoryToggle}>
+          <View style={[styles.catChipDot, { backgroundColor: selectedCategoryMeta?.color }]} />
+          <Text style={{ color: colors.primaryStrong, fontSize: 14, flexShrink: 1 }}>
+            {selectedCategoryMeta?.name} · {t('pomodoro.changeCatHint')}
+          </Text>
+        </Touch>
+        {editingCategory && (
+          <View style={styles.catGridDone}>
+            {FOCUS_CATEGORIES.map((item) => {
+              const isSelected = category === item.key;
+              return (
+                <Touch
+                  key={`done-cat-${item.key}`}
+                  hitSlop={{ top: 4, bottom: 4, left: 2, right: 2 }}
                   style={[
-                    styles.catBtnDoneText,
+                    styles.catBtnDone,
                     {
-                      color: colors.textPrimary,
-                      fontWeight: isSelected ? '600' : '400',
+                      backgroundColor: (isSelected ? colors.primaryTint : colors.surfaceSecondary),
+                      borderColor: (isSelected ? colors.primary : 'transparent'),
                     },
                   ]}
+                  disabled={isSavingRecord}
+                  onPress={() => { onChangeCategory(item.key); setEditingCategory(false); }}
+                  activeOpacity={0.7}
+                  accessibilityRole="radio"
+                  accessibilityState={{ checked: isSelected }}
                 >
-                  {t(item.i18nKey).replace(/^[^\w一-龥]+\s*/, '')}
-                </Text>
-              </Touch>
-            );
-          })}
-        </View>
+                  {isSelected ? <Text style={{ color: colors.primaryStrong }}>✓ </Text>
+                    : <View style={[styles.catChipDot, { backgroundColor: item.color }]} />}
+                  <Text
+                    style={[
+                      styles.catBtnDoneText,
+                      {
+                        color: colors.textPrimary,
+                        fontWeight: isSelected ? '600' : '400',
+                      },
+                    ]}
+                  >
+                    {t(item.i18nKey).replace(item.emoji, '').trim()}
+                  </Text>
+                </Touch>
+              );
+            })}
+          </View>
+        )}
 
-        {/* P3-1 按钮区域：单主按钮 + 次按钮 + 更多操作 */}
         <View style={styles.doneBtnGroup}>
-          <Btn label={t('pomodoro.saveAndRestBtn', { min: restMin })}
-            onPress={onSaveAndRest} loading={isSavingRecord} />
-          <Btn variant="ghost" label={t('pomodoro.saveAndAnotherBtn', { min: durationMin })}
-            onPress={onSaveAndAnother} disabled={isSavingRecord} />
+          {saveFailed && (
+            <Text accessibilityRole="alert" accessibilityLiveRegion="assertive"
+              style={{ color: colors.err, textAlign: 'center', fontSize: 14 }}>{t('home.failBody')}</Text>
+          )}
+          {isPartialHarvest ? saveOnly : rest}
+          {isPartialHarvest ? rest : saveOnly}
+          <Text style={{ color: colors.textSecondary, fontSize: 13, textAlign: 'center' }}>
+            {t('pomodoro.saveBeforeNext')}
+          </Text>
           <View style={{ flexDirection: 'row', gap: 10 }}>
-            <Btn variant="ghost" label={t('pomodoro.saveOnlyLink')}
-              onPress={onSaveOnly} disabled={isSavingRecord} />
-            <Btn variant="ghost" label={t('pomodoro.saveAnother5MinLink')}
-              onPress={onSaveAndAnother5Min} disabled={isSavingRecord} />
+            {saveButton('again', t('pomodoro.saveAndAnotherBtn', { min: durationMin }), onSaveAndAnother)}
+            {saveButton('five', t('pomodoro.saveAnother5MinLink'), onSaveAndAnother5Min)}
           </View>
         </View>
       </ScrollView>
@@ -170,11 +199,8 @@ const styles = StyleSheet.create({
     textAlign: 'center',
     paddingHorizontal: 16,
   },
-  postCatHint: {
-    fontSize: 12,
-    marginTop: 14,
-    marginBottom: 6,
-    textAlign: 'center',
+  categoryToggle: {
+    flexDirection: 'row', alignItems: 'center', minHeight: 48, marginTop: 8, paddingHorizontal: 12,
   },
   catGridDone: {
     flexDirection: 'row',

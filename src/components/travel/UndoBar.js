@@ -67,7 +67,7 @@ export default function UndoBar({
     >
       <UndoNotice message={message} onUndo={onUndo} />
       {/* 底部进度条 */}
-      <View style={styles.track}>
+      <View style={[styles.track, { backgroundColor: colors.onFeedback + '26' }]}>
         <Animated.View
           style={[
             styles.progressBar,
@@ -97,7 +97,6 @@ const styles = StyleSheet.create({
   track: {
     height: 3,
     width: '100%',
-    backgroundColor: 'rgba(255, 255, 255, 0.1)',
   },
   progressBar: {
     height: 3,

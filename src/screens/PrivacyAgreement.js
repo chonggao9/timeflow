@@ -28,6 +28,8 @@ export default function PrivacyAgreement({ onClose }) {
           <View key={i} style={styles.block}>
             <Text style={styles.h2}>{t(`privacy_heading${i + 1}`)}</Text>
             <Text style={styles.pBody}>{t(`privacy_body${i + 1}`)}</Text>
+            {i === 2 && <Text style={styles.pBody}>{t('route_backup')}</Text>}
+            {i === 5 && <Text style={styles.pBody}>{t('route_keep')}</Text>}
           </View>
         ))}
         <Text style={styles.footer}>{t('privacy_footer')}</Text>

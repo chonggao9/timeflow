@@ -16,7 +16,8 @@ import SegmentModeSheet from '../../components/travel/SegmentModeSheet';
 import Timeline from '../../components/Timeline';
 import { useTheme } from '../../theme/ThemeContext';
 import { useI18n } from '../../i18n/LanguageContext';
-import { formatDuration } from '../../utils/stats';
+import { formatTripDuration } from '../../utils/stats';
+import { useToast } from '../../components/Feedback';
 import { setLastMode } from '../../storage/store';
 
 const AnimatedCircle = Animated.createAnimatedComponent(Circle);
@@ -53,7 +54,7 @@ const AnimatedCircle = Animated.createAnimatedComponent(Circle);
  */
 export default function TravelScene({
   children,
-  tip,
+  tip, guide, routeRow,
   tripGroups,
   travelCount,
   travelDurationSec,
@@ -85,10 +86,16 @@ export default function TravelScene({
   const styles = useMemo(() => makeStyles(colors), [colors]);
 
   const [showModes, setShowModes] = useState(false);
-  const selectMode = (value) => {
+  const { show, node: modeToast } = useToast();
+  const selectMode = async (value) => {
     setMode(value);
     setShowModes(false);
-    setLastMode(value).catch(() => {});
+    if (guide) return;
+    try {
+      await setLastMode(value);
+    } catch {
+      show(t('travel_modeNotSaved'));
+    }
   };
   const timeline = (
     <Timeline
@@ -104,7 +111,11 @@ export default function TravelScene({
       activeTripId={activeTripId}
     />
   );
-  const checkinInk = !success ? colors.white : colors.onPrimary;
+  const checkinInk = success ? colors.onStatus : colors.white;
+  const final = guide && guide.nextIndex === guide.stops.length - 1;
+  const buttonLabel = guide
+    ? t(final ? 'route_finish' : 'route_arrive', { place: guide.stops[guide.nextIndex].label })
+    : t(hasActiveTrip ? 'home.btnCheckIn' : 'home.btnStartTrip');
   const actions = (
     <View style={styles.actionBtnRow}>
       {/* 独立补记按钮 */}
@@ -133,8 +144,8 @@ export default function TravelScene({
           delayLongPress={650}
           accessibilityRole="button"
           accessibilityLabel={success ? t(success === 'ended' ? 'checkin.ended' : 'checkin.done')
-            : t(hasActiveTrip ? 'home.btnCheckIn' : 'home.btnStartTrip')}
-          accessibilityHint={hasActiveTrip ? t('checkin.hint') : undefined}
+            : buttonLabel}
+          accessibilityHint={hasActiveTrip && !final ? t('checkin.hint') : undefined}
           accessibilityState={{ disabled: loading || !!success, busy: !!loading }}
           disabled={loading || !!success}
         >
@@ -143,7 +154,7 @@ export default function TravelScene({
             <View style={[StyleSheet.absoluteFill, { backgroundColor: colors.buttonShade, borderRadius: radius.action }]} />
           </>}
           {/* 长按充能内衬 */}
-          <Animated.View
+          {!success && <Animated.View
             style={[
               styles.chargeFill,
               {
@@ -157,7 +168,7 @@ export default function TravelScene({
                 }),
               },
             ]}
-          />
+          />}
 
           {loading ? (
             <ActivityIndicator size="small" color={checkinInk} />
@@ -166,10 +177,10 @@ export default function TravelScene({
               <Ionicons
                 name={success === 'ended' ? 'flag' : 'checkmark-circle'}
                 size={22}
-                color={colors.card}
+                color={checkinInk}
               />
               <View style={styles.checkinTextGroup}>
-                <Text style={[styles.checkinBtnTitle, { color: colors.card }]}>
+                <Text style={[styles.checkinBtnTitle, { color: checkinInk }]}>
                   {success === 'ended' ? t('checkin.ended') : t('checkin.done')}
                 </Text>
               </View>
@@ -183,7 +194,7 @@ export default function TravelScene({
                     cx={20}
                     cy={20}
                     r={17}
-                    stroke="rgba(255,255,255,0.25)"
+                    stroke={colors.white} strokeOpacity={0.25}
                     strokeWidth={3}
                     fill="none"
                   />
@@ -210,11 +221,11 @@ export default function TravelScene({
 
               <View style={styles.checkinTextGroup}>
                 <Text style={styles.checkinBtnTitle}>
-                  {hasActiveTrip ? t('home.btnCheckIn') : t('home.btnStartTrip')}
+                  {buttonLabel}
                 </Text>
-                <Text style={styles.checkinBtnSub}>
+                {!final && <Text style={styles.checkinBtnSub}>
                   {hasActiveTrip ? t('checkin.hint') : t('home.btnPressToStart')}
-                </Text>
+                </Text>}
               </View>
             </View>
           )}
@@ -227,8 +238,8 @@ export default function TravelScene({
   return (
     <RouteDrawer t={t} trip={current} active={hasActiveTrip} mode={mode} openModes={() => setShowModes(true)}
       onShowMap={onShowMap} onShowReceipt={onShowReceipt} onEndTrip={() => onEndTrip(activeTripId)}
-      summary={[travelCount, tripGroups.length, formatDuration(travelDurationSec, lang)]}
-      notice={children} actions={actions} tip={tip}>
+      summary={[travelCount, tripGroups.length, !travelCount ? '—' : travelCount === 1 ? t('review_only') : formatTripDuration(travelDurationSec, lang)]}
+      notice={<>{children}{modeToast}</>} actions={actions} tip={<>{tip}{routeRow}</>}>
       {timeline}
       <SegmentModeSheet visible={showModes} title={t('travel_mode')} currentMode={mode}
         onSelectMode={selectMode} onClose={() => setShowModes(false)} />
@@ -264,11 +275,7 @@ const makeStyles = (colors) =>
       backgroundColor: colors.primary,
       alignItems: 'center',
       justifyContent: 'center',
-      shadowColor: colors.primary,
-      shadowOffset: { width: 0, height: 6 },
-      shadowOpacity: 0.32,
-      shadowRadius: 14,
-      elevation: 6,
+      ...colors.shadow.primary,
       position: 'relative',
       overflow: 'hidden',
     },
@@ -285,7 +292,7 @@ const makeStyles = (colors) =>
       top: 0,
       left: 0,
       bottom: 0,
-      backgroundColor: colors.card,
+      backgroundColor: colors.charge,
       borderRadius: radius.action,
       zIndex: 1,
     },
@@ -325,7 +332,7 @@ const makeStyles = (colors) =>
     checkinBtnSub: {
       fontSize: 11.5,
       fontWeight: '400',
-      color: 'rgba(255,255,255,0.88)',
+      color: colors.white,
       lineHeight: 16,
     },
   });

@@ -1,6 +1,6 @@
 // @ts-check
 import { translate } from '../i18n/translations.js';
-import { groupTripRecords, LEGACY_TRIP_ID, TRIP_TIMEOUT_MS, UNNAMED, isPlaceholderName } from './travelRules.js';
+import { groupTripRecords, ROUTE_ORIGIN_PREFIX, LEGACY_TRIP_ID, TRIP_TIMEOUT_MS, UNNAMED, isPlaceholderName } from './travelRules.js';
 
 // ---- 基础统计 ----
 function median(sorted) {
@@ -52,7 +52,7 @@ export function computePathStats(allRecords) {
     const elapsed = to.timestamp - from.timestamp;
     if (elapsed <= 0 || (crossTrip ? elapsed > TRIP_TIMEOUT_MS : elapsed >= 86_400_000)) return;
     const fromKey = placeKey(from), toKey = placeKey(to);
-    if (crossTrip && fromKey === toKey) return;
+    if (crossTrip && (fromKey === toKey || to.id?.startsWith(ROUTE_ORIGIN_PREFIX))) return;
     const key = fromKey + '→' + toKey + '|' + (to.mode || 'unknown');
     pathMap[key] ??= { fromKey, toKey, mode: to.mode, durations: [] };
     pathMap[key].durations.push(elapsed / 1000);
@@ -86,6 +86,13 @@ export function computePathStats(allRecords) {
 }
 
 // ---- 格式化 ----
+/** @param {number} sec @param {string} lang */
+export function formatTripDuration(sec, lang) {
+  if (sec <= 0) return translate(lang, 'duration_minutes', { m: 0 });
+  if (sec < 60) return translate(lang, 'duration_underMinute');
+  return formatDuration(sec, lang);
+}
+
 export function formatDuration(sec, lang = 'zh') {
   if (!sec) return '--';
   const m = Math.round(sec / 60);

@@ -10,7 +10,6 @@ import {
   Vibration,
 } from 'react-native';
 import { useIsFocused } from '@react-navigation/native';
-import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import {
   saveRecord,
   updateRecord,
@@ -18,7 +17,7 @@ import {
   updateTripName,
 } from '../storage/store';
 import { formatLocalTime } from '../utils/dateUtils';
-import { groupTripRecords, isPlaceholderName } from '../utils/travelRules';
+import { groupTripRecords, travelSeconds, isPlaceholderName } from '../utils/travelRules';
 import { getTimeContextPlaceOptions } from '../utils/travelInsights';
 import { useTheme } from '../theme/ThemeContext';
 import { useI18n } from '../i18n/LanguageContext';
@@ -31,6 +30,7 @@ import PointEditSheet from '../components/travel/PointEditSheet';
 import SegmentModeSheet from '../components/travel/SegmentModeSheet';
 import TripRenameModal from '../components/travel/TripRenameModal';
 import { useTripCheckIn } from './home/useTripCheckIn';
+import { RouteRow } from '../components/travel/Routes';
 import TravelScene from './home/TravelScene';
 import { makeRecordId } from '../services/quickCheckIn';
 import FirstUseTip from './home/FirstUseTip';
@@ -46,11 +46,10 @@ const LOCATION_MESSAGES = {
 
 export default function TravelScreen() {
   const focused = useIsFocused();
-  const insets = useSafeAreaInsets();
   const { t } = useI18n();
   const { colors } = useTheme();
   const styles = useMemo(() => makeStyles(colors), [colors]);
-  const { today: records, mode, setMode, trips, history, loadedAt, loadToday, tipsEnabled } = useHomeData();
+  const { today: records, guide, recentRoute, mode, setMode, trips, history, loadedAt, loadToday, tipsEnabled } = useHomeData();
   const activeTripId = trips.find((trip) => trip.isActive)?.id ?? null;
   const commonPlaces = useMemo(() => getTimeContextPlaceOptions(history.records, 6, loadedAt), [history.records, loadedAt]);
 
@@ -81,8 +80,9 @@ export default function TravelScreen() {
     handleCheckinPressOut,
     handleCheckinLongPress,
     handleCheckinPress,
-    handleDirectEndTrip,
+    handleDirectEndTrip, handleCheckIn, changeTarget,
   } = useTripCheckIn({
+    guide,
     mode,
     activeTripId,
     loadToday,
@@ -205,36 +205,22 @@ export default function TravelScreen() {
     if (!focused || endingTrip !== activeTripId || !lastStop) setEndingTrip(null);
   }, [focused, endingTrip, activeTripId, lastStop]);
 
-  const travelDurationSec = useMemo(() => {
-    if (travelRecords.length < 2) return 0;
-    const minT = Math.min(...travelRecords.map((r) => r.timestamp));
-    const maxT = Math.max(...travelRecords.map((r) => r.timestamp));
-    return Math.max(0, Math.round((maxT - minT) / 1000));
-  }, [travelRecords]);
+  const travelDurationSec = useMemo(() => travelSeconds(tripGroups), [tripGroups]);
 
   return (
     <Scene style={styles.screen}>
-      {locStatus && records.some(record => record.id === locationRecordId) && (
-        <Touch style={[styles.location, { marginTop: insets.top + 4 }, { backgroundColor: locStatus === 'pending' ? colors.surfaceSecondary : colors.warnBg }]}
-          hitSlop={{ top: 6, bottom: 6 }}
-          accessibilityRole={locStatus === 'pending' ? 'text' : 'button'}
-          disabled={locStatus === 'pending'} onPress={handleLocBarPress}>
-          {locStatus === 'pending' && <ActivityIndicator size="small" color={colors.primary} />}
-          <Text accessibilityLiveRegion="polite" style={{
-            color: locStatus === 'pending' ? colors.textSecondary : colors.warn, fontSize: 12, lineHeight: 16, flex: 1,
-          }}>
-            {t('travel_saved')} · {t(LOCATION_MESSAGES[locStatus] || 'travel_unavailable')}
-          </Text>
-        </Touch>
-      )}
-
       <TravelScene
         tip={tipsEnabled && !history.hasRecords && <FirstUseTip task="travel" />}
         tripGroups={tripGroups}
         travelCount={travelCount}
         travelDurationSec={travelDurationSec}
-        mode={mode}
-        setMode={setMode}
+        mode={guide?.mode || mode}
+        guide={guide}
+        routeRow={(!activeTripId || guide) && <RouteRow guide={guide} recent={recentRoute}
+          disabled={loading || !!success} places={commonPlaces} refresh={loadToday}
+          onStart={route => handleCheckIn(false, route)} onTemporary={() => handleCheckIn(false, null, true)}
+          onTarget={index => changeTarget(index)} />}
+        setMode={guide ? value => changeTarget(guide.nextIndex, value) : setMode}
         activeTripId={activeTripId}
         commonPlaces={commonPlaces}
         loading={loading}
@@ -255,6 +241,19 @@ export default function TravelScreen() {
         onAddStopBetween={openBackfill}
         onQuickName={handleQuickName}
       >
+        {locStatus && records.some(record => record.id === locationRecordId) && (
+          <Touch style={[styles.location, { backgroundColor: locStatus === 'pending' ? colors.surfaceSecondary : colors.warnBg }]}
+            hitSlop={{ top: 6, bottom: 6 }}
+            accessibilityRole={locStatus === 'pending' ? 'text' : 'button'}
+            disabled={locStatus === 'pending'} onPress={handleLocBarPress}>
+            {locStatus === 'pending' && <ActivityIndicator size="small" color={colors.primary} />}
+            <Text accessibilityLiveRegion="polite" style={{
+              color: locStatus === 'pending' ? colors.textSecondary : colors.warn, fontSize: 12, lineHeight: 16, flex: 1,
+            }}>
+              {t('travel_saved')} · {t(LOCATION_MESSAGES[locStatus] || 'travel_unavailable')}
+            </Text>
+          </Touch>
+        )}
         <UndoBar
           visible={!!undoAction}
           message={undoAction?.message}

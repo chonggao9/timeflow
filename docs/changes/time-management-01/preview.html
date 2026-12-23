@@ -1,0 +1,121 @@
+<!doctype html>
+<html lang="zh-CN"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>TimeFlow · 第一期交互评审</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#eef1f7;color:#0f172a;font:15px/1.5 system-ui,"Microsoft YaHei",sans-serif}button,input,select{font:inherit;color:inherit}button{border:0;background:none;cursor:pointer;font-weight:600;min-height:42px;padding:6px 10px;border-radius:13px}button:hover{filter:brightness(.95);box-shadow:inset 0 0 0 2px #8295ed55}button:disabled{opacity:.35;cursor:default}
+main{max-width:1100px;margin:auto;display:grid;grid-template-columns:1fr 392px 1fr;align-items:center;gap:5%;padding:34px 24px;min-height:100vh}
+h1{letter-spacing:-1px;font-size:31px}h2,h3,p{margin:0}h2{font-size:23px}h3{font-size:17px}small,.sub{font-size:13px;color:var(--muted,#526077)}aside p{margin:10px 0 24px;line-height:1.8;color:#526077}aside b{color:#294aca;letter-spacing:2px;font-size:12px}aside button{display:block;text-align:left;width:100%;padding:10px 14px;margin:4px 0}aside button.sel{background:white;color:#294aca;box-shadow:0 4px 18px #1936760b}
+#device{--bg:#f5f6fa;--card:#fff;--muted:#526077;--tint:#e8edff;--ink:#294aca;--line:#dfe4ef;--green:#087c61;--btn:#2b50ec;background:var(--bg);border:7px solid #111827;height:806px;border-radius:43px;overflow:hidden;box-shadow:0 24px 55px #10205324;display:flex;flex-direction:column}
+#device.dark{--bg:#090b10;--card:#131620;--muted:#9aa6bc;--tint:#202d52;--ink:#a1b8ff;--line:#2b3142;--green:#34d399;--btn:#294aca;color:#f8fafc}
+#status,header,footer,.row,.seg{display:flex;align-items:center;justify-content:space-between;gap:8px}#status{font-size:12px;padding:10px 23px 5px;font-weight:700}header{padding:4px 16px}article{overflow:auto;scrollbar-width:thin;flex:1;padding:8px 16px 14px}footer{padding:10px 16px 16px;background:var(--card);flex-wrap:wrap}footer:empty{display:none}
+.card,.seg{background:var(--card);border-radius:19px;padding:16px;margin:0 0 12px}.card p,.card h3{margin-bottom:6px}.link,.hi{color:var(--ink)}.hi{background:var(--tint)}.main{background:var(--btn);color:white;min-height:50px;flex:1}.wide{width:100%}.seg{padding:4px;border-radius:14px}.seg button{flex:1}.line{padding:11px 0;border-bottom:1px solid var(--line)}.dot{display:inline-block;width:10px;height:10px;border:2px solid var(--ink);border-radius:50%;margin-right:9px}.done{background:var(--ink)}.bars{display:flex;gap:4px;height:174px}.bars button{flex:1;display:flex;align-items:center;flex-direction:column;justify-content:end;font-size:12px;padding:3px 0;color:var(--muted)}.bars i{display:block;width:68%;border-radius:6px 6px 2px 2px;margin:7px 0;background:var(--ink)}.bars .peak{background:var(--tint)}.green{color:var(--green)}.metric{flex:1;min-width:135px;text-align:left;padding:4px}.metric strong{display:block;font-size:24px;letter-spacing:-1px}.metric small{display:block;font-weight:400}.map{position:relative;margin:-8px -16px 12px;background:#e8eef5;color:#213965}.map span{position:absolute;left:12px;top:10px;background:white;border-radius:18px;padding:6px 12px;font-weight:600}.map svg{display:block;width:100%}.dark .map{filter:brightness(.77)}
+input,select{background:var(--bg);border:1px solid var(--line);border-radius:10px;padding:10px;min-width:0;width:100%}select{width:auto;font-size:13px}#device b,button{overflow-wrap:anywhere}.row>div{min-width:0}.nav{width:100%;padding-top:9px;font-size:13px;color:var(--muted);text-align:center;word-spacing:23px}.nav b{color:var(--ink)}.notice{width:100%;border-radius:14px;padding:0 8px;background:var(--tint);font-size:13px}.note{padding:18px 0;border-top:1px solid #cad1df}
+@media(max-width:940px){main{grid-template-columns:1fr 392px}aside:last-child{grid-column:1/-1;margin-top:20px}main{gap:18px}}
+@media(max-width:700px){main{display:block;padding:12px;max-width:430px}aside:first-child p,aside:first-child b{display:none}aside button{display:inline-block;width:auto;padding:6px;font-size:13px}h1{font-size:20px;margin:0}#device{margin:10px 0 22px;height:780px;border-width:4px}aside:last-child{padding:8px}}
+.trip article{display:flex;flex-direction:column;padding:0;overflow:hidden}.trip header{background:var(--bg)}.trip header button{background:var(--card);border-radius:22px;color:inherit;font-size:13px}.trip .map{margin:0;height:100%}.trip .map span{display:none}.trip .map svg{height:100%;object-fit:cover}.preview{padding:0;height:39%;border-radius:0}.drawer{background:var(--card);border-radius:26px 26px 0 0;min-height:0;flex:1;display:flex;flex-direction:column;padding:0 16px;box-shadow:0 -4px 14px #122d5710;z-index:1}.scroll{overflow:auto;scrollbar-width:thin;flex:1;min-height:0}.drawer .row,header{flex-wrap:wrap}.drawer button{font-size:13px}.act{margin:12px 0}.act button{min-height:61px}.act .main{font-size:16px}.act small{display:block;font-size:12px;color:white;font-weight:400}.slot{border-block:1px solid var(--line);padding:6px 0;gap:4px}.slot button{padding:6px}.slot b{font-size:13px}.danger{color:#c73646;background:#fff0f2}.handle{min-height:34px}.handle i{display:block;margin:auto;background:var(--muted);width:40px;height:4px;border-radius:6px}.trip footer{padding:0 12px 12px}.trip .nav{border-top:1px solid var(--line)}.trip .row>div{overflow-wrap:anywhere}.trip .notice{margin:4px 0}.trip .act{flex-wrap:nowrap}.row button{max-width:100%}
+</style>
+<main><aside><b>TIMEFLOW　 /　 01</b><h1>从出发到回顾</h1><p>试试蓝色按钮，完成一次三站通勤。切换到周报，再点周三查看当天记录。</p><div id="menu"></div><button onclick="device.classList.toggle('dark')">◐　切换深浅色</button></aside>
+<section id="device"><div id="status"><span>08:10</span><span>5G　▰</span></div><header></header><article></article><footer></footer></section>
+<aside><b id="num"></b><h2 id="caption"></h2><p id="desc"></p><div class="note"><small>评审用交互稿 · 虚构数据<br>仅演示新增主流程。地图、底栏、历史数据及部分次要操作为示意。切换场景重置样例，刷新后不保存。无网络请求。</small></div></aside></main>
+<script>
+const $=s=>document.querySelector(s),device=$('#device'),head=$('header'),body=$('article'),foot=$('footer');
+const scenes=['出行 · 快捷打卡','历史 · 保存路线','手动新建路线','统计 · 回顾入口','每日回顾','每周报告','空白与失败'];
+const B=(label,act,c='link')=>'<button class="'+c+'" onclick="'+act+'">'+label+'</button>';
+const nav=t=>'<div class="nav">'+['专注','出行','统计','我的'].map(x=>x===t?'<b>'+x+'</b>':x).join(' ')+'</div>';
+const esc=x=>String(x).replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;').replaceAll('"','&quot;');
+let productMode='步行';let route,stops,modes,step,scene,metric,day,back,fromWeek,undo;
+const times=['08:10','08:20','08:55'];
+function show(title,content,actions,caption,desc,prev='',extra=''){
+device.classList.remove("trip");head.innerHTML=(prev?B('‹ 返回',prev):'')+'<h2>'+title+'</h2>'+(extra||'<span></span>');
+body.innerHTML=content;body.scrollTop=0;foot.innerHTML=actions;$('#caption').textContent=caption;$('#desc').textContent=desc;
+$('#num').textContent='0'+(scene+1)+'　 /　 '+scenes[scene];$('#status span').textContent=scene>=3?'20:16':scene===1?'08:55':time(Math.max(0,step-1));
+}
+function openScene(n){
+productMode='步行';resetTrip();tab=0;range=1;statScroll=0;scene=n;route='上班通勤';stops=['家','东门站','公司'];modes=['','步行','地铁'];step=0;undo=false;metric=0;day=2;fromWeek=false;back='stats()';
+$('#menu').innerHTML=scenes.map((x,i)=>B('0'+(i+1)+'　'+x,'openScene('+i+')',i===n?'sel':'')).join('');
+if(n===2){route='';stops=['',''];modes=['','步行']}
+;[travel,historyView,edit,stats,daily,weekly,empty][n]()}
+function time(i){return times[i]||'09:'+String(i).padStart(2,'0')}
+function map(count,historyMap=false){
+let coords=Array.from({length:count},(_,i)=>[43+280*i/Math.max(2,count-1),140-95*i/Math.max(2,count-1)+(i%2)*14]);if(!log.length && !historyMap){count=2;coords=[[323,45],[43,140]]}
+return '<div class="map"><svg viewBox="0 0 380 180"><path fill="#cbdDF2" d="M0 14Q190 50 230 180H194Q170 70 0 47Z"/><path fill="#d6ebdd" d="M250 5H380V75L264 65ZM50 65L124 83L107 124L30 110Z"/><path stroke="white" stroke-width="7" fill="none" d="M0 152L380 96M80 0L146 180M0 50L380 4M160 0L210 180M300 0L335 180M0 110L380 50M260 0L285 180"/><polyline points="'+coords.join(' ')+'" fill="none" stroke="#2b50ec" stroke-width="5"/>'+coords.map(([x,y])=>'<circle cx="'+x+'" cy="'+y+'" r="7" fill="#294aca" stroke="white" stroke-width="3"/>').join('')+'</svg><span>'+(historyMap?'已结束':!step?'最近行程':step===stops.length?'已结束':'行程中')+' · '+count+' 站</span></div>'}
+function rows(n){return stops.slice(0,n).map((s,i)=>'<div class="row line"><b><i class="dot done"></i>'+esc(s)+'</b><small>'+esc(modes[i])+'　'+time(i)+'</small></div>').join('')}
+let log=[],guided=false,closed=false,expanded=false,mode='步行',currentMode='',previous,tab=0,range=1,statScroll=0;
+function resetTrip(){log=[];guided=closed=expanded=false;currentMode='';mode=productMode;previous=null;undo=false;step=0}
+function screen(title,content){
+show(title,content,'','原有操作','示意原有页面的返回关系。返回不会记录新站或推进路线。','travel()')}
+function pickMode(){
+show(guided?'本段交通方式':'交通方式','<div class="card">'+['步行','地铁','公交','骑行','驾车'].map(m=>B(m,"setChoice('"+m+"')",'wide link')).join('')+'</div>','','两类方式分开保存',guided?'调整只影响本段，不修改路线和自由打卡偏好。':'沿用原出行方式选择器。','travel()')}
+function setChoice(m){if(guided)currentMode=m;else productMode=mode=m;travel()}
+function snapshot(){previous={log:[...log],guided,closed,step,currentMode};undo=true}
+function revert(){({log,guided,closed,step,currentMode}=previous);undo=false;travel()}
+function record(kind,finish=false){
+snapshot();if(closed){log=[];closed=false;step=0}
+if(kind==='route')guided=true;
+let planned=guided&&kind!=='extra';
+log.push({label:planned?stops[step]:'未命名地点',m:planned&&step?(currentMode||modes[step]):mode});
+if(planned){step++;currentMode=''}
+closed=finish||(planned&&step===stops.length);if(closed)guided=false;travel()}
+function confirmEnd(){show('结束当前行程？','<div class="card"><h3>'+esc(log.at(-1).label)+' · '+time(log.length-1)+'</h3><p>共 '+log.length+' 站。下次打卡将开启新的行程。</p></div>',B('取消','travel()','hi')+B('结束行程','snapshot();closed=true;guided=false;travel()','main'),'只结束，不增加打卡点','取消后继续原行程。确认后可以撤销。','travel()')}
+function travel(){
+const active=log.length&&!closed,next=esc(stops[step]||''),last=guided&&step===stops.length-1;
+let mark=guided?'到达'+next+(last?'并结束':''):active?'到达打卡':'开始行程';
+const live=log.length?log:[{label:'公司',m:''},{label:'家',m:'地铁'}],num=live.length;
+let timeline=live.map((x,i)=>'<div class="row line"><b><i class="dot done"></i>'+esc(x.label)+'</b><small>'+esc(i?x.m:'')+'　'+(log.length?time(i):i?'18:45':'18:00')+'</small></div>').join('');
+let notice=undo?'<div class="row notice">'+(closed?'行程已结束':'已打卡 · 正在定位')+B('撤销','revert()')+'</div>':'';
+let shortcut=active?(guided?'<div class="row slot"><div><small>'+esc(route)+' · 下一站</small><br><b>'+next+'</b></div>'+B('调整 ›','adjust()')+'</div>':''):'<div class="row slot">'+B('常用路线 ›','library()')+'<div style="flex:1"><small>'+esc(route)+'</small><br><b>'+esc(stops[0])+' → '+esc(stops.at(-1))+'</b></div>'+B('从'+esc(stops[0])+'出发',"record(\'route\')",'hi')+'</div>';
+let title='<div class="row"><div><h3>'+(log.length?'今日行程':'下班回家')+'</h3><small>'+(log.length?num+' 个打卡点 · 1 段行程 · 今日已用时 '+(num===1?0:num===2?10:45)+' 分钟':'昨天 · 2 个打卡点 · 45 分钟')+'</small></div>'+B('小票','receipt()','hi')+(active?B('结束行程','confirmEnd()','danger'):'')+'</div>';
+let actions='<div class="row act">'+B('＋<br>补记','backfill()','hi')+'<button class="main" id="press">'+mark+'<small>'+(active?(last?'同时保存终点':'长按添加终点并结束'):'点击开始行程')+'</small></button></div>';
+let draw='<section class="drawer"><button class="handle wide" aria-label="展开或收起行程" onclick="expanded=!expanded;travel()"><i></i></button><div class="scroll">'+title+actions+shortcut+timeline+'</div>'+notice+'</section>';
+show('',(expanded?'':'<button aria-label="查看行程地图" class="wide preview" onclick="mapView()">'+map(num)+'</button>')+draw,nav('出行'),active?(guided?'只在主动选择后引导':'自由打卡保持原样'):'原按钮留在原位',active?'短按打卡，长按 650 毫秒添加终点并结束。单独点结束行程会先确认，不新增站。可点把手展开。':'主按钮仍是开始行程。下方次级入口可直接从家出发。上方保留地图与交通方式。');
+device.classList.add('trip');head.innerHTML=B((active?'进行中':'出行')+' · '+num+' 站','mapView()','hi')+B(esc(guided?(currentMode||modes[step]):mode)+' ⌄','pickMode()','hi');
+$('#status span').textContent=time(Math.max(0,log.length-1));
+let press=$('#press'),timer,held=false;
+press.onpointerdown=e=>{if(e.button||!active)return;press.setPointerCapture(e.pointerId);timer=setTimeout(()=>{held=true;record('tap',true)},650)};
+press.onpointerup=press.onpointercancel=()=>clearTimeout(timer);
+press.onclick=()=>{if(!held)record('tap')};
+}
+function mapView(){screen('行程地图',map(log.length||2)+'<div class="card">地图　 /　 本地路线图</div>')}
+function receipt(){screen('行程小票','<div class="card"><h3>'+ (log.length?log.map(x=>esc(x.label)).join(' → '):'公司 → 家')+'</h3><small>小票与分享入口保留</small></div>')}
+function backfill(){screen('补记一个行程打卡点','<div class="card">选择时间、地点和方式<br><small>原补记流程不消耗下一站。</small></div>')}
+function library(){show('常用路线','<div class="card"><h3>'+esc(route)+'</h3><p>'+stops.map(esc).join(' → ')+'</p>'+B('编辑','edit()')+B('从'+esc(stops[0])+'出发',"record('route')",'hi')+'</div>',B('＋ 手动新建','openScene(2)','main'),'管理路线','保存模板不产生打卡。','travel()')}
+function adjust(){show('调整下一站','<div class="card">'+stops.slice(step).map((s,i)=>B((i?'跳过 '+i+' 站，改去 ':'当前目标 · ')+esc(s),'skip('+i+')','wide hi')).join('<br><br>')+'</div><div class="card">'+B('临时打卡',"record('extra')",'wide link')+B('退出路线，继续自由打卡','guided=false;undo=false;travel()','wide link')+'</div>','','允许临时绕行','选站不新增记录。临时打卡不会推进路线。','travel()')}
+function skip(i){step+=i;currentMode='';undo=false;travel()}
+function historyView(){route='上班通勤';stops=['家','东门站','公司'];modes=['','步行','地铁'];show('行程详情',map(3,true)+'<div class="card"><h3>上班通勤</h3><small>12 月 16 日 · 45 分钟</small>'+rows(3)+'<div class="row act">'+B('查看地图','histExtra(0)','main')+B('查看小票','histExtra(1)','hi')+'</div>'+B('存为常用路线','edit()','wide link')+'</div>','','保留原详情操作','存为常用路线独立放在原操作组后。有未命名站时仍优先提供命名和地图。',scene===3?'historyList()':'openScene(0)')}
+function histExtra(n){show(n?'行程小票':'行程地图',n?rows(3):map(3,true),'','原详情入口','关闭后回到来源详情。','historyView()')}
+function edit(){
+show(scene===2?'新建路线':'编辑路线','<div class="card"><p>路线名称</p><input aria-label="路线名称" placeholder="例如 上班通勤" value="'+esc(route)+'" oninput="route=this.value"></div><div class="card"><h3>按到达顺序排列</h3>'+stops.map((s,i)=>'<div class="line"><div class="row"><small>'+(i===0?'起点':i===stops.length-1?'终点':'途经 '+i)+'</small>'+(i?'<select aria-label="到达方式" onchange="modes['+i+']=this.value">'+['步行','地铁','公交','骑行','驾车'].map(x=>'<option '+(modes[i]===x?'selected':'')+'>'+x+'</option>').join('')+'</select>':'')+(i&&i<stops.length-1?B('移除','removeStop('+i+')'):'')+'</div><input aria-label="站点'+(i+1)+'" placeholder="输入地名" value="'+esc(s)+'" oninput="stops['+i+']=this.value"></div>').join('')+B('＋ 添加途经点','addStop()')+'</div><p id="err" role="alert"></p>',B('保存路线','save()','main'),'只保存路线信息','站名可编辑。交通方式标在到达站，代表到达该站走的这一段。示意选项仅列出部分方式。',scene===1?'historyView()':scene===2?'openScene(0)':'library()')}
+function addStop(){stops.splice(-1,0,'');modes.splice(-1,0,'步行');edit()}
+function removeStop(i){stops.splice(i,1);modes.splice(i,1);edit()}
+function save(){if(!route.trim()||stops.some(s=>!s.trim())){$('#err').textContent='请补齐路线名称和站名';body.scrollTop=body.scrollHeight;return}resetTrip();if(scene===1||scene===3){show('已保存常用路线','<div class="card"><h3>'+esc(route)+'</h3><p>'+stops.map(esc).join(' → ')+'</p></div>',B('返回行程详情','historyView()','main'),'原行程保持不变','保存不启动打卡，关闭后回到原详情。');return}travel()}
+const nums=[[185,150,210,120,175,60,0],[80,76,90,80,84,0,0]],names=['专注','出行'],days='一二三四五六日';
+const fmt=m=>m?(m>=60?Math.floor(m/60)+' 小时 ':'')+(m%60?m%60+' 分':''):'暂无记录';
+function stats(){
+let ranges=['今天','本周','本月','全部'];
+let choices='<div class="seg">'+ranges.map((r,i)=>B(r,'range='+i+';statScroll=0;stats()',range===i?'hi':'link')).join('')+'</div>';
+let recap='<div class="card row"><b>时间回顾</b>'+B('每日回顾','enterReport(0)')+B('每周报告 ›','enterReport(1)')+'</div>';
+let value=range===1?fmt(tab?410:900):range===0?fmt(tab?90:210):'示例省略';
+show('统计',choices+'<div class="card"><small>'+ranges[range]+'累计'+names[tab]+'</small><h2>'+value+'</h2></div>'+recap+'<div class="card"><h3>'+names[tab]+'趋势</h3><small>保留原统计图表与明细</small></div>',nav('统计'),'筛选与回顾相互独立','切到行程和本月再打开周报，返回后仍是行程与本月。回顾不接管历史、范围或原趋势图。','', '<div class="row">'+B('🍅 专注','tab=0;stats()',!tab?'hi':'link')+B('🚗 行程','tab=1;stats()',tab?'hi':'link')+B('历史','historyList()')+'</div>');
+body.scrollTop=statScroll}
+function historyList(){show(tab?'出行历史':'专注历史','<div class="card">搜索　·　时间范围　·　筛选</div><div class="card">'+(tab?B('上班通勤 ›','historyView()'):'产品设计　105 分钟')+'</div>','','原历史入口','仍按当前分段打开全部历史。','stats()')}
+function enterReport(w){statScroll=body.scrollTop;fromWeek=false;day=2;back='stats()';if(w)weekly();else daily()}
+function tabs(w){return '<div class="seg">'+B('每日回顾','daily()',w?'':'hi')+B('每周报告','weekly()',w?'hi':'')+'</div>'}
+function chart(m){return '<div class="bars">'+nums[m].map((v,i)=>'<button onclick="day='+i+';fromWeek=true;daily()" class="'+(i===2?'peak':'')+'">'+(v||'–')+'<i style="height:'+v/Math.max(...nums[m])*107+'px;background:var('+(m?'--green':'--ink')+')"></i>'+days[i]+'</button>').join('')+'</div>'}
+function metrics(w){return '<div class="card"><div class="row" style="flex-wrap:wrap">'+nums.map((a,i)=>'<button class="metric '+(i?'green':'link')+'" onclick="detail('+i+','+w+')">'+names[i]+' ›<strong>'+fmt(w?a.reduce((x,y)=>x+y):a[day])+'</strong><small>'+(w?(i?5:6)+' 天有记录':a[day]?(i?'2 趟行程':day===2?'3 次专注':'2 次专注'):'')+'</small></button>').join('')+'</div><small>两项时间可能重叠，分开统计。</small></div>'}
+function daily(){
+if(day===6)return empty();
+let f=nums[0][day],t=nums[1][day],diff=f-(day?nums[0][day-1]:155);
+show('时间回顾',tabs(false)+'<div class="row">'+(day?B('‹','day--;daily()'):'<span></span>')+'<h3>12 月 '+(14+day)+' 日 · 周'+days[day]+'</h3>'+B('›','day++;daily()')+'</div>'+metrics(false)+'<div class="card"><h3>这一天</h3>'+B('专注比前一天'+(diff>0?'多':'少')+' '+fmt(Math.abs(diff))+' ›','compare(false)')+(t?'<p class="sub">两趟行程均为 '+t/2+' 分钟</p>':'')+'</div><div class="card"><h3>记录明细</h3>'+list(-1)+'</div>','','把一天还原为记录','点击指标查看来源，点蓝色句子核对比较基准。周三早上通勤期间也可以发生专注。',fromWeek?'weekly()':back)}
+function list(m){
+let f=nums[0][day],t=nums[1][day],a=[];
+if(t)a.push(['08:10','家 → 公司',t/2,1],['18:00','公司 → 家',t/2,1]);
+if(f)a.push(['09:30','产品设计',Math.ceil(f/2),0],['14:00','阅读',Math.floor(f/2)-(day===2?30:0),0]);
+if(day===2)a.push(['08:22','学习',30,0]);
+return a.sort().filter(x=>m<0||x[3]===m).map(x=>'<div class="row line"><small>'+x[0]+'</small><b class="'+(x[3]?'green':'link')+'">'+x[1]+'</b><span>'+x[2]+' 分</span></div>').join('')||'暂无记录'}
+function weekly(){fromWeek=true;show('时间回顾',tabs(true)+'<div class="row" style="padding:0 8px 12px"><span>‹</span><h3>12 月 14 日 — 20 日</h3><span>›</span></div>'+metrics(true)+'<div class="card"><div class="row"><b>每日分布 · 分钟</b>'+B('专注','metric=0;weekly()',!metric?'hi':'link')+B('出行','metric=1;weekly()',metric?'hi':'link')+'</div>'+chart(metric)+'</div><div class="card"><h3>这一周</h3>'+B('专注比上周多 1 小时 20 分 ›','compare(true)')+B('周三专注最久，3 小时 30 分 ›','day=2;daily()')+'</div>','','从一周看到一天','点专注或出行切换柱图，点日期下钻。蓝色和绿色各自使用独立刻度。示意稿仅含一周，翻周箭头为占位。',back)}
+function compare(w){show('比较依据','<div class="card"><h3>专注时长</h3><p class="line">'+(w?'12 月 14–20 日　15 小时':'12 月 '+(day+14)+' 日　'+fmt(nums[0][day]))+'</p><p class="line">'+(w?'12 月 7–13 日　13 小时 40 分':'12 月 '+(day+13)+' 日　'+fmt(day?nums[0][day-1]:155))+'</p></div>','','每句话都能核对','示例使用历史完整周期。未结束的周期只与上期同一时刻比较。',w?'weekly()':'daily()')}
+function detail(m,w){show(names[m]+'明细','<div class="card">'+(w?nums[m].map((v,i)=>B('12 月 '+(14+i)+' 日　'+fmt(v)+' ›','day='+i+';daily()','wide link')).join(''):list(m))+'</div>','','按当前范围查看','示意稿展示分日汇总与当日记录。正式版可继续打开原详情。',w?'weekly()':'daily()')}
+function empty(){day=6;show('时间回顾',tabs(false)+'<div class="card"><small>12 月 20 日 · 周日</small><h2>这天还没有记录</h2><p>试试查看前一天的时间安排。</p>'+B('查看前一天','day=5;daily()','hi')+'</div>','','留白有意义','没有记录时不推断用户休息或效率下降。点击下方按钮模拟读取失败。',fromWeek?'weekly()':back);foot.innerHTML=B('演示读取失败','fail()','hi wide')}
+function fail(){show('时间回顾','<div class="card"><h3>暂时无法读取记录</h3>'+B('重新加载','empty()','hi')+'</div>','','重试保留日期','加载失败时不再展示上一个日期的数字。',back)}
+openScene(0)
+</script></html>

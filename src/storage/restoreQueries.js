@@ -10,7 +10,7 @@ import { refreshTripBounds } from './travelQueries.js';
  * @returns {Promise<import('../types').BackupPreview['tables']>}
  */
 export async function countRestoreImpact(db, data) {
-  /** @param {'trips'|'records'|'focus_sessions'} table @param {{id:string}[]} rows */
+  /** @param {'trips'|'records'|'focus_sessions'|'route_templates'} table @param {{id:string}[]} rows */
   async function impact(table, rows) {
     const ids = [...new Set(rows.map(row => row.id))];
     const { total } = await db.getFirstAsync(`SELECT COUNT(*) AS total FROM ${table}`);
@@ -24,6 +24,7 @@ export async function countRestoreImpact(db, data) {
     return { removed: total - shared, added: ids.length - shared, shared };
   }
   return {
+    ...(data.routes ? { routes: await impact('route_templates', data.routes) } : {}),
     records: await impact('records', data.records),
     trips: await impact('trips', data.trips),
     focusSessions: await impact('focus_sessions', data.focusSessions),
@@ -65,6 +66,13 @@ export async function insertPayloadRows(db, payload, merge, batch) {
     return result;
   }
   try {
+    if (payload.routes) {
+      if (!merge) await db.runAsync('DELETE FROM route_templates');
+      for (const route of payload.routes) {
+        await insert('INSERT INTO route_templates VALUES (?, ?, ?, ?, ?, ?)',
+          [route.id, route.name, JSON.stringify(route.stops), route.createdAt, route.updatedAt, route.lastUsedAt]);
+      }
+    }
     const batchSize = batch ? 100 : 1;
     await insertRows(db, payload, insert, batchSize, merge);
   } finally {

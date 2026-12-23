@@ -6,8 +6,9 @@ import { useBackupState } from './state';
 import { readBackupOverview, runBackup } from './backup';
 
 // 个人页和备份弹层共享同一份校验结果，异步扫描晚到不能覆盖新结果。
-export function useBackupOverview(visible, nickname, lang, theme) {
+export function useBackupOverview(visible, nickname, languagePreference, theme) {
   const state = useBackupState();
+  const starting = useRef(false);
   const [running, setRunning] = useState(false);
   const [feedback, setFeedback] = useState(/** @type {string | null} */ (null));
   const feedbackTimer = useRef(/** @type {ReturnType<typeof setTimeout> | null} */ (null));
@@ -33,10 +34,11 @@ export function useBackupOverview(visible, nickname, lang, theme) {
       if (value === 'active') refresh();
     });
     return () => { request.current++; sub.remove(); };
-  }, [refresh, visible, nickname, lang, theme, state.lastSuccessAt, state.lastCloudAt, state.lastCloudError, state.lastFingerprint, state.cloudEnabled, state.pendingUpload, state.cloudRevision]));
+  }, [refresh, visible, nickname, languagePreference, theme, state.lastSuccessAt, state.lastCloudAt, state.lastCloudError, state.lastFingerprint, state.cloudEnabled, state.pendingUpload, state.cloudRevision]));
 
   const start = useCallback(async () => {
-    if (running) return;
+    if (starting.current) return;
+    starting.current = true;
     setRunning(true);
     setFeedback(null);
     try {
@@ -56,9 +58,10 @@ export function useBackupOverview(visible, nickname, lang, theme) {
       refresh();
       result.upload?.then(refresh);
     } finally {
+      starting.current = false;
       setRunning(false);
     }
-  }, [running, refresh]);
+  }, [refresh]);
 
   const uiStatus = overview.local === 'checking' ? 'checking' : state.lastError ? 'failed'
     : overview.local === 'current' ? state.uiStatus : overview.local;

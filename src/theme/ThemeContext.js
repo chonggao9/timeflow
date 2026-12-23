@@ -38,13 +38,10 @@ function useThemeValue(viewport) {
 
   // 切换外观：value: 'system' | 'light' | 'dark'
   const setTheme = useCallback(async (value) => {
-    if (value === 'light' || value === 'dark') {
-      setMode(value);
-      try { await AsyncStorage.setItem(THEME_KEY, value); } catch (e) {}
-    } else {
-      setMode('system');
-      try { await AsyncStorage.removeItem(THEME_KEY); } catch (e) {}
-    }
+    const manual = value === 'light' || value === 'dark';
+    if (manual) await AsyncStorage.setItem(THEME_KEY, value);
+    else await AsyncStorage.removeItem(THEME_KEY);
+    setMode(manual ? value : 'system');
   }, []);
 
   const reloadTheme = useCallback(async () => {

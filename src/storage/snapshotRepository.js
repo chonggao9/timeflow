@@ -1,4 +1,5 @@
 // @ts-check
+import { readGuide, readRoutes } from './routeState.js';
 import { DAY_MS, dayStart, addDays, startOfCalendarRange } from '../utils/dateUtils.js';
 import { readFocusSessions, readFocusSessionsBetween } from './focusQueries.js';
 import { readTrips, readRecords, readRecordsBetween } from './travelQueries.js';
@@ -35,11 +36,12 @@ export async function readInsights(db, scope) {
 /** @param {Pick<import('./store').StorageAccess, 'read' | 'readSnapshot'>} access */
 export function createSnapshotRepository({ read, readSnapshot }) {
   /** @returns {Promise<import('../types').BackupPackage['counts']>} */
-  async function getDataCounts() {
+  async function getDataCounts(includeRoutes = false) {
     const counts = /** @type {import('../types').BackupPackage['counts'] | null} */ (await read(db => db.getFirstAsync(`
       SELECT (SELECT COUNT(*) FROM records) AS records,
              (SELECT COUNT(*) FROM focus_sessions) AS focus,
              (SELECT COUNT(*) FROM trips) AS trips
+             ${includeRoutes ? ", (SELECT COUNT(*) FROM route_templates) AS routes" : ""}
     `)));
     if (!counts) throw new Error('Missing data counts');
     return counts;
@@ -81,6 +83,7 @@ export function createSnapshotRepository({ read, readSnapshot }) {
         today: await readRecordsBetween(db, start, end),
         focus: await readFocusSessionsBetween(db, start, end),
         trips: await readTrips(db, [start, end]),
+        guide: await readGuide(db), recentRoute: (await readRoutes(db, 'recent'))[0] ?? null,
         history: revision === previousRevision ? null : {
           ...await db.getFirstAsync(`SELECT EXISTS(SELECT 1 FROM records) AS hasRecords,
             EXISTS(SELECT 1 FROM focus_sessions) AS hasFocus`),

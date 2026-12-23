@@ -32,7 +32,9 @@ test('恢复冲突后保留来源供重新预览，成功后释放来源仍能�
   const { default: Sheet } = loadWithAdapters('src/components/backup/RestoreSheet.js', {
     ...adapters, '@expo/vector-icons': {}, '../Controls': { Btn: 'btn' }, './Buttons': {},
     '../../backup/format': require('../src/backup/format.js'),
+    '../../storage/preferenceKeys': require('../src/storage/preferenceKeys.js'),
     react: {
+      useRef: current => slots[i++] ??= { current },
       useEffect(fn) { effect = fn; },
       useState(initial) {
         const index = i++;
@@ -118,25 +120,34 @@ test('窄屏历史筛选可打开全部选项并保留搜索条件', () => {
   assert.equal(row()[2], false);
 });
 
-test('专注撤销条独立于滚动内容，过期后不占空间', () => {
+test('专注撤销条独立于滚动内容，过期移除按钮并原位显示结束时间', () => {
   const adapters = harness();
   adapters['react-native'].ScrollView = 'scroll';
   const { default: Running } = loadWithAdapters('src/components/pomodoro/FocusRunningView.js', {
     ...adapters, '../Feedback': { UndoNotice: 'undo' }, '../Controls': {}, './FocusDial': {},
   });
-  const onUndoLayout = () => {};
-  const render = undoCountdown => Running({ colors: {}, insets: { top: 0 }, selectedCategoryMeta: {},
+  let starts = 0;
+  const onUndoLayout = () => { starts++; };
+  const render = (undoCountdown, isPaused = false) => Running({ endLabel: '预计 10:25 结束', isPaused, colors: {}, insets: { top: 0 }, selectedCategoryMeta: {},
     t: key => key, formatTime: () => '25:00', undoCountdown, onUndoLayout }).props.children;
   const [scroll, footer] = render(5);
   assert.equal(scroll.type, 'scroll');
-  assert.equal(footer.props.onLayout, onUndoLayout);
-  assert.equal(footer.props.children.type, 'undo');
-  assert.equal(render(0)[1], false);
+  assert.equal(starts, 0);
+  footer.props.children.props.onLayout({ nativeEvent: { layout: { height: 48 } } });
+  assert.equal(starts, 1);
+  assert.equal(footer.props.children.props.children.type, 'undo');
+  const [afterScroll, after] = render(0);
+  assert.deepEqual(scroll.props.contentContainerStyle, afterScroll.props.contentContainerStyle);
+  assert.deepEqual(footer.props.style, after.props.style);
+  assert.ok(!focusNodes(after).some(n => n.type === 'undo'));
+  assert.equal(after.props.children.props.children, '预计 10:25 结束');
+  assert.equal(render(0, true)[1].props.children.props.children, 'pomodoro.pausedLabel');
 });
 
-test('统计失败隐藏旧数值并支持重试，批量改名核对范围、版本和重复提交', async () => {
+test('统计失败隐藏旧值可重试，批量改名核对范围和版本，地点与任务改名防重复提交', async () => {
   const slots = [];
   let cursor, onFocus, result, revision = 'v1';
+  const placeWrites = [], gate = Promise.withResolvers();
   const writes = [];
   const adapters = harness();
   const { default: Screen } = loadWithAdapters('src/screens/InsightsScreen.js', {
@@ -150,12 +161,16 @@ test('统计失败隐藏旧数值并支持重试，批量改名核对范围、�
         return [slots[i], next => { slots[i] = typeof next === 'function' ? next(slots[i]) : next; }];
       },
     },
-    'react-native': { ...adapters['react-native'], ActivityIndicator: 'spinner', ScrollView: 'scroll',
+    'react-native': { ...adapters['react-native'], Alert: { alert() {} }, Modal: 'modal', ActivityIndicator: 'spinner', ScrollView: 'scroll',
       AppState: { addEventListener() {} }, useWindowDimensions: () => ({ width: 320, fontScale: 1.5 }) },
     '@react-navigation/native': { useFocusEffect: fn => { onFocus = fn; } },
     'react-native-safe-area-context': { useSafeAreaInsets: () => ({ top: 0, bottom: 0 }) },
-    '@react-native-async-storage/async-storage': {}, '@expo/vector-icons': {},
+    '@react-native-async-storage/async-storage': { setItem: async () => {} }, '@expo/vector-icons': {},
     '../storage/store': { getDataRevision: async () => revision,
+      updateRecord(id, patch) {
+        placeWrites.push([id, patch]);
+        if (placeWrites.length === 1) return gate.promise;
+      },
       async renameFocusTask(...args) {
         writes.push(args);
         if (writes.length === 1) throw Error('write failed');
@@ -169,12 +184,13 @@ test('统计失败隐藏旧数值并支持重试，批量改名核对范围、�
     '../i18n/LanguageContext': { useI18n: () => ({ t: (key, params) => translate('en', key, params) }) },
     '../backup/schedule': { notifyDataChanged() {} },
     '../utils/focusRules': require('../src/utils/focusRules.js'),
-    '../utils/analytics': require('../src/utils/analytics.js'), '../utils/travelInsights': { filterTravelRecords: () => [] },
-    '../utils/stats': { computePathStats: () => assert.fail('专注页不应计算出行路段') }, '../components/Surface': {},
+    '../utils/analytics': require('../src/utils/analytics.js'), '../utils/travelInsights': require('../src/utils/travelInsights.js'),
+    '../utils/stats': { isPlaceholderName: () => true, computePathStats: rows => rows[0]?.tripId === 'review-t' ? [] : assert.fail('专注页不应计算出行路段') }, '../components/Surface': {},
     '../components/Controls': { Btn: 'btn', Dialog: 'dialog', Field: 'field' }, '../components/insights/FocusInsights': 'focus',
     '../components/insights/TravelInsights': {}, '../components/insights/TravelHistoryModal': {},
+    '../components/insights/TimeReview': 'review', '../components/insights/RangeChip': 'chip',
     '../components/FocusHistoryModal': {}, './RouteMapScreen': {}, '../components/TripReceiptModal': {},
-    '../components/TripDetailView': {},
+    '../components/TripDetailView': 'detail', '../components/travel/Routes': { RouteEditor: 'editor' },
   });
   const render = () => {
     cursor = 0;
@@ -196,6 +212,55 @@ test('统计失败隐藏旧数值并支持重试，批量改名核对范围、�
     assert.equal(content().props.focusSessions[0].id, 1);
   }
 
+  const report = () => render().find(n => n?.type === 'review');
+  const toolbar = () => render().find(n => n?.type === 'scroll').props.children[0].props.children;
+  assert.equal(content().props.reviewEntry, undefined);
+  for (const [index, range, period] of [[0, 'today', 'day'], [2, 'month', 'week'], [3, 'all', 'day'], [1, 'week', 'week']]) {
+    const [strip] = toolbar();
+    assert.equal(strip.props.horizontal, true);
+    assert.deepEqual(strip.props.children.map(n => n.props.label), ['Today', 'Week', 'Month', 'All']);
+    assert.deepEqual(strip.props.children.map(n => n.props.accessibilityLabel), ['Today', 'This Week', 'This Month', 'All Time']);
+    strip.props.children[index].props.onPress();
+    const [ranges, , entry] = toolbar();
+    assert.equal(ranges.props.children[index].props.selected, true);
+    const offsets = [];
+    ranges.props.ref.current = { scrollTo: ({ x }) => offsets.push(x) };
+    ranges.props.onLayout({ nativeEvent: { layout: { width: 180 } } });
+    ranges.props.children[index].props.onLayout({ nativeEvent: { layout: { x: index * 72, width: 64 } } });
+    assert.equal(offsets.at(-1), Math.max(0, index * 72 + 64 - 180));
+    assert.equal(entry.props.accessibilityLabel, 'Time review');
+    assert.equal(entry.props.children[1].props.children, 'Review');
+    entry.props.onPress();
+    assert.equal(report().props.initialPeriod, period);
+    report().props.onClose();
+    assert.equal(content().props.range, range);
+  }
+  toolbar()[2].props.onPress();
+  assert.equal(report().props.initialPeriod, 'week');
+  assert.equal(report().props.focusSessions[0].id, 1);
+  const row = { id: 'r', tripId: 'review-t', timestamp: 5, locationName: 'A' };
+  const trip = { tripId: row.tripId, records: [row] };
+  report().props.onTrip(trip, 0, 10);
+  const detail = () => render().find(n => n?.type === 'modal' && n.props.visible)?.props.children.props.children;
+  result = { revision: 'new', focusSessions: [], records: [{ ...row, locationName: 'B' }, { ...row, id: 'later', timestamp: 11 }] };
+  await report().props.refresh();
+  assert.equal(detail()?.type, 'detail');
+  assert.deepEqual(detail().props.trip.records.map(r => r.locationName), ['B']);
+  const draft = { name: 'Draft' };
+  detail().props.onEditRoute(draft);
+  const editor = () => render().find(n => n?.type === 'editor');
+  result = undefined;
+  await report().props.refresh();
+  assert.equal(editor().props.initial, draft);
+  result = { revision: 'deleted', records: [], focusSessions: [] };
+  await report().props.refresh();
+  assert.equal(editor().props.initial, draft);
+  assert.notEqual(detail()?.type, 'detail');
+  editor().props.onClose();
+  render().find(n => n?.type === 'modal' && n.props.visible).props.onRequestClose();
+  report().props.onClose();
+  assert.equal(report(), undefined);
+  assert.equal(content().props.range, 'week');
   revision = 'v2';
   result = { revision, records: [], focusSessions: [
     { goalName: ' Read ', timestamp: Date.now() }, { goalName: 'Read', timestamp: 1 },
@@ -224,6 +289,30 @@ test('统计失败隐藏旧数值并支持重试，批量改名核对范围、�
   await save().onPress();
   assert.equal(writes.length, 2);
   assert.equal(dialog(), undefined);
+
+  const open = id => render().find(n => n?.props?.onRenameStop).props.onRenameStop({ id });
+  open('A');
+  field().onChangeText('Station');
+  const confirm = save().onPress;
+  const first = confirm();
+  await confirm();
+  assert.equal(placeWrites.length, 1);
+  assert.equal(dialog().busy, true);
+  assert.equal(field().editable, false);
+  assert.equal(save().loading, true);
+  assert.ok(dialog().children[2].props.children.every(n => n.props.disabled));
+  dialog().onClose();
+  open('B');
+  assert.equal(field().value, 'Station');
+  gate.reject(Error('disk'));
+  await first;
+  assert.equal(dialog().busy, false);
+  assert.equal(field().value, 'Station');
+  await save().onPress();
+  assert.deepEqual(placeWrites[1], ['A', { locationName: 'Station' }]);
+  assert.equal(dialog(), undefined);
+  open('B');
+  assert.equal(field().value, '');
 });
 
 test('未访问的页签不消耗提示，跳过和重进不重复展示，两项任务独立', async () => {
@@ -281,8 +370,8 @@ test('收获界面通过文字提供完成结果和四种保存操作', () => {
     assert.ok(nodes.some(node => node.props.children === t('pomodoro.harvestTitle')));
     assert.ok(nodes.some(node => node.props.children === t('pomodoro.harvestSub', { n: 2, min: 5, cat: '' })));
     assert.deepEqual(nodes.filter(node => node.type === 'button').map(node => node.props.label), [
-      t('pomodoro.saveAndRestBtn', { min: 5 }), t('pomodoro.saveAndAnotherBtn', { min: 25 }),
-      t('pomodoro.saveOnlyLink'), t('pomodoro.saveAnother5MinLink'),
+      t('pomodoro.saveAndRestBtn', { min: 5 }), t('pomodoro.saveOnlyLink'),
+      t('pomodoro.saveAndAnotherBtn', { min: 25 }), t('pomodoro.saveAnother5MinLink'),
     ]);
   }
 });
@@ -308,4 +397,69 @@ test('九种历史占位名切换语言时识别，普通名称保持原样', ()
     assert.ok(isUnnamedFocus(name), lang);
     assert.ok(!isUnnamedFocus(name + ' 2'));
   }
+});
+
+function focusNodes(node) {
+  if (Array.isArray(node)) return node.flatMap(focusNodes);
+  return node?.props ? [node, ...focusNodes(node.props.children)] : [];
+}
+
+test('结束弹层区分暂停和运行，满一分钟才可进入待保存页', () => {
+  const t = (k, args) => translate('zh', k, args);
+  const { default: Modal } = loadWithAdapters('src/components/AbandonActionModal.js', {
+    ...harness(), './Controls': { Btn: 'btn', Dialog: 'dialog' },
+    '../theme/ThemeContext': { useTheme: () => ({ colors: {} }) },
+    '../i18n/LanguageContext': { useI18n: () => ({ t }) },
+  });
+  const onContinue = () => {}, onEarlyFinish = () => {};
+  for (const isPaused of [true, false]) {
+    for (const focusedSec of [59, 60, 720]) {
+      const nodes = focusNodes(Modal({ isPaused, focusedSec, onContinue, onEarlyFinish }));
+      const buttons = nodes.filter(n => n.type === 'btn').map(n => n.props);
+      assert.equal(buttons[0].label, isPaused ? '返回暂停页' : '继续计时');
+      assert.equal(buttons[0].onPress, onContinue);
+      assert.equal(nodes[0].props.onClose, onContinue);
+      assert.equal(buttons.at(-1).variant, 'danger');
+      assert.equal(buttons.length, focusedSec >= 60 ? 3 : 2);
+      assert.ok(nodes.some(n => String(n.props.children).includes(focusedSec >= 60 ? '尚未保存' : '满 1 分钟')));
+      if (focusedSec >= 60) {
+        assert.equal(buttons[1].onPress, onEarlyFinish);
+        assert.equal(buttons[1].label, '保留 ' + Math.floor(focusedSec / 60) + ' 分钟，下一步');
+      }
+    }
+  }
+});
+
+test('提前结束按实际比例展示，旧记录不猜目标，分类可展开，重试锁定四个动作', () => {
+  const { default: Harvest } = loadWithAdapters('src/components/pomodoro/FocusHarvestView.js', {
+    ...harness(), '../Controls': { Btn: 'button' },
+    '../../utils/focusCategories': require('../src/utils/focusCategories.js'), './FocusDial': 'dial',
+  });
+  let category = 'work';
+  const props = { t: (k, args) => translate('zh', k, args), colors: {}, durationMin: 25,
+    isPartialHarvest: true, harvestDurationSec: 720, selectedCategoryMeta: { name: '工作' },
+    onChangeCategory: key => { category = key; }, onSaveOnly: () => {}, onSaveAndRest: () => {}, shortRestMin: 5 };
+  const render = extra => focusNodes(Harvest({ ...props, category, ...extra }));
+  const nodes = render({ plannedSec: 1800 });
+  assert.equal(nodes.find(n => n.type === 'dial').props.ratio, 0.4);
+  assert.ok(!render().some(n => n.type === 'dial'));
+  assert.ok(nodes.some(n => String(n.props.children).includes('只累计时长')));
+  const buttons = nodes.filter(n => n.type === 'button');
+  assert.equal(buttons.length, 4);
+  assert.equal(buttons[0].props.label, '保存并结束');
+  assert.equal(buttons[0].props.onPress, props.onSaveOnly);
+  assert.equal(buttons[1].props.onPress, props.onSaveAndRest);
+  assert.equal(buttons[1].props.variant, 'ghost');
+  nodes.find(n => n.type === 'press').props.onPress();
+  const choices = render().filter(n => n.props.accessibilityRole === 'radio');
+  assert.equal(choices.length, 6);
+  choices[1].props.onPress();
+  assert.equal(category, 'study');
+  assert.ok(!render().some(n => n.props.accessibilityRole === 'radio'));
+  for (const [index, savingAction] of ['only', 'rest', 'again', 'five'].entries()) {
+    const busy = render({ isSavingRecord: true, savingAction });
+    assert.ok(busy.filter(n => ['press','button'].includes(n.type)).every(n => n.props.disabled || n.props.loading));
+    assert.deepEqual(busy.filter(n => n.props.loading), [busy.filter(n => n.type === 'button')[index]]);
+  }
+  assert.ok(render({ saveFailed: true }).some(n => n.props.children === '保存失败，请重试'));
 });

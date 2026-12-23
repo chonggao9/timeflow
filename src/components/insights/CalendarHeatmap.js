@@ -3,7 +3,7 @@ import React from 'react';
 import { View, ScrollView, Text, StyleSheet } from 'react-native';
 import { useTheme } from '../../theme/ThemeContext';
 import { useI18n } from '../../i18n/LanguageContext';
-import { radius, shadow } from '../../theme';
+import { radius } from '../../theme';
 
 export default function CalendarHeatmap({
   data,               // { days: [ [ { dateStr, dayOfMonth, isCurrentMonth, isToday, level, value, records } ] ], maxVal }
@@ -28,7 +28,7 @@ export default function CalendarHeatmap({
   };
 
   const getCellTextColor = (level, isCurrentMonth, isSelected) => {
-    if (isSelected) return colors.card;
+    if (isSelected) return colors.onPrimary;
     if (!isCurrentMonth) return colors.textSecondary;
     if (level >= 3) return colors.onPrimary;
     return colors.textPrimary;
@@ -135,7 +135,6 @@ const styles = StyleSheet.create({
     borderWidth: 0.5,
     paddingVertical: 16, paddingHorizontal: 10,
     marginVertical: 8,
-    ...shadow.card,
   },
   calendar: { flexGrow: 1 },
   weeks: { flex: 1, minWidth: 7 * 48 + 6 * 4 },

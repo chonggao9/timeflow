@@ -21,6 +21,7 @@ export default function ClearConfirmModal({ visible, totalCount, busy, onClose, 
     <Dialog visible={visible} busy={busy} onClose={onClose}>
       <Text style={[styles.title, { color: colors.textPrimary }]}>{t('clear.title')}</Text>
       <Text style={[styles.body, { color: colors.textSecondary }]}>{t('clear.body', { n: totalCount })}</Text>
+      <SafeNote text={t('route_keep')} />
       <SafeNote text={t('clear.safeNote')} />
       <Field label={t('clear.inputHint')}
         value={input}

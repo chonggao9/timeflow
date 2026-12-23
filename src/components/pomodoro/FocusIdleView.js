@@ -1,10 +1,11 @@
 import { layoutForWidth, typography } from '../../theme';
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import {
   View,
   Text,
   StyleSheet,
   ScrollView,
+  AppState,
   TextInput,
   useWindowDimensions,
 } from 'react-native';
@@ -14,6 +15,7 @@ import { Btn, Dialog, Field } from '../Controls';
 import { Ionicons } from '@expo/vector-icons';
 import { FOCUS_CATEGORIES } from '../../utils/focusCategories';
 import { FOCUS_MIN_LIMIT, FOCUS_MAX_LIMIT } from '../../pomodoro/engine';
+import { focusEndLabel } from '../../utils/focusRules';
 import FocusDial from './FocusDial';
 import { Touch } from '../Surface';
 
@@ -21,6 +23,7 @@ const QUICK_MINUTES = [5, 15, 25, 45];
 const MORE_MINUTES = [FOCUS_MIN_LIMIT, 10, 20, 30, 60, 90, FOCUS_MAX_LIMIT];
 
 export default function FocusIdleView({
+  focused,
   topInset = 0,
   dateLabel,
   themeAction,
@@ -122,7 +125,7 @@ export default function FocusIdleView({
 
       {/* 最近任务 Chip */}
       {recentGoals && recentGoals.length > 0 && (
-        <View style={styles.recentWrap}>
+        <View style={[styles.recentWrap, { borderTopColor: colors.divider }]}>
           <Text style={[styles.recentLabel, { color: colors.textSecondary }]}>
             {t('pomodoro.recentGoals')}
           </Text>
@@ -196,6 +199,27 @@ export default function FocusIdleView({
     if (draftCategory !== category) onSelectCategory(draftCategory);
     close();
   };
+  const [, setClock] = useState(0);
+  useEffect(() => {
+    if (!focused) return;
+    let timer;
+    const refresh = () => {
+      clearTimeout(timer);
+      const now = Date.now();
+      setClock(now);
+      timer = setTimeout(refresh, 60000 - now % 60000);
+    };
+    const subscription = AppState.addEventListener('change', state => {
+      if (state === 'active') refresh();
+      else clearTimeout(timer);
+    });
+    refresh();
+    return () => {
+      clearTimeout(timer);
+      subscription.remove();
+    };
+  }, [focused]);
+  const now = Date.now();
   const goal = currentGoalTrimmed || t('pomodoro.foldGoalSummaryEmpty');
   return (
     <View style={{ flex: 1, width: '100%', maxWidth: 540, alignSelf: 'center' }}>
@@ -219,7 +243,7 @@ export default function FocusIdleView({
             <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
               <View style={{ width: 7, height: 7, borderRadius: 99, backgroundColor: colors.accent }} />
               <Text style={{ flex: 1, fontSize: 13.5, color: colors.textPrimary }}>
-                {t('focus_today')} <Text style={{ fontWeight: '600' }}>{todayDuration}</Text>
+                {t('focus_today')} <Text style={{ fontSize: 16, fontWeight: '600', fontVariant: ['tabular-nums'] }}>{todayDuration}</Text>
                 <Text style={{ fontSize: 12.5, color: colors.textSecondary }}>{' · ' + t('insights.rangeTotalPomodoros', { n: todayCount })}</Text>
               </Text>
             </View>
@@ -245,21 +269,33 @@ export default function FocusIdleView({
         {tip ? <View>{tip}</View> : <View />}
         <GestureDetector gesture={panGesture}>
           <Reanimated.View collapsable={false} style={{ paddingVertical: 6 }}>
-            <FocusDial compact={height < 740} ratio={durationMin / 60} color={selectedCategoryMeta.color} label={selectedCategoryMeta.name}
-              goal={goal} time={String(durationMin).padStart(2, '0') + ':00'} onEdit={edit} />
+            <FocusDial compact={height < 740} color={selectedCategoryMeta.color} label={selectedCategoryMeta.name}
+              goal={focusEndLabel(t, now, now + durationMin * 60000)} editHint={t('home.renameFocusTitle')}
+              time={String(durationMin).padStart(2, '0') + ':00'} onEdit={edit} />
           </Reanimated.View>
         </GestureDetector>
         <View style={{ gap: layout.gap }}>
-          <View style={{ flexDirection: 'row', backgroundColor: colors.surfaceSecondary, padding: 3, gap: 3, borderRadius: 14 }}>
+          <View style={{ flexDirection: 'row', gap: 6 }}>
             {[...QUICK_MINUTES, null].map(min => {
               const selected = min ? min === durationMin : !QUICK_MINUTES.includes(durationMin);
+              const custom = !min && selected;
               return (
                 <Touch key={min || 'more'} accessibilityRole="button" accessibilityState={{ selected }}
-                  hitSlop={{ top: 5, bottom: 5 }}
+                  accessibilityLabel={min ? undefined : custom
+                    ? durationMin + ' ' + t('common.minutes') + ', ' + t('pomodoro.customDuration')
+                    : t('focus_more')}
                   onPress={min ? () => onSelectDuration(min) : handleOpenCustom}
-                  style={[styles.quickPresetChip, (width < 360 || fontScale > 1.15) && { flexDirection: 'column', alignItems: 'center' }, selected && { backgroundColor: colors.card, ...(colors.shadow?.sm || {}) }]}>
-                  <Text style={{ fontSize: 14.5, fontWeight: selected ? '600' : '500', color: selected ? colors.primaryStrong : colors.textSecondary, fontVariant: ['tabular-nums'] }}>{min || (selected ? durationMin : '•••')}</Text>
-                  <Text style={{ textAlign: 'center', fontSize: 11, color: selected ? colors.primaryStrong : colors.textSecondary }}>{t(min ? 'common.minutes' : 'focus_more')}</Text>
+                  style={[styles.quickPresetChip, {
+                    backgroundColor: selected ? colors.primaryTint : colors.surfaceSecondary,
+                    borderColor: selected ? colors.primary : 'transparent',
+                  }]}>
+                  <Text style={{ fontSize: 16, fontWeight: selected ? '600' : '500', color: selected ? colors.primaryStrong : colors.textSecondary, fontVariant: ['tabular-nums'] }}>{min || (custom ? durationMin : '•••')}</Text>
+                  <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'center' }}>
+                    <Text style={{ flexShrink: 1, textAlign: 'center', fontSize: 11, color: selected ? colors.primaryStrong : colors.textSecondary }}>
+                      {t(min || custom ? 'common.minutes' : 'focus_more')}
+                    </Text>
+                    {custom && <Ionicons name="chevron-down" size={11} color={colors.primaryStrong} />}
+                  </View>
                 </Touch>
               );
             })}
@@ -277,11 +313,12 @@ export default function FocusIdleView({
             <Touch accessibilityRole="button" onPress={edit} hitSlop={{ top: 6, bottom: 6 }}
               style={{ flex: 1, minHeight: 40, flexDirection: 'row', alignItems: 'center', gap: 10 }}>
               <View style={{ width: 9, height: 9, borderRadius: 99, backgroundColor: selectedCategoryMeta.color }} />
-              <Text numberOfLines={fontScale > 1.15 ? 2 : 1} style={{ flex: 1, color: colors.textPrimary, ...typography.row }}>
+              <Text numberOfLines={2} style={{ flex: 1, color: currentGoalTrimmed ? colors.textPrimary : colors.textSecondary, ...typography.row }}>
                 {goal}
               </Text>
+              <Ionicons name="chevron-forward" size={15} color={colors.textSecondary} />
             </Touch>
-            <View style={{ width: 1, height: 20, backgroundColor: colors.hairline }} />
+            <View style={{ width: 1, height: 20, backgroundColor: colors.divider }} />
             {ambientPicker}
           </View>
         </View>
@@ -346,7 +383,6 @@ const styles = StyleSheet.create({
     marginTop: 8,
     paddingTop: 8,
     borderTopWidth: 0.5,
-    borderTopColor: 'rgba(150,150,150,0.15)',
   },
   recentLabel: {
     fontSize: 13,
@@ -373,8 +409,8 @@ const styles = StyleSheet.create({
     alignItems: 'center', justifyContent: 'center', flexGrow: 1,
   },
   quickPresetChip: {
-    flex: 1, minHeight: 38, paddingVertical: 4, paddingHorizontal: 2, borderRadius: 11,
-    flexDirection: 'row', alignItems: 'baseline', justifyContent: 'center', gap: 1.5,
+    flex: 1, minHeight: 48, paddingVertical: 4, paddingHorizontal: 2, borderWidth: 1.5, borderRadius: 14,
+    alignItems: 'center', justifyContent: 'center', gap: 1.5,
   },
   presetText: { ...typography.row },
   modalTitle: {

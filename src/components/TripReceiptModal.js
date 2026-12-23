@@ -20,7 +20,7 @@ import * as MediaLibrary from 'expo-media-library';
 import * as Clipboard from 'expo-clipboard';
 import { useTheme } from '../theme/ThemeContext';
 import { useI18n } from '../i18n/LanguageContext';
-import { formatDuration } from '../utils/stats';
+import { formatTripDuration } from '../utils/stats';
 import { buildTripReceipt, buildTripReceiptText } from '../utils/tripReceipt';
 import ModeIcon from './ModeIcon';
 import { radius, typography } from '../theme';
@@ -130,9 +130,9 @@ export default function TripReceiptModal({ visible, trip, onClose }) {
   };
 
   const metrics = [
-    [t('receipt.duration'), formatDuration(durationSec, lang)],
+    [t('receipt.duration'), formatTripDuration(durationSec, lang)],
     [t('insights.viaStops'), t('receipt.stops', { n: stops.length })],
-    [t('travel_mode'), t('mode.' + mode)],
+    [t('travel_mode'), mode ? t('mode.' + mode) : '—'],
   ];
   const actions = (
     <View style={{ gap: 8, paddingHorizontal: 4 }}>
@@ -184,7 +184,7 @@ export default function TripReceiptModal({ visible, trip, onClose }) {
               </View>
               <View style={{ paddingHorizontal: layout.inset + 2, gap: 7 }}>
                 {stops.map((stop, i) => <Text key={stop.id || i} style={{ fontSize: 13, lineHeight: 19, color: colors.textSecondary, fontVariant: ['tabular-nums'] }}>
-                  {stop.time} · {stop.placeName}{stop.legSec != null && ' · ' + t('mode.' + stop.mode) + ' · ' + formatDuration(stop.legSec, lang)}
+                  {stop.time} · {stop.placeName}{stop.mode && ' · ' + t('mode.' + stop.mode)}{stop.legSec != null && ' · ' + formatTripDuration(stop.legSec, lang)}
                 </Text>)}
               </View>
               <View style={{ margin: layout.inset + 2, flexDirection: 'row', gap: 3, alignItems: 'center' }}>

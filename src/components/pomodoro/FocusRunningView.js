@@ -10,6 +10,7 @@ export default function FocusRunningView({
   t,
   insets,
   isPaused,
+  endLabel,
   remainingRatio,
   timeLeftSec,
   formatTime,
@@ -27,54 +28,68 @@ export default function FocusRunningView({
   ambientPicker,
   reduceMotion,
 }) {
+  const [noticeHeight, setNoticeHeight] = React.useState(48);
   const content = (
     <ScrollView style={{ flex: 1 }} contentContainerStyle={{
       flexGrow: 1,
       justifyContent: 'space-between',
       paddingHorizontal: 20,
-      paddingTop: insets.top + (undoCountdown > 0 ? 8 : 14),
-      paddingBottom: undoCountdown > 0 ? 8 : 24,
-      gap: undoCountdown > 0 ? 8 : 18,
+      paddingTop: insets.top + 10,
+      paddingBottom: 8,
+      gap: 10,
       maxWidth: 540,
       width: '100%',
       alignSelf: 'center',
     }}>
       <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 12 }}>
-        <View style={{ flex: 1, gap: 3 }}>
+        <View style={{ flex: 1, gap: 3, minHeight: 74, justifyContent: 'center' }}>
           <Text style={{ color: colors.textPrimary, fontSize: 16, fontWeight: '600' }}>{isPaused ? t('pomodoro.pausedLabel') : t('tab_focus')}</Text>
-          <Text style={{ color: colors.textSecondary, fontSize: 12.5 }}>{t('pomodoro.todayNth', { n: todayCountOrdinal })}</Text>
+          {permDeniedBanner ? (
+            <Touch accessibilityRole="button"
+              onPress={() => Linking.openSettings()}
+              style={{ alignSelf: 'flex-start', justifyContent: 'center', minHeight: 48 }}>
+              <Text style={{ color: colors.textSecondary, fontSize: 12, textAlign: 'left' }}>
+                {t('pomodoro.permBannerDenied')} · <Text style={{ color: colors.primaryStrong, fontWeight: '600' }}>{t('pomodoro.permGoSetting')}</Text>
+              </Text>
+            </Touch>
+          ) : (
+            <Text style={{ color: colors.textSecondary, fontSize: 12.5, minHeight: 48, textAlignVertical: 'center' }}>
+              {t('pomodoro.todayNth', { n: todayCountOrdinal })}
+            </Text>
+          )}
         </View>
         {ambientPicker}
       </View>
       <FocusDial ratio={remainingRatio} color={selectedCategoryMeta.color} time={formatTime(timeLeftSec)}
         label={selectedCategoryMeta.name} goal={goalName || t('home.renameFocusTitle')}
-        onEdit={onEditGoal} breathe={!isPaused && !reduceMotion} />
+        editHint={t('home.renameFocusTitle')} paused={isPaused} onEdit={onEditGoal} breathe={!isPaused && !reduceMotion} />
       <View style={{ gap: 10 }}>
         <View style={{ flexDirection: 'row', gap: 10 }}>
           <View style={{ flex: 1 }}><Btn label={t(isPaused ? 'pomodoro.resume' : 'pomodoro.pause')} onPress={onTogglePause} /></View>
           <View style={{ flex: 1 }}><Btn variant="ghost" label={t('pomodoro.abandon')} onPress={onAbandon} /></View>
         </View>
         <Btn variant="ghost" label={t('pomodoro.add5Min')} onPress={onAdd5Min} />
-        {permDeniedBanner && (
-          <Touch accessibilityRole="button" hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
-            onPress={() => Linking.openSettings()}
-            style={{ alignSelf: 'center', backgroundColor: colors.surfaceSecondary, borderRadius: 99, paddingHorizontal: 14, paddingVertical: 6 }}>
-            <Text style={{ color: colors.textSecondary, fontSize: 12, textAlign: 'center' }}>
-              {t('pomodoro.permBannerDenied')} · <Text style={{ color: colors.primary, fontWeight: '600' }}>{t('pomodoro.permGoSetting')}</Text>
-            </Text>
-          </Touch>
-        )}
       </View>
     </ScrollView>
   );
   return (
     <>
       {content}
-      {undoCountdown > 0 && (
-        <View onLayout={onUndoLayout} style={{ width: '100%', maxWidth: 540, alignSelf: 'center', paddingHorizontal: 20, paddingVertical: 8 }}>
-          <UndoNotice countdown message={t('pomodoro.undoStart', { n: undoCountdown })} onUndo={onUndoStart} />
-        </View>
-      )}
+      <View style={{ width: '100%', maxWidth: 540, alignSelf: 'center', paddingHorizontal: 20,
+        paddingVertical: 8, minHeight: noticeHeight + 16, justifyContent: 'center' }}>
+        {undoCountdown > 0 ? (
+          <View onLayout={e => {
+            setNoticeHeight(e.nativeEvent.layout.height);
+            onUndoLayout();
+          }}>
+            <UndoNotice countdown message={t('pomodoro.undoStart', { n: undoCountdown })} onUndo={onUndoStart} />
+          </View>
+        ) : (
+          <Text style={{ color: colors.textSecondary, fontSize: 14, textAlign: 'center', fontVariant: ['tabular-nums'] }}>
+            {isPaused ? t('pomodoro.pausedLabel') : endLabel}
+          </Text>
+        )}
+      </View>
     </>
   );
 }

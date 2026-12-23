@@ -109,6 +109,29 @@ test('快速暂停再继续时晚到的持久化和暂停提醒都不能生效',
   assert.equal(ref.current.notifId, 'running');
 });
 
+test('结束行程后刷新失败，撤销等待弹窗取消或重读成功', async () => {
+  for (const retry of [false, true]) {
+    let reads = 0, buttons, finished = false;
+    const { HomeDataProvider } = loadWithAdapters('src/screens/home/HomeData.js', {
+      react, 'react/jsx-runtime': { jsx: (_, props) => props },
+      'react-native': { Alert: { alert: (_, body, actions) => { buttons = actions; } } },
+      '@react-navigation/native': { useFocusEffect() {} },
+      '../../i18n/LanguageContext': { useI18n: () => ({ t: key => key }) },
+      '../../storage/store': { getCurrentTripId() {}, readHomeSnapshot() {
+        if (++reads === 1) throw new Error('offline');
+        return { today: [1] };
+      } },
+    });
+    const pending = HomeDataProvider({}).value.loadToday(true, { waitForAlert: true });
+    pending.then(() => { finished = true; });
+    await new Promise(setImmediate);
+    assert.equal(finished, false);
+    buttons[retry ? 1 : 0].onPress();
+    assert.deepEqual(await pending, retry ? { today: [1] } : { today: [], failed: true });
+    assert.equal(reads, retry ? 2 : 1);
+  }
+});
+
 test('专注已写入但刷新失败时仍确认收获，重试只读不重写', async () => {
   const alerts = [];
   let reads = 0, writes = 0, changes = 0;

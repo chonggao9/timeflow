@@ -18,6 +18,18 @@ export default function FocusScreen({ navigation, route }) {
   const insets = useSafeAreaInsets();
   const { focus, history, revision, loadToday, tipsEnabled } = useHomeData();
   const scene = route.params?.scene;
+  const switchingTheme = React.useRef(false);
+  const toggleTheme = async () => {
+    if (switchingTheme.current) return;
+    switchingTheme.current = true;
+    try {
+      await setTheme(isDark ? 'light' : 'dark');
+    } catch {
+      Alert.alert(t('theme.appearanceSection'), t('backup_settingFailed'));
+    } finally {
+      switchingTheme.current = false;
+    }
+  };
 
   useFocusEffect(React.useCallback(() => {
     if (!scene) return;
@@ -38,8 +50,7 @@ export default function FocusScreen({ navigation, route }) {
         note: data.note,
         partial: data.partial ? 1 : 0,
       });
-    } catch (e) {
-      Alert.alert(t('home.failTitle'), t('home.failBody'));
+    } catch {
       return false;
     }
     notifyDataChanged();
@@ -61,14 +72,14 @@ export default function FocusScreen({ navigation, route }) {
   };
 
   return (
-    <Scene aura={colors.blue} style={{ flex: 1, backgroundColor: colors.background }}>
+    <Scene style={{ flex: 1, backgroundColor: colors.background }}>
       <PomodoroTimer
         topInset={insets.top}
         dateLabel={formatDate(new Date())}
         themeAction={
           <Touch accessibilityRole="button" accessibilityLabel={t(isDark ? 'theme.light' : 'theme.dark')}
             hitSlop={{ top: 6, bottom: 6, left: 6, right: 6 }}
-            onPress={() => setTheme(isDark ? 'light' : 'dark')}
+            onPress={toggleTheme}
             style={{ width: 36, minHeight: 36, borderRadius: 99, backgroundColor: colors.surfaceSecondary, alignItems: 'center', justifyContent: 'center' }}>
             <Ionicons name={isDark ? 'sunny-outline' : 'moon-outline'} size={17} color={colors.textPrimary} />
           </Touch>

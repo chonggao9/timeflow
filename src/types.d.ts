@@ -140,7 +140,7 @@ export interface BackupPreview {
   revision: string;
   prefs: BackupPackage['data']['prefs'];
   matchesPackage: (candidate: BackupPackage) => boolean;
-  tables: Record<'records' | 'trips' | 'focusSessions', { added: number; removed: number; shared: number }>;
+  tables: { routes?: { added: number; removed: number; shared: number } } & Record<'records' | 'trips' | 'focusSessions', { added: number; removed: number; shared: number }>;
   replaceOverwritten: number;
   mergeAdded: number;
   currentCounts: BackupPackage['counts'];
@@ -149,7 +149,7 @@ export interface BackupPreview {
 /** 备份 V2 数据包明文结构 (对应 format.js buildPackage) */
 export interface BackupPackage {
   app: 'timeflow';
-  v: 1;
+  v: 1 | 2;
   /** ISO 格式的时间字符串，如 2026-10-30T08:00:00.000Z */
   createdAt: string;
   device: string;
@@ -157,10 +157,12 @@ export interface BackupPackage {
     records: number;
     focus: number;
     trips: number;
+    routes?: number;
   };
   data: {
     records: TravelRecord[];
     trips: Trip[];
+    routes?: RouteTemplate[];
     focusSessions: FocusSession[];
     prefs: Record<string, string | null>;
   };
@@ -173,4 +175,33 @@ export interface UndoState {
   tripId: string;
   expiresAt: number;
   message?: string;
+  guide?: Guidance;
+  afterGuide?: string;
+  usage?: { id: string; before: number | null; after: number };
+}
+
+export interface RouteStop {
+  id: string;
+  label: string;
+  arrivalMode: TransportMode | null;
+}
+
+export interface RouteTemplate {
+  id: string;
+  name: string;
+  stops: RouteStop[];
+  createdAt: number;
+  updatedAt: number;
+  lastUsedAt: number | null;
+}
+
+export interface Guidance {
+  tripId: string;
+  routeId: string;
+  name: string;
+  stops: RouteStop[];
+  nextIndex: number;
+  firstPending: number;
+  mode: TransportMode;
+  revision: string;
 }

@@ -1,4 +1,5 @@
 // @ts-check
+import { formatLocalTime, localDateKey } from './dateUtils.js';
 import { translations } from '../i18n/translations.js';
 
 const legacyNames = new Set(Object.values(translations).map(dict => dict['home.unnamedFocus']));
@@ -28,4 +29,14 @@ export function focusEditPatch(original, category, draft) {
     ...(category !== original.category ? { category } : {}),
     ...(name !== previous ? { goalName: name || null } : {}),
   };
+}
+
+/**
+ * @param {(key: string, params: { time: string }) => string} t
+ * @param {number} now
+ * @param {number} endAt
+ */
+export function focusEndLabel(t, now, endAt) {
+  const sameDay = localDateKey(now) === localDateKey(endAt);
+  return t(sameDay ? 'pomodoro.endsToday' : 'pomodoro.endsTomorrow', { time: formatLocalTime(endAt) });
 }

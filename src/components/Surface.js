@@ -3,12 +3,12 @@ import React from 'react';
 import { StyleSheet, TouchableOpacity, View, PanResponder } from 'react-native';
 import Animated, { useAnimatedStyle, useSharedValue, withSpring, withTiming } from 'react-native-reanimated';
 import { useIsFocused } from '@react-navigation/native';
-import Svg, { Defs, LinearGradient, RadialGradient, Rect, Stop } from 'react-native-svg';
+import Svg, { Defs, LinearGradient, Rect, Stop } from 'react-native-svg';
 import { motion, radius } from '../theme';
 import { useTheme } from '../theme/ThemeContext';
 
-/** @param {{children: React.ReactNode, style: import('react-native').StyleProp<import('react-native').ViewStyle>, aura?: string}} props */
-export function Scene({ children, style, aura }) {
+/** @param {{children: React.ReactNode, style: import('react-native').StyleProp<import('react-native').ViewStyle>}} props */
+export function Scene({ children, style }) {
   const { reduced } = useTheme();
   const focused = useIsFocused();
   const y = useSharedValue(0);
@@ -19,15 +19,6 @@ export function Scene({ children, style, aura }) {
   const slide = useAnimatedStyle(() => ({ transform: [{ translateY: y.value }] }));
   return (
     <Animated.View style={[style, slide]}>
-      {aura && <View pointerEvents="none" style={{ position: 'absolute', width: '100%', height: 220 }}>
-        <Svg width="100%" height="100%">
-          <Defs><RadialGradient id="aura" cx="50%" cy="8%" rx="65%" ry="82%">
-            <Stop offset="0" stopColor={aura} stopOpacity={0.16} />
-            <Stop offset="1" stopColor={aura} stopOpacity={0} />
-          </RadialGradient></Defs>
-          <Rect width="100%" height="100%" fill="url(#aura)" />
-        </Svg>
-      </View>}
       {children}
     </Animated.View>
   );

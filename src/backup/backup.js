@@ -202,13 +202,13 @@ async function performBackup(kind, force) {
     const pkg = buildPackage(data, data.prefs, { device: await getDeviceName(), createdAt: now.toISOString() });
     const json = JSON.stringify(pkg);
     const fingerprint = fingerprintJson(json);
-    const baseName = makeBackupFilename(kind, now, counts.records);
+    const baseName = makeBackupFilename(kind, now, counts.records, pkg.v);
     const name = kind === 'safe' ? nextSafeFilename(baseName, await listVersions()) : baseName;
     const written = await writeBackupAtomic(name, json);
     // 撤销只回退本机索引。云端任务、连接配置和用户设置仍以当前状态为准。
     const { lastName, lastHash, lastFingerprint, lastSuccessAt, lastCounts } = state;
     const result = { status: 'done', name, counts, size: written.size, fingerprint,
-      revision: data.revision, prefs: data.prefs,
+      revision: data.revision, prefs: data.prefs, guidance: kind === 'safe' ? data.guidance : null,
       previous: kind === 'safe' ? { lastName, lastHash, lastFingerprint, lastSuccessAt, lastCounts } : undefined };
     const job = { name, hash, fingerprint, target: state.cloudRevision };
     let pendingUpload;

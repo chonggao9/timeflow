@@ -25,6 +25,11 @@ flowchart LR
   Backup --> Repo
   Repo --> Legacy["legacyRepositories · 各组回退入口"]
   Repo --> FocusRepo["focusRepository · 专注"]
+  Repo --> Routes["routeRepository · 模板与引导"]
+  Routes --> TravelQueries
+  Routes --> RouteState["routeState · 模板查询与引导快照"]
+  BackupRepo --> RouteState
+  SnapshotRepo --> RouteState
   Repo --> TravelRepo["travelRepository · 行程和站点"]
   Repo --> SnapshotRepo["snapshotRepository · 首页与洞察"]
   Repo --> BackupRepo["backupRepository · 备份读写"]
@@ -48,7 +53,7 @@ flowchart LR
 
 | 概念 | 权威数据及入口 | 派生数据和兼容边界 |
 | --- | --- | --- |
-| 行程、打卡、历史专注 | `storage/store.js` 管理 `timeflow.db` 的 `trips`、`records`、`focus_sessions`，页面通过其查询和写入接口访问 | 备份快照同时读取三表和数据库版本，恢复与清空在写事务内复核版本 |
+| 行程、打卡、历史专注 | `storage/store.js` 管理 `timeflow.db` 的 `trips`、`records`、`focus_sessions`，页面通过其查询和写入接口访问 | 备份快照同时读取三表、路线模板和数据库版本，恢复与清空在写事务内复核版本 |
 | 打卡与补位 | `services/quickCheckIn.js` 的 `quickCheckIn` 和 `fillCheckInLocation` | 前台单次定位和近期缓存补位共用位置写入与地名补全 |
 | 番茄当前轮次 | `pomodoro/engine.js` 定义状态转换，`stateStore.js` 管理持久化，`settle.js` 协调结算与通知 | 历史轮次状态继续经现有迁移读取。通知使用绝对结束时间。待确认结果由引擎保留，用户确认后以会话 ID 写入历史，重试不覆盖首次保存。写入失败时仅在进程内保留最新待存状态，重试成功前不能保证跨进程恢复。暂停提醒通过系统排期标记识别和清理 |
 | 偏好与外观 | `storage/profile.js`、`i18n/LanguageContext.js`、`theme/ThemeContext.js` | [语言匹配](../src/i18n/languages.js)由应用和通知共用。[Apple 主题](../src/theme.js)提供明暗色与专注沉浸模式，历史皮肤键仅用于备份往返 |
@@ -61,7 +66,7 @@ flowchart LR
 
 [业务仓储分步发布](changes/backup/repository-rollout.md)保留统一的 `storage/store.js` 入口。四组仓储按构建开关选择，各组共用一个写队列和事务管理器。
 
-[SQLite V3](decisions/storage.md) 用 `records.timestamp` 派生行程边界，`database_meta` 和 `data_revision` 共同标识备份快照。首页只取今日记录、相关行程和活动行程。常用地点只读取近 90 天的时间与地名，首次使用提示单独检查全库是否有记录。个人页连续打卡按每批 90 个本地自然日回溯，遇到断签停止。
+[SQLite V4](decisions/storage.md) 用 `records.timestamp` 派生行程边界，`database_meta` 和 `data_revision` 共同标识备份快照。首页取今日记录、相关行程、活动行程、本机引导和排在首位的常用路线。常用地点只读取近 90 天的时间与地名，首次使用提示单独检查全库是否有记录。个人页连续打卡按每批 90 个本地自然日回溯，遇到断签停止。
 
 专注页与统计页的[专注历史弹窗](../src/components/FocusHistoryModal.js)共用 `store.readFocusPage`，每页 100 条，首屏汇总覆盖全部匹配记录。搜索或分类筛选时[分批读取](../src/storage/focusQueries.js)并沿用本地化匹配规则。翻页时数据版本发生变化会重新加载第一页。统计主页面与备份仍使用完整快照，按范围查询的接口尚未接入统计主页面。详见[专项进度](changes/large-data-performance/progress.md)。
 

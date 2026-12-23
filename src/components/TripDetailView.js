@@ -1,3 +1,4 @@
+import { SaveRoute } from './travel/Routes';
 import { Touch } from './Surface';
 import React, { useMemo } from 'react';
 import { View, Text, ScrollView, StyleSheet } from 'react-native';
@@ -5,9 +6,10 @@ import { Ionicons } from '@expo/vector-icons';
 import Svg, { Rect, Path, Circle, Text as SvgText } from 'react-native-svg';
 import { useTheme } from '../theme/ThemeContext';
 import { useI18n } from '../i18n/LanguageContext';
-import { isPlaceholderName, placeKey } from '../utils/stats';
+import { formatTripDuration, isPlaceholderName, placeKey } from '../utils/stats';
+import { segmentMode } from '../utils/travelRules';
 import { formatLocalTime } from '../utils/dateUtils';
-import { radius, shadow, typography } from '../theme';
+import { radius, typography } from '../theme';
 
 export default function TripDetailView({
   trip,
@@ -15,6 +17,7 @@ export default function TripDetailView({
   discoveredRoutes = [],
   onClose,
   onRenameStop,
+  onEditRoute,
   onShowMap,
   onShowReceipt,
 }) {
@@ -38,8 +41,26 @@ export default function TripDetailView({
     : t('common.unnamed');
 
   const title = records.length > 1 ? `${fromName} → ${toName}` : fromName;
-  const durationMins = Math.max(1, Math.round((trip.durationMs || 0) / 60000));
-  const isDiscovered = discoveredRoutes.some(dr => dr.fromKey === fromKey && dr.toKey === toKey);
+  const durationSec = (trip.durationMs || 0) / 1000;
+  const durationLabel = formatTripDuration(durationSec, lang);
+  // 常用路线统计的是相邻站之间的路段，不能拿多站行程的总时长作比较。
+  const mode = records.length === 2 && segmentMode(toRecord);
+  const knownEndpoints = records.every(r => !isPlaceholderName(r.locationName) ||
+    (Number.isFinite(r.lat) && Number.isFinite(r.lng)));
+  const route = mode && knownEndpoints && durationSec > 0 && fromKey !== toKey && discoveredRoutes.find(dr =>
+    dr.fromKey === fromKey && dr.toKey === toKey && dr.mode === mode && dr.sampleCount >= 2);
+  let comparison;
+  if (route) {
+    const low = formatTripDuration(route.p25Sec, lang);
+    const high = formatTripDuration(route.p75Sec, lang);
+    const key = durationSec < route.p25Sec ? 'insights.compareShorter'
+      : durationSec > route.p75Sec ? 'insights.compareLonger' : 'insights.comparePatternNormal';
+    const range = low === high ? low : low + ' – ' + high;
+    // 秒级差异被显示精度抹平时，只展示区间。
+    const roundedToBoundary = (durationSec < route.p25Sec && durationLabel === low) ||
+      (durationSec > route.p75Sec && durationLabel === high);
+    comparison = roundedToBoundary ? t('insights.typicalDuration') + ' ' + range : t(key, { range });
+  }
 
   // 同路线历史行程对比
   const sameRouteTrips = useMemo(() => {
@@ -53,10 +74,7 @@ export default function TripDetailView({
     return matched.length > 0 ? matched.slice(0, 5) : [trip];
   }, [allTrips, fromKey, toKey, trip]);
 
-  const maxCompareMins = useMemo(() => {
-    const list = sameRouteTrips || [trip];
-    return Math.max(...list.map(tr => Math.round((tr.durationMs || 0) / 60000)), durationMins, 1);
-  }, [sameRouteTrips, durationMins]);
+  const maxCompareMs = Math.max(1, ...sameRouteTrips.map(tr => tr.durationMs || 0));
 
   // 检查是否有未命名站点
   const unnamedStop = useMemo(() => {
@@ -112,14 +130,14 @@ export default function TripDetailView({
               strokeLinecap="round"
               fill="none"
             />
-            <Circle cx="44" cy="128" r="8" fill={colors.accent} stroke={colors.white} strokeWidth="3" />
+            <Circle cx="44" cy="128" r="8" fill={colors.accent} stroke={colors.land} strokeWidth="3" />
             {records.length > 2 && (
-              <Circle cx="138" cy="76" r="6" fill={colors.white} stroke={colors.blue} strokeWidth="3" />
+              <Circle cx="138" cy="76" r="6" fill={colors.land} stroke={colors.blue} strokeWidth="3" />
             )}
             {records.length > 3 && (
-              <Circle cx="244" cy="70" r="6" fill={colors.white} stroke={colors.blue} strokeWidth="3" />
+              <Circle cx="244" cy="70" r="6" fill={colors.land} stroke={colors.blue} strokeWidth="3" />
             )}
-            <Circle cx="316" cy="40" r="8" fill={colors.blue} stroke={colors.white} strokeWidth="3" />
+            <Circle cx="316" cy="40" r="8" fill={colors.blue} stroke={colors.land} strokeWidth="3" />
             <SvgText x="44" y="152" fontSize="11" fill={colors.textSecondary} textAnchor="middle">
               {fromName}
             </SvgText>
@@ -138,15 +156,12 @@ export default function TripDetailView({
             <View style={styles.titleCol}>
               <Text style={styles.mainTitle}>{title}</Text>
               <Text style={styles.subtitle}>
-                {formatDate(new Date(trip.startTs))} · {t('mode.' + (trip.mode || 'walk'), trip.mode)}
+                {formatDate(new Date(trip.startTs))}{trip.mode && ' · ' + t('mode.' + trip.mode)}
               </Text>
             </View>
             <View style={styles.durCol}>
               <Text style={styles.durLabel}>{t('insights.duration')}</Text>
-              <Text style={styles.durBig}>
-                {durationMins}
-                <Text style={styles.durUnit}> {t('insights.min')}</Text>
-              </Text>
+              <Text style={styles.durBig}>{durationLabel}</Text>
             </View>
           </View>
 
@@ -159,7 +174,7 @@ export default function TripDetailView({
                 <Text style={styles.badgeText}>{t('history.via', { n: records.length - 2 })}</Text>
               </View>
             )}
-            {isDiscovered && (
+            {!!route && (
               <View style={styles.badge}>
                 <Text style={styles.badgeText}>{t('insights.discoveredRouteBadge')}</Text>
               </View>
@@ -168,8 +183,8 @@ export default function TripDetailView({
 
           <View style={styles.tipBox}>
             <Text style={styles.tipText}>
-              {isDiscovered
-                ? t('insights.comparePatternNormal', { p25: Math.round(durationMins * 0.85), p75: Math.round(durationMins * 1.2) })
+              {route
+                ? comparison + ' · ' + t('insights.samplesCount') + ' ' + route.sampleCount
                 : t('insights.comparePatternNone')}
             </Text>
           </View>
@@ -188,8 +203,7 @@ export default function TripDetailView({
                 : r.locationName;
 
               const nextRec = records[idx + 1];
-              const segMins = nextRec ? Math.max(1, Math.round((nextRec.timestamp - r.timestamp) / 60000)) : 0;
-              const segMode = r.mode || trip.mode || 'walk';
+              const segMode = segmentMode(nextRec);
 
               return (
                 <View key={`stop-${r.id || idx}`} style={styles.timelineItem}>
@@ -219,7 +233,7 @@ export default function TripDetailView({
                     {!isLast && (
                       <View style={styles.segmentRow}>
                         <Text style={styles.segmentText}>
-                          {t('mode.' + segMode, segMode)} {segMins} {t('insights.min')}
+                          {segMode && t('mode.' + segMode)} {formatTripDuration((nextRec.timestamp - r.timestamp) / 1000, lang)}
                         </Text>
                         {isUnnamed && onRenameStop && (
                           <Touch
@@ -251,8 +265,7 @@ export default function TripDetailView({
           <View style={styles.compareList}>
             {sameRouteTrips.map((tr, idx) => {
               const isCur = tr.tripId === trip.tripId;
-              const durM = Math.round((tr.durationMs || 0) / 60000);
-              const barPercent = Math.max(10, Math.min(100, Math.round((durM / maxCompareMins) * 100)));
+              const barPercent = Math.round((tr.durationMs || 0) / maxCompareMs * 100);
 
               return (
                 <View key={`cmp-${tr.tripId || idx}`} style={styles.compareRow}>
@@ -271,7 +284,7 @@ export default function TripDetailView({
                     />
                   </View>
                   <Text style={[styles.compareVal, isCur && styles.compareValCur]}>
-                    {durM} {t('insights.min')}
+                    {formatTripDuration((tr.durationMs || 0) / 1000, lang)}
                   </Text>
                 </View>
               );
@@ -317,6 +330,7 @@ export default function TripDetailView({
             </>
           )}
         </View>
+        <SaveRoute tripId={trip.tripId} onEditRoute={onEditRoute} />
       </ScrollView>
     </View>
   );
@@ -362,7 +376,6 @@ const makeStyles = (colors) => StyleSheet.create({
     backgroundColor: colors.card,
     borderRadius: radius.lg,
     overflow: 'hidden',
-    ...shadow.card,
     borderWidth: 0.5,
     borderColor: colors.hairline,
   },
@@ -371,7 +384,6 @@ const makeStyles = (colors) => StyleSheet.create({
     backgroundColor: colors.card,
     borderRadius: radius.lg,
     padding: 16,
-    ...shadow.card,
     borderWidth: 0.5,
     borderColor: colors.hairline,
     gap: 12,
@@ -397,6 +409,7 @@ const makeStyles = (colors) => StyleSheet.create({
   },
   durCol: {
     alignItems: 'flex-end',
+    maxWidth: '50%',
   },
   durLabel: {
     fontSize: 11,
@@ -408,11 +421,6 @@ const makeStyles = (colors) => StyleSheet.create({
     color: colors.primaryStrong,
     lineHeight: 32,
     fontVariant: ['tabular-nums'],
-  },
-  durUnit: {
-    fontSize: 13,
-    fontWeight: '500',
-    color: colors.primaryStrong,
   },
 
   badgesRow: {
@@ -565,7 +573,7 @@ const makeStyles = (colors) => StyleSheet.create({
     borderRadius: 6,
   },
   compareVal: {
-    width: 48,
+    maxWidth: '40%',
     textAlign: 'right',
     fontSize: 12,
     color: colors.textSecondary,

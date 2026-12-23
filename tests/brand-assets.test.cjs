@@ -17,13 +17,14 @@ function png(file, size) {
   return image.data;
 }
 
-test('明暗启动背景对应首屏，图标、启动标志与商店母版采用同一主按钮渐变', () => {
+test('保留原生明暗启动背景与新版应用首屏配色，图标、启动标志与商店母版采用同一主按钮渐变', () => {
   const listing = fs.readFileSync(path.join(__dirname, '../store_assets/store_listing_preview.html'), 'utf8');
   assert.match(listing, /src="app_icon_512x512\.png"/);
   assert.match(listing, /href="app_icon_512x512\.png" download="app_icon_512x512\.png"/);
   assert.doesNotMatch(listing, /screenshot_\d|exportCanvas|exportShot/);
-  assert.equal(splash.backgroundColor, light.background);
-  assert.equal(splash.dark.backgroundColor, dark.background);
+  assert.equal(splash.backgroundColor, '#F5F6FA');
+  assert.equal(splash.dark.backgroundColor, '#090B10');
+  assert.deepEqual([light.background, dark.background], ['#F1EFEA', '#191F2B']);
   assert.equal(splash.dark.image, splash.image);
   assert.equal(splash.imageWidth, 96);
   assert.equal(expo.primaryColor, light.gradient[0]);

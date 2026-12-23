@@ -46,15 +46,11 @@ export function LanguageProvider({ children }) {
   }, []);
 
   const setLang = useCallback(async (value) => {
-    if (value === 'system') {
-      setIsSystem(true);
-      setLangState(systemLang());
-      try { await AsyncStorage.removeItem(LANG_KEY); } catch (e) {}
-    } else {
-      setIsSystem(false);
-      setLangState(value);
-      try { await AsyncStorage.setItem(LANG_KEY, value); } catch (e) {}
-    }
+    const followSystem = value === 'system';
+    if (followSystem) await AsyncStorage.removeItem(LANG_KEY);
+    else await AsyncStorage.setItem(LANG_KEY, value);
+    setIsSystem(followSystem);
+    setLangState(followSystem ? systemLang() : value);
   }, []);
 
   const t = useCallback((key, params) => translate(lang, key, params), [lang]);

@@ -32,9 +32,12 @@ import { filterTravelRecords, groupTrips } from '../utils/travelInsights';
 import { computePathStats, isPlaceholderName } from '../utils/stats';
 import { useTheme } from '../theme/ThemeContext';
 import { useI18n } from '../i18n/LanguageContext';
-import { radius, shadow, typography } from '../theme';
+import { radius, typography } from '../theme';
 
+import { RouteEditor } from '../components/travel/Routes';
 import FocusInsights from '../components/insights/FocusInsights';
+import TimeReview from '../components/insights/TimeReview';
+import RangeChip from '../components/insights/RangeChip';
 import TravelInsights from '../components/insights/TravelInsights';
 import TravelHistoryModal from '../components/insights/TravelHistoryModal';
 import FocusHistoryModal from '../components/FocusHistoryModal';
@@ -77,12 +80,29 @@ export default function InsightsScreen({ navigation }) {
   const [showFocusHistory, setShowFocusHistory] = useState(false);
   const [detailRecordId, setDetailRecordId] = useState(null);
   const scopedTrips = useMemo(() => tab === 'travel' ? groupTrips(scopedRecords) : [], [tab, scopedRecords]);
-  const detailTrip = detailRecordId && scopedTrips.find(trip => trip.records.some(r => r.id === detailRecordId));
+  const [reviewPeriod, setReviewPeriod] = useState(null);
+  const [reviewSelection, setReviewSelection] = useState(null);
+  const [routeDraft, setRouteDraft] = useState(null);
+  const reviewDetail = useMemo(() => {
+    if (!reviewSelection) return null;
+    const { tripId, start, end } = reviewSelection;
+    const rows = records.filter(r => r.timestamp >= start && r.timestamp < end && r.timestamp <= now);
+    const trips = groupTrips(rows);
+    const trip = trips.find(item => item.tripId === tripId);
+    return trip ? { trip, trips, paths: computePathStats(rows) } : null;
+  }, [reviewSelection, records, now]);
+  const detailTrip = reviewDetail?.trip || (detailRecordId && scopedTrips.find(trip => trip.records.some(r => r.id === detailRecordId)));
+  const closeDetail = () => {
+    setReviewSelection(null);
+    setDetailRecordId(null);
+  };
   const [mapTrip, setMapTrip] = useState(null);
   const [receiptTrip, setReceiptTrip] = useState(null);
 
   // 重命名弹窗
   const [namingRecord, setNamingRecord] = useState(null);
+  const savingPlace = useRef(false);
+  const [placeBusy, setPlaceBusy] = useState(false);
   const [placeDraftName, setPlaceDraftName] = useState('');
   const [renameFocusTarget, setRenameFocusTarget] = useState(null);
   const [focusDraftName, setFocusDraftName] = useState('');
@@ -134,7 +154,7 @@ export default function InsightsScreen({ navigation }) {
   useEffect(() => {
     if (!detailTrip) return;
     const sub = BackHandler.addEventListener('hardwareBackPress', () => {
-      setDetailRecordId(null);
+      closeDetail();
       return true;
     });
     return () => sub.remove();
@@ -153,7 +173,9 @@ export default function InsightsScreen({ navigation }) {
       setNow(Date.now());
       setLoadStatus('ready');
     } catch {
-      if (request === latestLoad.current) setLoadStatus('failed');
+      if (request === latestLoad.current) {
+        setLoadStatus('failed');
+      }
     }
   }, []);
 
@@ -169,23 +191,30 @@ export default function InsightsScreen({ navigation }) {
 
   // 地点命名
   const handleStartRenamePlace = useCallback((rec) => {
-    if (!rec) return;
+    if (!rec || savingPlace.current) return;
     setNamingRecord(rec);
     setPlaceDraftName(isPlaceholderName(rec.locationName) ? '' : (rec.locationName || ''));
   }, []);
 
+  const closePlace = () => { if (!savingPlace.current) setNamingRecord(null); };
+
   const confirmRenamePlace = useCallback(async () => {
-    if (!namingRecord) return;
+    if (!namingRecord || savingPlace.current) return;
     const name = placeDraftName.trim();
     if (!name) {
       Alert.alert(t('common.tip'), t('home.renameEmpty'));
       return;
     }
+    savingPlace.current = true;
+    setPlaceBusy(true);
     try {
       await updateRecord(namingRecord.id, { locationName: name });
     } catch {
       Alert.alert(t('home.failTitle'), t('home.failBody'));
       return;
+    } finally {
+      savingPlace.current = false;
+      setPlaceBusy(false);
     }
     notifyDataChanged();
     setNamingRecord(null);
@@ -233,9 +262,9 @@ export default function InsightsScreen({ navigation }) {
 
   const rangeOptions = [
     { key: 'today', label: t('insights.rangeToday') },
-    { key: 'week', label: t('insights.rangeWeek') },
-    { key: 'month', label: t('insights.rangeMonth') },
-    { key: 'all', label: t('insights.rangeAll') },
+    { key: 'week', label: t('insights.rangeWeek'), short: t('insights.shortWeek') },
+    { key: 'month', label: t('insights.rangeMonth'), short: t('insights.shortMonth') },
+    { key: 'all', label: t('insights.rangeAll'), short: t('insights.shortAll') },
   ];
   const hasHistory = (tab === 'focus' ? focusSessions : records).length > 0;
   const canExpand = range !== 'all' && hasHistory;
@@ -275,31 +304,43 @@ export default function InsightsScreen({ navigation }) {
     </Touch>
   );
 
+  const rangeStrip = useRef(null);
+  const rangeBounds = useRef({});
+  const revealRange = useCallback(() => {
+    const { width: visible, [range]: item } = rangeBounds.current;
+    if (!item || !visible) return;
+    rangeStrip.current?.scrollTo({ x: Math.max(0, item.x + item.width - visible), animated: false });
+  }, [range]);
+  useEffect(revealRange, [revealRange]);
+
   const rangeRow = (
     <View style={[styles.rangeRow, compact && { paddingHorizontal: 0, paddingBottom: 0 }]}>
-      {rangeOptions.map((opt) => {
-        const isActive = range === opt.key;
-        return (
-          <Touch
-            key={opt.key}
-            hitSlop={{ top: 8, bottom: 8, left: 2, right: 2 }}
-            accessibilityRole="button"
-            accessibilityState={{ selected: isActive }}
-            style={[styles.rangeChip, isActive && styles.rangeChipActive]}
-            onPress={() => handleSwitchRange(opt.key)}
-            activeOpacity={0.7}
-          >
-            <Text style={[styles.rangeChipText, isActive && styles.rangeChipTextActive]}>
-              {opt.label}
-            </Text>
-          </Touch>
-        );
-      })}
+      <ScrollView ref={rangeStrip} horizontal showsHorizontalScrollIndicator={false} style={{ flex: 1 }}
+        onLayout={event => {
+          rangeBounds.current.width = event.nativeEvent.layout.width;
+          revealRange();
+        }}
+        contentContainerStyle={{ gap: compact ? 4 : 8, alignItems: 'center' }}>
+        {rangeOptions.map(opt => (
+          <RangeChip key={opt.key} label={opt.short || opt.label} accessibilityLabel={opt.label} selected={range === opt.key}
+            onLayout={event => {
+              rangeBounds.current[opt.key] = event.nativeEvent.layout;
+              if (range === opt.key) revealRange();
+            }}
+            dense={width < 400 || compact} onPress={() => handleSwitchRange(opt.key)} />
+        ))}
+      </ScrollView>
+      <View style={{ width: 1, height: 18, backgroundColor: colors.divider }} />
+      <Touch accessibilityRole="button" accessibilityLabel={t('review_title')} style={styles.reviewButton}
+        onPress={() => setReviewPeriod(range === 'week' || range === 'month' ? 'week' : 'day')}>
+        <Ionicons name="time-outline" color={colors.primaryStrong} size={16} />
+        <Text style={[typography.row, { color: colors.primaryStrong, flexShrink: 1 }]}>{t('review_entry')}</Text>
+      </Touch>
     </View>
   );
 
   return (
-    <Scene aura={colors.blue} style={[styles.screen, { paddingTop: insets.top }]}>
+    <Scene style={[styles.screen, { paddingTop: insets.top }]}>
       {/* 合并顶栏：标题 + 内嵌专注/行程分段器 + 轻图标历史按钮 */}
       <View style={styles.topBar}>
         <Text accessibilityRole="header" style={{ color: colors.textPrimary, ...typography.pageTitle, letterSpacing: -0.3 }}>
@@ -378,6 +419,13 @@ export default function InsightsScreen({ navigation }) {
         )}
       </ScrollView>
 
+      {reviewPeriod && (
+        <TimeReview initialPeriod={reviewPeriod} records={records} focusSessions={focusSessions}
+          now={now} status={loadStatus} refresh={loadData} onClose={() => setReviewPeriod(null)}
+          onNavigate={target => { setReviewPeriod(null); navigation.navigate(target); }}
+          onTrip={(trip, start, end) => setReviewSelection({ tripId: trip.tripId, start, end })} />
+      )}
+
       {/* 全屏弹层：出行历史 */}
       <TravelHistoryModal
         visible={showTravelHistory}
@@ -406,22 +454,31 @@ export default function InsightsScreen({ navigation }) {
         }}
       />
 
-      {/* 单条行程详情弹层（从最近 3 条行程预览点击打开） */}
-      {detailTrip && (
-        <Modal visible={Boolean(detailTrip)} statusBarTranslucent animationType={reduced ? 'none' : 'slide'} onRequestClose={() => setDetailRecordId(null)}>
+      {/* 最近行程和时间回顾共用详情，另存草稿独立于刷新结果 */}
+      {(detailTrip || reviewSelection) && (
+        <Modal visible statusBarTranslucent animationType={reduced ? 'none' : 'slide'} onRequestClose={closeDetail}>
           <View style={[styles.screen, { paddingTop: insets.top }]}>
-            <TripDetailView
+            {reviewSelection && (!detailTrip || loadStatus !== 'ready') ? (
+              <View style={{ padding: 16, gap: 12 }}>
+                <Text style={{ color: colors.textPrimary }}>{t(loadStatus === 'failed' ? 'insights_loadFailed' : 'trip.refreshHint')}</Text>
+                <Btn label={t('error_reload')} onPress={loadData} />
+                <Btn label={t('common_back')} onPress={closeDetail} />
+              </View>
+            ) : <TripDetailView
               trip={detailTrip}
-              allTrips={scopedTrips}
-              discoveredRoutes={paths}
-              onClose={() => setDetailRecordId(null)}
+              onEditRoute={reviewSelection ? initial => setRouteDraft({ initial, tripId: detailTrip.tripId }) : undefined}
+              allTrips={reviewDetail?.trips || scopedTrips}
+              discoveredRoutes={reviewDetail?.paths || paths}
+              onClose={closeDetail}
               onRenameStop={handleStartRenamePlace}
               onShowMap={(tr) => setMapTrip(tr)}
               onShowReceipt={(tr) => setReceiptTrip(tr)}
-            />
+            />}
           </View>
         </Modal>
       )}
+      {routeDraft && <RouteEditor initial={routeDraft.initial} sourceTripId={routeDraft.tripId}
+        fromHistory onClose={() => setRouteDraft(null)} />}
 
       {/* 轨迹地图 Modal */}
       {mapTrip && (
@@ -442,9 +499,10 @@ export default function InsightsScreen({ navigation }) {
       )}
 
       {/* 地点命名 Modal */}
-      <Dialog visible={Boolean(namingRecord)} onClose={() => setNamingRecord(null)}>
+      <Dialog busy={placeBusy} visible={Boolean(namingRecord)} onClose={closePlace}>
         <Text style={styles.dialogTitle}>{t('insights.renamePlaceTitle')}</Text>
         <Field label={t('insights.renamePlaceTitle')}
+          editable={!placeBusy}
           value={placeDraftName}
           onChangeText={setPlaceDraftName}
           placeholder={t('insights.renamePlacePlaceholder')}
@@ -457,6 +515,7 @@ export default function InsightsScreen({ navigation }) {
               <Touch
                 key={key}
                 accessibilityRole="button" style={styles.presetChip}
+                disabled={placeBusy} accessibilityState={{ disabled: placeBusy }}
                 onPress={() => setPlaceDraftName(label)}
               >
                 <Text style={styles.presetText}>{label}</Text>
@@ -465,8 +524,8 @@ export default function InsightsScreen({ navigation }) {
           })}
         </View>
         <View style={styles.dialogActions}>
-          <Btn variant="ghost" label={t('common.cancel')} onPress={() => setNamingRecord(null)} />
-          <Btn label={t('common.save')} onPress={confirmRenamePlace} />
+          <Btn variant="ghost" label={t('common.cancel')} disabled={placeBusy} onPress={closePlace} />
+          <Btn label={t('common.save')} loading={placeBusy} onPress={confirmRenamePlace} />
         </View>
       </Dialog>
 
@@ -544,10 +603,12 @@ const makeStyles = (colors, layout) =>
       paddingHorizontal: 13,
       paddingVertical: 5,
       borderRadius: 9,
+      borderWidth: 1,
+      borderColor: 'transparent',
     },
     segmentBtnActive: {
-      backgroundColor: colors.card,
-      ...shadow.sm,
+      backgroundColor: colors.primaryTint,
+      borderColor: colors.primary,
     },
     segmentText: {
       fontSize: 12.5,
@@ -555,7 +616,7 @@ const makeStyles = (colors, layout) =>
       color: colors.textSecondary,
     },
     segmentTextActive: {
-      color: colors.textPrimary,
+      color: colors.primaryStrong,
       fontWeight: '600',
     },
     historyBtn: {
@@ -567,32 +628,12 @@ const makeStyles = (colors, layout) =>
       backgroundColor: colors.surfaceSecondary,
     },
     rangeRow: {
-      flexDirection: 'row',
-      flexWrap: 'wrap',
-      paddingHorizontal: layout.inset + 2,
-      paddingTop: 2,
-      paddingBottom: 10,
-      gap: 8,
+      flexDirection: 'row', alignItems: 'center', gap: 8,
+      paddingHorizontal: layout.inset + 2, paddingBottom: 4,
     },
-    rangeChip: {
-      minHeight: 32,
-      paddingHorizontal: 14,
-      paddingVertical: 5,
-      alignItems: 'center',
-      justifyContent: 'center',
-      borderRadius: 99,
-      backgroundColor: 'transparent',
-    },
-    rangeChipActive: { backgroundColor: colors.primaryTint },
-    rangeChipText: {
-      textAlign: 'center',
-      fontSize: 12.5,
-      fontWeight: '500',
-      color: colors.textSecondary,
-    },
-    rangeChipTextActive: {
-      color: colors.primaryStrong,
-      fontWeight: '600',
+    reviewButton: {
+      flexDirection: 'row', alignItems: 'center', justifyContent: 'center',
+      minHeight: 48, minWidth: 48, maxWidth: '45%', gap: 4,
     },
     scroll: {
       flex: 1,

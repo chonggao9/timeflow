@@ -10,6 +10,7 @@ export default function AbandonActionModal({
   onEarlyFinish,
   onAbandon,
   focusedSec = 0,
+  isPaused,
 }) {
   const { colors } = useTheme();
   const { t } = useI18n();
@@ -22,7 +23,12 @@ export default function AbandonActionModal({
       <Text style={{ fontSize: 16, fontWeight: '600', color: colors.textPrimary, textAlign: 'center' }}>
         {t('pomodoro.abandonModalTitle')}
       </Text>
-      <Btn label={t('pomodoro.continueFocus')} onPress={onContinue} />
+      <Text style={{ fontSize: 14, color: colors.textSecondary, textAlign: 'center' }}>
+        {canEarlyFinish
+          ? t('pomodoro.unsaved', { min: focusedMin })
+          : t('pomodoro.underMinute', { sec: focusedSec })}
+      </Text>
+      <Btn label={t(isPaused ? 'pomodoro.pausedReturn' : 'pomodoro.continueFocus')} onPress={onContinue} />
       {canEarlyFinish && (
         <Btn variant="ghost" label={t('pomodoro.earlyFinishAndSave', { min: focusedMin })} onPress={onEarlyFinish} />
       )}

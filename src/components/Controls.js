@@ -53,7 +53,9 @@ export function Field({ label, ...props }) {
       {...props}
       accessibilityLabel={label}
       placeholderTextColor={colors.textSecondary}
-      style={[styles.input, { backgroundColor: colors.surfaceSecondary, color: colors.textPrimary, borderColor: colors.hairline }]}
+      selectionColor={colors.primary + '40'}
+      cursorColor={colors.primary}
+      style={[styles.input, { backgroundColor: colors.surfaceSecondary, color: colors.textPrimary, borderColor: colors.outline }]}
     />
   );
 }

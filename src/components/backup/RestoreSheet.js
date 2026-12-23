@@ -1,19 +1,21 @@
 // 恢复弹层（3 步）：选方式（replace 默认 / merge）→ 执行中 → 完成（可撤销）。
 // source: { pkg, fromFile } —— pkg 必须已通过 validatePackage。
 import { Touch } from '../Surface';
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { ActivityIndicator, StyleSheet, Text, View } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { useI18n } from '../../i18n/LanguageContext';
 import { useTheme } from '../../theme/ThemeContext';
 import { extractCounts } from '../../backup/format';
+import { PROFILE_KEY, LANG_KEY, THEME_KEY, TRANSPORT_MODE_KEY, SKIN_KEY } from '../../storage/preferenceKeys';
 import { previewRestore, restoreFromPackage, undoRestore } from '../../backup/restore';
 import { Btn, Dialog } from '../Controls';
 import { CountTiles, SafeNote, SheetTitle } from './Buttons';
 
 export default function RestoreSheet({ visible, source, onReleaseSource, onClose, onUndoToast, onFinished }) {
   const { colors } = useTheme();
-  const { t } = useI18n();
+  const { t, lang } = useI18n();
+  const submitting = useRef(false);
   const [step, setStep] = useState('choose'); // choose | running | done | error
   const [mode, setMode] = useState('replace');
   const [attempt, setAttempt] = useState(0);
@@ -42,12 +44,20 @@ export default function RestoreSheet({ visible, source, onReleaseSource, onClose
 
   const pkg = source?.pkg;
   if (!pkg && step === 'choose') return null;
+  const close = () => { if (!submitting.current) onClose(); };
 
   const startRestore = async () => {
-    if (!preview || step !== 'choose') return;
+    if (!preview || step !== 'choose' || submitting.current) return;
+    submitting.current = true;
     setErrMsg('');
     setStep('running');
     const res = await restoreFromPackage(pkg, mode, preview, source.name);
+    submitting.current = false;
+    if (res.code === 'BUSY') {
+      setErrMsg(t('restore.busy'));
+      setStep('choose');
+      return;
+    }
     if (res.code === 'CONFLICT') {
       setErrMsg(t('backup_conflict'));
       setAttempt(n => n + 1);
@@ -70,15 +80,21 @@ export default function RestoreSheet({ visible, source, onReleaseSource, onClose
   const errorLabel = res => {
     if (res.code === 'PREF_FAIL') return t('backup_prefsFailed');
     if (res.code === 'CONFLICT' || res.code === 'SAFE_GONE') return t('backup_conflict');
-    if (res.code === 'BUSY') return t('restore.busy');
     return t(['SAFE_FAIL', 'WRITE_FAIL', 'NO_SPACE'].includes(res.code) ? 'restore.failSafe' : 'restore.failRestore');
   };
 
   const handleUndo = async () => {
-    if (undoing || !result?.safeName) return;
+    if (submitting.current || !result?.safeName) return;
+    submitting.current = true;
+    setErrMsg('');
     setUndoing(true);
     const res = await undoRestore(result.safeName, result.safeFingerprint);
+    submitting.current = false;
     setUndoing(false);
+    if (res.code === 'BUSY') {
+      setErrMsg(t('restore.busy'));
+      return;
+    }
     if (res.ok) {
       onUndoToast?.(res.warning);
       onFinished?.();
@@ -96,6 +112,12 @@ export default function RestoreSheet({ visible, source, onReleaseSource, onClose
   const mergeBody = preview && preview.mergeAdded > 0
     ? t('restore.modeMergeBody', { n: preview.mergeAdded })
     : t('restore.modeMergeBodyNone');
+
+  const changedPrefs = [
+    [PROFILE_KEY, 'profile.nickname'], [LANG_KEY, 'profile.language'], [THEME_KEY, 'theme.appearanceSection'],
+    [TRANSPORT_MODE_KEY, 'travel_mode'], [SKIN_KEY, 'backup_legacySkin'],
+  ].filter(([key]) => Object.hasOwn(pkg?.data.prefs || {}, key) && pkg.data.prefs[key] !== preview?.prefs?.[key])
+    .map(([, label]) => t(label));
 
   const Option = ({ value, title, body }) => {
     const active = mode === value;
@@ -118,12 +140,13 @@ export default function RestoreSheet({ visible, source, onReleaseSource, onClose
   };
 
   return (
-    <Dialog sheet visible={visible} busy={step === 'running' || undoing} onClose={onClose}>
+    <Dialog sheet visible={visible} busy={step === 'running' || undoing} onClose={close}>
       {step === 'choose' && (
         <>
           <SheetTitle
             title={t('restore.title')}
-            sub={source.fromFile ? t('restore.sourceFile') : t('restore.sourceLocal')}
+            sub={[t(source.fromFile ? 'restore.sourceFile' : 'restore.sourceLocal'),
+              pkg.createdAt && new Date(pkg.createdAt).toLocaleString(lang)].filter(Boolean).join(' · ')}
           />
           <CountTiles counts={extractCounts(pkg.data)} />
           {!!errMsg && <Text accessibilityLiveRegion="polite" style={{ color: colors.warn }}>{errMsg}</Text>}
@@ -135,18 +158,24 @@ export default function RestoreSheet({ visible, source, onReleaseSource, onClose
             <Option value="replace" title={t('restore.modeReplaceTitle')} body={replaceBody} />
             <Option value="merge" title={t('restore.modeMergeTitle')} body={mergeBody} />
           </View>
+          {pkg.v === 1 && <SafeNote text={t('route_legacy')} />}
           {Object.entries(preview.tables).map(([table, impact]) => (
             <Text style={{ color: colors.textSecondary, fontSize: 13 }} key={table}>
               {t('backup_impact', { name: table === 'records' ? t('dataBackup.tileRecords')
-                : table === 'trips' ? t('dataBackup.tileTrips') : t('dataBackup.tileFocus'),
+                : table === 'routes' ? t('route_title') : table === 'trips' ? t('dataBackup.tileTrips') : t('dataBackup.tileFocus'),
               add: impact.added, remove: mode === 'merge' ? 0 : impact.removed, same: impact.shared })}
             </Text>
           ))}
           <SafeNote text={t(mode === 'merge' ? 'backup_merge' : 'backup_replace')} />
+          {mode === 'replace' && changedPrefs.length > 0 && (
+            <Text style={{ color: colors.textSecondary, fontSize: 13 }}>
+              {t('backup_changedPrefs', { names: changedPrefs.join(' · ') })}
+            </Text>
+          )}
           <SafeNote text={t('restore.safeNote')} />
           </>}
           <View style={styles.row}>
-            <Btn variant="ghost" label={t('common.cancel')} onPress={onClose} />
+            <Btn variant="ghost" label={t('common.cancel')} onPress={close} />
             <Btn label={t(mode === 'merge' ? 'restore.confirmMerge' : 'restore.confirmReplace')} disabled={!preview} onPress={startRestore} />
           </View>
         </>
@@ -168,15 +197,16 @@ export default function RestoreSheet({ visible, source, onReleaseSource, onClose
             </View>
             <Text style={[styles.centerTitle, { color: colors.textPrimary }]}>{t('restore.doneTitle')}</Text>
             {result?.warning && <Text style={{ color: colors.warn }}>{t('backup_stateFailed')}</Text>}
-            {result?.newCounts && (
-              <Text style={[styles.centerSub, { color: colors.textSecondary }]}>
-                {t('restore.doneBody', { n: result.newCounts.records })}
-              </Text>
-            )}
+            <Text style={[styles.centerSub, { color: colors.textSecondary }]}>{t('restore.doneBody')}</Text>
+            {!!errMsg && <Text accessibilityLiveRegion="polite" style={{ color: colors.warn }}>{errMsg}</Text>}
           </View>
+          {result?.newCounts && <>
+            <Text style={[styles.centerSub, { color: colors.textSecondary }]}>{t('restore.currentTotals')}</Text>
+            <CountTiles counts={result.newCounts} />
+          </>}
           <View style={styles.row}>
             <Btn variant="ghost" label={t('restore.undo')} onPress={handleUndo} loading={undoing} />
-            <Btn label={t('common.done')} disabled={undoing} onPress={onClose} />
+            <Btn label={t('common.done')} disabled={undoing} onPress={close} />
           </View>
         </View>
       )}

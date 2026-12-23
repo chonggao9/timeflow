@@ -47,3 +47,15 @@ test('专注明细和统计使用相同分类键，旧标签和未分类均有�
     }
   }
 });
+
+test('跨趟路线发现不把模板出发点继承的方式算作已知路段', () => {
+  const { ROUTE_ORIGIN_PREFIX } = require('../src/utils/travelRules.js');
+  const { computePathStats } = require('../src/utils/stats.js');
+  const rows = [1, 2].flatMap(i => [
+    { id: 'a' + i, timestamp: i * 86400000, locationName: 'A', tripId: 'a' + i, mode: 'walk' },
+    { id: 'b' + i, timestamp: i * 86400000 + 60000, locationName: 'B', tripId: 'b' + i, mode: 'bike' },
+  ]);
+  assert.equal(computePathStats(rows).length, 1);
+  for (const i of [1, 3]) rows[i].id = ROUTE_ORIGIN_PREFIX + rows[i].id;
+  assert.deepEqual(computePathStats(rows), []);
+});

@@ -1,5 +1,6 @@
 // @ts-check
 // 仅供分阶段回退。保留原有调用顺序，放量验收后按业务逐项移除。
+import { readGuide, readRoutes, writeGuide } from './routeState.js';
 import { countRestoreImpact, insertPayloadRows, readBackupRevision } from './restoreQueries.js';
 import { readHistory, readInsights } from './snapshotRepository.js';
 import { TRANSPORT_MODES } from '../utils/travelRules.js';
@@ -72,7 +73,7 @@ export function legacyTravel({ getDb, runWrite, withWriteTransaction, withIsolat
     } catch (e) { if (strict) throw e; return 'walk'; }
   }
   async function setLastMode(mode) {
-    try { await preferences.setItem(TRANSPORT_MODE_KEY, mode); } catch (e) {}
+    await preferences.setItem(TRANSPORT_MODE_KEY, mode);
   }
 
   async function updateTripName(id, name) {
@@ -89,9 +90,9 @@ export function legacyTravel({ getDb, runWrite, withWriteTransaction, withIsolat
     return withWriteTransaction((db) => resolveCurrentTrip(db, Date.now()));
   }
 
-  /** @param {string} tripId */
-  function endTrip(tripId) {
-    return withWriteTransaction((db) => closeActiveTrip(db, tripId, Date.now()));
+  /** @param {string} tripId @param {string|null} [guideRevision] */
+  function endTrip(tripId, guideRevision) {
+    return withWriteTransaction((db) => closeActiveTrip(db, tripId, Date.now(), guideRevision));
   }
 
   function getCheckInStreak(now = Date.now()) {
@@ -164,8 +165,8 @@ export function legacyTravel({ getDb, runWrite, withWriteTransaction, withIsolat
 
   // 行程状态和末点必须仍属于本次操作。定位更新不改变插入顺序。
   /** @param {import('../types').UndoState} action */
-  async function undoTripAction({ tripId, recordId, type }) {
-    return withWriteTransaction(db => undoAction(db, tripId, recordId, type));
+  async function undoTripAction(action) {
+    return withWriteTransaction(db => undoAction(db, action));
   }
 
   async function deleteRecord(id) {
@@ -186,12 +187,13 @@ export function legacyTravel({ getDb, runWrite, withWriteTransaction, withIsolat
 /** @param {import('./store').LegacyAccess} access */
 export function legacySnapshot({ getDb, withIsolatedTransaction }) {
   /** @returns {Promise<import('../types').BackupPackage['counts']>} */
-  async function getDataCounts() {
+  async function getDataCounts(includeRoutes = false) {
     const db = await getDb();
     return db.getFirstAsync(`
       SELECT (SELECT COUNT(*) FROM records) AS records,
              (SELECT COUNT(*) FROM focus_sessions) AS focus,
              (SELECT COUNT(*) FROM trips) AS trips
+             ${includeRoutes ? ", (SELECT COUNT(*) FROM route_templates) AS routes" : ""}
     `);
   }
 
@@ -231,6 +233,7 @@ export function legacySnapshot({ getDb, withIsolatedTransaction }) {
         today: await readRecordsBetween(db, start, end),
         focus: await readFocusSessionsBetween(db, start, end),
         trips: await readTrips(db, [start, end]),
+        guide: await readGuide(db), recentRoute: (await readRoutes(db, 'recent'))[0] ?? null,
         history: revision === previousRevision ? null : {
           ...await db.getFirstAsync(`SELECT EXISTS(SELECT 1 FROM records) AS hasRecords,
             EXISTS(SELECT 1 FROM focus_sessions) AS hasFocus`),
@@ -248,10 +251,11 @@ export function legacySnapshot({ getDb, withIsolatedTransaction }) {
 
 /** @param {import('./store').LegacyAccess} access */
 export function legacyBackup({ getDb, withIsolatedTransaction, withWriteTransaction, batchReplace, batchMerge }) {
-  // 备份、CSV 和恢复预览从同一个 SQLite 读快照取得三张业务表。
+  // 备份快照包含路线，guidance 仅用于本机操作撤销。
   function readBackupTables() {
     return withIsolatedTransaction('read', async (db) => ({
       revision: await readBackupRevision(db),
+      routes: await readRoutes(db), guidance: await readGuide(db),
       trips: await readTrips(db),
       ...await readHistory(db),
     }));
@@ -272,6 +276,7 @@ export function legacyBackup({ getDb, withIsolatedTransaction, withWriteTransact
   function readBackupIds() {
     return withIsolatedTransaction('read', async db => ({
       revision: await readBackupRevision(db),
+      routes: await db.getAllAsync('SELECT id FROM route_templates'),
       trips: await db.getAllAsync('SELECT id FROM trips'),
       records: await db.getAllAsync('SELECT id FROM records'),
       focusSessions: await db.getAllAsync('SELECT id FROM focus_sessions'),
@@ -299,12 +304,13 @@ export function legacyBackup({ getDb, withIsolatedTransaction, withWriteTransact
   // 原子替换全部业务数据（备份「回到这个时间点」恢复与撤销恢复用）：
   // 清空 + 插入在同一事务内完成，中途失败时当前数据保持原样。
   /** @param {string} [expected] */
-  async function replaceAllData(payload, expected = undefined) {
+  async function replaceAllData(payload, expected = undefined, guidance = null) {
     return commitBackupChange(expected, async (db) => {
       await db.runAsync('DELETE FROM records');
       await db.runAsync('DELETE FROM focus_sessions');
       await db.runAsync('DELETE FROM trips');
       await insertPayloadRows(db, payload, false, batchReplace);
+      if (guidance) await writeGuide(db, guidance);
     });
   }
 

@@ -77,7 +77,7 @@
 
       <h2>三、信息的存储、加密与安全</h2>
       <ul>
-        <li><b>本机存储</b>：打卡、行程与专注记录保存在应用的 SQLite 数据库中。本机备份是可直接阅读的 JSON 文件，可能包含地点、坐标、笔记和偏好。请只向可信的目标分享。</li>
+        <li><b>本机存储</b>：打卡、行程、常用路线与专注记录保存在应用的 SQLite 数据库中。本机备份是可直接阅读的 JSON 文件，可能包含路线名称、站名、交通方式、地点、坐标、笔记和偏好。请只向可信的目标分享。</li>
         <li><b>定位服务</b>：位置和地址查询由设备上的定位及地名服务处理，可能需要网络。</li>
         <li><b>WebDAV 私有云副本</b>：若您主动启用第三方 WebDAV 云端副本功能，备份文件（可直接阅读的明文 JSON，不含任何账号凭证）将直接上传至您指定的个人私有网盘（如坚果云、Nextcloud）。请确保该空间仅有您自己能访问；开发者无任何集中式服务器，无法访问您上传的任何文件。</li>
       </ul>
@@ -97,7 +97,7 @@
       <p>依据法律法规及 Google Play 用户数据政策，您对自己的数据拥有完整的控制权：</p>
       <ul>
         <li><b>单条记录删除</b>：在首页时间轴中可就地左滑或点击删除任意误触打卡点。</li>
-        <li><b>清空记录</b>：在「我的 → 数据与备份 → 更多管理 → 清空所有打卡记录」确认后，应用会先创建安全副本，再清空打卡、行程和专注记录。偏好和备份仍会保留。可在「备份记录」中恢复或删除本机副本。</li>
+        <li><b>清空记录</b>：在「我的 → 数据与备份 → 更多管理 → 清空所有打卡记录」确认后，应用会先创建安全副本，再清空打卡、行程和专注记录。常用路线、偏好和备份仍会保留。可在出行页单独删除常用路线。可在「备份记录」中恢复或删除本机副本。</li>
         <li><b>卸载应用</b>：卸载会移除应用私有目录中的数据和本机备份。已导出或上传的副本需在相应位置另行删除。</li>
         <li><b>云端副本</b>：启用 WebDAV 后，清空或恢复前的安全副本也可能上传。关闭云端副本会停止后续上传，保留本机连接配置和已上传的文件。要删除云端文件，请在网盘的 <code>timeflow/</code> 目录中删除相应的 <code>timeflow-*.json</code>。</li>
         <li><b>数据导出与权利请求</b>：您可在设置中导出全部打卡明细。若有任何数据处理疑问或权利行使需求，可通过官方邮箱与开发者联系。</li>
@@ -148,7 +148,7 @@
 
       <h2>3. Data Storage, Encryption &amp; Security</h2>
       <ul>
-        <li><b>Local storage</b>: TimeFlow stores check-ins, trips and focus sessions in a local SQLite database. Backups are readable JSON files that may include place names, coordinates, notes and preferences. Share them only with trusted destinations.</li>
+        <li><b>Local storage</b>: TimeFlow stores check-ins, trips, saved routes and focus sessions in a local SQLite database. Backups are readable JSON files that may include route names, stops, transport modes, place names, coordinates, notes and preferences. Share them only with trusted destinations.</li>
         <li><b>Location services</b>: Device location and geocoding services may require network access.</li>
         <li><b>WebDAV Private Cloud Copy</b>: If you choose to enable the optional WebDAV cloud copy feature, backup files (plain, readable JSON containing no account credentials) are uploaded directly to your designated self-hosted or private WebDAV cloud storage (e.g. Nextcloud, Jianguoyun). Please ensure that space is accessible only by you. The developer has no centralized servers and cannot access any files you upload.</li>
       </ul>
@@ -168,7 +168,7 @@
       <p>In full compliance with Google Play User Data Policies and global privacy regulations, you have comprehensive control over your data:</p>
       <ul>
         <li><b>Granular In-App Deletion</b>: Swipe or tap to delete any single milestone or trip directly from the timeline.</li>
-        <li><b>Clearing records</b>: Choose “Profile → Data &amp; Backup → More options → Clear All Check-ins” and confirm. The app creates a safety copy before clearing check-ins, trips and focus sessions. Preferences and backups remain. Use Backup History to restore or delete local copies.</li>
+        <li><b>Clearing records</b>: Choose “Profile → Data &amp; Backup → More options → Clear All Check-ins” and confirm. The app creates a safety copy before clearing check-ins, trips and focus sessions. Saved routes, preferences and backups remain. Delete saved routes separately in Travel. Use Backup History to restore or delete local copies.</li>
         <li><b>Uninstalling the app</b>: Uninstalling removes app-private data and local backups. Delete exported or uploaded copies separately where you saved them.</li>
         <li><b>Cloud copies</b>: When WebDAV is enabled, safety copies made before clearing or restoring records may also be uploaded. Disabling Cloud Copy stops future uploads and keeps the connection settings and existing cloud files. To remove cloud copies, delete the relevant <code>timeflow-*.json</code> files in your WebDAV <code>timeflow/</code> folder.</li>
         <li><b>Developer Contact for Data Inquiries</b>: Although we hold no server copies of your data, you can email us at <code>chonggao9@gmail.com</code> for any data deletion assistance or privacy inquiries.</li>

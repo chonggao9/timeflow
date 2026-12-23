@@ -85,26 +85,68 @@ test('预览单点不连线，详情可缩放，原生就绪未加载仍超时�
   assert.equal(render()('map').length, 1);
 });
 
+function mountTravel(lang, checkin = {}, sample) {
+  const { adapters, render, useTheme, useI18n } = harness(lang);
+  const calls = [];
+  const records = sample || [{ tripId: 'active', timestamp: 1 }, { id: 'stop', tripId: 'active', timestamp: 2, locationName: '台北站 Taipei Station' }];
+  const Screen = loadWithAdapters('src/screens/TravelScreen.js', {
+    ...adapters, '../components/Controls': { Dialog: 'dialog', Btn: 'btn' },
+    '../components/Surface': { Scene: 'scene', Touch: 'touch' }, '@react-navigation/native': { useIsFocused: () => true },
+    'react-native-safe-area-context': { useSafeAreaInsets: () => ({ top: 24 }) },
+    '../storage/store': { getLastMode: async () => 'walk' }, '../utils/dateUtils': { formatLocalTime: () => '09:00' },
+    '../utils/travelRules': require('../src/utils/travelRules.js'),
+    '../utils/travelInsights': { getTimeContextPlaceOptions: () => [] },
+    '../theme/ThemeContext': { useTheme }, '../i18n/LanguageContext': { useI18n },
+    '../backup/schedule': {}, './RouteMapScreen': {}, '../components/TripReceiptModal': {},
+    '../components/BackfillModal': {}, '../components/travel/UndoBar': 'undo', '../components/travel/PointEditSheet': 'sheet',
+    '../components/travel/SegmentModeSheet': {}, '../components/travel/TripRenameModal': {},
+    './home/useTripCheckIn': { useTripCheckIn: () => ({ ...checkin, handleDirectEndTrip(id, close) { calls.push(id); close(); } }) },
+    '../components/travel/Routes': {}, './home/TravelScene': 'travel', '../services/quickCheckIn': {}, './home/FirstUseTip': {},
+    './home/HomeData': { useHomeData: () => ({ today: records, history: {}, trips: [{ id: 'active', isActive: true }] }) },
+  }).default;
+  return { render, Screen, calls };
+}
+
+test('打卡等待定位、超时和收起时行程页顶部不位移，保留撤销和重试', t => {
+  t.mock.timers.enable({ apis: ['setTimeout'] });
+  const checkin = {
+    handleCheckinPress() {
+      checkin.locationRecordId = 'stop';
+      checkin.locStatus = 'pending';
+      checkin.undoAction = { expiresAt: 5000 };
+    },
+    clearLocation() { checkin.locStatus = null; },
+    handleLocBarPress: t.mock.fn(),
+  };
+  const { render, Screen } = mountTravel('zh', checkin);
+  function checkTop() {
+    const nodes = render(Screen);
+    const children = nodes('scene')[0].children.filter(Boolean);
+    assert.equal(children[0].type, 'travel');
+    if (checkin.locStatus) {
+      const notices = children[0].props.children.filter(Boolean);
+      assert.deepEqual(notices.map(n => n.type), ['touch', 'undo']);
+    }
+    return nodes;
+  }
+  checkTop()('travel')[0].onCheckinPress();
+  const pending = checkTop();
+  assert.equal(pending('touch')[0].disabled, true);
+  assert.equal(pending('undo')[0].visible, true);
+  t.mock.timers.tick(4000);
+  assert.equal(checkTop()('touch').length, 1);
+  checkin.locStatus = 'timeout';
+  const retry = checkTop()('touch')[0];
+  assert.equal(retry.disabled, false);
+  retry.onPress();
+  assert.equal(checkin.handleLocBarPress.mock.callCount(), 1);
+  t.mock.timers.tick(3000);
+  assert.equal(checkTop()('touch').length, 0);
+});
+
 test('中英文结束弹窗展示末站和站数，取消不写入，确认只结束当前行程', () => {
   for (const lang of ['zh', 'en']) {
-    const { adapters, render, useTheme, useI18n } = harness(lang);
-    const calls = [];
-    const records = [{ timestamp: 1 }, { timestamp: 2, locationName: '台北站 Taipei Station' }];
-    const Screen = loadWithAdapters('src/screens/TravelScreen.js', {
-      ...adapters, '../components/Controls': { Dialog: 'dialog', Btn: 'btn' },
-      '../components/Surface': { Scene: 'scene' }, '@react-navigation/native': { useIsFocused: () => true },
-      'react-native-safe-area-context': { useSafeAreaInsets: () => ({}) },
-      '../storage/store': { getLastMode: async () => 'walk' }, '../utils/dateUtils': { formatLocalTime: () => '09:00' },
-      '../utils/travelRules': { groupTripRecords: () => [{ tripId: 'active', records }], isPlaceholderName: () => false },
-      '../utils/travelInsights': { getTimeContextPlaceOptions: () => [] },
-      '../theme/ThemeContext': { useTheme }, '../i18n/LanguageContext': { useI18n },
-      '../backup/schedule': {}, './RouteMapScreen': {}, '../components/TripReceiptModal': {},
-      '../components/BackfillModal': {}, '../components/travel/UndoBar': {}, '../components/travel/PointEditSheet': 'sheet',
-      '../components/travel/SegmentModeSheet': {}, '../components/travel/TripRenameModal': {},
-      './home/useTripCheckIn': { useTripCheckIn: () => ({ handleDirectEndTrip(id, close) { calls.push(id); close(); } }) },
-      './home/TravelScene': 'travel', '../services/quickCheckIn': {}, './home/FirstUseTip': {},
-      './home/HomeData': { useHomeData: () => ({ today: records, history: {}, trips: [{ id: 'active', isActive: true }] }) },
-    }).default;
+    const { render, Screen, calls } = mountTravel(lang);
     render(Screen)('travel')[0].onEndTrip();
     const open = render(Screen);
     assert.equal(open('dialog')[0].visible, true);
@@ -118,4 +160,10 @@ test('中英文结束弹窗展示末站和站数，取消不写入，确认只�
     assert.deepEqual(calls, ['active']);
     assert.equal(render(Screen)('dialog').length, 0);
   }
+});
+
+test('今日出行按趟相加，剔除早晚通勤之间的空档', () => {
+  const sample = [8, 8.5, 18, 18.5].map((hour, i) => ({ timestamp: hour * 3600000, tripId: i < 2 ? 'a' : 'b' }));
+  const { render, Screen } = mountTravel('zh', {}, sample);
+  assert.equal(render(Screen)('travel')[0].travelDurationSec, 3600);
 });

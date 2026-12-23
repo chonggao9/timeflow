@@ -1,5 +1,5 @@
 // @ts-check
-import { UNNAMED, isPlaceholderName, groupTripRecords, TRANSPORT_MODES } from './travelRules.js';
+import { UNNAMED, isPlaceholderName, groupTripRecords, primaryTripMode, recordedMode, travelSeconds, TRANSPORT_MODES } from './travelRules.js';
 import { buildTrendBuckets } from './trendBuckets.js';
 import { DAY_MS, dayStart, startOfCalendarRange } from './dateUtils.js';
 
@@ -55,10 +55,6 @@ export function getTimeContextPlaceOptions(records, limit = 6, now = Date.now())
 export function groupTrips(records) {
   const trips = [];
   for (const { tripId, records: sorted, startTs, endTs } of groupTripRecords(records, { splitLegacyByDay: true })) {
-    // 主方式：出现最多的 mode
-    const modeCount = {};
-    for (const r of sorted) modeCount[r.mode || 'walk'] = (modeCount[r.mode || 'walk'] || 0) + 1;
-    const mode = Object.entries(modeCount).sort((a, b) => b[1] - a[1])[0][0];
     // 路线：去重相邻同名点（如「家→家→公司」压成「家→公司」）
     const route = [];
     for (const r of sorted) {
@@ -72,7 +68,7 @@ export function groupTrips(records) {
       endTs,
       durationMs: endTs - startTs,
       route,
-      mode,
+      mode: primaryTripMode(sorted),
       count: sorted.length,
     });
   }
@@ -115,13 +111,13 @@ export function tripTitle(route, t) {
 
 /** @param {ReturnType<typeof groupTrips>} trips */
 export function summarizeTrips(trips) {
-  let totalDurSec = 0;
+  const totalDurSec = travelSeconds(trips);
   let known = 0;
   const counts = new Map();
   for (const trip of trips) {
-    totalDurSec += Math.round(trip.durationMs / 1000);
-    for (const { mode } of trip.records) {
-      if (!TRANSPORT_MODES.some(key => key === mode)) continue;
+    for (const [index, record] of trip.records.entries()) {
+      const mode = recordedMode(record, index);
+      if (!mode) continue;
       counts.set(mode, (counts.get(mode) || 0) + 1);
       known++;
     }

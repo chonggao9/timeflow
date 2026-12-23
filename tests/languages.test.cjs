@@ -10,6 +10,14 @@ const { buildTrendBuckets } = require('../src/utils/trendBuckets.js');
 
 const placeholders = text => (text.match(/\{\w+\}/g) || []).sort();
 
+test('九种语言的通知说明包含暂停十分钟和出行提醒', () => {
+  for (const lang of languages) {
+    const text = translate(lang, 'pomodoro.permDialogDesc');
+    assert.match(text, /10/, lang);
+    assert.match(text, /行程|出行|trip|移動|여행|이동|Fahrt|trajet|viaje|viagem/i, lang);
+  }
+});
+
 test('九种语言的本机备份摘要仅显示时间和条数，云端状态仍可见', () => {
   const { statusInfo, formatTime } = loadWithAdapters('src/components/backup/util.js', {
     '../../i18n/translations': { translate }, '../../utils/dateUtils': require('../src/utils/dateUtils.js'),

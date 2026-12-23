@@ -10,7 +10,7 @@ test('SQLite 空库使用当前结构并初始化本地设备行', options, asyn
   const { db, store } = openFixture(t);
   assert.deepEqual((await store.readBackupTables()).records, []);
   assert.deepEqual((await store.readBackupTables()).focusSessions, []);
-  assert.equal(db.prepare('PRAGMA user_version').get().user_version, 3);
+  assert.equal(db.prepare('PRAGMA user_version').get().user_version, 4);
   assert.equal(db.prepare('SELECT COUNT(*) AS count FROM database_meta').get().count, 1);
   assert.equal(db.prepare("SELECT COUNT(*) AS count FROM sqlite_master WHERE name = 'idx_trips_one_active'").get().count, 1);
 });
@@ -56,7 +56,7 @@ test('SQLite V2 早期结构补齐 partial 并读取原有行', options, async (
   assert.equal(focus.length, 1);
   assert.equal(focus[0].goalName, '练习');
   assert.equal(focus[0].partial, 0);
-  assert.equal(db.prepare('PRAGMA user_version').get().user_version, 3);
+  assert.equal(db.prepare('PRAGMA user_version').get().user_version, 4);
 });
 
 test('SQLite 今日查询按本地午夜处理 23 小时和 25 小时的日期', options, async (t) => {
@@ -111,7 +111,7 @@ test('备份三表从同一个已提交的版本读出', options, async (t) => {
   `);
   const snapshot = await store.readBackupTables();
   assert.notEqual(snapshot.revision, await store.getBackupRevision());
-  assert.deepEqual(snapshot, { revision: snapshot.revision, trips: [], records: [], focusSessions: [] });
+  assert.deepEqual(snapshot, { revision: snapshot.revision, routes: [], guidance: null, trips: [], records: [], focusSessions: [] });
   assert.deepEqual({ ...await store.getDataCounts() }, { records: 1, focus: 1, trips: 1 });
 });
 
@@ -649,7 +649,7 @@ test('V2 升级失败不丢原表、设备、版本和数据，修正异常后�
   db.exec('UPDATE focus_sessions SET duration = 1');
   assert.equal((await store.getDataCounts()).focus, 1);
   assert.match(await store.getBackupRevision(), /^device-v2:/);
-  assert.equal(db.prepare("SELECT COUNT(*) AS n FROM sqlite_master WHERE type='trigger'").get().n, 9);
+  assert.equal(db.prepare("SELECT COUNT(*) AS n FROM sqlite_master WHERE type='trigger'").get().n, 13);
   assert.deepEqual(db.prepare('PRAGMA foreign_key_check').all(), []);
 });
 

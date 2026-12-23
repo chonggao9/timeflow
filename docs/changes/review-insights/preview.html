@@ -1,0 +1,97 @@
+<!doctype html>
+<html lang="zh-CN"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>TimeFlow · 时间回顾设计预览</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#dddcd6;color:#273044;font:14px/1.5 "Segoe UI","Microsoft YaHei",sans-serif;--bg:#F1EFEA;--card:#FAF8F4;--dim:#586173;--a:#384FAE;--t:#21675D;--at:#E1E5F7;--tt:#D8ECE7;--line:#d8d7d2}
+body.dark{background:#101620;color:#E4E8EF;--bg:#191F2B;--card:#242D3B;--dim:#AFBBCB;--a:#B1C1FF;--t:#91D8CA;--at:#303E61;--tt:#203E40;--line:#465366}
+button{font:inherit;cursor:pointer;color:inherit;border:0;padding:0;background:none;min-height:48px;text-align:left}
+button:disabled{opacity:.38;cursor:auto}button:hover:enabled{filter:brightness(.89)}button:focus-visible{outline:2px solid var(--a);outline-offset:-2px}
+header,main,footer{width:min(852px,96%);margin:auto}header,.row,.between,nav{display:flex;align-items:center;gap:8px}header,.between{justify-content:space-between}
+header{padding:22px 6px 17px}header strong{font-size:21px;letter-spacing:-.4px}header button{background:var(--card);border-radius:24px;padding:0 17px}
+main{display:grid;grid-template-columns:1fr 1fr;gap:28px}article{background:var(--bg);padding:12px 16px 20px;border-radius:30px;box-shadow:0 10px 32px #12192810;min-width:0}footer{padding:18px 8px 30px;font-size:13px}
+h1,h2,p{margin:0}h1{font-size:18px}h2{font-size:16px}small,.muted{font-size:12px;color:var(--dim)}small{display:block;margin-top:3px}
+.title{display:grid;grid-template-columns:48px 1fr 48px;text-align:center;align-items:center}
+.arrow{font:26px Arial;text-align:center;width:48px}nav{gap:3px;flex-wrap:wrap}
+nav span{display:block;padding:6px 13px;border-radius:22px;font-size:13px;color:var(--dim)}
+nav [aria-pressed=true] span{background:var(--at);color:var(--a);font-weight:700}
+.period{text-align:center;font-weight:600;font-size:15px;margin-bottom:6px}
+.metrics{display:grid;grid-template-columns:1fr 1fr;gap:10px}.metrics button{background:var(--at);padding:10px 14px;border-radius:14px}
+.metrics button+button{background:var(--tt)}.a,.metrics b{color:var(--a)}.t,.metrics button+button b{color:var(--t)}
+strong{display:block;font-size:21px;font-variant-numeric:tabular-nums}
+.note{margin:7px 2px 12px}.card{background:var(--card);border-radius:16px;padding:0 14px;margin-bottom:12px}
+.line{width:100%;display:flex;align-items:center;justify-content:space-between;gap:6px;padding:10px 0}
+.line+.line,.rule{border-top:1px solid var(--line)}.line i{font-style:normal;font-size:19px;color:var(--dim)}
+.section{margin:13px 2px 6px}.section button{color:var(--a);font-size:13px}
+.event{display:grid;grid-template-columns:47px 26px 1fr;align-items:start;width:100%;position:relative;padding:13px 0}
+time{font-weight:600;font-size:13px;font-variant-numeric:tabular-nums}
+.node{display:grid;place-items:center;background:var(--at);border-radius:50%;width:24px;height:24px;position:relative;top:-2px}
+.node.t{background:var(--tt)}.event:not(:last-child):before{content:"";position:absolute;left:58px;top:29px;bottom:-14px;width:1px;background:var(--line)}
+.info{margin-left:10px;min-width:0;overflow-wrap:anywhere}.info .between{flex-wrap:wrap;gap:3px}.info em{font-style:normal;font-weight:600;font-size:13px}
+.chart{display:grid;grid-template-columns:repeat(7,1fr);padding:5px 0 10px}.chart button{text-align:center;font-size:12px;color:var(--dim)}
+.bar{height:82px;display:flex;justify-content:center;align-items:end;margin:4px auto}.bar span{width:17px;background:var(--at);border-radius:5px 5px 2px 2px}.travel .bar span{background:var(--tt)}.peak .bar span{background:var(--a)}.travel .peak .bar span{background:var(--t)}
+.peak{font-weight:bold;text-decoration:underline;text-underline-offset:3px}.chart button:hover{background:var(--bg);border-radius:7px}
+.detail{font-size:13px;line-height:1.75;color:var(--dim);padding:0 0 12px}.detail button{display:block;font-weight:600;color:var(--a)}
+dialog{color:inherit;background:var(--card);border:0;border-radius:22px;width:min(370px,94%);padding:20px;max-height:80vh}dialog::backdrop{background:#10162277}dialog p{margin:12px 0}
+@media(max-width:760px){main{display:block;max-width:430px}article+article{display:none}header,footer{max-width:430px}header strong{font-size:17px}header{padding:10px 3px}article{padding:10px 12px;border-radius:20px}}
+@media(max-width:359px){.metrics{grid-template-columns:1fr}.metrics button{display:flex;align-items:center;justify-content:space-between;padding:10px}.metrics strong{font-size:16px}.card{padding:0 10px}.card nav span{padding:5px 8px}}
+</style>
+<header><div><strong>TimeFlow　时间回顾</strong><small>交互设计稿　/　2026 年 12 月示例数据</small></div><button id="mode">切换暮蓝</button></header>
+<main><article aria-label="预览一"></article><article aria-label="预览二"></article></main>
+<footer>试试看　点「学习比上周多了 1 小时」查看依据，点周三进入时间轴，打开行程后再逐级返回。示例仅覆盖 12 月 14–20 日，周日可看空态。<button onclick="location.reload()">重置预览 ↺</button></footer>
+<dialog><div class="between"><h2></h2><button class="arrow" aria-label="关闭" onclick="this.closest('dialog').close()">×</button></div><div id="content"></div></dialog>
+<script>
+const days='一二三四五六日', data=[[60,30,35,35],[60,45,42,38],[60,45,38,37,30],[60,0,33,33],[60,30,36,33],[45,0,0,0],[0,0,0,0]]
+const dur=m=>m?(m>=60?Math.floor(m/60)+'小时':'')+(m%60?m%60+'分':''):'—'
+const values=t=>data.map(([a,b,c,d,e=0])=>t?c+d:a+b+e)
+const modal=document.querySelector('dialog')
+function show(title,body){modal.querySelector('h2').textContent=title;document.querySelector('#content').innerHTML=body;modal.showModal()}
+document.querySelector('#mode').onclick=e=>e.target.textContent=document.body.classList.toggle('dark')?'切换暖纸':'切换暮蓝'
+function events(i){
+ const [a,b,c,d,e]=data[i]
+ return [[c,'07:40','家 → 公司','出行 · 08:'+String(c-20).padStart(2,'0')+' 到达',1],
+ [a,'10:00','产品设计','工作 · 专注结束',0],[b,'12:45','英语听力','学习 · 专注结束',0],
+ [e,'16:20','整理访谈记录','工作 · 提前结束',0],[d,'18:10','公司 → 家','出行 · 18:'+ (10+d)+' 到达',1]].filter(r=>r[0])
+}
+const icon=t=>'<svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round">'+(t?'<path d="M19 10c0 5-7 12-7 12S5 15 5 10a7 7 0 1 1 14 0Z"/><circle cx="12" cy="10" r="2.5"/>':'<circle cx="12" cy="14" r="8"/><path d="M10 2h4m-2 4V2m0 12 3-4M18 7l2-2"/>')+'</svg>'
+function timeline(i,filter=-1){return events(i).map(([m,time,name,sub,t],j)=>filter>=0&&filter!==t?'':'<'+(t?'button data-do="trip'+i+j+'"':'div')+' class="event"><time>'+time+'</time><span class="node '+(t?'t':'a')+'">'+icon(t)+'</span><span class="info"><span class="between"><b>'+name+'</b><em>'+dur(m)+(t?'　›':'')+'</em></span><small>'+sub+'</small></span></'+(t?'button':'div')+'>').join('')}
+function pill(list,index,key){return '<nav>'+list.map((v,i)=>'<button data-do="'+key+i+'" aria-pressed="'+(i===index)+'"><span>'+v+'</span></button>').join('')+'</nav>'}
+const line=(key,title,sub='',end='›')=>'<button class="line" data-do="'+key+'"><span><b>'+title+'</b>'+(sub?'<small>'+sub+'</small>':'')+'</span><i>'+end+'</i></button>'
+const date=i=>'12 月 '+(14+i)+' 日 · 周'+days[i]
+document.querySelectorAll('article').forEach((el,week)=>{
+ let day=2,metric=0,expanded=false,drilled=false
+ function render(){
+ const v=values(metric),peak=Math.max(...v),id=v.indexOf(peak),label=metric?'出行':'专注',theme=metric?'t':'a'
+ const arrow=(key,name,disabled,symbol)=>'<button class="arrow" data-do="'+key+'" aria-label="'+name+'" '+(disabled?'disabled':'')+'>'+symbol+'</button>'
+ let html='<div class="title">'+arrow('back','返回',false,'‹')+'<h1>时间回顾</h1></div>'+pill(['每日回顾','每周报告'],week,'tab')+
+ '<div class="between period">'+arrow('prev','上一期',week||!day,'‹')+(week?'12 月 14 日 – 20 日':date(day))+arrow('next','下一期',week||day===6,'›')+'</div>'
+ if(!week&&day===6){el.innerHTML=html+'<div class="card"><br><h2>暂无记录</h2><p>这一天还没有专注或出行记录。</p>'+line('prev','查看前一天')+'</div>';return}
+ html+='<div class="metrics">'+['专注','出行'].map((s,t)=>{const a=values(t),m=week?a.reduce((x,y)=>x+y):a[day];return '<button data-do="list'+t+'" '+(m?'':'disabled')+'><b>'+s+(m?'　›':'')+'</b><strong>'+dur(m)+'</strong><small>'+(week?'有记录天数 · '+a.filter(Boolean).length:m?events(day).filter(r=>r[4]===t).length+(t?' 趟行程':' 次专注'):'暂无记录')+'</small></button>'}).join('')+'</div><p class="muted note">专注与出行可能重叠，分别统计。</p>'
+ if(week){
+ html+='<div class="card"><div class="between"><h2>每日分布</h2>'+pill(['专注','出行'],metric,'metric')+'</div><div class="chart '+(metric?'travel':'')+'">'+v.map((n,i)=>'<button data-do="go'+i+'" class="'+(n===peak?'peak':'')+'" aria-label="周'+days[i]+(n?n+'分钟':'暂无记录')+'">'+(n||'—')+'<span class="bar"><span style="height:'+n*100/peak+'%"></span></span>'+days[i]+'</button>').join('')+'</div><div class="muted">单位为分钟 · 点日期查看当天记录</div>'+line('go'+id,'周'+days[id]+'的'+label+'时间最长 · '+dur(peak))+'</div>'
+ const detail=metric?'两周均有 5 天出行记录。上周 6 小时 30 分，本周 6 小时。按同一趟的首末打卡计算，不能据此判断路况。':'12 月 7–13 日　1 小时 30 分<br>12 月 14–20 日　2 小时 30 分<br>按「学习」分类汇总，包含提前结束后保留的时长。'
+ html+='<div class="between section"><h2>本周洞察</h2><span class="muted">'+label+'</span></div><div class="card">'+line('expand','<span class="'+theme+'">'+(metric?'有出行记录的日子，日均少了 6 分钟':'学习比上周多了 1 小时')+'</span>',metric?'日均从 78 分钟降至 72 分钟':'4 天有学习记录，共 2 小时 30 分',expanded?'⌃':'⌄')+(expanded?'<div class="detail">'+detail+'<button data-do="source">查看本周相关记录 ›</button></div>':'')+'<div class="rule">'+line('compare',metric?'出行总时长减少 30 分钟':'专注总时长增加 1 小时','与 12 月 7–13 日相比','⌄')+'</div></div>'
+ }else{
+ const delta=day?values(0)[day]-values(0)[day-1]:0
+ html+='<div class="card">'+(delta?line('compare','专注比昨天'+(delta>0?'多':'少')+dur(Math.abs(delta)),'','⌄'):'')+(day<5?line('long','最长行程 · '+(day===3?'并列 2 趟':'家 → 公司')+' · '+dur(data[day][2])):'')+'</div><div class="between section"><h2>每日时间轴</h2><button data-do="help">时间说明 ⓘ</button></div><div class="card">'+timeline(day)+'</div>'
+ }
+ el.innerHTML=html
+ }
+ el.onclick=e=>{
+ const k=e.target.closest('button')?.dataset.do;if(!k)return
+ const n=+k.slice(-1)
+ if(k==='back'){if(drilled){week=1;drilled=false}else return show('返回统计','<p>实装后回到原统计页，保留分段、筛选和滚动位置。此稿仅演示回顾页。</p>')}
+ if(k.startsWith('tab')){if(week===n)return;week=n;drilled=false;expanded=false}
+ if(k==='prev'||k==='next')day+=k==='prev'?-1:1
+ if(k.startsWith('metric')){metric=n;expanded=false}
+ if(k.startsWith('go')){day=n;week=0;drilled=true}
+ if(k==='expand')expanded=!expanded
+ if(k==='help')return show('时间说明','<p>专注按记录的结束时刻排列，时长只计实际专注。暂停时间不计入。</p><p>出行按当天首个打卡点排列，算到当天最后一个打卡点。连线仅表示先后顺序。</p>')
+ if(k==='long'&&day!==3||k.startsWith('trip')){const i=k==='long'?day:+k[4],r=events(i)[k==='long'?0:n];return show('行程详情','<p>'+date(i)+'</p><h2>'+r[2]+' · '+dur(r[0])+'</h2><p>'+r[1]+' 出发　'+r[3].slice(5)+'</p><small>此处仅示意跳转，实装沿用原详情与存为常用路线操作。</small>')}
+ if(k==='source'||k.startsWith('list')||k==='long'){const t=k==='source'?metric:k==='long'?1:n;return show(k==='source'&&!t?'学习记录':t?'出行记录':'专注记录',data.map((d,i)=>{if(!week&&day!==i)return '';let rows=timeline(i,t);if(k==='source'&&!t)rows=d[1]?'<p>12:45　英语听力　'+dur(d[1])+'</p>':'';return rows?'<h3>'+date(i)+'</h3>'+rows:''}).join(''))}
+ if(k==='compare')return show('时长对比',week?'<p>12 月 14–20 日　'+(metric?'6小时':'8小时45分')+'</p><p>12 月 7–13 日　'+(metric?'6小时30分':'7小时45分')+'</p>':'<p>'+date(day)+'　'+dur(values(0)[day])+'</p><p>'+date(day-1)+'　'+dur(values(0)[day-1])+'</p>')
+ render()
+ }
+ render()
+})
+document.querySelector('#content').onclick=e=>{const k=e.target.closest('button')?.dataset.do;if(!k)return;const r=events(+k[4])[+k[5]];show('行程详情','<p>'+date(+k[4])+'</p><h2>'+r[2]+' · '+dur(r[0])+'</h2><p>'+r[1]+' 出发　'+r[3]+'</p><small>原行程详情跳转示意</small>')}
+</script></html>

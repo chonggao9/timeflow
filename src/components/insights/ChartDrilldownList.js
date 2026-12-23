@@ -8,7 +8,7 @@ import { isPlaceholderName } from '../../utils/stats';
 import { formatLocalTime } from '../../utils/dateUtils';
 import { getCategoryMeta } from '../../utils/focusCategories';
 import ModeIcon from '../ModeIcon';
-import { shadow, typography } from '../../theme';
+import { typography } from '../../theme';
 
 export default function ChartDrilldownList({
   title,              // e.g. "10月30日 明细"
@@ -99,8 +99,8 @@ export default function ChartDrilldownList({
               activeOpacity={0.7}
             >
               <View style={styles.itemLeft}>
-                <View style={[styles.modeWrap, { backgroundColor: colors.surfaceSecondary }]}>
-                  <ModeIcon mode={item.mode || 'walk'} size={18} color={colors.primary} />
+                <View style={[styles.modeWrap, { backgroundColor: colors.travelTint }]}>
+                  <ModeIcon mode={item.mode || 'walk'} size={18} color={colors.travel} />
                 </View>
                 <View style={styles.itemMeta}>
                   <Text style={[styles.itemTitle, { color: colors.textPrimary }]} numberOfLines={1}>
@@ -126,7 +126,6 @@ const styles = StyleSheet.create({
     borderWidth: 0.5,
     padding: 15,
     marginVertical: 8,
-    ...shadow.card,
   },
   close: { width: 48, height: 48, alignItems: 'center', justifyContent: 'center' },
   header: {

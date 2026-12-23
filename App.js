@@ -37,7 +37,7 @@ function Dock({ state, descriptors, navigation }) {
     <View style={{
       backgroundColor: colors.glass,
       borderTopWidth: 0.5,
-      borderTopColor: colors.hairline,
+      borderTopColor: colors.divider,
       paddingBottom: Math.max(insets.bottom, 6) + 2,
       paddingHorizontal: 10,
       paddingTop: 5,

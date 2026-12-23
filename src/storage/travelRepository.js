@@ -17,7 +17,7 @@ export function createTravelRepository({ read, runWrite, withWriteTransaction, r
     } catch (e) { if (strict) throw e; return 'walk'; }
   }
   async function setLastMode(mode) {
-    try { await preferences.setItem(TRANSPORT_MODE_KEY, mode); } catch (e) {}
+    await preferences.setItem(TRANSPORT_MODE_KEY, mode);
   }
 
   async function updateTripName(id, name) {
@@ -34,9 +34,9 @@ export function createTravelRepository({ read, runWrite, withWriteTransaction, r
     return withWriteTransaction((db) => resolveCurrentTrip(db, Date.now()));
   }
 
-  /** @param {string} tripId */
-  function endTrip(tripId) {
-    return withWriteTransaction((db) => closeActiveTrip(db, tripId, Date.now()));
+  /** @param {string} tripId @param {string|null} [guideRevision] */
+  function endTrip(tripId, guideRevision) {
+    return withWriteTransaction((db) => closeActiveTrip(db, tripId, Date.now(), guideRevision));
   }
 
   function getCheckInStreak(now = Date.now()) {
@@ -109,8 +109,8 @@ export function createTravelRepository({ read, runWrite, withWriteTransaction, r
 
   // 行程状态和末点必须仍属于本次操作。定位更新不改变插入顺序。
   /** @param {import('../types').UndoState} action */
-  async function undoTripAction({ tripId, recordId, type }) {
-    return withWriteTransaction(db => undoAction(db, tripId, recordId, type));
+  async function undoTripAction(action) {
+    return withWriteTransaction(db => undoAction(db, action));
   }
 
   async function deleteRecord(id) {

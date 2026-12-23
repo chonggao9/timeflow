@@ -7,8 +7,8 @@ test('行程小票图片数据和分享文本共用编号、地点、时间与�
   const receipt = buildTripReceipt({
     tripId: 'old-ab12345', startTs: at(0), endTs: at(30), mode: 'drive',
     records: [
-      { id: 'first', timestamp: at(5), locationName: '未知位置', mode: 'bike' },
-      { id: 'last', timestamp: at(25), locationName: '车站' },
+      { id: 'first', timestamp: at(5), locationName: '未知位置', mode: 'walk' },
+      { id: 'last', timestamp: at(25), locationName: '车站', mode: 'bike' },
     ],
   }, 'Unnamed');
   assert.deepEqual(receipt, {
@@ -20,7 +20,7 @@ test('行程小票图片数据和分享文本共用编号、地点、时间与�
     lastName: '车站',
     stops: [
       { id: 'first', placeName: 'Unnamed', time: '09:05', mode: 'bike', legSec: 1200 },
-      { id: 'last', placeName: '车站', time: '09:25', mode: 'walk', legSec: null },
+      { id: 'last', placeName: '车站', time: '09:25', mode: undefined, legSec: null },
     ],
   });
   const t = (key, params) => params ? `${key}=${params.n}` : key;

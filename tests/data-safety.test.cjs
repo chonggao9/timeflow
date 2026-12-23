@@ -30,7 +30,7 @@ test('D1 早期和完整 V2 升级后逐字段核对，重启不重复迁移', a
       ALTER TABLE focus_sessions DROP COLUMN partial;
     `);
     const data = await store.readBackupTables();
-    checkIntegrity(db, 3);
+    checkIntegrity(db, 4);
     assert.deepEqual({ ...db.prepare('SELECT * FROM trips').get() },
       { id: 'trip', start_ts: 10, end_ts: 10, name: '上班', is_active: 0, created_at: 1 });
     assert.deepEqual({ ...db.prepare('SELECT * FROM records').get() },
@@ -43,7 +43,7 @@ test('D1 早期和完整 V2 升级后逐字段核对，重启不重复迁移', a
     for (let i = 0; i < 2; i++) {
       assert.deepEqual(await reload({}).readBackupTables(), data);
       const reader = new DatabaseSync(filename, { readOnly: true });
-      try { checkIntegrity(reader, 3); } finally { reader.close(); }
+      try { checkIntegrity(reader, 4); } finally { reader.close(); }
     }
   }
 });
@@ -62,7 +62,7 @@ test('D2 迁移遇到 SQLITE_FULL 后 V2 完整，解除页数限制可重试', 
   assert.equal(db.prepare('SELECT duration FROM focus_sessions').get().duration, 300);
   db.exec('PRAGMA max_page_count=100000');
   assert.equal((await store.getDataCounts()).records, 1);
-  checkIntegrity(db, 3);
+  checkIntegrity(db, 4);
 });
 
 test('D2 未知版本拒绝打开，不覆盖原表', async t => {
@@ -89,7 +89,7 @@ test('D3 独立连接持锁到超时，释放后重试只写一次', async t => 
   assert.equal((await store.getDataCounts()).records, 0);
   await store.saveRecord(row);
   assert.equal((await store.getDataCounts()).records, 1);
-  checkIntegrity(db, 3);
+  checkIntegrity(db, 4);
 });
 
 test('D2 子进程完成表重建但提交前退出，重新打开后仍为完整 V2', async t => {
@@ -160,7 +160,7 @@ test('B1/B2/B4 历史文件经真实 SQLite 与文件系统往返、重复合并
   const doc = await b.readPackage(safe.name);
   assert.equal((await b.restoreFromPackage(doc, 'replace', await b.previewRestore(doc), safe.name)).ok, true);
   assert.deepEqual(rows(await dest.reload({}).readBackupTables()), rows(merged));
-  checkIntegrity(source.db, 3);
+  checkIntegrity(source.db, 4);
 });
 
 test('B3 真实临时文件无法改名时，恢复和清空均不得改写 SQLite', async t => {

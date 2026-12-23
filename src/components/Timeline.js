@@ -598,7 +598,7 @@ const makeStyles = (colors) =>
       borderRadius: radius.md,
     },
     pointCardCurrent: {
-      backgroundColor: colors.primaryTint,
+      backgroundColor: colors.surfaceSecondary,
       paddingHorizontal: 12,
     },
     pointCardStart: {
@@ -675,7 +675,7 @@ const makeStyles = (colors) =>
     pillCurrentText: {
       fontSize: 11,
       fontWeight: '500',
-      color: colors.card,
+      color: colors.onPrimary,
     },
     pillStart: {
       maxWidth: '100%',

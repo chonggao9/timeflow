@@ -26,7 +26,10 @@ export default function CloudCopyScreen({ visible, onClose, onChanged }) {
   const [user, setUser] = useState('');
   const [pass, setPass] = useState('');
   const [testState, setTestState] = useState('idle'); // idle | testing | ok | fail
-  const [busy, setBusy] = useState(false);
+  const [pending, setPending] = useState(null);
+  const busy = !!pending;
+  const writing = useRef(false);
+  const close = () => { if (!writing.current) onClose(); };
 
   // 表单最新值的镜像：测试请求在飞行途中用户改了输入时，旧结果不得给新内容放行
   const formRef = useRef({ url: '', user: '', pass: '' });
@@ -58,7 +61,7 @@ export default function CloudCopyScreen({ visible, onClose, onChanged }) {
   }, [visible]);
 
   const handleTest = async () => {
-    if (testState === 'testing') return;
+    if (writing.current || testState === 'testing') return;
     setTestState('testing');
     const snapshot = formRef.current;
     const res = await testConnection(snapshot.url, snapshot.user, snapshot.pass);
@@ -67,42 +70,34 @@ export default function CloudCopyScreen({ visible, onClose, onChanged }) {
     setTestState(res.ok ? 'ok' : 'fail');
   };
 
-  const handleSaveOn = async () => {
-    if (busy) return;
-    setBusy(true);
+  const canSave = testState === 'ok' || testState === 'saveFailed';
+  const submit = async enable => {
+    if (writing.current || testState === 'testing' || (enable && !canSave)) return;
+    writing.current = true;
+    setPending(enable ? 'save' : 'disable');
     try {
-      await saveCloudConfig({ url, username: user, password: pass });
-      if (onChanged) onChanged('enabled');
-      onClose();
-    } catch (e) {
-      setTestState('saveFailed');
-    } finally {
-      setBusy(false);
-    }
-  };
-
-  const handleDisable = async () => {
-    if (busy) return;
-    setBusy(true);
-    try {
-      // 仅停止同步，保留凭证配置（下次开启仍需重新测试连接）
-      await updateBackupState((s) => ({ ...s, cloudEnabled: false, pendingUpload: null }));
-      if (onChanged) onChanged('disabled');
-      onClose();
+      if (enable) {
+        await saveCloudConfig({ url, username: user, password: pass });
+      } else {
+        // 仅停止同步，保留凭证配置（下次开启仍需重新测试连接）
+        await updateBackupState((s) => ({ ...s, cloudEnabled: false, pendingUpload: null }));
+      }
     } catch {
-      setTestState('disableFailed');
+      setTestState(enable ? 'saveFailed' : 'disableFailed');
+      return;
     } finally {
-      setBusy(false);
+      writing.current = false;
+      setPending(null);
     }
+    onChanged?.(enable ? 'enabled' : 'disabled');
+    onClose();
   };
-
-  const canSave = testState === 'ok';
 
   return (
-    <Modal visible={visible} animationType={reduced ? 'none' : 'slide'} statusBarTranslucent onRequestClose={onClose}>
+    <Modal visible={visible} animationType={reduced ? 'none' : 'slide'} statusBarTranslucent onRequestClose={close}>
       <View style={[styles.screen, modalBounds]}>
         <View style={[styles.nav, { paddingTop: insets.top + 8 }]}>
-          <Touch accessibilityRole="button" accessibilityLabel={t('common_back')} onPress={onClose} style={styles.backBtn} activeOpacity={0.6}>
+          <Touch accessibilityRole="button" accessibilityLabel={t('common_back')} disabled={busy} accessibilityState={{ disabled: busy }} onPress={close} style={styles.backBtn} activeOpacity={0.6}>
             <Ionicons name="chevron-back" size={24} color={colors.textPrimary} />
           </Touch>
           <Text style={styles.navTitle}>{t('cloud.title')}</Text>
@@ -118,7 +113,7 @@ export default function CloudCopyScreen({ visible, onClose, onChanged }) {
             <Text style={styles.intro}>{t('backup_transfer')}</Text>
 
             <Text style={styles.label}>{t('cloud.url')}</Text>
-            <Field label={t('cloud.url')}
+            <Field label={t('cloud.url')} editable={!busy}
               value={url}
               onChangeText={(v) => { setUrl(v); setField('url', v); }}
               placeholder={t('cloud.urlPlaceholder')}
@@ -134,7 +129,7 @@ export default function CloudCopyScreen({ visible, onClose, onChanged }) {
             )}
 
             <Text style={styles.label}>{t('cloud.user')}</Text>
-            <Field label={t('cloud.user')}
+            <Field label={t('cloud.user')} editable={!busy}
               value={user}
               onChangeText={(v) => { setUser(v); setField('user', v); }}
               placeholder={t('cloud.userPlaceholder')}
@@ -143,7 +138,7 @@ export default function CloudCopyScreen({ visible, onClose, onChanged }) {
             />
 
             <Text style={styles.label}>{t('cloud.pass')}</Text>
-            <Field label={t('cloud.pass')}
+            <Field label={t('cloud.pass')} editable={!busy}
               value={pass}
               onChangeText={(v) => { setPass(v); setField('pass', v); }}
               placeholder={t('cloud.passPlaceholder')}
@@ -159,7 +154,7 @@ export default function CloudCopyScreen({ visible, onClose, onChanged }) {
                   label={testState === 'testing' ? t('cloud.testing') : t('cloud.test')}
                   onPress={handleTest}
                   loading={testState === 'testing'}
-                  disabled={!url.trim() || !user.trim() || !pass.trim()}
+                  disabled={busy || !url.trim() || !user.trim() || !pass.trim()}
                 />
               </View>
             </View>
@@ -181,12 +176,12 @@ export default function CloudCopyScreen({ visible, onClose, onChanged }) {
               </Text>
             )}
             <View style={styles.saveRow}>
-              <Btn label={t('cloud.saveOn')} onPress={handleSaveOn} disabled={!canSave} loading={busy} />
+              <Btn label={t('cloud.saveOn')} onPress={() => submit(true)} disabled={!canSave || pending === 'disable'} loading={pending === 'save'} />
             </View>
 
             {state.cloudEnabled && (
               <View style={styles.disableRow}>
-                <Btn variant="danger" label={t('cloud.disable')} onPress={handleDisable} disabled={busy} />
+                <Btn variant="danger" label={t('cloud.disable')} onPress={() => submit(false)} disabled={pending === 'save' || testState === 'testing'} loading={pending === 'disable'} />
               </View>
             )}
 

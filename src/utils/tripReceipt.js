@@ -1,5 +1,6 @@
 // @ts-check
-import { formatDuration, isPlaceholderName } from './stats.js';
+import { formatTripDuration, isPlaceholderName } from './stats.js';
+import { primaryTripMode, segmentMode } from './travelRules.js';
 import { formatLocalTime } from './dateUtils.js';
 
 const MODE_EMOJIS = {
@@ -28,7 +29,7 @@ export function buildTripReceipt(trip, unnamed, now = Date.now()) {
   const last = records[records.length - 1];
   const startTs = trip.startTs || (first ? first.timestamp : now);
   const endTs = trip.endTs || (last ? last.timestamp : startTs);
-  const secondsBetween = (start, end) => Math.max(0, Math.round((end - start) / 1000));
+  const secondsBetween = (start, end) => Math.max(0, (end - start) / 1000);
   const shortCode = String(trip.tripId || '').replace(/[^a-zA-Z0-9]/g, '').slice(-6).toUpperCase() || 'TRIP';
   const date = new Date(startTs);
   const serialNo = `TF-${date.getFullYear()}${String(date.getMonth() + 1).padStart(2, '0')}${String(date.getDate()).padStart(2, '0')}-${shortCode}`;
@@ -39,7 +40,7 @@ export function buildTripReceipt(trip, unnamed, now = Date.now()) {
       id: record.id,
       placeName: isPlaceholderName(record.locationName) ? unnamed : record.locationName,
       time: formatLocalTime(record.timestamp),
-      mode: record.mode || 'walk',
+      mode: segmentMode(next),
       legSec: next ? secondsBetween(record.timestamp, next.timestamp) : null,
     };
   });
@@ -47,7 +48,7 @@ export function buildTripReceipt(trip, unnamed, now = Date.now()) {
     startTs,
     serialNo,
     durationSec: secondsBetween(startTs, endTs),
-    mode: trip.mode || first?.mode || 'walk',
+    mode: trip.mode || primaryTripMode(records),
     firstName: stops[0]?.placeName ?? unnamed,
     lastName: stops[stops.length - 1]?.placeName ?? unnamed,
     stops,
@@ -67,14 +68,15 @@ export function buildTripReceiptText(receipt, t, lang, dateStr) {
     '┗━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛',
     '',
     `${t('receipt.departure')} / ${t('receipt.arrival')}: ${title}`,
-    `${t('receipt.duration')}: ${formatDuration(durationSec, lang)} · ${t('receipt.stops', { n: stops.length })}`,
+    `${t('receipt.duration')}: ${formatTripDuration(durationSec, lang)} · ${t('receipt.stops', { n: stops.length })}`,
     '',
     '────────── [途经明细] ──────────',
   ];
   for (const { time, placeName, legSec, mode } of stops) {
     lines.push(`${time}  ${placeName}`);
     if (legSec !== null) {
-      lines.push(`   ↓   ${formatDuration(legSec, lang)} · ${t(`mode.${mode}`)} ${MODE_EMOJIS[mode] || '•'}`);
+      const transport = mode ? ` · ${t(`mode.${mode}`)} ${MODE_EMOJIS[mode]}` : '';
+      lines.push(`   ↓   ${formatTripDuration(legSec, lang)}${transport}`);
     }
   }
   lines.push('───────────────────────────────');

@@ -1,4 +1,5 @@
 // @ts-check
+import { readGuide, restoreGuide } from './routeState.js';
 import { dayStart } from '../utils/dateUtils.js';
 import { calculateCheckInStreak, TRIP_TIMEOUT_MS } from '../utils/travelRules.js';
 
@@ -37,8 +38,9 @@ export function isTripExpired(trip, now) {
   return now - lastActiveTs > TRIP_TIMEOUT_MS || dayStart(now) !== dayStart(lastActiveTs);
 }
 
-/** @param {import('expo-sqlite').SQLiteDatabase} db */
-export async function closeActiveTrip(db, tripId, now) {
+/** @param {import('expo-sqlite').SQLiteDatabase} db @param {string|null} [guideRevision] */
+export async function closeActiveTrip(db, tripId, now, guideRevision) {
+  if (guideRevision !== undefined && ((await readGuide(db))?.revision ?? null) !== guideRevision) return false;
   const result = await db.runAsync(`
     UPDATE trips SET is_active = 0,
       end_ts = COALESCE((SELECT MAX(timestamp) FROM records WHERE trip_id = trips.id), ?)
@@ -221,11 +223,11 @@ export async function insertRecord(db, record, attachToCurrentTrip, endTripId, m
 
 /**
  * @param {import('expo-sqlite').SQLiteDatabase} db
- * @param {string} tripId
- * @param {string | null | undefined} recordId
- * @param {import('../types').UndoState['type']} type
+ * @param {import('../types').UndoState} action
  */
-export async function undoAction(db, tripId, recordId, type) {
+export async function undoAction(db, action) {
+  const { type, tripId, recordId, afterGuide } = action;
+  if (afterGuide && (await readGuide(db))?.revision !== afterGuide) return false;
   const active = await readActiveTrip(db);
   if (type === 'endTrip' ? active : active?.id !== tripId) return false;
   const trip = await db.getFirstAsync(
@@ -242,5 +244,6 @@ export async function undoAction(db, tripId, recordId, type) {
   if (type === 'endTrip') {
     await db.runAsync('UPDATE trips SET is_active = 1, end_ts = NULL WHERE id = ?', tripId);
   }
+  await restoreGuide(db, action);
   return true;
 }

@@ -48,7 +48,7 @@ export default function FocusInsights({
   emptyState,
   onRenameTask,
 }) {
-  const { colors, isDark } = useTheme();
+  const { colors } = useTheme();
   const { t, lang } = useI18n();
 
   const [expandedCats, setExpandedCats] = useState({});
@@ -145,7 +145,8 @@ export default function FocusInsights({
           metrics.peakSec ? formatShortDuration(metrics.peakSec) : '', 'sunny-outline'],
       ]} />
 
-      {!hasData ? emptyState : (
+      {!hasData && emptyState}
+      {hasData && (
         <>
           {/* ② 趋势图表区 */}
           {range === 'month' ? (
@@ -305,7 +306,7 @@ export default function FocusInsights({
                       </Text>
                       <Text style={[styles.goldenSpan, { color: colors.textSecondary }]}>{getPeriodSpan(p.key, t)}</Text>
                     </View>
-                    <View style={[styles.goldenBarTrack, { backgroundColor: isDark ? 'rgba(255,255,255,0.06)' : 'rgba(0,0,0,0.04)' }]}>
+                    <View style={[styles.goldenBarTrack, { backgroundColor: colors.track }]}>
                       {p.sec > 0 && (
                         <View
                           style={[

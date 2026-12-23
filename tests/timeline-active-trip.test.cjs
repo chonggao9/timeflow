@@ -2,31 +2,50 @@ const assert = require('node:assert/strict');
 const test = require('node:test');
 const { loadWithAdapters } = require('./fixtures/load-with-adapters.cjs');
 
-test('出行抽屉只结束活动行程，没有活动行程时展示最近一条', () => {
+test('出行抽屉只结束活动行程，没有活动行程时展示最近一条，方式保存失败保留选择并提示', async () => {
+  const notices = [], selections = [];
   const jsx = (type, props) => ({ type, props });
+  let colors = require('../src/theme.js').createThemeColors();
   const { default: TravelScene } = loadWithAdapters('src/screens/home/TravelScene.js', {
     'react/jsx-runtime': { jsx, jsxs: jsx },
     react: { useMemo: make => make(), useState: initial => [initial, () => {}] },
     'react-native': { Animated: { createAnimatedComponent: c => c }, StyleSheet: { create: s => s } },
     '@expo/vector-icons': {}, 'react-native-svg': {}, './RouteDrawer': 'drawer',
     '../../theme': require('../src/theme.js'),
-    '../../theme/ThemeContext': { useTheme: () => ({ colors: {} }) },
+    '../../theme/ThemeContext': { useTheme: () => ({ colors }) },
     '../../i18n/LanguageContext': { useI18n: () => ({ t: key => key, lang: 'zh' }) },
     '../../components/Surface': {}, '../../components/Timeline': {}, '../../components/travel/SegmentModeSheet': {},
-    '../../storage/store': {}, '../../utils/stats': require('../src/utils/stats.js'),
+    '../../components/Feedback': { useToast: () => ({ show: msg => notices.push(msg) }) },
+    '../../storage/store': { setLastMode: async () => { throw Error('disk'); } }, '../../utils/stats': require('../src/utils/stats.js'),
   });
   const ended = [];
-  const render = activeTripId => TravelScene({
+  const render = (activeTripId, success = false) => TravelScene({
+    success,
     tripGroups: [{ tripId: 'newer' }, { tripId: 'active' }], activeTripId,
+    setMode: value => selections.push(value),
     chargeProgress: { interpolate: () => 0 }, travelDurationSec: 60, onEndTrip: id => ended.push(id),
   }).props;
   const drawer = render('active');
+  await drawer.children[1].props.onSelectMode('bike');
+  assert.deepEqual(selections, ['bike']);
+  assert.deepEqual(notices, ['travel_modeNotSaved']);
   assert.equal(drawer.active, true);
   assert.equal(drawer.trip.tripId, 'active');
   drawer.onEndTrip();
   assert.deepEqual(ended, ['active']);
   assert.equal(render(null).active, false);
   assert.equal(render(null).trip.tripId, 'newer');
+  for (const dark of [false, true]) {
+    colors = require('../src/theme.js').createThemeColors(dark);
+    for (const success of [true, 'ended']) {
+      const button = render('active', success).actions.props.children[1].props.children.props;
+      assert.equal(button.disabled, true);
+      assert.equal(Object.assign({}, ...button.style).backgroundColor, success === true ? colors.success : colors.textSecondary);
+      const [icon, group] = button.children.at(-1).props.children;
+      assert.equal(icon.props.color, colors.onStatus);
+      assert.equal(Object.assign({}, ...group.props.children.props.style).color, colors.onStatus);
+    }
+  }
 });
 
 test('窄屏或大字体下长站名可完整换行，状态标签与站名在同一个可换行容器内', () => {
@@ -107,4 +126,12 @@ test('编辑中间站不提供结束，末站草稿未保存时保留输入并�
   button(true, 'trip.markAsEnd').props.onPress();
   assert.equal(field().value, 'B');
   assert.deepEqual(calls, ['end', 'trip_saveFirst']);
+});
+
+test('新旧出行仓储均向选择器报告偏好写入失败', async () => {
+  for (const make of [require('../src/storage/legacyRepositories.js').legacyTravel,
+    require('../src/storage/travelRepository.js').createTravelRepository]) {
+    const repo = make({ preferences: { setItem: async () => { throw Error('disk'); } } });
+    await assert.rejects(repo.setLastMode('bike'), /disk/);
+  }
 });

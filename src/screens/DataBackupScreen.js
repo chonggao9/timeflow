@@ -20,7 +20,7 @@ import { buildCsv } from '../backup/csv';
 import { updateBackupState } from '../backup/state';
 import { scheduleTripReminder } from '../services/tripNotifications';
 import { useRestoreRefresh } from './home/HomeData';
-import { clearWithBackup } from '../backup/restore';
+import { clearWithBackup, dismissRestoreUndo, undoRestore } from '../backup/restore';
 import { Btn } from '../components/Controls';
 import HeroCard from '../components/backup/HeroCard';
 import VersionList from '../components/backup/VersionList';
@@ -54,6 +54,7 @@ export default function DataBackupScreen({ overview, visible, onReload, onClose 
   const [importInvalid, setImportInvalid] = useState(false);
   const [exporting, setExporting] = useState(false);
   const [clearBusy, setClearBusy] = useState(false);
+  const clearing = useRef(false);
   const [showCloud, setShowCloud] = useState(false);
 
   const prune = useMemo(() => planPrune(versions), [versions]);
@@ -73,19 +74,33 @@ export default function DataBackupScreen({ overview, visible, onReload, onClose 
   };
 
   const handleClearConfirm = async () => {
-    if (clearBusy) return;
+    if (clearing.current || !clearPreview) return;
+    clearing.current = true;
     setClearBusy(true);
     const result = await clearWithBackup(clearPreview.revision);
+    clearing.current = false;
     setClearBusy(false);
     setClearPreview(null);
     if (!result.ok) {
+      if (result.code === 'BUSY') { show(t('restore.busy')); return; }
       if (result.code === 'CONFLICT') { show(t('backup_conflict')); refresh(); return; }
       const clearFailed = result.code === 'RESTORE_FAIL';
-      show(t(clearFailed ? 'restore.failRestore' : 'clear.failSafe'));
+      show(t(clearFailed ? 'clear.failWrite' : 'clear.failSafe'));
       if (clearFailed) refresh().catch(() => {});
       return;
     }
-    show(t(result.warning ? 'backup_stateFailed' : 'clear.toast'));
+    const message = t(result.warning ? 'backup_clearStateFailed' : 'clear.toast');
+    if (result.safeName) {
+      Alert.alert(message, t('clear.safeNote'), [
+        { text: t('common.done'), onPress: dismissRestoreUndo },
+        { text: t('common.undo'), onPress: async () => {
+          const res = await undoRestore(result.safeName, result.safeFingerprint);
+          dismissRestoreUndo();
+          show(t(res.ok ? (res.warning ? 'backup_undoCleanupFailed' : 'restore.undoToast') : 'backup_conflict'));
+          refreshAfterChange();
+        } },
+      ]);
+    } else show(message);
     refreshAfterChange();
   };
 
@@ -108,6 +123,10 @@ export default function DataBackupScreen({ overview, visible, onReload, onClose 
         refresh();
         return;
       }
+      if (pkg.v === 2 && !await new Promise(resolve => Alert.alert(t('dataBackup.saveFile'), t('route_backup'), [
+        { text: t('common.cancel'), style: 'cancel', onPress: () => resolve(false) },
+        { text: t('common.confirm'), onPress: () => resolve(true) },
+      ]))) return;
       const at = Date.now();
       const time = Date.parse(pkg.createdAt);
       const uri = await writeCacheFile(version.name, JSON.stringify(pkg));
@@ -204,6 +223,7 @@ export default function DataBackupScreen({ overview, visible, onReload, onClose 
           showsVerticalScrollIndicator={false}
         >
           <HeroCard state={state} exporting={exporting} onExport={handleExportCsv} />
+          <Text style={styles.copyNote}>{t('route_backup')}</Text>
           {!!state.feedback && <Text accessibilityLiveRegion="polite" style={styles.copyNote}>{t(state.feedback)}</Text>}
           {refreshFailed && (
             <GroupRow icon="refresh" label={t('backup_refresh')} note={t('backup_refreshFailed')} onPress={refreshAfterChange} last />
@@ -244,7 +264,7 @@ export default function DataBackupScreen({ overview, visible, onReload, onClose 
                 value={state.autoEnabled}
                 onValueChange={handleToggleAuto}
                 trackColor={{ true: colors.primary, false: colors.divider }}
-                thumbColor="#FFFFFF"
+                thumbColor={colors.white}
               />
             </View>
             <View style={[styles.divider, { backgroundColor: colors.hairline }]} />
@@ -293,8 +313,8 @@ export default function DataBackupScreen({ overview, visible, onReload, onClose 
           visible={!!restoreSrc}
           source={restoreSrc}
           onReleaseSource={used => setRestoreSrc(current => current === used ? { pkg: null } : current)}
-          onClose={() => setRestoreSrc(null)}
-          onUndoToast={warning => show(t(warning ? 'backup_deleteFailed' : 'restore.undoToast'))}
+          onClose={() => { dismissRestoreUndo(); setRestoreSrc(null); }}
+          onUndoToast={warning => show(t(warning ? 'backup_undoCleanupFailed' : 'restore.undoToast'))}
           onFinished={refreshAfterChange}
         />}
         <ImportSheet
@@ -310,7 +330,7 @@ export default function DataBackupScreen({ overview, visible, onReload, onClose 
           visible={!!clearPreview}
           totalCount={clearPreview?.total}
           busy={clearBusy}
-          onClose={() => setClearPreview(null)}
+          onClose={() => { if (!clearing.current) setClearPreview(null); }}
           onConfirm={handleClearConfirm}
         />
         <CloudCopyScreen

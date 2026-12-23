@@ -1,0 +1,76 @@
+<!doctype html><html lang="zh-CN"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>TimeFlow · 专注体验评审</title>
+<style>
+*{box-sizing:border-box}body{margin:auto;background:#f5f6fa;color:#101931;font:16px/1.8 system-ui,"Microsoft YaHei",sans-serif;max-width:1140px;padding:4vw}header,article{padding:30px 0;border-bottom:1px solid #ced5e5}small,b,.ink{color:#294aca}small{letter-spacing:2px;font-weight:700}h1,h2,h3,p{margin:10px 0}h1{font-size:clamp(32px,4.7vw,58px);line-height:1.28;letter-spacing:-.04em}h2{font-size:26px;line-height:1.4}p{color:#475671}header p{font-size:18px;max-width:810px}.lab{display:grid;grid-template-columns:1fr minmax(330px,410px);align-items:center;gap:5%;padding:36px 4%;background:#e6ebf6;border-radius:28px;margin:28px 0}button{cursor:pointer;font:inherit;font-weight:550;color:inherit;border:0;border-radius:13px;padding:9px;background:var(--card,#fff);min-height:44px;line-height:1.4}button:active{transform:scale(.98)}button:focus-visible{outline:3px solid #e8891b}.tabs,.row{display:flex;gap:6px;align-items:center}.row>*{flex:1}.tabs{flex-wrap:wrap;margin:14px 0}.tabs button{font-size:14px;padding:10px 14px}.tabs [aria-pressed=true]{background:#162344;color:white}.lab p{font-size:15px}.intro{min-height:150px}.phone{--card:white;--muted:#526077;--line:#dfe4ef;--blue:#294aca;--wash:#e8edff;background:#f5f6fa;color:#0f172a;box-shadow:0 18px 52px #17284822;border:6px solid #17233a;border-radius:36px;padding:20px 16px;font-size:14px;position:relative;overflow:hidden}.phone.dark{--card:#161d2b;--line:#303952;--muted:#b5c1d5;--blue:#b5c8ff;--wash:#202d52;background:#090b10;color:#f8fafc}.screen{display:flex;flex-direction:column;min-height:554px;justify-content:space-between;gap:12px;text-align:center}.phone button{min-height:48px}.phone .main{background:linear-gradient(#2b50ec,#4f46e5);color:white;font-size:16px}.phone .sub{color:var(--muted);font-size:13px}.phone .clear{background:transparent;color:var(--blue)}.between{display:flex;align-items:center;justify-content:space-between;gap:6px}.dial{position:relative;width:min(100%,248px);aspect-ratio:1;margin:auto;display:grid;place-content:center;background:radial-gradient(closest-side,#5675ff18,transparent);flex:none}.dial svg{position:absolute;inset:0;width:100%;pointer-events:none}.num{font:600 49px/1.24 system-ui;letter-spacing:-2px;font-variant-numeric:tabular-nums}.phone .picked{color:var(--blue);background:var(--wash);box-shadow:inset 0 0 0 1px var(--blue)}.stack{display:grid;gap:9px}.grid{display:grid;grid-template-columns:repeat(3,1fr);gap:6px}.grid button,.quick button{padding:5px 1px;font-size:13px}.overlay{position:absolute;inset:0;background:#0f172a55;display:flex;align-items:end}.sheet{padding:20px;background:var(--card);width:100%;border-radius:22px 22px 0 0;text-align:center}.sheet button,.border{border:1px solid var(--line)}.phone .danger{color:#bd2939;background:#fff0f0}.phone h3{font-size:19px}.phone .mini{width:178px}.mini .num{font-size:38px}.notes{font-size:13px;color:#526077}.pair{display:grid;grid-template-columns:1fr 1fr;gap:30px}strong{font-weight:650}code{overflow-wrap:anywhere}footer{margin:32px 0} @media(max-width:790px){.lab,.pair{display:block}.lab{padding:16px}.phone{margin:16px auto;max-width:405px;padding:14px 10px}.intro{min-height:0}.lab p{font-size:14px}.dial{max-width:222px}.num{font-size:43px}.phone{font-size:13px}.quick{gap:3px}.grid button,.quick button{font-size:12px}} @media print{article,.lab{break-inside:avoid}body{font-size:12px}.lab{display:grid}.tabs{display:none}}
+</style>
+<header><small>TIMEFLOW　/　产品设计评审　　 2026.12</small><h1>专注结束时，<br>让人知道时间去了哪里。</h1>
+<p>设想你写了 12 分钟方案，临时被叫去开会。你希望保留这 12 分钟。屏幕上只有「暂停」「放弃」「+5 分钟」，你会点哪个？</p>
+<p><strong>建议先改结束和保存，再精简表盘。</strong> 现有表盘和一键开始已经形成清晰的产品特征。最值得处理的是用户正在赶时间时，还得猜哪个按钮能留下记录。</p></header>
+<section class="lab"><div><small>01　/　交互实验室</small><h2>同一个任务，两种走法</h2>
+<div class="tabs" id="cases"></div><div class="intro" aria-live="polite" id="guide"></div>
+<div class="tabs" id="modes"></div><div class="tabs"><button onclick="theme()">切换明暗</button><button onclick="reset()">重试本例</button></div>
+<p id="log" role="status"></p><div class="notes">点击手机内的操作按钮体验。当前版按代码简化重绘，建议版为概念稿。数字为固定场景，可手动推进。未模拟声音、系统权限、后台计时、真实写入及完整导航。切换版本会重置案例。</div></div>
+<div class="phone" id="phone"></div></section>
+<article><small>02　/　最高优先级　·　结束与保留</small><h2>「放弃」藏住了用户最想要的选择</h2>
+<div class="pair"><div><h3>现在的 12 分钟</h3><p>点「放弃」→「提前结束并记入」→ 到达「提前完成专注」→ 再点「仅记入今日专注」。第二步只是进入待处理状态。此时按系统返回会保留待处理项，尚未计入统计。用户可能以为已经保存。</p></div>
+<div><h3>建议的 12 分钟</h3><p>点「结束」→「保留 12 分钟，下一步」→「保存并结束」。成功后轻提示「已保存 12 分钟」，今日累计从 50 分变为 1 小时 02 分，完整番茄仍为 2 个。操作次数相同，每一步都说明后果。</p></div></div>
+<p><b>暂停时尤其要小心。</b> 现有弹层的「继续专注」仅关闭弹层。暂停中改叫「返回暂停页」，运行中叫「继续计时」。不满 1 分钟时明确说明记录门槛，保留返回和不记录两个选项。危险操作与保留操作分开，避免误触。弹层打开期间沿用当前计时状态，跨过门槛时更新选项。</p>
+<p><b>验证问题</b>　不给提示，让用户在被打断时保留进度。观察第一次点击、是否犹豫、哪一步认为已保存。让用户在暂停状态重复一次，核对倒计时没有自行恢复。</p></article>
+<article><small>03　/　最高优先级　·　结算</small><h2>把「我做了什么」和「接下来做什么」分开</h2>
+<p>当前完成页叠加了完成表盘、标题、副标题、任务名、六个分类和四个动作。提前结束也显示「🎉 专注完成！」和满环，容易与完整番茄混淆。小屏上操作还可能落在滚动区域下方。</p>
+<div class="pair"><div><h3>完整完成</h3><p>保留完整圆环和「收获一颗番茄」。主按钮沿用「保存并休息 5 分钟」，按实际长短休息配置显示。次按钮「仅保存」，下方保留原时长和 5 分钟两种再来入口，在上方写明两者均先保存。常用操作不增加点击。</p></div><div><h3>提前结束</h3><p>显示「本次专注 12 分钟」「原计划 25 分钟 · 只累计时长」。不使用满环庆祝或遗憾文案。将「保存并结束」放首位，休息放第二位。若显示进度环，按真实目标计算，目标缺失时只显示时长。</p></div></div>
+<p>分类默认收起成「工作 · 修改」，点开原地展示六项，改选后回到摘要。代价是改分类多点一次。先观察改分类的频率，再决定是否折叠。保存中锁定所有出口，仅发起动作展示等待状态。失败时原位提示「未能保存，请重试」，保留任务、分类和已用时间，不启动下一轮。跨午夜仍按实际保存日期归入回顾。</p></article><article><small>04　/　视觉层级　·　待开始</small><h2>表盘说时间，任务行说目标</h2>
+<p>现在「点击设定专注目标」会同时出现在表盘中央和下方任务行。长任务也会重复，表盘文字缩小，任务行又可能截断。建议表盘以等宽数字为中心，上方保留分类，下方放「预计 10:25 结束」。下方任务行独占目标文案，空白时写「设定目标（选填）」，有值时允许两行，右端保留环境音。点表盘仍能编辑，按住上下滑动调时长，初次提示可写「按住表盘上下滑动调时长，也可以直接开始」。</p>
+<p><b>时间环有两种含义。</b> 待开始用分钟数除以 60，超过 60 就封顶。运行中用剩余时间除以总时长。25 分钟启动时环从约 42% 变满，60、90、120 分钟待机时环都满。建议待机统一使用细刻度底环，运行才出现剩余进度。代价是短时长失去弧长预览，可先只试改「90更多」为「90 分钟⌄」，再通过对照验证是否值得改环。</p>
+<p>预计结束时间按本地时钟更新，跨日标「明天」，暂停时改为「已暂停」，恢复和加时后重新计算。它不是到点通知的保证。若暂时不做动态预计时间，优先删除重复目标，保留简洁表盘。今日累计与历史共用的入口继续打开全部历史，日报和周报留在统计页。</p></article>
+<article><small>05　/　运行与休息</small><h2>开始后的前五秒，尽量别让操作区移动</h2>
+<p>启动撤销条占用独立布局空间，消失时还会切换滚动区内边距与间距。按钮是否有明显位移需要录屏验证。建议在运行态底部预留同高反馈位，撤销结束后只淡出内容。优先保证小屏能看到暂停与结束，权限提示可以换行，不能遮住操作。</p>
+<p>保持暂停与结束的位置稳定，暂停后只把主按钮换成「继续专注」。保留加时 5 分钟、120 分钟上限、运行中改目标、环境音和关通知后的设置入口。休息页已有 8 秒轮换提示，建议试用每次休息只显示一句，减少阅读干扰。保留点击跳过和系统返回两次防误退。</p>
+<p><b>视觉规格</b>　沿用浅灰底、深色暗场、分类色与蓝紫主按钮。核心数字 50–54，辅助信息 13，正文 14，按钮热区至少 48 dp。工作与学习的蓝色相近，分类应同时显示文字和选中标记。减少动态效果时关闭呼吸与位移动画。读屏聚焦时朗读剩余时长和状态，避免每秒播报。</p></article>
+<article><small>06　/　验证与决策</small><h2>建议分两轮验证</h2>
+<p><b>第一轮，先看理解。</b> 建议找 6 位用户，新老各半，交错体验两个版本。任务一，专注 12 分钟后去开会，保留进度。任务二，暂停后取消结束。任务三，正常完成后改分类并再来 5 分钟。记录首击、误丢弃、保存状态判断和操作次数。建议门槛为至少 5 人无需提示完成各任务，误丢弃为零。样本只用于发现问题。</p>
+<p><b>第二轮，再看美感和效率。</b> 用 25、60、90、120 分钟对照待机表盘。让用户说出时长、任务和结束时间，测试不填任务能否一键开始。对照小屏及 1.3 倍字体下的首屏可见性。让老用户用滑动调时长，观察是否还能发现原手势。若新方案让调时变慢，保留旧刻度预览。</p>
+<p><b>上线前验收</b>　Android 320 / 360 / 412 dp、九种语言、明暗模式、TalkBack、减少动态效果。检查 59 秒与 60 秒、撤销前后按钮坐标、拒绝通知、后台恢复、长休息、断写重试、系统返回后恢复待处理记录。确认历史、今日累计、统计、日报周报各只入账一次。提前结束只加时长。</p></article>
+<footer class="notes">评审依据为当前工作区实现与中文文案，基准 d48af3b，含未提交变更。未连接 Android 设备，未开展用户访谈。界面重绘用于讨论，风险与验收目标均待验证。<br>可核对 <code>src/components/PomodoroTimer.js · AbandonActionModal.js · pomodoro/FocusIdleView.js · FocusDial.js · FocusRunningView.js · FocusHarvestView.js · FocusRestView.js</code> 及 <code>docs/specs/ui-ux.md</code>。</footer>
+<script>
+const $=id=>document.getElementById(id),btn=(t,f,c='')=>'<button class="'+c+'" onclick="'+f+'">'+t+'</button>',cats=['工作','学习','创作','身心','生活','规划复盘']
+let n=0,modern=true,state,modal,mins,used,cat,openCat,failed,partial,task
+const examples=[
+['临时开会','已经写了 12 分钟方案，现在必须离开。怎么把时间留下来？','试试点「结束」。到下一页时，判断数据是否已经保存。','现有入口叫「放弃」。点进去后才会看到保留时间的选项。'],
+['暂停后反悔','正在暂停，想结束，又改变了主意。','选择「返回暂停页」，核对计时仍然暂停。','点「放弃」再点「继续专注」，实际返回暂停状态。'],
+['不到一分钟','只做了 40 秒，为什么无法记入？','点「结束」，看看提示是否足够清楚。','点「放弃」，保留选项没有出现。'],
+['选择时长','现在 10:00，想专注到 11:30。','点最右的时长选项选 90 分钟，观察预计结束时间。','切换 60 和 90 分钟，对比圆环及最右侧标签。'],
+['完整完成','完成 25 分钟，改成学习并再来 5 分钟。','点「修改」，选学习，试试模拟保存失败后重试。','分类直接可选，比较操作步数与视觉负担。']]
+function choose(i){n=i;reset()}
+function version(v){modern=v;reset()}
+function theme(){$('phone').classList.toggle('dark')}
+function reset(){mins=25;used=[720,720,40,0,1500][n];state=['run','pause','run','idle','done'][n];modal='';task=n===3?'':'撰写产品方案';cat=0;partial=false;openCat=false;failed=false;render('')}
+function act(s){modal='';state=s;render('')}
+function show(m){modal=m;render('')}
+function render(msg){
+$('cases').innerHTML=examples.map((e,i)=>btn(e[0],'choose('+i+')').replace('<button','<button aria-pressed="'+(n===i)+'"')).join('')
+$('modes').innerHTML=['当前版','建议版'].map((s,i)=>btn(s,'version('+!!i+')').replace('<button','<button aria-pressed="'+(modern===!!i)+'"')).join('')
+let ex=examples[n];$('guide').innerHTML='<h3>'+ex[1]+'</h3><p>'+ex[modern?2:3]+'</p>'
+$('log').textContent=msg||''
+let p='',sheet='',m=Math.floor(used/60),pause=state==='pause',idle=state==='idle',sec=mins*60-used,pad=x=>String(x).padStart(2,'0'),time=pad(Math.floor(sec/60))+':'+pad(sec%60),end=600+mins
+function dial(num,label,goal,r,mini=false){
+let color=mini?'#10b981':'#4769ed'
+return '<div class="dial '+(mini?'mini':'')+'"><svg viewBox="0 0 240 240">'+Array.from({length:60},(_,i)=>'<path transform="rotate('+6*i+' 120 120)" d="M120 6v'+(i%5?4:8)+'" stroke="currentColor" opacity="'+(i%5?.12:.35)+'"/>').join('')+'<circle cx="120" cy="120" r="98" stroke="var(--line)" fill="none" stroke-width="'+(r?8:3)+'"/><circle cx="120" cy="120" r="98" stroke="'+color+'" fill="none" stroke-width="8" stroke-linecap="round" pathLength="100" stroke-dasharray="'+(r*100)+' 101" transform="rotate(-90 120 120)" opacity="'+(r?1:0)+'"/></svg><div class="sub">'+label+'</div><div class="num">'+num+'</div><div class="sub">'+goal+'</div></div>'}
+let grid='<div class="grid">'+cats.map((x,i)=>btn((i===cat?'✓ ':'')+x,'cat='+i+';openCat=false;render()',i===cat?'picked':'')).join('')+'</div>'
+if(idle){
+p='<div class="between"><strong>今日专注　50 分钟 · 2 个</strong><span class="sub">历史 ›</span></div>'+dial(time,cats[cat],modern?'预计 '+pad(Math.floor(end/60))+':'+pad(end%60)+' 结束':'点击设定专注目标',modern?0:Math.min(1,mins/60))+'<div class="row quick">'+[5,15,25,45,0].map(i=>btn(i?i+' 分钟':[5,15,25,45].includes(mins)?'更多':mins+(modern?' 分钟⌄':'更多'),i?'mins='+i+';render()':"show('mins')",(i===mins||!i&&mins>=60)?'picked':'')).join('')+'</div><div class="between sub"><span>'+(modern?'设定目标（选填） ›':'点击设定专注目标')+'</span>环境音</div>'+btn('开始专注',"act('run')",'main')
+}else if(state==='run'||pause){
+p='<div class="between"><strong>'+(pause?'已暂停':'专注')+' · 今天第 3 个番茄</strong><span class="sub">环境音</span></div>'+dial(time,cats[cat],task||'修改专注目标',sec/(mins*60))+'<div class="stack"><div class="row">'+btn(pause?'继续专注':'暂停',pause?"act('run')":"act('pause')",'main')+btn(modern?'结束':'放弃',"show('end')")+'</div>'+btn('+5 分钟',"mins<120?(mins+=5,render('已延长 5 分钟')):render('最长 120 分钟')",'clear')+'</div>'
+}else if(state==='done'){
+let rest=btn(modern?'保存并休息 5 分钟':'记入并休息 5 分钟',"save('rest')",'main'),only=btn(modern?(partial?'保存并结束':'仅保存'):'仅记入今日专注',"save('saved')",modern&&partial?'main':''),again=btn(modern?'再来 '+mins+' 分钟':'再来一个 ('+mins+' 分钟)',"save('again')"),five=btn('再来 5 分钟',"save('five')")
+p='<div>'+dial('+'+m,modern?(partial?'提前结束':'专注完成'):'🎉 专注完成！','分钟',modern&&partial?used/60/mins:1,true)+'<h3>'+(partial?(modern?'本次专注 '+m+' 分钟':'提前完成专注'):'收获一颗番茄')+'</h3><div class="sub">'+(partial?(modern?'原计划 '+mins+' 分钟 · 只累计时长':'已专注 '+m+' 分钟 · 虽未满时长，但也值得被记录'):'今天第 3 次 · '+cats[cat]+' · '+m+' 分钟')+'</div>'+task+'</div>'+(modern&&!openCat?btn(cats[cat]+'　修改 ›','openCat=true;render()'):'<div>分类不对？现在点一下就能改'+grid+'</div>')+'<div class="stack">'+(failed?'<div role="alert" class="danger">未能保存，请重试</div>':'')+(modern?(partial?only+rest.replace('main',''):rest+only)+'<div class="sub">以下操作会先保存本次记录</div><div class="row">'+again+five+'</div>':rest+again+'<div class="row">'+only+five+'</div>')+'</div>'
+}else{p='<div></div><div><h3>'+({saved:'已保存',rest:'已保存 · 休息 05:00',again:'已保存 · 新一轮 '+mins+':00',five:'已保存 · 新一轮 05:00',lost:'未记录本次专注'})[state]+'</h3>'+(state==='lost'?'今日 50 分钟 · 2 个番茄':cats[cat]+' · 今日 '+(50+m>=60?Math.floor((50+m)/60)+' 小时 ':'')+pad((50+m)%60)+' 分钟 · '+(partial?2:3)+' 个番茄')+'</div>'+btn('重试本例','reset()')}
+if(modal==='end')sheet='<h3>'+(modern?'结束本次专注？':'确定要放弃专注吗？')+'</h3>'+(modern?'<div class="sub">'+(used>=60?'已专注 '+m+' 分钟 · 尚未保存':'已专注 '+used+' 秒，满 1 分钟才可记录')+'</div>':'')+btn(modern?(pause?'返回暂停页':'继续计时'):'继续专注',"show('')",'main')+(used>=60?btn(modern?'保留 '+m+' 分钟，下一步':'提前结束并记入（已专注 '+m+' 分钟）',"partial=true;act('done')"):'')+btn('放弃，不记录',"act('lost')",'danger')
+if(modal==='mins')sheet='<h3>自定义时长 · 示例</h3>'+[60,90,120].map(i=>btn(i+' 分钟','mins='+i+';act(\'idle\')')).join('')+btn('取消',"show('')")
+$('phone').innerHTML='<div class="screen" '+(sheet?'inert':'')+'>'+p+'</div>'+(sheet?'<div class="overlay"><div class="sheet stack" role="dialog" aria-modal="true">'+sheet+'</div></div>':'')
+if(sheet)$('phone').querySelector('button:not([inert] button)').focus({preventScroll:true})
+if(state==='done'&&modern&&!failed)$('log').innerHTML=btn('模拟下一次保存失败','failed=\'next\';this.textContent=\'已设置，点任一保存操作\';this.disabled=true')
+}
+function save(s){if(failed==='next'){failed=true;render('分类已保留。再次点原操作即可重试。');return}act(s)}
+document.addEventListener('keydown',e=>{if(e.key==='Escape'&&modal)show('')})
+reset()
+</script></html>

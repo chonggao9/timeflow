@@ -1,6 +1,6 @@
 import FocusDial from './FocusDial';
 import { Btn } from '../Controls';
-import React, { useState, useEffect } from 'react';
+import React from 'react';
 import { Text, ScrollView, View } from 'react-native';
 
 export default function FocusRestView({
@@ -11,24 +11,16 @@ export default function FocusRestView({
   restTimeLeftSec,
   formatTime,
   isLongRest,
+  tipIndex,
   reduceMotion,
   onSkipRest,
 }) {
-  // 健康小贴士轮播
+  // 每次休息只显示一句，倒计时期间保持不变。
   const tips = [
     t('pomodoro.restTipWater'),
     t('pomodoro.restTipLookFar'),
     t('pomodoro.restTipStretch'),
   ];
-  const [tipIndex, setTipIndex] = useState(0);
-
-  useEffect(() => {
-    const timer = setInterval(() => {
-      setTipIndex((prev) => (prev + 1) % tips.length);
-    }, 8000);
-    return () => clearInterval(timer);
-  }, [tips.length]);
-
   return (
     <ScrollView contentContainerStyle={{
       flexGrow: 1,

@@ -47,6 +47,8 @@ export default function FocusHistoryModal({
   const [editItem, setEditItem] = useState(null);
   const [draftCat, setDraftCat] = useState(null);
   const [draftName, setDraftName] = useState('');
+  const [submitting, setSubmitting] = useState(null);
+  const writing = useRef(false);
 
   const [page, setPage] = useState(null);
   const [failed, setFailed] = useState(false);
@@ -129,41 +131,44 @@ export default function FocusHistoryModal({
     setDraftName(isUnnamedFocus(name) ? '' : name);
   };
 
-  const closeEdit = () => {
+  const resetEdit = () => {
     setEditItem(null);
     setDraftCat(null);
     setDraftName('');
   };
 
-  const handleSaveEdit = async () => {
-    if (!editItem) return;
-    const patch = focusEditPatch(editItem, draftCat, draftName);
-    if (onUpdateFocusSession && Object.keys(patch).length) {
-      try {
-        await onUpdateFocusSession(editItem.id, patch);
-      } catch {
-        Alert.alert(t('home.failTitle'), t('home.failBody'));
-        return;
+  const closeEdit = () => {
+    if (!writing.current) resetEdit();
+  };
+
+  const submitEdit = async action => {
+    if (!editItem || writing.current) return;
+    writing.current = true;
+    setSubmitting(action);
+    try {
+      if (action === 'delete') {
+        await onDeleteFocusSession?.(editItem.id);
+      } else {
+        const patch = focusEditPatch(editItem, draftCat, draftName);
+        if (Object.keys(patch).length) await onUpdateFocusSession?.(editItem.id, patch);
       }
+      resetEdit();
+    } catch {
+      Alert.alert(t('home.failTitle'), t('home.failBody'));
+    } finally {
+      writing.current = false;
+      setSubmitting(null);
     }
-    closeEdit();
   };
 
   const handleDelete = () => {
-    if (!editItem) return;
+    if (!editItem || writing.current) return;
     Alert.alert(t('home.deleteTitle'), t('home.deleteBody'), [
       { text: t('common.cancel'), style: 'cancel' },
       {
         text: t('common.delete'),
         style: 'destructive',
-        onPress: async () => {
-          try {
-            if (onDeleteFocusSession) await onDeleteFocusSession(editItem.id);
-            closeEdit();
-          } catch {
-            Alert.alert(t('home.failTitle'), t('home.failBody'));
-          }
-        },
+        onPress: () => submitEdit('delete'),
       },
     ]);
   };
@@ -308,7 +313,7 @@ export default function FocusHistoryModal({
             );
           }}
         />
-        <Dialog visible={!!editItem} onClose={closeEdit}>
+        <Dialog visible={!!editItem} busy={!!submitting} onClose={closeEdit}>
           <Text style={styles.editTitle}>{t('focusHistory.editTitle')}</Text>
 
           {/* 选择分类 */}
@@ -323,7 +328,7 @@ export default function FocusHistoryModal({
                     styles.catBtn,
                     isCur && { borderColor: c.color, backgroundColor: c.color + '15' },
                   ]}
-                  accessibilityRole="radio" accessibilityState={{ selected: isCur }}
+                  disabled={!!submitting} accessibilityRole="radio" accessibilityState={{ selected: isCur, disabled: !!submitting }}
                   onPress={() => setDraftCat(c.key)}
                   activeOpacity={0.7}
                 >
@@ -339,12 +344,12 @@ export default function FocusHistoryModal({
 
           {/* 备注内容 */}
           <Text style={styles.editSectionLabel}>{t('focusHistory.taskName')}</Text>
-          <Field label={t('focusHistory.taskName')} value={draftName} onChangeText={setDraftName}
+          <Field label={t('focusHistory.taskName')} editable={!submitting} value={draftName} onChangeText={setDraftName}
             placeholder={t('pomodoro.taskPlaceholder')} returnKeyType="done" />
           <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 10 }}>
-            <Btn variant="danger" label={t('common.delete')} onPress={handleDelete} />
-            <Btn variant="ghost" label={t('common.cancel')} onPress={closeEdit} />
-            <Btn label={t('common.save')} onPress={handleSaveEdit} />
+            <Btn variant="danger" label={t('common.delete')} disabled={submitting === 'save'} loading={submitting === 'delete'} onPress={handleDelete} />
+            <Btn variant="ghost" label={t('common.cancel')} disabled={!!submitting} onPress={closeEdit} />
+            <Btn label={t('common.save')} disabled={submitting === 'delete'} loading={submitting === 'save'} onPress={() => submitEdit('save')} />
           </View>
         </Dialog>
       </View>

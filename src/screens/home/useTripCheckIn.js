@@ -10,12 +10,12 @@ import {
   AppState,
 } from 'react-native';
 import {
-  undoTripAction,
+  routeCheckIn, adjustRoute, undoTripAction,
   endTrip,
   setLastMode,
 } from '../../storage/store';
 import { hasPermission, requestForegroundPermission, servicesEnabled } from '../../utils/location';
-import { quickCheckIn, fillCheckInLocation, retryCheckInLocation } from '../../services/quickCheckIn';
+import { makeRecordId, quickCheckIn, fillCheckInLocation, retryCheckInLocation } from '../../services/quickCheckIn';
 import { notifyDataChanged } from '../../backup/schedule';
 import { scheduleTripReminder, cancelTripReminder } from '../../services/tripNotifications';
 
@@ -27,11 +27,12 @@ import { scheduleTripReminder, cancelTripReminder } from '../../services/tripNot
 /**
  * @param {Object} params
  * @param {TransportMode | string} params.mode
+ * @param {import('../../types').Guidance | null} [params.guide]
  * @param {string | null} params.activeTripId
- * @param {(committed?: boolean) => Promise<any>} params.loadToday
+ * @param {(committed?: boolean, options?: {waitForAlert: boolean}) => Promise<any>} params.loadToday
  * @param {(key: string, defaultVal?: any, opt?: any) => string} params.t
  */
-export function useTripCheckIn({ mode, activeTripId, loadToday, t }) {
+export function useTripCheckIn({ mode, guide, activeTripId, loadToday, t }) {
   const [loading, setLoading] = useState(false);
   const [success, setSuccess] = useState(/** @type {boolean | 'ended'} */ (false));
 
@@ -109,7 +110,8 @@ export function useTripCheckIn({ mode, activeTripId, loadToday, t }) {
   }, [loadToday, reconcileTripReminder]);
 
   // 一键打卡（轻按打卡，长按结束行程）
-  const handleCheckIn = useCallback(async (isEndTrip = false) => {
+  /** @param {boolean} [isEndTrip] @param {import('../../types').RouteTemplate|null} [route] @param {boolean} [temporary] */
+  const handleCheckIn = useCallback(async (isEndTrip = false, route = null, temporary = false) => {
     if (checkingInRef.current || undoing.current) return;
     checkingInRef.current = true;
     setLoading(true);
@@ -118,14 +120,17 @@ export function useTripCheckIn({ mode, activeTripId, loadToday, t }) {
     let saved = false;
     try {
       const targetMode = /** @type {TransportMode} */ (mode);
-      const { id, tripId } = await quickCheckIn({ mode: targetMode, endTripId });
+      const guided = route || guide ? await routeCheckIn(
+        { id: makeRecordId(), timestamp: Date.now(), mode: targetMode },
+        { route: route || undefined, guide: guide || undefined, temporary, end: isEndTrip }) : null;
+      const { id, tripId } = guided || await quickCheckIn({ mode: targetMode, endTripId });
       saved = true;
       fillSeqRef.current++;
       locTargetRef.current = id;
       setLocStatus('pending');
-      await setLastMode(mode).catch(() => {});
+      if (!guided) await setLastMode(mode).catch(() => {});
 
-      const didEndTrip = !!endTripId;
+      const didEndTrip = guided ? guided.undo.type === 'endTrip' : !!endTripId;
       if (didEndTrip) {
         await cancelTripReminder();
       } else {
@@ -148,6 +153,7 @@ export function useTripCheckIn({ mode, activeTripId, loadToday, t }) {
 
       // 系统权限弹窗消失后才开始计时。
       setUndoAction({
+        ...guided?.undo,
         type: didEndTrip ? 'endTrip' : 'checkin',
         recordId: id,
         tripId,
@@ -159,13 +165,30 @@ export function useTripCheckIn({ mode, activeTripId, loadToday, t }) {
       setLoading(false);
       Vibration.vibrate([0, 40, 30, 40]);
       if (saved) Alert.alert(t('checkin.done'), t('trip.refreshHint'));
-      else Alert.alert(t('home.failTitle'), t('home.failBody'));
+      else {
+        if (guide || route) await loadToday();
+        Alert.alert(t('home.failTitle'), t(guide || route ? 'trip.refreshHint' : 'home.failBody'));
+      }
     } finally {
       setTimeout(() => {
         checkingInRef.current = false;
       }, 1000);
     }
-  }, [activeTripId, mode, loadToday, t, fillLocation]);
+  }, [activeTripId, guide, mode, loadToday, t, fillLocation]);
+
+  const changeTarget = useCallback(async (index, value) => {
+    if (!guide || checkingInRef.current || undoing.current) return;
+    checkingInRef.current = true;
+    try {
+      await adjustRoute(guide, index, value);
+      setUndoAction(null);
+    } catch {
+      Alert.alert(t('trip.refreshHint'));
+    } finally {
+      await loadToday();
+      checkingInRef.current = false;
+    }
+  }, [guide, loadToday, t]);
 
   const retrying = useRef(false);
   const handleLocBarPress = useCallback(async () => {
@@ -243,27 +266,30 @@ export function useTripCheckIn({ mode, activeTripId, loadToday, t }) {
     checkingInRef.current = true;
     setLoading(true);
     try {
-      if (!await endTrip(tripId)) {
+      if (!await endTrip(tripId, guide?.revision ?? null)) {
         await loadToday();
         return;
       }
       onEnded();
+      setUndoAction(null);
       await cancelTripReminder();
+      notifyDataChanged();
+      // 刷新和失败弹窗结束后，撤销按钮才可用。
+      await loadToday(true, { waitForAlert: true });
       setUndoAction({
         type: 'endTrip',
+        guide: guide || undefined,
         tripId,
         expiresAt: Date.now() + 5000,
         message: t('trip.undoEnded'),
       });
-      notifyDataChanged();
-      await loadToday(true);
     } catch {
       Alert.alert(t('trip.end'), t('trip.refreshHint'));
     } finally {
       checkingInRef.current = false;
       setLoading(false);
     }
-  }, [loadToday, t, loading, success]);
+  }, [guide, loadToday, t, loading, success]);
 
   const dismissUndo = useCallback(() => setUndoAction(null), []);
   const handleUndo = useCallback(async () => {
@@ -307,6 +333,6 @@ export function useTripCheckIn({ mode, activeTripId, loadToday, t }) {
     handleCheckinLongPress,
     handleCheckinPress,
     handleDirectEndTrip,
-    handleCheckIn,
+    handleCheckIn, changeTarget,
   };
 }

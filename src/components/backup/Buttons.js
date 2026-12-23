@@ -24,6 +24,7 @@ export function CountTiles({ counts }) {
     { label: t('dataBackup.tileRecords'), value: counts?.records ?? 0 },
     { label: t('dataBackup.tileFocus'), value: counts?.focus ?? 0 },
     { label: t('dataBackup.tileTrips'), value: counts?.trips ?? 0 },
+    ...(counts?.routes != null ? [{ label: t('route_title'), value: counts.routes }] : []),
   ];
   return (
     <View style={base.tilesRow}>
@@ -51,8 +52,8 @@ const base = StyleSheet.create({
   safeNote: { flexDirection: 'row', alignItems: 'flex-start', gap: 7, borderRadius: 14, padding: 12 },
   safeIcon: { marginTop: 1 },
   safeText: { flex: 1, fontSize: 13, lineHeight: 18, fontWeight: '500' },
-  tilesRow: { flexDirection: 'row', gap: 10 },
-  tile: { flex: 1, borderRadius: 14, paddingVertical: 12, alignItems: 'center' },
+  tilesRow: { flexDirection: 'row', flexWrap: 'wrap', gap: 10 },
+  tile: { flex: 1, minWidth: 74, borderRadius: 14, paddingVertical: 12, alignItems: 'center' },
   tileValue: { fontSize: 17, fontWeight: '600' },
   tileLabel: { fontSize: 13, marginTop: 2, fontWeight: '500' },
   titleWrap: { marginBottom: 8 },

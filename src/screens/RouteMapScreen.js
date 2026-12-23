@@ -27,7 +27,7 @@ import { useI18n } from '../i18n/LanguageContext';
 import { formatDuration, isPlaceholderName } from '../utils/stats';
 import { formatLocalTime } from '../utils/dateUtils';
 import ModeIcon from '../components/ModeIcon';
-import { radius, shadow } from '../theme';
+import { radius } from '../theme';
 
 // Haversine 两点地表距离计算（单位：米）
 function getDistanceMeters(p1, p2) {
@@ -286,7 +286,7 @@ export default function RouteMapScreen({ visible, onClose, tripRecords }) {
                   <Defs>
                     {/* 渐变流体主轨道：翡翠绿起点 -> 珊瑚橙品牌色 -> 亮橙红终点 */}
                     <LinearGradient id="trackGrad" x1="0%" y1="0%" x2="0%" y2="100%">
-                      <Stop offset="0%" stopColor={colors.success} />
+                      <Stop offset="0%" stopColor={colors.travel} />
                       <Stop offset="55%" stopColor={colors.primary} />
                       <Stop offset="100%" stopColor={colors.primaryStrong} />
                     </LinearGradient>
@@ -333,7 +333,7 @@ export default function RouteMapScreen({ visible, onClose, tripRecords }) {
 
                   {paths.map((path, i) => (
                     <G key={i}>
-                      <SvgPolyline points={path} stroke={isDark ? 'rgba(91, 130, 255, 0.22)' : 'rgba(59, 99, 251, 0.16)'}
+                      <SvgPolyline points={path} stroke={colors.blue} strokeOpacity={isDark ? 0.22 : 0.16}
                         strokeWidth={14} strokeLinecap="round" strokeLinejoin="round" />
                       <SvgPolyline points={path} stroke="url(#trackGrad)" strokeWidth={4.5}
                         strokeLinecap="round" strokeLinejoin="round" />
@@ -343,8 +343,8 @@ export default function RouteMapScreen({ visible, onClose, tripRecords }) {
                   {/* 3. 沿途前进方向微指示（两小圆点） */}
                   {legMetaList.map((leg, idx) => (
                     <G key={`arrows-${idx}`}>
-                      <Circle cx={leg.arrow1.x} cy={leg.arrow1.y} r={2.2} fill="#FFFFFF" opacity={0.9} />
-                      <Circle cx={leg.arrow2.x} cy={leg.arrow2.y} r={2.2} fill="#FFFFFF" opacity={0.9} />
+                      <Circle cx={leg.arrow1.x} cy={leg.arrow1.y} r={2.2} fill={colors.onPrimary} opacity={0.9} />
+                      <Circle cx={leg.arrow2.x} cy={leg.arrow2.y} r={2.2} fill={colors.onPrimary} opacity={0.9} />
                     </G>
                   ))}
 
@@ -608,7 +608,7 @@ const makeStyles = (colors, compact) =>
     },
     tabBtnActive: {
       backgroundColor: colors.card,
-      ...shadow.sm,
+      ...colors.shadow.sm,
     },
     tabText: {
       flexShrink: 1, textAlign: 'center',
@@ -646,7 +646,7 @@ const makeStyles = (colors, compact) =>
       paddingVertical: 6,
       borderWidth: 1,
       borderColor: colors.hairline,
-      ...shadow.md,
+      ...colors.shadow.md,
       zIndex: 10,
       minHeight: 48,
     },
@@ -663,7 +663,7 @@ const makeStyles = (colors, compact) =>
     stopBubbleActive: {
       borderColor: colors.primaryStrong,
       zIndex: 11,
-      ...shadow.lg,
+      ...colors.shadow.lg,
     },
     bubbleIconWrap: {
       width: 18,
@@ -702,7 +702,7 @@ const makeStyles = (colors, compact) =>
       borderWidth: 1,
       borderColor: colors.hairline,
       transform: [{ translateX: -28 }, { translateY: -12 }],
-      ...shadow.sm,
+      ...colors.shadow.sm,
       zIndex: 8,
     },
     legCapsuleText: {
@@ -722,7 +722,7 @@ const makeStyles = (colors, compact) =>
       borderTopColor: colors.hairline,
       paddingHorizontal: 16,
       paddingTop: 10,
-      ...shadow.md,
+      ...colors.shadow.md,
       zIndex: 20,
     },
     dragHandle: {
@@ -872,7 +872,7 @@ const makeStyles = (colors, compact) =>
       backgroundColor: colors.card,
       borderTopWidth: 1,
       borderTopColor: colors.hairline,
-      ...shadow.sm,
+      ...colors.shadow.sm,
     },
     gmsSummaryText: {
       fontSize: 13,

@@ -1,23 +1,24 @@
-// Apple 浅色、深色与专注沉浸模式
+// 暖纸、暮蓝与专注沉浸模式
 const brandGradient = ['#2B50EC', '#4F46E5'];
-const palette = {
+const paper = {
   light: {
-    background: '#F5F6FA', card: '#FFFFFF', surfaceSecondary: '#EEF1F7',
-    hairline: 'rgba(15,23,42,0.058)', divider: '#DFE4EF', glass: 'rgba(255,255,255,0.88)',
-    textPrimary: '#0F172A', textSecondary: '#526077',
-    blue: brandGradient[0], primary2: brandGradient[1], primaryTint: '#E8EDFF',
-    primary: '#294ACA', primaryStrong: '#243EAC', onPrimary: '#FFFFFF', accent: '#10B981',
-    land: '#E8EEF5', water: '#CBDDF2', park: '#D6EBDD', road: '#FFFFFF',
+    background: '#F1EFEA', card: '#FAF8F4', surfaceSecondary: '#E9E7E2',
+    textPrimary: '#273044', textSecondary: '#586173', divider: '#D8D7D4',
+    primary: '#384FAE', primaryStrong: '#304696', primaryTint: '#E1E5F7',
+    blue: '#4864B0', onPrimary: '#FFFFFF', hairline: 'rgba(39,48,68,0.10)',
+    land: '#E8E8DE', water: '#C9DFE5', park: '#D6E6D8', road: '#FAF8F4',
+    travel: '#21675D', travelTint: '#D8ECE7', outline: '#767D87',
+    primary2: '#6354B8', accent: '#21796E', glass: '#FAF8F4',
   },
   dark: {
-    background: '#090B10', card: '#131620', surfaceSecondary: '#1B2030',
-    hairline: 'rgba(255,255,255,0.068)', divider: '#2B3142', glass: 'rgba(19,22,32,0.9)',
-    textPrimary: '#F8FAFC', textSecondary: '#9AA6BC',
-    blue: '#5B82FF', primary2: '#818CF8', primaryTint: '#202D52',
-    primary: '#A1B8FF', primaryStrong: '#B3C6FF', onPrimary: '#090B10', accent: '#34D399',
-    land: '#111824', water: '#0B2239', park: '#0F2922', road: '#1F2B3D',
+    background: '#191F2B', card: '#242D3B', surfaceSecondary: '#303A49',
+    textPrimary: '#E4E8EF', textSecondary: '#AFBBCB', divider: '#414D60',
+    primary: '#B1C1FF', primaryStrong: '#C1CFFF', primaryTint: '#303E61',
+    blue: '#98B3F6', onPrimary: '#151C28', hairline: 'rgba(228,232,239,0.12)',
+    land: '#202D37', water: '#203E50', park: '#25413B', road: '#394657',
+    travel: '#91D8CA', travelTint: '#203E40', outline: '#8997AD',
+    primary2: '#B4A6FF', accent: '#83CEBE', glass: '#242D3B',
   },
-  immersive: { background: '#070911', card: '#111524', surfaceSecondary: '#171D2F', glass: 'rgba(20,25,40,0.92)' },
 };
 
 function hexToRgb(hex) {
@@ -60,13 +61,6 @@ function makeShadows(colors, isDark = false) {
       shadowRadius: 6,
       elevation: 3,
     },
-    card: {
-      shadowColor: baseColor,
-      shadowOffset: { width: 0, height: 3 },
-      shadowOpacity: isDark ? 0.28 : 0.038,
-      shadowRadius: 12,
-      elevation: 2,
-    },
     lg: {
       shadowColor: baseColor,
       shadowOffset: { width: 0, height: 6 },
@@ -83,20 +77,28 @@ function makeShadows(colors, isDark = false) {
     },
     primary: {
       shadowColor: priColor,
-      shadowOffset: { width: 0, height: 10 },
-      shadowOpacity: isDark ? 0.45 : 0.32,
-      shadowRadius: 14,
-      elevation: 6,
+      shadowOffset: { width: 0, height: 3 },
+      shadowOpacity: isDark ? 0.15 : 0.08,
+      shadowRadius: 6,
+      elevation: 3,
     },
   };
 }
 
+export function dialInk(color, dark) {
+  return dark ? mix(color, paper.dark.textPrimary, 0.54) : mix(color, paper.light.textPrimary, 0.60);
+}
+
 export function createThemeColors(isDark = false, immersive = false) {
-  const t = isDark && immersive ? { ...palette.dark, ...palette.immersive } : isDark ? palette.dark : palette.light;
+  const t = isDark ? paper.dark : paper.light;
   const colors = {
     ...t,
+    background: isDark && immersive ? '#151C28' : t.background,
     white: '#FFFFFF',
-    heat: isDark ? ['#1B2030', '#243660', '#30477F', '#A1B8FF', '#C2CDFF'] : ['#EEF1F7', '#DFE6FF', '#ABBCFF', '#3655CA', '#203B9B'],
+    onStatus: t.onPrimary,
+    charge: '#152052',
+    track: isDark ? '#39465A' : '#E1DFD9',
+    heat: isDark ? [t.surfaceSecondary, '#35496E', '#445D8B', '#9BAFE3', '#C2CDFF'] : [t.surfaceSecondary, '#DCE2F2', '#AABDE7', '#4864B0', '#304696'],
     scrim: isDark ? 'rgba(0,0,0,0.7)' : 'rgba(15,20,25,0.36)',
     onError: isDark ? '#2A1210' : '#FFFFFF',
     success: isDark ? '#5CC08F' : '#207148',
@@ -111,13 +113,10 @@ export function createThemeColors(isDark = false, immersive = false) {
     feedbackAction: isDark ? '#243EAC' : '#A1B8FF',
     buttonShade: 'rgba(0,0,30,0.04)',
     gradient: brandGradient,
-    wash: [mix(brandGradient[0], t.card, 0.1), mix('#10B981', t.card, 0.08)],
+    wash: [mix(t.primaryTint, t.card, 0.7), mix(t.travelTint, t.card, 0.5)],
   };
   const shadow = makeShadows(colors, isDark);
-  const panel = {
-    ...shadow.card, backgroundColor: colors.card, borderRadius: radius.lg,
-    borderWidth: 0.5, borderTopWidth: isDark ? 1 : 0.5, borderColor: colors.hairline,
-  };
+  const panel = { backgroundColor: colors.card, borderRadius: radius.lg };
   return { ...colors, panel, shadow };
 }
 
@@ -153,5 +152,3 @@ export const motion = {
   drawerOpen: 0.86, drawerRest: 0.56,
   spring: { stiffness: 324, damping: 36, mass: 1, overshootClamping: true },
 };
-
-export const shadow = makeShadows(palette.light);

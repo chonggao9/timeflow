@@ -1,4 +1,4 @@
-import { Gradient, Touch } from '../Surface';
+import { Touch } from '../Surface';
 import React, { useRef } from 'react';
 import { ScrollView, StyleSheet, Text, View } from 'react-native';
 import { useTheme } from '../../theme/ThemeContext';
@@ -31,17 +31,15 @@ export default function TrendBars({ bars, metric, selected, onSelect }) {
             accessibilityLabel={bar.label + ', ' + label}
             accessibilityState={{ selected: active }}
             onPress={() => onSelect(active ? null : index)}
-            style={[styles.column, active && { backgroundColor: colors.primaryTint }]}
+            style={[styles.column, { borderColor: active ? colors.primary : 'transparent' }, active && { backgroundColor: colors.primaryTint }]}
           >
             {value > 0 && <Text style={[styles.text, { color }]}>{value}</Text>}
-            <View style={[styles.track, { width: 26, height: 104 }, { backgroundColor: colors.surfaceSecondary }]}>
+            <View style={[styles.track, { width: 26, height: 104 }, { backgroundColor: colors.track }]}>
               {value > 0 ? (
                 <View style={[styles.fill, {
-                  backgroundColor: bar.isToday || active ? colors.primary : colors.success,
+                  backgroundColor: active ? colors.primaryStrong : bar.isToday ? colors.primary : colors.blue,
                   height: Math.max(minutes ? 12 : 15, value / max * 100) + '%',
-                }, { opacity: active || selected == null ? 1 : 0.65 }]}>
-                  <Gradient stops={[colors.blue, colors.primary2]} rounded={7} />
-                </View>
+                }]} />
               ) : <View style={[styles.dot, { backgroundColor: color }]} />}
             </View>
             <Text style={[styles.text, { color }, active && styles.selected]}>{bar.label}</Text>
@@ -61,7 +59,7 @@ export default function TrendBars({ bars, metric, selected, onSelect }) {
 
 const styles = StyleSheet.create({
   row: { flexGrow: 1, alignItems: 'stretch' },
-  column: { minWidth: 48, minHeight: 48, flexGrow: 1, alignItems: 'center', justifyContent: 'flex-end', paddingVertical: 6, gap: 5, borderRadius: 12 },
+  column: { borderWidth: 1.5, minWidth: 48, minHeight: 48, flexGrow: 1, alignItems: 'center', justifyContent: 'flex-end', paddingVertical: 6, gap: 5, borderRadius: 12 },
   text: { fontSize: 12, paddingHorizontal: 3 },
   selected: { fontWeight: '600', textDecorationLine: 'underline' },
   track: { height: 85, width: 14, borderRadius: 7, alignItems: 'center', justifyContent: 'flex-end' },

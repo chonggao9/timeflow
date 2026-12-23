@@ -50,10 +50,11 @@ export async function previewRestore(pkg, active = () => true) {
   const identify = exact ? JSON.stringify : computeBackupFingerprint;
   const snapshot = exact ? json : await previewFingerprint(json, active);
   return { tables, revision, prefs, matchesPackage: candidate => identify(candidate) === snapshot,
-    replaceOverwritten: records.removed + trips.removed + focusSessions.removed,
-    mergeAdded: records.added + trips.added + focusSessions.added,
+    replaceOverwritten: records.removed + trips.removed + focusSessions.removed + (tables.routes?.removed || 0),
+    mergeAdded: records.added + trips.added + focusSessions.added + (tables.routes?.added || 0),
     currentCounts: { records: records.removed + records.shared, trips: trips.removed + trips.shared,
-      focus: focusSessions.removed + focusSessions.shared } };
+      focus: focusSessions.removed + focusSessions.shared,
+      ...(tables.routes ? { routes: tables.routes.removed + tables.routes.shared } : {}) } };
 }
 
 /** @param {import('../types').BackupPackage['data']} data */
@@ -64,7 +65,7 @@ async function legacyImpact(data) {
     return { removed: plan.replaceOverwritten, added: plan.mergeAdded,
       shared: current[table].length - plan.replaceOverwritten };
   }
-  const tables = { records: impact('records'), trips: impact('trips'), focusSessions: impact('focusSessions') };
+  const tables = { ...(data.routes ? { routes: impact('routes') } : {}), records: impact('records'), trips: impact('trips'), focusSessions: impact('focusSessions') };
   return { tables, revision: current.revision };
 }
 
@@ -99,11 +100,11 @@ export async function restoreFromPackage(pkg, mode = 'replace', preview, name) {
     undoToken = null;
     try {
       const prefs = replace ? await restorePreferences(pkg.data.prefs, safe.prefs) : safe.prefs;
-      undoToken = { revision, prefs, fingerprint: safe.fingerprint, name: safe.name, previous: safe.previous };
+      undoToken = { revision, prefs, guidance: safe.guidance, fingerprint: safe.fingerprint, name: safe.name, previous: safe.previous };
     } catch {
       return { ok: false, committed: true, code: 'PREF_FAIL', safeName: safe.name };
     }
-    const newCounts = await getDataCounts().catch(() => null);
+    const newCounts = await getDataCounts(true).catch(() => null);
     return { ok: true, safeName: safe.name, safeFingerprint: safe.fingerprint, newCounts, warning: safe.warning };
   });
 }
@@ -112,9 +113,10 @@ export function clearWithBackup(expected) {
   return withSafetyBackup(async safe => {
     if (expected != null && expected !== safe.revision) return { ok: false, code: 'CONFLICT' };
     await checkPreferences(safe.prefs);
-    await clearAll(safe.revision);
-    undoToken = null;
-    return { ok: true, warning: safe.warning };
+    const revision = await clearAll(safe.revision);
+    undoToken = { revision, prefs: safe.prefs, guidance: safe.guidance,
+      fingerprint: safe.fingerprint, name: safe.name, previous: safe.previous };
+    return { ok: true, warning: safe.warning, safeName: safe.name, safeFingerprint: safe.fingerprint };
   });
 }
 
@@ -130,6 +132,10 @@ export function deleteVersion(name, selected) {
   }, { ok: false, code: 'BUSY' });
 }
 
+export function dismissRestoreUndo() {
+  undoToken = null;
+}
+
 export function undoRestore(safeName, safeFingerprint) {
   return withBackupOperation(async () => {
     if (!safeName || !safeFingerprint) return { ok: false, code: 'NO_SAFE' };
@@ -139,7 +145,7 @@ export function undoRestore(safeName, safeFingerprint) {
     if (!pkg || computeBackupFingerprint(pkg) !== safeFingerprint) return { ok: false, code: 'SAFE_GONE' };
     try {
       await checkPreferences(token.prefs);
-      await replaceAllData(pkg.data, token.revision);
+      await replaceAllData(pkg.data, token.revision, token.guidance);
     } catch (e) {
       return { ok: false, code: e?.code === 'CONFLICT' ? 'CONFLICT' : 'RESTORE_FAIL' };
     }

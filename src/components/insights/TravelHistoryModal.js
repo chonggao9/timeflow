@@ -8,11 +8,10 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useTheme } from '../../theme/ThemeContext';
 import { useI18n } from '../../i18n/LanguageContext';
 import { groupTrips, groupTripsByDate, tripTitle } from '../../utils/travelInsights';
-import { formatDuration } from '../../utils/stats';
+import { formatTripDuration } from '../../utils/stats';
 import { formatLocalTime, startOfCalendarRange } from '../../utils/dateUtils';
-import { shadow } from '../../theme';
 import ModeIcon from '../ModeIcon';
-import { TRANSPORT_MODES } from '../../utils/travelRules';
+import { TRANSPORT_MODES, recordedMode } from '../../utils/travelRules';
 import TripDetailView from '../TripDetailView';
 
 const hasCoords = (records) => (records || []).filter(r => r.lat != null && r.lng != null).length >= 2;
@@ -32,12 +31,14 @@ export default function TravelHistoryModal({
 
   const state = useHistoryFilters();
   const { query, kind: modeFilter, range } = state.filters;
-  const [selectedTrip, setSelectedTrip] = useState(null);
+  const [selectedId, setSelectedId] = useState(null);
   const close = () => {
+    setSelectedId(null);
     state.reset();
     onClose();
   };
   const allTrips = useMemo(() => visible ? groupTrips(records) : [], [records, visible]);
+  const selectedTrip = selectedId && allTrips.find(trip => trip.tripId === selectedId);
   const flatItems = useMemo(() => {
     const now = Date.now();
     const start = startOfCalendarRange(now, range);
@@ -50,7 +51,7 @@ export default function TravelHistoryModal({
     }
     if (modeFilter) {
       trips = trips.filter(tr =>
-        tr.records.some(r => r.mode === modeFilter)
+        tr.records.some((r, i) => recordedMode(r, i) === modeFilter)
       );
     }
     const grouped = groupTripsByDate(trips);
@@ -82,18 +83,18 @@ export default function TravelHistoryModal({
 
     const { trip } = item;
     const title = tripTitle(trip.route, t);
-    const dur = trip.durationMs > 0 ? formatDuration(Math.round(trip.durationMs / 1000), lang) : '—';
+    const dur = formatTripDuration(trip.durationMs / 1000, lang);
     const canShowMap = onShowMap && hasCoords(trip.records);
 
     return (
       <Touch
         style={[styles.tripCard, { backgroundColor: colors.card, borderColor: colors.hairline }]}
-        accessibilityRole="button" onPress={() => setSelectedTrip(trip)}
+        accessibilityRole="button" onPress={() => setSelectedId(trip.tripId)}
         activeOpacity={0.7}
       >
         <View style={styles.tripHead}>
-          <View style={[styles.modeWrap, { backgroundColor: colors.surfaceSecondary }]}>
-            <ModeIcon mode={trip.mode} size={16} color={colors.primary} />
+          <View style={[styles.modeWrap, { backgroundColor: colors.travelTint }]}>
+            <ModeIcon mode={trip.mode} size={16} color={colors.travel} />
           </View>
           <Text style={[styles.tripTitle, { color: colors.textPrimary }]} numberOfLines={2}>
             {title}
@@ -134,7 +135,7 @@ export default function TravelHistoryModal({
   if (!visible) return null;
 
   return (
-    <Modal visible={visible} statusBarTranslucent animationType={reduced ? 'none' : 'slide'} onRequestClose={selectedTrip ? () => setSelectedTrip(null) : close}>
+    <Modal visible={visible} statusBarTranslucent animationType={reduced ? 'none' : 'slide'} onRequestClose={selectedTrip ? () => setSelectedId(null) : close}>
       <View style={[styles.modalRoot, { backgroundColor: colors.background, paddingTop: insets.top, paddingBottom: insets.bottom }]}>
         {selectedTrip ? (
           // 详情视图：内联切换，不新建 Modal
@@ -142,7 +143,7 @@ export default function TravelHistoryModal({
             trip={selectedTrip}
             allTrips={allTrips}
             discoveredRoutes={discoveredRoutes}
-            onClose={() => setSelectedTrip(null)}
+            onClose={() => setSelectedId(null)}
             onRenameStop={onRenameStop}
             onShowMap={onShowMap}
             onShowReceipt={onShowReceipt}
@@ -208,7 +209,6 @@ const styles = StyleSheet.create({
     padding: 15,
     marginBottom: 10,
     gap: 8,
-    ...shadow.sm,
   },
   tripHead: {
     flexWrap: 'wrap',

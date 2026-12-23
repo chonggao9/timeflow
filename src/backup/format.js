@@ -3,18 +3,18 @@
 // 纯函数模块（不依赖 RN/expo），可在 node 测试脚本中直接 require。
 //
 // 文件为可直接阅读的明文 JSON：
-// { app:'timeflow', v:1, createdAt, device, counts:{records,focus,trips},
-//   data:{ records:[], trips:[], focusSessions:[], prefs:{} } }
+// v1 没有 routes，v2 在 counts 和 data 中显式包含 routes，空数组表示零条路线。
 //
-// 文件名：timeflow-YYYYMMDD-HHmm-{kind}-{records}.json，安全副本重名时追加 -序号。
+// 文件名：timeflow-YYYYMMDD-HHmm-{kind}-{records}[-v2].json，安全副本重名时追加 -序号。
 // kind ∈ auto | manual | safe，条数直接写在文件名里 —— 列表页扫描目录即可渲染，无需索引文件。
 
+import { validRoute } from '../utils/routes.js';
 import { parseProfile } from '../utils/profileData.js';
 import { TRANSPORT_MODES } from '../utils/travelRules.js';
 import { PROFILE_KEY, LANG_KEY, THEME_KEY, SKIN_KEY, TRANSPORT_MODE_KEY } from '../storage/preferenceKeys.js';
 
 const BACKUP_APP = 'timeflow';
-const BACKUP_V = 1;
+const BACKUP_V = 2;
 
 // 需快照的偏好键白名单（原始 AsyncStorage 键名）。凭证（WebDAV 配置/密码）永不入包。
 export const PREF_KEYS = [
@@ -34,8 +34,8 @@ export function formatStamp(date) {
 }
 
 // 由 Date 生成本地时间文件名，如 timeflow-20261014-1015-auto-1248.json
-export function makeBackupFilename(kind, date, recordCount) {
-  return `timeflow-${formatStamp(date)}-${kind}-${Math.max(0, recordCount | 0)}.json`;
+export function makeBackupFilename(kind, date, recordCount, version = 1) {
+  return `timeflow-${formatStamp(date)}-${kind}-${Math.max(0, recordCount | 0)}${version === 2 ? '-v2' : ''}.json`;
 }
 
 // 同分钟同条数的安全副本按序号区分，旧文件排在新副本之前。
@@ -52,7 +52,7 @@ export function nextSafeFilename(name, versions) {
   return `${stem}-${sequence + 1}.json`;
 }
 
-const NAME_RE = /^timeflow-(\d{4})(\d{2})(\d{2})-(\d{2})(\d{2})-(auto|manual|safe)-(\d+)(?:-([1-9]\d{0,4}))?\.json$/;
+const NAME_RE = /^timeflow-(\d{4})(\d{2})(\d{2})-(\d{2})(\d{2})-(auto|manual|safe)-(\d+)(?:-v2)?(?:-([1-9]\d{0,4}))?\.json$/;
 
 // 解析文件名 → { at(ms), kind, records }；不匹配返回 null
 export function parseBackupFilename(name) {
@@ -70,6 +70,7 @@ export function extractCounts(data) {
     records: (data?.records || []).length,
     focus: (data?.focusSessions || []).length,
     trips: (data?.trips || []).length,
+    ...(data?.routes ? { routes: data.routes.length } : {}),
   };
 }
 
@@ -84,13 +85,14 @@ export function buildBackupData(data, prefs) {
     records: Array.isArray(data?.records) ? data.records : [],
     trips: Array.isArray(data?.trips) ? data.trips : [],
     focusSessions: Array.isArray(data?.focusSessions) ? data.focusSessions : [],
+    ...(data?.routes ? { routes: data.routes } : {}),
     prefs: prefs && typeof prefs === 'object' ? prefs : {},
   };
 }
 
 /**
  * 组装完整备份包（明文对象，调用方负责序列化）
- * @param {{ records?: import('../types').TravelRecord[], trips?: import('../types').Trip[], focusSessions?: import('../types').FocusSession[] }} [data]
+ * @param {Partial<import('../types').BackupPackage['data']>} [data]
  * @param {Record<string, any>} [prefs]
  * @param {{ createdAt?: string, device?: string }} [meta]
  * @returns {import('../types').BackupPackage}
@@ -99,7 +101,7 @@ export function buildPackage(data, prefs, meta = {}) {
   const payload = buildBackupData(data, prefs);
   return {
     app: BACKUP_APP,
-    v: BACKUP_V,
+    v: payload.routes ? BACKUP_V : 1,
     createdAt: meta.createdAt || new Date().toISOString(),
     device: meta.device || '',
     counts: extractCounts(payload),
@@ -123,7 +125,7 @@ function isRowArray(arr) {
  * 统一失败语义（UI 提示「这不是 TimeFlow 备份文件，请重新选择」）：
  * - 损坏 JSON / 非对象
  * - 旧版加密包（含 ciphertext，app:'TimeFlow' 大写也一并拒掉）
- * - 未来版本（v !== 1）
+ * - 未来版本（仅支持 1、2）
  * - data 字段类型不符
  * @param {unknown} raw
  * @returns {{ ok: true, pkg: import('../types').BackupPackage } | { ok: false, pkg?: undefined }}
@@ -135,9 +137,13 @@ export function validatePackage(raw) {
   }
   if (!obj || typeof obj !== 'object' || Array.isArray(obj)) return { ok: false };
   const pkg = /** @type {any} */ (obj);
-  if (pkg.app !== BACKUP_APP || pkg.v !== BACKUP_V) return { ok: false };
+  if (pkg.app !== BACKUP_APP || (pkg.v !== 1 && pkg.v !== BACKUP_V)) return { ok: false };
   const d = pkg.data;
   if (!d || typeof d !== 'object') return { ok: false };
+  if (pkg.v === 2) {
+    if (!Array.isArray(d.routes) || pkg.counts?.routes !== d.routes.length ||
+        !d.routes.every(validRoute) || new Set(d.routes.map(r => r.id)).size !== d.routes.length) return { ok: false };
+  } else if ('routes' in d || pkg.counts?.routes != null) return { ok: false };
   if (!isRowArray(d.records) || !isRowArray(d.focusSessions)) return { ok: false };
   // trips 使用 startTs，另外两张业务表使用 timestamp。
   if (!Array.isArray(d.trips) || !d.trips.every((t) => t && typeof t === 'object' && typeof t.id === 'string' && t.id.trim() && validTime(t.startTs))) {

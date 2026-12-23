@@ -29,7 +29,7 @@ export function HomeDataProvider({ children, tipsEnabled }) {
   const latestLoad = useRef(0);
   const restoring = useRef(false);
 
-  const loadToday = useCallback(async (committed = false) => {
+  const loadToday = useCallback(async (committed = false, { waitForAlert = false } = {}) => {
     // 恢复预览到撤销窗口关闭前，回前台不能自动归档行程或补位。
     if (restoring.current) return { today: [] };
     const request = ++latestLoad.current;
@@ -47,10 +47,12 @@ export function HomeDataProvider({ children, tipsEnabled }) {
     } catch {
       if (request === latestLoad.current) {
         setLoadStatus('failed');
-        Alert.alert(t(committed ? 'backup_refreshFailed' : 'home_loadFailed'), undefined, [
-          { text: t('common.cancel'), style: 'cancel' },
-          { text: t('dataBackup.btnRetry'), onPress: () => loadToday() },
+        const showFailure = resolve => Alert.alert(t(committed ? 'backup_refreshFailed' : 'home_loadFailed'), undefined, [
+          { text: t('common.cancel'), style: 'cancel', onPress: () => resolve?.({ today: [], failed: true }) },
+          { text: t('dataBackup.btnRetry'), onPress: () => resolve ? resolve(loadToday(committed, { waitForAlert })) : loadToday() },
         ]);
+        if (waitForAlert) return new Promise(showFailure);
+        showFailure();
       }
       return { today: [], failed: true };
     }

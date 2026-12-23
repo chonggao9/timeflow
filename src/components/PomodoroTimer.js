@@ -1,4 +1,4 @@
-import { isUnnamedFocus } from '../utils/focusRules';
+import { focusEndLabel, isUnnamedFocus } from '../utils/focusRules';
 import { summarizeFocus } from '../utils/analytics';
 import { useIsFocused } from '@react-navigation/native';
 import React, { useState, useEffect, useRef, useMemo, useCallback } from 'react';
@@ -148,7 +148,11 @@ export default function PomodoroTimer({
   const [recentGoals, setRecentGoals] = useState([]);
   const recentGoalsRef = useRef([]);
 
-  const [isSavingRecord, setIsSavingRecord] = useState(false);
+  const [showAbandonModal, setShowAbandonModal] = useState(false);
+  const [isPartialHarvest, setIsPartialHarvest] = useState(false);
+  const [savingAction, setSavingAction] = useState(null);
+  const [saveFailed, setSaveFailed] = useState(false);
+  const isSavingRecord = savingAction !== null;
 
   const engineRef = useRef(null);
   const harvestedRef = useRef(null); // 收获页待手动保存的已结束 focus 会话
@@ -159,6 +163,8 @@ export default function PomodoroTimer({
   const phaseRef = useRef('idle');
 
   const setPhaseAndRef = useCallback((next) => {
+    if (next !== 'done') setSaveFailed(false);
+    if (next !== 'running' && next !== 'paused') setShowAbandonModal(false);
     phaseRef.current = next;
     setPhase(next);
   }, []);
@@ -166,10 +172,6 @@ export default function PomodoroTimer({
   const { playAmbientSound, stopAmbientSound, pauseAmbientSound, resumeAmbientSound } = useAmbientAudio(ambient);
 
   const { show: showToast, node: toastNode } = useToast();
-
-  // P1-1: 放弃弹层与部分收获状态
-  const [showAbandonModal, setShowAbandonModal] = useState(false);
-  const [isPartialHarvest, setIsPartialHarvest] = useState(false);
 
   const [undoCountdown, setUndoCountdown] = useState(0);
   const undoTimerRef = useRef(null);
@@ -604,7 +606,9 @@ export default function PomodoroTimer({
   const handleTimerDone = useCallback(async () => {
     if (phaseRef.current !== 'running') return;
     clearPauseReminder();
-    setIsSavingRecord(true);
+    setIsPartialHarvest(false);
+    harvestedRef.current = null;
+    setSavingAction('settling');
     setPhaseAndRef('done'); // 先切相位防 interval 重入
     setTimeLeftSec(0);
     if (feedbackTypeRef.current !== 'silent') {
@@ -621,14 +625,14 @@ export default function PomodoroTimer({
       engineRef.current = state;
     } catch (e) {}
     const pending = state && pendingForDisplay(state, Date.now(), harvested);
-    harvestedRef.current = pending;
-    setIsSavingRecord(false);
+    if (pending) showPendingHarvest(pending);
+    setSavingAction(null);
     if (!pending) {
       // 异常兜底（结算失败/已被他处消费）：回待开始，不卡收获页
       setPhaseAndRef('idle');
       if (state) setTimeLeftSec(state.focusMin * 60);
     }
-  }, [stopAmbientSound, clearPauseReminder, warnWriteFailure]);
+  }, [stopAmbientSound, clearPauseReminder, warnWriteFailure, showPendingHarvest]);
 
   // 休息到点：结算落盘（回 focus 待开始）
   const handleRestDone = useCallback(async () => {
@@ -678,7 +682,7 @@ export default function PomodoroTimer({
     await persistEngine(next, prev); // 重新排期结束通知
   }, [phase, resumeAmbientSound, persistEngine, clearPauseReminder]);
 
-  // 放弃专注（弹出三选项底部弹层，支持提前结束并记入）
+  // 打开结束选项时保持当前计时状态。
   const onAbandonPress = useCallback(() => {
     hapticImpact(Haptics.ImpactFeedbackStyle.Light);
     setShowAbandonModal(true);
@@ -690,11 +694,13 @@ export default function PomodoroTimer({
 
   const handleModalAbandon = useCallback(async () => {
     setShowAbandonModal(false);
-    clearPauseReminder();
-    hapticImpact(Haptics.ImpactFeedbackStyle.Light);
-    await stopAmbientSound();
+    if (!['running', 'paused'].includes(phaseRef.current)) return;
     const prev = engineRef.current;
     const now = Date.now();
+    if (prev && isEnded(prev, now)) return handleTimerDone();
+    clearPauseReminder();
+    hapticImpact(Haptics.ImpactFeedbackStyle.Light);
+    stopAmbientSound();
     let next = engineReset(prev || createState({ now, focusMin: durationMin }), now);
     next = { ...next, goalName: '' };
     harvestedRef.current = null;
@@ -703,23 +709,26 @@ export default function PomodoroTimer({
     setTimeLeftSec(next.focusMin * 60);
     engineRef.current = next;
     await persistEngine(next, prev); // 取消结束通知 + 落盘
-  }, [stopAmbientSound, durationMin, persistEngine, clearPauseReminder]);
+  }, [stopAmbientSound, durationMin, persistEngine, clearPauseReminder, handleTimerDone]);
 
   const handleModalEarlyFinish = useCallback(async () => {
     setShowAbandonModal(false);
-    clearPauseReminder();
-    hapticImpact(Haptics.ImpactFeedbackStyle.Medium);
-    await stopAmbientSound();
+    if (!['running', 'paused'].includes(phaseRef.current)) return;
     const now = Date.now();
     const prev = engineRef.current;
+    if (!prev) return;
+    if (isEnded(prev, now)) return handleTimerDone();
     if ((prev?.pendingHarvests || []).length >= MAX_PENDING_HARVESTS) {
       showToast(t('pomodoro.pendingLimitDesc'));
       return;
     }
-    const elapsedMs = prev ? Math.max(0, durationMs(prev) - deriveDisplay(prev, now).remainingMs) : 0;
-    const focusedSec = Math.max(0, Math.round(elapsedMs / 1000));
+    const plannedSec = durationMs(prev) / 1000;
+    const focusedSec = plannedSec - deriveDisplay(prev, now).remainingSec;
     if (focusedSec < 60) return;
 
+    clearPauseReminder();
+    hapticImpact(Haptics.ImpactFeedbackStyle.Medium);
+    stopAmbientSound();
     setIsPartialHarvest(true);
 
     const partialHarvest = {
@@ -732,7 +741,8 @@ export default function PomodoroTimer({
       ambient: (prev && prev.ambient) || ambient,
       partial: true,
     };
-    harvestedRef.current = partialHarvest;
+    // 目标只用于本次展示，恢复旧待处理项时不推算原计划。
+    harvestedRef.current = { ...partialHarvest, plannedSec };
 
     // 状态机切回短休待开始模式，取消旧排期，但不增加 completedToday！
     // N1: partialHarvest 写入 pendingHarvests 并落盘，确保返回键或杀进程不丢记录
@@ -745,7 +755,7 @@ export default function PomodoroTimer({
     setPhaseAndRef('done');
     setTimeLeftSec(0);
     await persistEngine(next, prev);
-  }, [durationMin, timeLeftSec, goalName, ambient, stopAmbientSound, persistEngine, clearPauseReminder]);
+  }, [goalName, ambient, stopAmbientSound, persistEngine, clearPauseReminder, handleTimerDone, showToast, t]);
 
   const resetToIdle = useCallback(async (clearGoal = true) => {
     clearPauseReminder();
@@ -821,7 +831,6 @@ export default function PomodoroTimer({
   // 收获出队：用户确认（保存或计入）后即从 pendingHarvests 移除，防止重复补显。
   const ackCurrentHarvest = useCallback(async () => {
     const h = harvestedRef.current;
-    harvestedRef.current = null;
     if (!h) return;
     const st = engineRef.current;
     if (!st || !(st.pendingHarvests || []).length) return;
@@ -833,11 +842,12 @@ export default function PomodoroTimer({
   }, [warnWriteFailure]);
 
   // 手动保存：focus_sessions 唯一写入口径不变（数据来自结算快照 harvested）
-  const saveFocusRecord = useCallback(async () => {
+  const saveFocusRecord = useCallback(async (action) => {
     const h = harvestedRef.current;
     if (savingRef.current || !h || !onSaveFocus || !(h.durationSec > 0)) return false;
     savingRef.current = true;
-    setIsSavingRecord(true);
+    setSavingAction(action);
+    setSaveFailed(false);
     try {
       const currentGoal = h.goalName?.trim() || '';
       const ok = await onSaveFocus({
@@ -849,20 +859,26 @@ export default function PomodoroTimer({
         note: '',
         partial: !!h.partial,
       });
-      if (ok === false) return false;
+      if (ok === false) {
+        setSaveFailed(true);
+        return false;
+      }
       if (currentGoal) addRecentGoal(currentGoal);
       await ackCurrentHarvest();
+      harvestedRef.current = null;
+      showToast(t('pomodoro.saved', { min: Math.floor(h.durationSec / 60) }));
       return true;
     } catch {
+      setSaveFailed(true);
       return false;
     } finally {
       savingRef.current = false;
-      setIsSavingRecord(false);
+      setSavingAction(null);
     }
-  }, [onSaveFocus, goalName, t, ackCurrentHarvest, addRecentGoal]);
+  }, [onSaveFocus, showToast, t, ackCurrentHarvest, addRecentGoal]);
 
   const saveDoneFocus = useCallback(async () => {
-    const ok = await saveFocusRecord();
+    const ok = await saveFocusRecord('only');
     if (ok) {
       await resetToIdle();
     }
@@ -871,7 +887,7 @@ export default function PomodoroTimer({
   // 收获页「再来一个」：先幂等保存上一个番茄，沿用上一番茄分类、时长、任务名立即开始新番茄
   const startAnotherFocus = useCallback(async () => {
     hapticImpact(Haptics.ImpactFeedbackStyle.Heavy);
-    const ok = await saveFocusRecord();
+    const ok = await saveFocusRecord('again');
     if (ok) {
       await executeStartFocus();
     }
@@ -884,7 +900,7 @@ export default function PomodoroTimer({
       showToast(t('pomodoro.pendingLimitDesc'));
       return;
     }
-    const ok = await saveFocusRecord();
+    const ok = await saveFocusRecord('five');
     if (ok) {
       // 不篡改用户的全局 durationMin 偏好，仅单次设置 5 分钟 runMs
       setTimeLeftSec(5 * 60);
@@ -949,7 +965,7 @@ export default function PomodoroTimer({
 
   // 计入并开始休息：引擎周期决定长/短休（第 1~3 个短休，第 4/8/12... 个长休）
   const startRest = useCallback(async () => {
-    if (!await saveFocusRecord()) return;
+    if (!await saveFocusRecord('rest')) return;
     hapticImpact(Haptics.ImpactFeedbackStyle.Medium);
     const now = Date.now();
     const prev = engineRef.current || createState({ now });
@@ -1039,15 +1055,19 @@ export default function PomodoroTimer({
           colors={colors}
           t={t}
           isPartialHarvest={isPartialHarvest}
+          plannedSec={harvestedRef.current?.plannedSec}
+          savingAction={savingAction}
+          saveFailed={saveFailed}
           durationMin={durationMin}
           category={category}
           onChangeCategory={key => {
+            if (savingRef.current) return;
             if (harvestedRef.current) harvestedRef.current = { ...harvestedRef.current, category: key };
             handleSelectCategory(key);
           }}
-          goalName={isUnnamedFocus(harvestedRef.current?.goalName) ? '' : harvestedRef.current.goalName}
+          goalName={isUnnamedFocus(goalName) ? '' : goalName}
           todayCount={todaySummary.completedPomodoros}
-          harvestDurationSec={harvestedRef.current && harvestedRef.current.durationSec}
+          harvestDurationSec={savingAction === 'settling' ? totalSecForCalc : harvestedRef.current?.durationSec}
           isLongRest={isLongRest}
           longRestMin={LONG_REST_MIN}
           shortRestMin={SHORT_REST_MIN}
@@ -1058,6 +1078,7 @@ export default function PomodoroTimer({
           onSaveAndAnother5Min={startAnother5MinFocus}
           onSaveOnly={saveDoneFocus}
         />
+        {toastNode}
       </>
     );
   }
@@ -1065,34 +1086,31 @@ export default function PomodoroTimer({
   // ==================== 页面四：休息中 (REST) ====================
   if (phase === "rest") {
     return (
-      <FocusRestView
-        totalSec={(isLongRest ? LONG_REST_MIN : SHORT_REST_MIN) * 60}
-        colors={colors}
-        t={t}
-        insets={insets}
-        restTimeLeftSec={restTimeLeftSec}
-        formatTime={formatTime}
-        isLongRest={isLongRest}
-        reduceMotion={reduceMotion}
-        onSkipRest={() => resetToIdle()}
-      />
+      <>
+        <FocusRestView
+          totalSec={(isLongRest ? LONG_REST_MIN : SHORT_REST_MIN) * 60}
+          colors={colors}
+          t={t}
+          insets={insets}
+          tipIndex={(engineRef.current?.completedToday || 0) % 3}
+          restTimeLeftSec={restTimeLeftSec}
+          formatTime={formatTime}
+          isLongRest={isLongRest}
+          reduceMotion={reduceMotion}
+          onSkipRest={() => resetToIdle()}
+        />
+        {toastNode}
+      </>
     );
   }
 
   // ==================== 页面二：专注中 (RUNNING / PAUSED) ====================
   if (phase === "running" || phase === "paused") {
-    const elapsedSec = Math.max(
-      0,
-      Math.round(
-        (engineRef.current
-          ? durationMs(engineRef.current) - deriveDisplay(engineRef.current, Date.now()).remainingMs
-          : 0) / 1000
-      )
-    );
-
+    const elapsedSec = Math.max(0, totalSecForCalc - timeLeftSec);
     return (
       <View style={{ flex: 1, alignSelf: "stretch" }}>
         <FocusRunningView
+          endLabel={engineRef.current?.endAt ? focusEndLabel(t, Date.now(), engineRef.current.endAt) : ''}
           remainingRatio={timeLeftSec / totalSecForCalc}
           colors={colors}
           t={t}
@@ -1127,13 +1145,14 @@ export default function PomodoroTimer({
           </View>
         </Dialog>
 
-        {/* 放弃专注三选项底部弹层 */}
+        {toastNode}
         <AbandonActionModal
           visible={focused && showAbandonModal}
           onContinue={handleModalContinue}
           onEarlyFinish={handleModalEarlyFinish}
           onAbandon={handleModalAbandon}
           focusedSec={elapsedSec}
+          isPaused={phase === 'paused'}
         />
       </View>
     );
@@ -1144,6 +1163,7 @@ export default function PomodoroTimer({
     <View style={{ flex: 1, alignSelf: "stretch" }}>
       {header}
       <FocusIdleView
+        focused={focused}
         topInset={topInset}
         dateLabel={dateLabel}
         themeAction={themeAction}
@@ -1178,8 +1198,8 @@ export default function PomodoroTimer({
       />
 
       {/* 通知权限铺垫对话框 */}
-      <Dialog dismissOnBackdrop={false} visible={focused && showPermDialog} onClose={handleDismissPermAndStart}>
-        <View style={styles.permDialogIconWrap}>
+      <Dialog dismissOnBackdrop={false} visible={focused && showPermDialog} onClose={() => setShowPermDialog(false)}>
+        <View style={[styles.permDialogIconWrap, { backgroundColor: colors.primaryTint }]}>
           <Ionicons name="notifications-outline" size={32} color={colors.primary} />
         </View>
         <Text style={[styles.permDialogTitle, { color: colors.textPrimary }]}>{t('pomodoro.permDialogTitle')}</Text>
@@ -1207,7 +1227,6 @@ const styles = StyleSheet.create({
     width: 60,
     height: 60,
     borderRadius: 30,
-    backgroundColor: 'rgba(59, 99, 251, 0.12)',
     alignItems: 'center',
     justifyContent: 'center',
     marginBottom: 12,

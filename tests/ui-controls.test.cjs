@@ -1,6 +1,6 @@
 const test = require('node:test');
 const assert = require('node:assert/strict');
-const { createThemeColors, layoutForWidth } = require('../src/theme.js');
+const { createThemeColors, dialInk, layoutForWidth } = require('../src/theme.js');
 
 function luminance(hex) {
   assert.match(hex, /^#[0-9a-f]{6}$/i);
@@ -10,13 +10,62 @@ function luminance(hex) {
   }, 0);
 }
 
+function overlay(fg, bg, opacity) {
+  return '#' + bg.slice(1).replace(/../g, (hex, i) =>
+    Math.round(parseInt(hex, 16) * (1 - opacity) + parseInt(fg.slice(i + 1, i + 3), 16) * opacity)
+      .toString(16).padStart(2, '0'));
+}
+
 function checkContrast(fg, bg) {
   const [low, high] = [luminance(fg), luminance(bg)].sort((a, b) => a - b);
   assert.ok((high + 0.05) / (low + 0.05) >= 4.5, `low contrast: ${fg} / ${bg}`);
 }
 
 for (const dark of [false, true]) {
-  test(`text contrast: Apple / ${dark ? 'dark' : 'light'}`, () => {
+  test(`暖纸与暮蓝 · ${dark ? '深色' : '浅色'} 的正文、状态、表盘与品牌色`, () => {
+    const c = createThemeColors(dark);
+    assert.deepEqual([c.background, c.card, c.surfaceSecondary], dark
+      ? ['#191F2B', '#242D3B', '#303A49'] : ['#F1EFEA', '#FAF8F4', '#E9E7E2']);
+    assert.deepEqual(c.gradient, ['#2B50EC', '#4F46E5']);
+    for (const bg of [c.success, c.textSecondary, c.warn]) checkContrast(c.onStatus, bg);
+    for (const bg of [c.card, c.travelTint, c.background]) checkContrast(c.travel, bg);
+    checkContrast(c.textSecondary, c.travelTint);
+    for (const [fg, bg] of [[c.blue, c.track], [c.primary, c.track], [c.travel, c.track],
+      [c.outline, c.surfaceSecondary], [c.blue, c.land], [c.accent, c.land]]) {
+      const [low, high] = [luminance(fg), luminance(bg)].sort((a, b) => a - b);
+      assert.ok((high + 0.05) / (low + 0.05) >= 3, fg + ' / ' + bg);
+    }
+    for (const bg of c.wash) checkContrast(c.textSecondary, bg);
+    for (const stop of c.gradient) checkContrast(c.white, overlay(c.charge, stop, 0.35));
+    assert.equal(c.panel.backgroundColor, c.card);
+    assert.equal(c.glass, c.card);
+    const running = createThemeColors(dark, true);
+    assert.equal(running.background, dark ? '#151C28' : c.background);
+    for (const bg of [c.card, c.background, running.background, c.surfaceSecondary, c.primaryTint]) {
+      for (const fg of [c.textPrimary, c.textSecondary, c.primaryStrong, c.primary]) checkContrast(fg, bg);
+    }
+    for (const key of ['success', 'err', 'warn', 'info']) {
+      checkContrast(c[key], c[key + 'Bg']);
+      checkContrast(c[key], c.card);
+    }
+    checkContrast(c.onPrimary, c.primary);
+    checkContrast(c.onError, c.err);
+    checkContrast(c.feedbackAction, c.feedback);
+    const categories = require('../src/utils/focusCategories.js').FOCUS_CATEGORIES;
+    for (const { color } of [...categories, { color: c.accent }]) {
+      const ink = dialInk(color, dark);
+      for (const bg of [c.card, c.background, running.background]) {
+        const halo = overlay(color, bg, 0.17);
+        const track = overlay(c.textPrimary, halo, 0.06);
+        for (const stroke of [ink, color === c.accent ? c.accent : c.primary2]) {
+          const [low, high] = [luminance(stroke), luminance(track)].sort((a, b) => a - b);
+          assert.ok((high + 0.05) / (low + 0.05) >= 3, stroke + ' / ' + track);
+        }
+      }
+    }
+  });
+
+  test(`text contrast: TimeFlow / ${dark ? 'dark' : 'light'}`, () => {
     const c = createThemeColors(dark);
     for (const bg of [c.card, c.background, c.surfaceSecondary, c.primaryTint]) {
       for (const fg of [c.textPrimary, c.textSecondary, c.primaryStrong, c.primary]) checkContrast(fg, bg);
@@ -84,7 +133,7 @@ test('专注沉浸效果遵循手动外观和系统变化，不改写偏好', as
   const check = dark => {
     const { isDark, colors } = render();
     assert.equal(isDark, dark);
-    assert.equal(colors.background, dark ? '#070911' : '#F5F6FA');
+    assert.equal(colors.background, dark ? '#151C28' : '#F1EFEA');
   };
   render().setImmersive(true);
   check(false);
@@ -96,16 +145,16 @@ test('专注沉浸效果遵循手动外观和系统变化，不改写偏好', as
   await render().setTheme('dark');
   check(true);
   render().setImmersive(false);
-  assert.equal(render().colors.background, '#090B10');
+  assert.equal(render().colors.background, '#191F2B');
   assert.deepEqual(writes, ['light', 'dark']);
   assert.deepEqual(createThemeColors(false, true), createThemeColors(false));
 });
 
-test('Apple defaults, immersive colors and accessible heat levels', () => {
+test('TimeFlow defaults, immersive colors and accessible heat levels', () => {
   const light = createThemeColors();
   const dark = createThemeColors(true);
   const running = createThemeColors(true, true);
-  assert.deepEqual([light.background, dark.background, running.background], ['#F5F6FA', '#090B10', '#070911']);
+  assert.deepEqual([light.background, dark.background, running.background], ['#F1EFEA', '#191F2B', '#151C28']);
   for (const c of [light, dark, running]) {
     c.heat.forEach((bg, level) => checkContrast(level >= 3 ? c.onPrimary : c.textPrimary, bg));
     for (const bg of [c.background, c.card, c.surfaceSecondary, c.primaryTint]) {
@@ -252,6 +301,10 @@ test('trend columns report units, selection and drilldown index for both metrics
     assert.equal(next.props.onLayout, undefined);
     checkButton(first.props, metric === 'mins' ? 'Mon, 25 min' : 'Mon, 2 check-ins', 48);
     assert.equal(first.props.accessibilityState.selected, true);
+    const selectedStyle = Object.assign({}, ...first.props.style);
+    assert.equal(selectedStyle.borderColor, createThemeColors().primary);
+    assert.ok(selectedStyle.borderWidth >= 1);
+    assert.equal(Object.assign({}, ...next.props.style).borderColor, 'transparent');
     assert.equal(next.props.accessibilityState.selected, false);
     first.props.onPress();
     next.props.onPress();
@@ -260,10 +313,15 @@ test('trend columns report units, selection and drilldown index for both metrics
 });
 
 test('统计标题可换行，窄屏和大字显示单列', () => {
-  for (const [width, fontScale, direction] of [[320, 1, 'column'], [393, 1.5, 'column'], [393, 1, 'row']]) {
+  for (const [width, fontScale, direction] of [[320, 1, 'column'], [320, 1.5, 'column'], [393, 1.5, 'column'], [393, 1, 'row'], [600, 1, 'row']]) {
     const { default: Bento } = controls('insights/Bento', false, { width, fontScale });
     const items = ['Total Trips', 'Total Travel Time', 'Route Insights', 'Top transport by check-in'];
-    const rows = Bento({ items: items.map(label => [label, 0, '', 'time-outline']) }).props.children;
+    const data = items.map(label => [label, 0, '', 'time-outline']);
+    const rows = Bento({ items: data }).props.children;
+    const travel = Bento({ items: data, travel: true }).props.children;
+    const surface = card => Object.assign({}, ...card.props.style).backgroundColor;
+    assert.equal(surface(rows[0].props.children[0]), createThemeColors().primaryTint);
+    assert.equal(surface(travel[0].props.children[1]), createThemeColors().travelTint);
     for (const row of rows) {
       assert.equal(row.props.style.flexDirection, direction);
       for (const card of row.props.children) {

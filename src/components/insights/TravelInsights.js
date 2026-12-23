@@ -6,9 +6,9 @@ import { View, Text, StyleSheet } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { useTheme } from '../../theme/ThemeContext';
 import { useI18n } from '../../i18n/LanguageContext';
-import { computeMonthHeatmap, formatShortDuration } from '../../utils/analytics';
+import { computeMonthHeatmap } from '../../utils/analytics';
 import { computeTravelTrendBars, tripTitle, summarizeTrips } from '../../utils/travelInsights';
-import { formatDuration, isPlaceholderName } from '../../utils/stats';
+import { formatTripDuration, isPlaceholderName } from '../../utils/stats';
 import { formatLocalTime } from '../../utils/dateUtils';
 import CalendarHeatmap from './CalendarHeatmap';
 import ChartDrilldownList from './ChartDrilldownList';
@@ -27,7 +27,7 @@ export default function TravelInsights({
   allTrips,
   onSelectRecord,
 }) {
-  const { colors, isDark } = useTheme();
+  const { colors } = useTheme();
   const { t, lang } = useI18n();
 
   const [selectedBarIdx, setSelectedBarIdx] = useState(null);
@@ -130,22 +130,23 @@ export default function TravelInsights({
             </Text>
           </View>
           <View style={[styles.unnamedBtn, { backgroundColor: colors.warn }]}>
-            <Text style={[styles.unnamedBtnText, { color: colors.card }]}>{t('insights.goName')}</Text>
+            <Text style={[styles.unnamedBtnText, { color: colors.onStatus }]}>{t('insights.goName')}</Text>
           </View>
         </Touch>
       )}
 
       {/* 3 核心指标卡 */}
-      <Bento items={[
+      <Bento travel items={[
         [t('insights.travelTotalTrips'), travelMetrics.tripCount, t('insights.recordsCount', { n: travelRecords.length }), 'location-outline'],
-        [t('insights.travelTotalDuration'), formatShortDuration(totalDurSec), travelMetrics.tripCount
+        [t('insights.travelTotalDuration'), !travelRecords.length ? '—' : travelRecords.length === 1 ? t('review_only') : formatTripDuration(totalDurSec, lang), travelRecords.length > 1
           ? t('insights_perTrip', { min: travelMetrics.averageMin }) : '', 'time-outline'],
         [t('insights.routeInsights'), travelMetrics.topRouteStr, discoveredRoutes.length
           ? t('insights_median', { min: travelMetrics.topRouteMedianMin }) + ' · ' + t('insights.placeTimes', { n: travelMetrics.topRouteCount }) : '', 'map-outline'],
         [t('insights_modes'), topModes.map(m => t('mode.' + m)).join(' · ') || '—', topModes.length ? '' : t('insights_noMode'), 'train-outline'],
       ]} />
 
-      {!hasData ? emptyState : (
+      {!hasData && emptyState}
+      {hasData && (
         <>
           {/* ② 趋势图表区 */}
           {range === 'month' ? (
@@ -206,7 +207,7 @@ export default function TravelInsights({
                   <Text style={[styles.sectionTitle, { color: colors.textPrimary }]}>
                     {tripTitle([activeRoute.fromName, activeRoute.toName], t)}
                   </Text>
-                  <Text style={[styles.routeBadge, { color: colors.primaryStrong, backgroundColor: colors.primaryTint }]}>
+                  <Text style={[styles.routeBadge, { color: colors.travel, backgroundColor: colors.travelTint }]}>
                     {t('insights.discoveredRouteBadge')}
                   </Text>
                 </View>
@@ -272,11 +273,11 @@ export default function TravelInsights({
                         {t('mode.' + item.mode)}
                       </Text>
                     </View>
-                    <View style={[styles.modeBarTrack, { backgroundColor: isDark ? 'rgba(255,255,255,0.06)' : 'rgba(0,0,0,0.04)' }]}>
+                    <View style={[styles.modeBarTrack, { backgroundColor: colors.track }]}>
                       <View
                         style={[
                           styles.modeBarFill,
-                          { width: `${Math.max(item.percent, 3)}%`, backgroundColor: colors.primary },
+                          { width: `${Math.max(item.percent, 3)}%`, backgroundColor: colors.travel },
                         ]}
                       />
                     </View>
@@ -305,7 +306,7 @@ export default function TravelInsights({
             <View style={styles.recentList}>
               {recent3Trips.map((trip, idx) => {
                 const title = tripTitle(trip.route, t);
-                const dur = trip.durationMs > 0 ? formatDuration(Math.round(trip.durationMs / 1000), lang) : '—';
+                const dur = formatTripDuration(trip.durationMs / 1000, lang);
 
                 return (
                   <Touch
@@ -320,8 +321,8 @@ export default function TravelInsights({
                     activeOpacity={0.7}
                   >
                     <View style={styles.recentLeft}>
-                      <View style={[styles.modeIconBox, { backgroundColor: colors.surfaceSecondary }]}>
-                        <ModeIcon mode={trip.mode || 'walk'} size={16} color={colors.primary} />
+                      <View style={[styles.modeIconBox, { backgroundColor: colors.travelTint }]}>
+                        <ModeIcon mode={trip.mode} size={16} color={colors.travel} />
                       </View>
                       <View style={styles.recentMeta}>
                         <Text style={[styles.recentTitle, { color: colors.textPrimary }]} numberOfLines={1}>

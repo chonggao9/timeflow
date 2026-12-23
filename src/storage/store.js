@@ -1,10 +1,11 @@
 // @ts-check
-// 数据存储层：trips + records + focus_sessions + database_meta。
+// 数据存储层：行程、打卡、专注、路线模板、引导和数据库元数据。
 // 业务数据必须走已封装的 store 函数，禁止在业务与 UI 组件层拼接执行裸 SQL。
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import * as SQLite from 'expo-sqlite';
 import { TRANSPORT_MODES } from '../utils/travelRules';
 import { batchMerge, batchReplace, focus, travel, snapshot, backup } from './repositoryFlags';
+import { createRouteRepository } from './routeRepository';
 import { createFocusRepository } from './focusRepository';
 import { legacyFocus, legacyTravel, legacySnapshot, legacyBackup } from './legacyRepositories';
 import { createTravelRepository } from './travelRepository';
@@ -12,7 +13,7 @@ import { createSnapshotRepository } from './snapshotRepository';
 import { createBackupRepository } from './backupRepository';
 
 const DB_NAME = 'timeflow.db';
-const DB_VERSION = 3;
+const DB_VERSION = 4;
 const CONNECTION_SQL = 'PRAGMA busy_timeout = 3000; PRAGMA foreign_keys = ON;';
 // 时间点为 Unix 毫秒，duration 为整秒。SQLite 的 INTEGER 亲和性本身不拒绝小数。
 const timeCheck = column => `typeof(${column}) = 'integer' AND ${column} BETWEEN -8640000000000000 AND 8640000000000000`;
@@ -55,6 +56,18 @@ const SCHEMA_SQL = `
   );
   CREATE INDEX IF NOT EXISTS idx_focus_ts ON focus_sessions(timestamp);
 
+  CREATE TABLE IF NOT EXISTS route_templates (
+    id TEXT PRIMARY KEY NOT NULL, name TEXT NOT NULL, stops_json TEXT NOT NULL,
+    created_at INTEGER NOT NULL, updated_at INTEGER NOT NULL, last_used_at INTEGER
+  );
+  CREATE TABLE IF NOT EXISTS route_guidance (
+    id INTEGER PRIMARY KEY CHECK(id = 1),
+    trip_id TEXT NOT NULL REFERENCES trips(id) ON DELETE CASCADE,
+    state TEXT NOT NULL
+  );
+  CREATE TRIGGER IF NOT EXISTS close_guidance AFTER UPDATE OF is_active ON trips
+    WHEN NEW.is_active = 0 BEGIN DELETE FROM route_guidance WHERE trip_id = NEW.id; END;
+
   CREATE TABLE IF NOT EXISTS database_meta (
     id INTEGER PRIMARY KEY CHECK(id = 1),
     device_id TEXT NOT NULL
@@ -66,7 +79,7 @@ const SCHEMA_SQL = `
   );
   INSERT OR IGNORE INTO data_revision (id, version) VALUES (1, 0);
 
-  ${['trips', 'records', 'focus_sessions'].flatMap((table) =>
+  ${['trips', 'records', 'focus_sessions', 'route_templates'].flatMap((table) =>
     ['INSERT', 'UPDATE', 'DELETE'].map((action) => `
       CREATE TRIGGER IF NOT EXISTS ${table}_revision_${action.toLowerCase()}
       AFTER ${action} ON ${table}
@@ -94,6 +107,7 @@ function getDb() {
           // 取到写锁后复查，另一连接可能已完成初始化。
           const { user_version: version } = await db.getFirstAsync('PRAGMA user_version');
           if (version === 2) await upgradeV2(db);
+          else if (version === 3) await db.execAsync(SCHEMA_SQL);
           else if (version === 0 && !await db.getFirstAsync("SELECT 1 FROM sqlite_master WHERE type='table' AND name='records'")) {
             await db.execAsync(SCHEMA_SQL);
           } else if (version !== DB_VERSION) {
@@ -221,6 +235,10 @@ async function upgradeV2(db) {
     UPDATE data_revision SET version = version + 1 WHERE id = 1;
   `);
 }
+
+export const {
+  listRoutes, saveRoute, deleteRoute, getGuidance, adjustRoute, routeCheckIn, readRouteSource,
+} = createRouteRepository(access);
 
 export const {
   getLastMode, setLastMode, updateTripName, getCurrentTripId,

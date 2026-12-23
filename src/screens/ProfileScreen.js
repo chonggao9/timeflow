@@ -33,10 +33,10 @@ function Row({ icon, label, value, onPress, busy = false, announce = false }) {
   const { width, fontScale } = useWindowDimensions();
   const stack = width < 360 || fontScale > 1.15;
   const tone = ({
-    'color-palette-outline': [colors.primary2, colors.primary2 + '20'],
-    'locate-outline': [colors.warn, colors.warnBg],
+    'color-palette-outline': [colors.primary2, colors.primaryTint],
+    'locate-outline': [colors.accent, colors.surfaceSecondary],
   })[icon];
-  const [iconColor, iconBg] = tone || [colors.primary, colors.primaryTint];
+  const [iconColor, iconBg] = tone || [colors.textSecondary, colors.surfaceSecondary];
 
   return (
     <Touch accessibilityRole="button" accessibilityLabel={[label, value].filter(Boolean).join(", ")}
@@ -72,6 +72,26 @@ export default function ProfileScreen() {
   const [showPrivacy, setShowPrivacy] = useState(false);
   const [showLang, setShowLang] = useState(false);
   const [showTheme, setShowTheme] = useState(false);
+  const setting = useRef(false);
+  const [settingBusy, setSettingBusy] = useState(false);
+  const savePreference = async (kind, value) => {
+    if (setting.current) return;
+    setting.current = true;
+    setSettingBusy(true);
+    try {
+      if (kind === 'language') {
+        await setLang(value);
+        setShowLang(false);
+      } else {
+        await setTheme(value);
+      }
+    } catch {
+      Alert.alert(t('common.tip'), t('backup_settingFailed'));
+    } finally {
+      setting.current = false;
+      setSettingBusy(false);
+    }
+  };
 
   const [showLocationDebug, setShowLocationDebug] = useState(false);
   const [diagRunning, setDiagRunning] = useState(false);
@@ -81,7 +101,7 @@ export default function ProfileScreen() {
   const [nicknameDraft, setNicknameDraft] = useState('');
 
   const [showDataBackup, setShowDataBackup] = useState(false);
-  const overview = useBackupOverview(showDataBackup, nickname, lang, mode);
+  const overview = useBackupOverview(showDataBackup, nickname, isSystem ? 'system' : lang, mode);
 
   const profileRequest = useRef(0);
   const saving = useRef(false);
@@ -155,14 +175,15 @@ export default function ProfileScreen() {
   const themeValue = t(mode === 'system' ? 'theme.system' : mode === 'dark' ? 'theme.dark' : 'theme.light');
 
   return (
-    <Scene aura={colors.primary2} style={styles.screen}>
+    <Scene style={styles.screen}>
       <View style={[styles.header, { paddingTop: insets.top + 10 }]}>
         <Text style={styles.title}>{t('profile.title')}</Text>
       </View>
 
       <ScrollView contentContainerStyle={[styles.content, { paddingBottom: insets.bottom + 40 }]} showsVerticalScrollIndicator={false}>
         {/* 1. 现代个人身份卡片 */}
-        <View style={[styles.fancyProfileCard, colors.panel]}>
+        <View style={styles.fancyProfileCard}>
+          <Gradient diagonal rounded={radius.lg} stops={[colors.primaryTint, colors.card]} />
           <View style={styles.avatarFancyWrap}>
             <View style={[styles.avatarFancy, { width: 54, height: 54, borderRadius: 18 }]}>
               <Gradient rounded={18} stops={colors.gradient} />
@@ -207,7 +228,7 @@ export default function ProfileScreen() {
 
         {/* 3. 分组一：通用 */}
         <Text style={styles.sectionHeader}>{t('profile.sectionGeneral')}</Text>
-        <View style={[styles.card, colors.panel]}>
+        <View style={styles.card}>
           <Row
             icon="language-outline"
             label={t('profile.language')}
@@ -225,7 +246,7 @@ export default function ProfileScreen() {
 
         {/* 4. 分组二：打卡 */}
         <Text style={styles.sectionHeader}>{t('profile.sectionCheckin')}</Text>
-        <View style={[styles.card, colors.panel]}>
+        <View style={styles.card}>
           <Row
             icon="locate-outline"
             label={t('profile.locationDebug')}
@@ -235,7 +256,7 @@ export default function ProfileScreen() {
 
         {/* 5. 分组三：关于 */}
         <Text style={styles.sectionHeader}>{t('profile.sectionAbout')}</Text>
-        <View style={[styles.card, colors.panel]}>
+        <View style={styles.card}>
           <Row
             icon="cloud-download-outline"
             label={t('profile.checkUpdate')}
@@ -266,7 +287,7 @@ export default function ProfileScreen() {
       </Modal>
 
       {/* 语言选择 Modal */}
-      <Dialog sheet visible={showLang} onClose={() => setShowLang(false)}>
+      <Dialog sheet visible={showLang} busy={settingBusy} onClose={() => setShowLang(false)}>
         <Text style={styles.dialogTitle}>{t('profile.languageTitle')}</Text>
         {LANG_OPTIONS.map((opt) => {
           const active = isSystem ? opt.key === 'system' : lang === opt.key;
@@ -274,13 +295,10 @@ export default function ProfileScreen() {
             <Touch
               key={opt.key}
               accessibilityRole="radio"
-              accessibilityState={{ checked: active }}
+              disabled={settingBusy} accessibilityState={{ checked: active, disabled: settingBusy }}
               accessibilityLabel={t(opt.labelKey)}
               style={[styles.langOption, active && styles.langOptionActive]}
-              onPress={async () => {
-                await setLang(opt.key);
-                setShowLang(false);
-              }}
+              onPress={() => savePreference('language', opt.key)}
             >
               <Text style={[styles.langOptionText, active && styles.langOptionTextActive]}>
                 {t(opt.labelKey)}
@@ -289,11 +307,11 @@ export default function ProfileScreen() {
             </Touch>
           );
         })}
-        <Btn variant="ghost" label={t('common.cancel')} onPress={() => setShowLang(false)} />
+        <Btn variant="ghost" disabled={settingBusy} label={t('common.cancel')} onPress={() => setShowLang(false)} />
       </Dialog>
 
       {/* 外观设置 */}
-      <Dialog sheet visible={showTheme} onClose={() => setShowTheme(false)}>
+      <Dialog sheet visible={showTheme} busy={settingBusy} onClose={() => setShowTheme(false)}>
         <Text style={styles.dialogTitle}>{t('theme.appearanceSection')}</Text>
 
         <View style={{ flexDirection: stackAppearance ? 'column' : 'row', gap: 8 }}>
@@ -307,10 +325,10 @@ export default function ProfileScreen() {
               <Touch
                 key={opt.key}
                 accessibilityRole="radio"
-                accessibilityState={{ checked: active }}
+                disabled={settingBusy} accessibilityState={{ checked: active, disabled: settingBusy }}
                 accessibilityLabel={t(opt.labelKey)}
                 style={[styles.appearancePill, !stackAppearance && { flex: 1 }, active && styles.appearancePillActive]}
-                onPress={() => setTheme(opt.key)}
+                onPress={() => savePreference('theme', opt.key)}
                 activeOpacity={0.7}
               >
                 <Ionicons
@@ -326,7 +344,7 @@ export default function ProfileScreen() {
           })}
         </View>
 
-        <Btn label={t('common.done')} onPress={() => setShowTheme(false)} />
+        <Btn disabled={settingBusy} label={t('common.done')} onPress={() => setShowTheme(false)} />
       </Dialog>
 
       {/* 昵称编辑 Modal */}
@@ -413,18 +431,18 @@ const makeStyles = (colors, layout) => StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
     borderWidth: 2,
-    borderColor: colors.card,
+    borderColor: colors.primaryTint,
   },
   profileTextWrap: { flex: 1, justifyContent: 'center', gap: 3 },
-  profileNickname: { fontSize: 17, fontWeight: '600', letterSpacing: -0.2, color: colors.textPrimary },
-  streakBadgeText: { fontSize: 12.5, fontWeight: '500', color: colors.primaryStrong },
+  profileNickname: { fontSize: 19, fontWeight: '600', letterSpacing: -0.2, color: colors.textPrimary },
+  streakBadgeText: { fontSize: 13, fontWeight: '400', color: colors.textSecondary },
   editProfileBtn: {
     width: 36,
     minHeight: 36,
     justifyContent: 'center',
     alignItems: 'center',
     borderRadius: 99,
-    backgroundColor: colors.surfaceSecondary,
+    backgroundColor: colors.card,
   },
 
   card: {
@@ -452,7 +470,7 @@ const makeStyles = (colors, layout) => StyleSheet.create({
     justifyContent: 'center',
   },
   rowValue: { fontSize: 13, color: colors.textSecondary, marginRight: 4, fontWeight: '400' },
-  divider: { height: 0.5, backgroundColor: colors.hairline, marginLeft: 44 },
+  divider: { height: StyleSheet.hairlineWidth, backgroundColor: colors.divider, marginLeft: 44 },
   footer: { textAlign: 'center', fontSize: 12, color: colors.textSecondary, marginTop: 20, fontWeight: '400' },
 
   dialogTitle: { ...typography.heading, color: colors.textPrimary, textAlign: 'center', marginBottom: 8 },
