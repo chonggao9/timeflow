@@ -3,7 +3,7 @@
     "name": "TimeFlow",
     "slug": "timeflow",
     "scheme": "timeflow",
-    "version": "2.0.0",
+    "version": "2.1.0",
     "orientation": "portrait",
     "icon": "./assets/icon.png",
     "primaryColor": "#2B50EC",
@@ -28,7 +28,7 @@
         "android.permission.ACCESS_FINE_LOCATION",
         "android.permission.WRITE_EXTERNAL_STORAGE"
       ],
-      "versionCode": 37
+      "versionCode": 38
     },
     "plugins": [
       "./plugins/withRemoveMediaPermissions",

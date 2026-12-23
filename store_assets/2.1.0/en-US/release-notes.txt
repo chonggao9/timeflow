@@ -1,0 +1,5 @@
+• Open Review in Stats to see focus sessions and trips on a daily timeline.
+• Switch between focus and travel in weekly reports for personal insights. Tap a day to explore it.
+• Save a past trip as a route or create one. Check in at each stop, skip stops or add new ones along the way.
+• See when a focus session will end and choose to keep time logged if you finish early.
+• Refreshed light and dark themes, improved date layouts for large text and fixed a screen jump during check-in.

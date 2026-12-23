@@ -330,10 +330,10 @@
           <span class="spec-tag">1024 × 500 px · 无Alpha通道</span>
         </div>
         <div class="asset-box" style="aspect-ratio: 1024 / 500;">
-          <img src="feature_graphic_1024x500.jpg" alt="TimeFlow Feature Graphic" id="featureGraphicImg" />
+          <img src="2.1.0/zh-CN/feature-1024x500.png" alt="TimeFlow Feature Graphic" id="featureGraphicImg" />
         </div>
         <div class="btn-row">
-          <a href="feature_graphic_1024x500.jpg" download="feature_graphic_1024x500.jpg" class="btn btn-primary" style="flex: 1;">
+          <a href="2.1.0/zh-CN/feature-1024x500.png" id="featureDownload" download="feature-1024x500.png" class="btn btn-primary" style="flex: 1;">
             📥 下载置顶大图 (1024x500)
           </a>
         </div>
@@ -373,90 +373,48 @@
   <script>
     const COPY_DATA = {
       zh: {
-        title: "TimeFlow - 时间打卡与行程记录",
-        shortDesc: "极简优雅的时间打卡工具。轻触秒级记录途经点，智能生成行程时间轴与通勤耗时规律。",
+        title: "TimeFlow 时光流 · 专注与行程记录",
+        shortDesc: "用番茄钟安排专注，沿常用路线打卡。在每日时间轴回看一天，用每周报告了解时间变化。",
         category: "效率 / 生产应用 (Productivity)",
-        tags: "时间管理, 打卡, 通勤记录, 效率, 路线轨迹",
-        fullDesc: `TimeFlow（时光流）是一款专为追求高效、注重生活节奏与时间感知的人群打造的极简打卡与行程记录工具。
+        tags: "时间管理, 专注计时, 行程记录, 通勤, 每周报告",
+        fullDesc: `今天花了多久学习？这周通勤时间变了吗？TimeFlow 把专注和出行记录放在同一条时间轴上。打开「统计」中的「回顾」，就能从一周的变化看到某一天的具体记录。
 
-摒弃复杂繁琐的社交功能与多余交互，TimeFlow 坚持「数据全本地存储、秒级极速记录、优雅流体视觉」的核心设计哲学，让每一次停留与出发都自然、轻盈、井井有条。
+为一件事留出时间
+写下目标，选择工作、学习等分类，设好时长就能看到预计结束时间。按住表盘上下滑动即可调整时长。临时有事时可以暂停，专注满一分钟后，即使提前结束也能选择保留已完成的时间。
 
-━━━━━━━━━━━━━━━━━━━━━━━━━━━
-✨ 核心功能特性
-━━━━━━━━━━━━━━━━━━━━━━━━━━━
+常走的路，保存一次就够了
+把历史行程保存为常用路线，或按自己的习惯添加站点和交通方式。到站轻点打卡，遇到变化可以跳站或临时加站。点错了，五秒内可以撤销。
 
-【极简打卡 · 顺畅无感】
-• 动效反馈：居中动态水波纹主按钮，轻触秒级乐观入库，坐标与地名后台异步竞速解析。
-• 一步完结：长按主按钮（>500ms）一步记录终点并完结行程，无需二次弹窗打扰；90分钟自适应超时断程兜底。
-• 9 大出行方式：覆盖步行、骑行、自驾、打车、地铁、公交、高铁、飞机、轮渡全场景，平滑滚动胶囊栏自动居中记忆。
+按时间回看一天
+每日时间轴按记录时间排列行程和专注。点开行程查看沿途站点。路上也可以专注，两类时长分别统计，避免把重叠的时间相加。
 
-【补记打卡 · 弱网无忧】
-• 智能时间偏移：忘打卡无须慌张，自如选择「刚刚/5分前/15分前/30分前/1小时前」补录打卡。
-• 常用地点快选：地下车库、电梯间弱网离线环境下，自动提取历史常去高频地点 Chip，一触即录。
+从周报找到变化
+在专注和出行之间切换，点选柱图中的日期查看当天记录。数据充足时，可以了解某个专注分类的时长变化，或比较有出行记录的日子里平均每天花在路上的时间。
 
-【今日时间轴 · 行程成链】
-• 流体卡片设计：打卡点按行程自动归组，起点、途径点与终点清晰明了。
-• 耗时一览：各路段位移时间与全程累计用时即时计算，支持一键在地图上查看空间轨迹。
-• 灵活纠错：支持就地重命名地点、纠正出行方式或删除误触记录。
-
-【耗时规律 · 深度洞察】
-• A→B 通勤查询：智能分析任意两个常用地点之间的典型耗时、历史分布与时段规律。
-• 常见路段盘点：自动汇总你最常跑的高频通勤路线，出门前精准预估到达时间。
-• 数据总览：打卡总数、已探明路线与常去地点多维统计，掌控你的出行全貌。
-
-【隐私至上 · 本地安全】
-• 本机存储：打卡、行程和专注记录保存在手机上，无需注册 TimeFlow 账号。
-• 导出与恢复：备份采用可直接阅读的明文 JSON，导入前可预览合并与覆盖的影响。
-• 可选云端副本：上传到自己的 WebDAV 空间。换机时从网盘下载 JSON，再导入应用。
-
-━━━━━━━━━━━━━━━━━━━━━━━━━━━
-🔒 隐私与权限说明
-━━━━━━━━━━━━━━━━━━━━━━━━━━━
-• 位置信息（ACCESS_FINE_LOCATION）：仅在您主动轻触打卡或启动补位时获取单次前台坐标，TimeFlow 绝不在后台静默追踪您的实时位置，亦不会将您的行踪上传至任何第三方服务器。
-• 隐私政策公开页：https://chonggao9.github.io/timeflow/privacy.html`
+记录保存在本机
+无需注册 TimeFlow 账号。支持九种语言、浅色和深色外观。可将记录导出为明文 JSON 备份，或选择上传到自己的 WebDAV 空间。备份可能包含地点和笔记，请妥善保管。导入前可以预览，再选择合并或覆盖。`
       },
       en: {
-        title: "TimeFlow: Milestone Tracker",
-        shortDesc: "Minimalist time tracking & trip logger. One-tap check-in with fluid insights.",
+        title: "TimeFlow: Focus & Travel",
+        shortDesc: "Track focus time and trips. Review your day and compare weeks.",
         category: "Productivity",
-        tags: "Time Tracker, Productivity, Commute, Travel, Habit Tracker",
-        fullDesc: `TimeFlow is a minimalist, elegant milestone tracker and trip timeline logger designed for those who value clarity, productivity, and personal rhythm.
+        tags: "Time management, Focus timer, Travel, Commuting, Weekly reports",
+        fullDesc: `How much time did you spend studying today? Did your commute take longer this week? TimeFlow puts your focus sessions and trips on one timeline. Open Review in Stats to go from a weekly pattern to the records behind it.
 
-With zero ads, zero accounts, and 100% local-first data storage, TimeFlow turns your daily commutes and travels into a beautiful, fluid stream of memories and insights.
+Make time for one task
+Set a goal, choose a category like Work or Study, and see when your session will end. Press and slide on the timer to adjust the duration. Pause when you need to, or finish early and keep the time you logged after the first minute.
 
-━━━━━━━━━━━━━━━━━━━━━━━━━━━
-✨ KEY FEATURES
-━━━━━━━━━━━━━━━━━━━━━━━━━━━
+Save your usual routes
+Turn a past trip into a saved route or add stops and travel modes yourself. Tap to check in at each stop. Skip a stop or add a detour when plans change. If you tap by mistake, you have five seconds to undo a check-in.
 
-【Instant One-Tap Check-In】
-• Dynamic Haptic Feel: Vibrant water-ripple button. Tap once to log your milestone in milliseconds.
-• One-Step Trip End: Long-press (>500ms) to mark destination and close the trip without friction.
-• 9 Travel Modes: Walk, Bike, Drive, Taxi, Subway, Transit, Train, Flight, and Boat with intelligent memory carousel.
+Look back at your day
+See trips and focus sessions in chronological order. Open a trip to review its stops. If you study on the train, your focus and travel times stay separate so you can see both without adding them together.
 
-【Smart Backfill & Offline Quick Chips】
-• Flexible Time Offset: Forgot to check in? Easily backfill stops with "Just now, 5m ago, 15m ago, 30m ago, or 1h ago".
-• Frequent Places Chips: Instant one-tap selection from frequent locations even with poor signal or offline.
+Compare your weeks
+Switch between focus and travel in your weekly report. Tap a day on the chart to see the details. With enough records, you can compare time spent on a focus category or see how your average travel time changed across days with trips.
 
-【Fluid Daily Timeline】
-• Auto-Linked Trips: Stops are seamlessly grouped into structured journeys with elapsed duration badges.
-• Interactive Map View: Inspect your journey path with milestone waypoints and duration overview.
-• In-Place Adjustments: Easily rename locations, switch travel modes, or delete accidental logs.
-
-【Commute Insights & Travel Patterns】
-• Point A → Point B Analysis: Query typical travel times, historical patterns, and rush-hour variations.
-• Frequent Routes: Discover your most frequent commuting corridors and predict arrival times accurately.
-• Milestone Stats: Comprehensive overview of total check-ins, unique places, and discovered paths.
-
-【Privacy by Design & Local Storage】
-• Local storage: Your check-ins, trips and focus sessions are stored on your device. No TimeFlow account is required.
-• Export and restore: Backups are readable, unencrypted JSON files. Preview what will change before merging or replacing records.
-• Optional WebDAV copies: Upload to your own WebDAV storage. Download the JSON file and import it on a new device.
-
-━━━━━━━━━━━━━━━━━━━━━━━━━━━
-🔒 PERMISSION & PRIVACY
-━━━━━━━━━━━━━━━━━━━━━━━━━━━
-• Location (ACCESS_FINE_LOCATION): Only accessed in the foreground when you tap check-in. TimeFlow NEVER performs silent background location tracking.
-• Privacy Policy: https://chonggao9.github.io/timeflow/privacy.html`
+Keep your records on your device
+No TimeFlow account is required. Choose from nine languages and light or dark themes. Export a backup or upload a copy to your own WebDAV storage. Backups are unencrypted JSON files and may include locations and notes. Keep them somewhere safe. Preview the changes before merging or replacing records.`
       }
     };
 
@@ -464,6 +422,9 @@ With zero ads, zero accounts, and 100% local-first data storage, TimeFlow turns 
 
     function renderCopy() {
       const d = COPY_DATA[currentLang];
+      const feature = '2.1.0/' + (currentLang === 'zh' ? 'zh-CN' : 'en-US') + '/feature-1024x500.png';
+      document.getElementById('featureGraphicImg').src = feature;
+      document.getElementById('featureDownload').href = feature;
       const container = document.getElementById('copyContainer');
       container.innerHTML = `
         <div class="copy-item">

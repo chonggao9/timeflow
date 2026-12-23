@@ -25,7 +25,7 @@
 | 构建版本、依赖和命令在哪里维护？ | [Expo 配置](../app.json)、[地图配置](../app.config.js)、[包清单](../package.json)、[依赖锁](../package-lock.json) |
 | 图标、启动页和商店图片如何更新？ | [品牌资源与截图](guides/google-play.md#品牌资源与截图)、[品牌资源测试](../tests/brand-assets.test.cjs) |
 | 怎样构建、验签和更新？ | [Android 与 Google Play](guides/google-play.md) |
-| 如何核对商店文案？ | [商店预览](../store_assets/store_listing_preview.html)和[发布说明](../release_notes.txt)需按候选提交复核，上架状态以 Play Console 为准 |
+| 如何核对商店文案？ | [商店预览](../store_assets/store_listing_preview.html)、[2.1.0 双语素材](../store_assets/2.1.0/README.md)和[发布说明](../release_notes.txt)需按候选提交复核，上架状态以 Play Console 为准 |
 | 隐私说明在哪里？ | [隐私政策](../privacy.html) |
 
 ## 如何维护

@@ -1,0 +1,20 @@
+TimeFlow: Focus & Travel
+
+Track focus time and trips. Review your day and compare weeks.
+
+How much time did you spend studying today? Did your commute take longer this week? TimeFlow puts your focus sessions and trips on one timeline. Open Review in Stats to go from a weekly pattern to the records behind it.
+
+Make time for one task
+Set a goal, choose a category like Work or Study, and see when your session will end. Press and slide on the timer to adjust the duration. Pause when you need to, or finish early and keep the time you logged after the first minute.
+
+Save your usual routes
+Turn a past trip into a saved route or add stops and travel modes yourself. Tap to check in at each stop. Skip a stop or add a detour when plans change. If you tap by mistake, you have five seconds to undo a check-in.
+
+Look back at your day
+See trips and focus sessions in chronological order. Open a trip to review its stops. If you study on the train, your focus and travel times stay separate so you can see both without adding them together.
+
+Compare your weeks
+Switch between focus and travel in your weekly report. Tap a day on the chart to see the details. With enough records, you can compare time spent on a focus category or see how your average travel time changed across days with trips.
+
+Keep your records on your device
+No TimeFlow account is required. Choose from nine languages and light or dark themes. Export a backup or upload a copy to your own WebDAV storage. Backups are unencrypted JSON files and may include locations and notes. Keep them somewhere safe. Preview the changes before merging or replacing records.

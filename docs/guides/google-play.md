@@ -19,7 +19,7 @@
 | `python -B scripts/generate_splash.py` | [透明启动标志](../../assets/splash.png) |
 | `node --test tests/brand-assets.test.cjs` | 图标尺寸、配色、透明区域和自适应图标安全区 |
 
-变更图标或启动资源后，在独立目录重新执行 Expo Android 预构建并安装候选包，按[品牌与启动验收](../specs/ui-ux.md#品牌与启动验收)检查。打开[商店预览](../../store_assets/store_listing_preview.html)，核对图标、单独维护的[置顶图](../../store_assets/feature_graphic_1024x500.jpg)和中英文文案。宣传截图需从候选包分别采集中英文真机画面，上传前检查个人信息和位置数据。
+变更图标或启动资源后，在独立目录重新执行 Expo Android 预构建并安装候选包，按[品牌与启动验收](../specs/ui-ux.md#品牌与启动验收)检查。打开[商店预览](../../store_assets/store_listing_preview.html)，核对图标、单独维护的[双语置顶图与平板设计稿](../../store_assets/2.1.0/README.md)和中英文文案。宣传截图需从候选包分别采集中英文真机画面，上传前检查个人信息和位置数据。
 
 ## 定位与地图配置
 
@@ -47,6 +47,21 @@ AAB 生成后复制到根目录并输出 SHA-256，上传前继续以下检查�
 - 在测试轨道验证旧版本升级、数据保留、专注通知、打卡和恢复。未通过项记录到[任务池](../backlog.md)。
 
 ## 本地验收记录
+
+### 2.1.0（38）候选包
+
+基于 `1f4a7fd` 同步 Expo、npm 清单和锁文件版本，包含回顾日期调整。包名 `com.chonggao.timeflow`，最低 SDK 24，目标 SDK 36。用户确认此前 Play 最大版本代码不超过 37。本地构建成功，尚未上传或发布。
+
+| 产物 | SHA-256 |
+| --- | --- |
+| `TimeFlow-2.1.0-38.aab` | `38c0de92756e838d9988d1bfede5c68fe7d74f70dab9620962bc413d91bbb90e` |
+| `TimeFlow-2.1.0-38.apk` | `7a25b20186355377943cd08f3786d470c34ef288f13a1b2b1777b50684156941` |
+
+- APK 与 AAB 的包名、版本、地图配置和 Hermes 包已核对。两份签名与上一版测试包一致。bundletool 结构校验、16 KB 对齐及 64 位原生库检查通过。
+- jarsigner 验签通过，提示自签名证书链、无时间戳、文件属性及流式读取差异。通过 JarFile 逐项读取并确认 1,339 个非 META-INF 文件均有签名。仍需与 Play Console 上传证书比对。
+- [中英文商店资料](../../store_assets/2.1.0/README.md)已归档。托管 CI、内部轨道升级和设备验收见[任务池](../backlog.md)。APK、AAB 和交付压缩包仅保留在本地。
+
+### 2.0.0（37）历史验收
 
 2026-12-23 用户确认 `timeflow-v2.0.0-37-stability.apk` 整体验收通过。包名 `com.chonggao.timeflow`，版本 2.0.0（37），签名与上一验收包一致。SHA-256 为 `641b86fcd714a504008393db87d3cc3f5a185a8b37c4401dcb22bd1a65e7401a`。
 

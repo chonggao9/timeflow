@@ -1,23 +1,19 @@
 ========================================
-TimeFlow v2.0.0 Release Notes (Google Play - versionCode: 37)
+TimeFlow v2.1.0 Release Notes (Google Play - versionCode: 38)
 ========================================
 
 【简体中文 (zh-CN)】
-v2.0.0 更新说明：
-• 调整各页面的字号和间距，弹窗更紧凑，支持系统字体缩放。
-• 行程小票精简起终点显示，明细保留完整地址，常规竖屏下操作按钮始终可见。
-• 专注可按住表盘上下滑动调时长。提前结束并保存只计时长，不计完整番茄。
-• 出行支持站点间补记、同日改时和打卡后五秒内撤销。
-• 统计可按月历日期查看明细，专注和出行历史支持搜索与筛选。
-• 分别查看本机备份和 WebDAV 上传结果，导入前可预览。
-• 支持九种语言。已移除 Android 桌面小组件。
+v2.1.0 更新说明：
+• 在统计页轻点「回顾」，用每日时间轴查看专注和出行记录。
+• 每周报告可切换专注和出行，查看时间分布和个人洞察，点选日期即可回看当天。
+• 将历史行程保存为常用路线，或手动创建路线。按站打卡，途中也能跳站或临时加站。
+• 专注时可查看预计结束时间，提前结束时可选择保留已完成的时间。
+• 更新浅色和深色界面，优化大字号下的日期排版，修复打卡时页面下移的问题。
 
 【English (en-US)】
-v2.0.0 What's New:
-• More compact text, spacing and dialogs with system font scaling.
-• Trip receipts keep full addresses in the details and actions visible in portrait on standard screens.
-• Hold and slide the dial to set focus time. Saved early finishes count toward time only.
-• Add missed stops, edit times within a day and undo check-ins within five seconds.
-• Explore daily details on the calendar and search both histories.
-• Check local backups and WebDAV uploads separately. Preview files before import.
-• Nine languages supported. Android home screen widgets removed.
+v2.1.0 What's New:
+• Open Review in Stats to see focus sessions and trips on a daily timeline.
+• Switch between focus and travel in weekly reports for personal insights. Tap a day to explore it.
+• Save a past trip as a route or create one. Check in at each stop, skip stops or add new ones along the way.
+• See when a focus session will end and choose to keep time logged if you finish early.
+• Refreshed light and dark themes, improved date layouts for large text and fixed a screen jump during check-in.
