@@ -1,4 +1,8 @@
 {
+  "privacy_readFailed": "プライバシー設定を読み込めません。もう一度お試しください。",
+  "pomodoro_savePending": "タイマーの状態が未保存です。進捗を失わないようアプリを閉じる前に再試行してください。",
+  "restore.confirmMerge": "統合して復元",
+  "restore.confirmReplace": "上書きして復元",
   "home_loadFailed": "ホームのデータを読み込めませんでした",
   "backup_largeFile": "約 {size} MiB のファイルです。読み込みに時間とメモリを要します。続けますか？",
   "map_coverage": "全 {total} 地点中 {n} 地点の位置を取得。連続して位置を取得できた地点間のみ距離を計算します。",
@@ -183,7 +187,6 @@
   "restore.modeMergeBody": "現在のデータを残し、不足している{n}件を追加します。後から削除した記録も戻ることがあります。",
   "restore.modeMergeBodyNone": "追加する記録はありません。",
   "restore.safeNote": "復元前に現在のデータが自動でバックアップされます。復元後はワンタップで元に戻せます。",
-  "restore.confirm": "復元",
   "restore.running": "復元中…",
   "restore.runningSub": "アプリを閉じないでください",
   "restore.doneTitle": "復元完了",

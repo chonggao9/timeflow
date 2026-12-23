@@ -12,6 +12,7 @@
 | 新增界面如何设计与验收？ | [界面与交互规范](specs/ui-ux.md) |
 | 打卡如何获取位置？ | [定位规格](specs/location.md) |
 | 如何换机、重传、恢复或撤销？ | [备份规格与验收用例](specs/backup.md) |
+| 稳定性修复和验收结果在哪里？ | [修复范围](changes/stability/proposal.md)、[验证记录](changes/stability/progress.md) |
 | 数据安全与备份可靠性验证到了哪一步？ | [兼容与故障验证](changes/data-safety/progress.md)、[大包测量基线](changes/data-safety/measurements.md) |
 | 如何逐项切换专注、出行、快照和备份仓储？ | [仓储发布与回退](changes/backup/repository-rollout.md) |
 | 如何分步启用或回退恢复优化？ | [开关与放行条件](changes/backup/restore-rollout.md) |

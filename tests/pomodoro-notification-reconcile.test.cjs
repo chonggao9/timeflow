@@ -57,3 +57,18 @@ test('暂停和延长都会摘下旧通知，后续操作不会误复用过期�
   assert.equal(extended.endAt, running.endAt + 300_000);
   assert.equal(extended.notifId, null);
 });
+
+test('到期写失败仍保留收获，恢复后只结算一次', async t => {
+  const fx = fixture(t, async state => state);
+  const running = await store.saveState(engine.start(engine.createState(), Date.now(), 'B'));
+  const io = { getItem: async () => JSON.stringify(running), setItem: async () => { throw Error('full'); } };
+  store.__useStorage(io);
+  const result = await fx.api.settleAndPersist(running.endAt);
+  assert.equal(result.pendingWrite, true);
+  assert.equal(result.harvested.sessionId, 'B');
+  io.setItem = async (_, value) => { io.getItem = async () => value; };
+  await store.retryPendingState();
+  const again = await fx.api.settleAndPersist(running.endAt + 1);
+  assert.equal(again.harvested, null);
+  assert.equal(again.state.pendingHarvests.length, 1);
+});

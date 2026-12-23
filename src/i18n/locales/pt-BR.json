@@ -1,4 +1,8 @@
 {
+  "privacy_readFailed": "Não foi possível ler sua escolha de privacidade. Tente novamente.",
+  "pomodoro_savePending": "O cronômetro não foi salvo. Tente novamente antes de fechar o app para não perder o progresso.",
+  "restore.confirmMerge": "Mesclar",
+  "restore.confirmReplace": "Substituir dados",
   "home_loadFailed": "Falha ao carregar os dados do início",
   "backup_largeFile": "Este arquivo de cerca de {size} MiB pode demorar para abrir e consumir muita memória. Continuar?",
   "map_coverage": "{n} de {total} paradas localizadas. A distância inclui apenas paradas consecutivas localizadas.",
@@ -183,7 +187,6 @@
   "restore.modeMergeBody": "Mantenha os dados atuais e adicione os {n} registros ausentes. Registros que você excluiu depois podem reaparecer.",
   "restore.modeMergeBodyNone": "Não há registros a adicionar.",
   "restore.safeNote": "Antes da restauração, um backup automático dos dados atuais será criado. Você pode desfazer a restauração com um toque.",
-  "restore.confirm": "Restaurar",
   "restore.running": "Restaurando…",
   "restore.runningSub": "Não feche o app",
   "restore.doneTitle": "Restauração concluída",

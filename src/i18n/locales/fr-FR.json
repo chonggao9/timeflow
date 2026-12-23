@@ -1,4 +1,8 @@
 {
+  "privacy_readFailed": "Impossible de lire votre choix de confidentialité. Réessayez.",
+  "pomodoro_savePending": "Minuteur non enregistré. Réessayez avant de fermer l’application pour ne pas perdre votre progression.",
+  "restore.confirmMerge": "Fusionner",
+  "restore.confirmReplace": "Remplacer les données",
   "home_loadFailed": "Chargement des données d’accueil impossible",
   "backup_largeFile": "Ce fichier d’environ {size} Mio peut demander du temps et beaucoup de mémoire. Continuer ?",
   "map_coverage": "{n} arrêts localisés sur {total}. Seuls les trajets entre arrêts consécutifs localisés sont comptés.",
@@ -183,7 +187,6 @@
   "restore.modeMergeBody": "Conservez les données actuelles et ajoutez les {n} entrées manquantes. Les entrées supprimées par la suite peuvent réapparaître.",
   "restore.modeMergeBodyNone": "Aucune entrée à ajouter.",
   "restore.safeNote": "Vos données actuelles seront sauvegardées automatiquement avant la restauration. Vous pourrez l’annuler d’un geste.",
-  "restore.confirm": "Restaurer",
   "restore.running": "Restauration…",
   "restore.runningSub": "Ne fermez pas l’application",
   "restore.doneTitle": "Restauration terminée",

@@ -48,7 +48,11 @@ AAB 生成后复制到根目录并输出 SHA-256，上传前继续以下检查�
 
 ## 本地验收记录
 
-用户已确认签名 APK `timeflow-v2.0.0-37-review.apk` 整体验收通过。包名 `com.chonggao.timeflow`，版本 2.0.0（37），与上一版签名一致。文件 SHA-256 为 `69de26ad3042961c63a4a095ecfb027b956121faa6b7af715b87f37e41ffa864`。
+2026-12-23 用户确认 `timeflow-v2.0.0-37-stability.apk` 整体验收通过。包名 `com.chonggao.timeflow`，版本 2.0.0（37），签名与上一验收包一致。SHA-256 为 `641b86fcd714a504008393db87d3cc3f5a185a8b37c4401dcb22bd1a65e7401a`。
+
+本次在独立目录重新预构建，已核对 Google 地图配置、签名及包内 Hermes 文件。默认和七项开关全开两种配置下均通过 220 项测试，详见[稳定性专项](../changes/stability/progress.md)。本次未升版或上传商店。
+
+上一轮用户已确认签名 APK `timeflow-v2.0.0-37-review.apk` 整体验收通过。包名 `com.chonggao.timeflow`，版本 2.0.0（37），与上一版签名一致。文件 SHA-256 为 `69de26ad3042961c63a4a095ecfb027b956121faa6b7af715b87f37e41ffa864`。
 
 本地构建前审计通过，Node 测试 187 项通过。已核对 APK 中的 Google 地图配置、前台精确与近似定位权限，未申请后台定位。未记录设备型号和逐项测试结果，专项验收及托管 CI 见[任务池](../backlog.md)。此包未上传商店。
 

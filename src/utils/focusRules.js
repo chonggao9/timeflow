@@ -1,4 +1,7 @@
 // @ts-check
+import { translations } from '../i18n/translations.js';
+
+const legacyNames = new Set(Object.values(translations).map(dict => dict['home.unnamedFocus']));
 const UNNAMED_FOCUS_GOAL = '未命名专注';
 
 /** @param {string | null | undefined} goalName */
@@ -9,7 +12,7 @@ export function focusGoalGroup(goalName) {
 /** @param {string | null | undefined} name */
 export function isUnnamedFocus(name) {
   const value = name?.trim();
-  return !value || value === UNNAMED_FOCUS_GOAL || value.toLowerCase() === 'unnamed focus';
+  return !value || legacyNames.has(value) || value.toLowerCase() === 'unnamed focus';
 }
 
 /**

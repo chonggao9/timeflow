@@ -1,4 +1,8 @@
 {
+  "privacy_readFailed": "Datenschutzauswahl konnte nicht geladen werden. Bitte erneut versuchen.",
+  "pomodoro_savePending": "Timer nicht gespeichert. Vor dem Schließen erneut versuchen, damit der Fortschritt erhalten bleibt.",
+  "restore.confirmMerge": "Zusammenführen",
+  "restore.confirmReplace": "Daten ersetzen",
   "home_loadFailed": "Startseite konnte nicht geladen werden",
   "backup_largeFile": "Die Datei ist etwa {size} MiB groß. Das Lesen kann Zeit und viel Speicher benötigen. Fortfahren?",
   "map_coverage": "{n} von {total} Stopps geortet. Nur Abstände zwischen aufeinanderfolgenden georteten Stopps zählen.",
@@ -183,7 +187,6 @@
   "restore.modeMergeBody": "Aktuelle Daten behalten und {n} fehlende Einträge ergänzen. Später gelöschte Einträge können wieder erscheinen.",
   "restore.modeMergeBodyNone": "Keine fehlenden Einträge.",
   "restore.safeNote": "Deine aktuellen Daten werden vor der Wiederherstellung automatisch gesichert. Du kannst den Vorgang mit einem Tipp rückgängig machen.",
-  "restore.confirm": "Wiederherstellen",
   "restore.running": "Wiederherstellung läuft…",
   "restore.runningSub": "Bitte schließe die App nicht",
   "restore.doneTitle": "Wiederherstellung abgeschlossen",

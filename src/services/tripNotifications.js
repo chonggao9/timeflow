@@ -65,7 +65,7 @@ export function cancelTripReminder() {
 
 export function scheduleTripReminder(title, body) {
   return enqueue(async () => {
-    const id = await getCurrentTripId();
+    const id = await getCurrentTripId({ readOnly: true });
     if (!id) return null;
     const records = await getTodayRecords();
     const last = records.filter(row => row.tripId === id).pop();

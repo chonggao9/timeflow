@@ -48,7 +48,8 @@ test('恢复冲突后保留来源供重新预览，成功后释放来源仍能�
         assert.ok(active());
         return { tables: {} };
       },
-      async restoreFromPackage() {
+      async restoreFromPackage(pkg, mode) {
+        assert.equal(mode, 'merge');
         return ++attempts === 1 ? { code: 'CONFLICT' } : { ok: true, safeName: 'safe', safeFingerprint: 'fp' };
       },
       async undoRestore(...args) {
@@ -61,6 +62,7 @@ test('恢复冲突后保留来源供重新预览，成功后释放来源仍能�
     i = 0;
     function find(node) {
       if (Array.isArray(node)) return node.map(find).find(Boolean);
+      if (node?.props?.value === 'merge' && label === 'merge') return node.type(node.props).props;
       if (node?.type === 'btn' && node.props.label === translate('en', label)) return node.props;
       if (node?.props) return find(node.props.children);
     }
@@ -68,11 +70,12 @@ test('恢复冲突后保留来源供重新预览，成功后释放来源仍能�
   }
   for (let attempt = 0; attempt < 2; attempt++) {
     assert.equal(props.source, source);
-    button('restore.confirm');
+    button(attempt ? 'restore.confirmMerge' : 'restore.confirmReplace');
     const cleanup = effect();
-    assert.ok(button('restore.confirm').disabled);
+    assert.ok(button(attempt ? 'restore.confirmMerge' : 'restore.confirmReplace').disabled);
     await Promise.resolve();
-    await button('restore.confirm').onPress();
+    if (!attempt) button('merge').onPress();
+    await button('restore.confirmMerge').onPress();
     cleanup();
   }
   assert.equal(props.source.pkg, null);
@@ -211,7 +214,7 @@ test('统计失败隐藏旧数值并支持重试，批量改名核对范围、�
   const pending = submit();
   assert.equal(dialog().busy, true);
   await Promise.all([pending, submit()]);
-  assert.deepEqual(writes, [['Read', 'Study']]);
+  assert.deepEqual(writes, [['Read', 'Study', 'v2', 2]]);
   assert.equal(field().value, 'Study');
   revision = 'v3';
   result = { ...result, revision, focusSessions: result.focusSessions.slice(0, 1) };
@@ -295,4 +298,14 @@ test('仅修改专注分类不改任务名，清空任务名不写入分类文�
   assert.deepEqual(focusEditPatch(original, 'study', '   '), { goalName: null });
   assert.deepEqual(focusEditPatch(original, 'study', ' Writing '), { goalName: 'Writing' });
   assert.deepEqual(focusEditPatch(original, 'study', 'Reading'), {});
+});
+
+test('九种历史占位名切换语言时识别，普通名称保持原样', () => {
+  const { isUnnamedFocus } = require('../src/utils/focusRules.js');
+  const { translations } = require('../src/i18n/translations.js');
+  for (const lang of Object.keys(translations)) {
+    const name = translate(lang, 'home.unnamedFocus');
+    assert.ok(isUnnamedFocus(name), lang);
+    assert.ok(!isUnnamedFocus(name + ' 2'));
+  }
 });

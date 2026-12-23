@@ -89,6 +89,7 @@ test('快速暂停再继续时晚到的持久化和暂停提醒都不能生效',
     '../../pomodoro/settle': { reconcileEndNotification: state => state.running
       ? { ...state, notifId: 'running' } : new Promise(resolve => { resolvePause = resolve; }) },
     '../../pomodoro/notifications': {
+      clearScheduledPauses: async () => {},
       schedulePauseReminder: () => new Promise(resolve => { resolveReminder = resolve; }),
       cancelPauseReminder: id => cancelled.push(id),
     },
@@ -98,6 +99,7 @@ test('快速暂停再继续时晚到的持久化和暂停提醒都不能生效',
   const pause = session.persistEngine({ running: false });
   assert.equal(ref.current.running, false);
   const reminder = session.remindIfPaused();
+  await new Promise(resolve => setImmediate(resolve));
   session.clearPauseReminder();
   await session.persistEngine({ running: true });
   resolvePause({ running: false });
@@ -205,4 +207,86 @@ test('声音尚未加载就暂停时不播放，停止失败仍卸载', async ()
   } });
   await pending;
   assert.deepEqual([played, unloaded], [0, 1]);
+});
+
+test('恢复或撤销后重读出行方式，迟到的结果不能覆盖主动选择', async () => {
+  let resolve, mode;
+  const { HomeDataProvider } = loadWithAdapters('src/screens/home/HomeData.js', {
+    react: { ...react, useState: initial => [initial, v => { mode = v; }] },
+    'react/jsx-runtime': { jsx: (_, props) => props }, 'react-native': {},
+    '@react-navigation/native': {}, '../../i18n/LanguageContext': { useI18n: () => ({}) },
+    '../../storage/store': { getLastMode: () => new Promise(done => { resolve = done; }) },
+  });
+  const home = HomeDataProvider({}).value;
+  const first = home.reloadMode();
+  resolve('car');
+  await first;
+  assert.equal(mode, 'car');
+  const second = home.reloadMode();
+  home.setMode('walk');
+  resolve('car');
+  await second;
+  assert.equal(mode, 'walk');
+});
+
+test('隐私状态读写失败均不放行业务，重试同意后才放行', async () => {
+  let value, load, readError = true, writeError = true;
+  const { usePrivacyConsent } = loadWithAdapters('src/usePrivacyConsent.js', {
+    react: { ...react, useEffect: fn => { load = fn; },
+      useState: () => [value, next => { value = next; }] },
+    '@react-native-async-storage/async-storage': {
+      getItem: async () => { if (readError) throw Error('read'); return null; },
+      setItem: async (key, saved) => {
+        assert.equal(key, 'timeflow_privacy_agreed');
+        assert.equal(saved, '1');
+        if (writeError) throw Error('write');
+      },
+    },
+  });
+  const gate = usePrivacyConsent();
+  load();
+  await new Promise(resolve => setImmediate(resolve));
+  assert.equal(value, 'failed');
+  readError = false;
+  await gate.reload();
+  assert.equal(value, 'required');
+  await gate.agree();
+  assert.equal(value, 'writeFailed');
+  writeError = false;
+  await gate.agree();
+  assert.equal(value, 'agreed');
+});
+
+test('恢复弹层打开时回前台不触发行程归档和补位，退出后正常加载', async () => {
+  let reads = 0;
+  const { HomeDataProvider } = loadWithAdapters('src/screens/home/HomeData.js', {
+    react, 'react/jsx-runtime': { jsx: (_, props) => props }, 'react-native': {},
+    '@react-navigation/native': {}, '../../i18n/LanguageContext': { useI18n: () => ({}) },
+    '../../storage/store': { getCurrentTripId() { reads++; }, readHomeSnapshot: () => ({ today: [1] }) },
+  });
+  const home = HomeDataProvider({}).value;
+  home.restoring.current = true;
+  assert.deepEqual((await home.loadToday()).today, []);
+  assert.equal(reads, 0);
+  home.restoring.current = false;
+  assert.deepEqual((await home.loadToday()).today, [1]);
+  assert.equal(reads, 1);
+});
+
+test('暂停保存失败时提示、保留内存状态并清理旧结束通知', async () => {
+  let warned = 0;
+  const cancelled = [];
+  const { useFocusSession } = loadWithAdapters('src/components/pomodoro/useFocusSession.js', {
+    react,
+    '../../pomodoro/stateStore': { saveState: async () => { throw Error('full'); } },
+    '../../pomodoro/settle': {},
+    '../../pomodoro/notifications': { cancelEndNotification: async state => cancelled.push(state.notifId) },
+  });
+  const ref = { current: null };
+  const hook = useFocusSession(ref, () => ({}), () => warned++);
+  const paused = { running: false, notifId: null };
+  assert.equal(await hook.persistEngine(paused, { running: true, notifId: 'old' }), null);
+  assert.equal(warned, 1);
+  assert.equal(ref.current, paused);
+  assert.deepEqual(cancelled, ['old']);
 });

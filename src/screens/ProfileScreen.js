@@ -89,16 +89,12 @@ export default function ProfileScreen() {
   const [nicknameError, setNicknameError] = useState(false);
   const loadProfile = useCallback(async () => {
     const request = ++profileRequest.current;
-    try {
-      const [p, streak] = await Promise.all([getProfile(), getCheckInStreak()]);
-      if (request !== profileRequest.current) return;
-      setNickname(p?.nickname || '');
-      setStreakDays(streak);
-    } catch {
-      // 读取失败时保留上一次成功显示的资料，下一次聚焦重试。
-    }
+    const [p, streak] = await Promise.all([getProfile(), getCheckInStreak()]);
+    if (request !== profileRequest.current) return;
+    setNickname(p?.nickname || '');
+    setStreakDays(streak);
   }, []);
-  useFocusEffect(useCallback(() => { loadProfile(); }, [loadProfile]));
+  useFocusEffect(useCallback(() => { loadProfile().catch(() => {}); }, [loadProfile]));
 
   const persistNickname = async () => {
     if (saving.current) return;
@@ -375,7 +371,7 @@ export default function ProfileScreen() {
         onClose={() => {
           setShowDataBackup(false);
           // 恢复/清空/撤销后连续天数可能已变化：返回时重新加载
-          loadProfile();
+          loadProfile().catch(() => {});
         }}
       />
     </Scene>

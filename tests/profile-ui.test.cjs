@@ -53,7 +53,7 @@ test('我的页面重新聚焦刷新天数，昵称失败保留输入，检查�
     '../i18n/LanguageContext': { useI18n: () => ({ lang: 'en', t: (key, p) => p?.n ?? key }) },
     '../backup/useBackupOverview': { useBackupOverview: () => ({}) },
     '../components/backup/BackupStatusCard': {}, './PrivacyAgreement': {}, './DataBackupScreen': {},
-    '../utils/location': {}, '../storage/store': { getCheckInStreak: async () => days },
+    '../utils/location': {}, '../storage/store': { getCheckInStreak: async () => { if (days < 0) throw Error('read'); return days; } },
     '../storage/profile': {
       getProfile: async () => ({ nickname: 'Old' }),
       saveProfile: async p => { if (++writes === 1) throw Error('full'); return p; },
@@ -72,6 +72,10 @@ test('我的页面重新聚焦刷新天数，昵称失败保留输入，检查�
     visit(Screen());
     return nodes;
   }
+  cursor = 0;
+  const reload = Screen().props.children.find(node => node?.props?.onReload).props.onReload;
+  days = -1;
+  await assert.rejects(reload(), /read/);
   render();
   for (days of [2, 3]) {
     focus();

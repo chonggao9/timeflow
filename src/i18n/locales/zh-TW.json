@@ -1,4 +1,8 @@
 {
+  "privacy_readFailed": "無法讀取隱私權同意狀態，請重試。",
+  "pomodoro_savePending": "計時狀態尚未儲存。請在關閉應用程式前重試，以免遺失進度。",
+  "restore.confirmMerge": "合併還原",
+  "restore.confirmReplace": "覆蓋還原",
   "home_loadFailed": "首頁資料載入失敗",
   "backup_largeFile": "檔案約 {size} MiB，讀取可能較慢且耗用較多記憶體。繼續嗎？",
   "map_coverage": "共 {total} 站，已定位 {n} 站。僅估算相鄰已定位站點間的距離。",
@@ -183,7 +187,6 @@
   "restore.modeMergeBody": "保留現在的資料，補回 {n} 條缺少的記錄。可能會補回你之後刪掉的記錄。",
   "restore.modeMergeBodyNone": "沒有需要補回的記錄。",
   "restore.safeNote": "還原前會自動備份當前資料，恢復後可以一鍵復原。",
-  "restore.confirm": "恢復",
   "restore.running": "正在恢復…",
   "restore.runningSub": "請不要關閉應用",
   "restore.doneTitle": "恢復完成",

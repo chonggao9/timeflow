@@ -50,7 +50,7 @@ flowchart LR
 | --- | --- | --- |
 | 行程、打卡、历史专注 | `storage/store.js` 管理 `timeflow.db` 的 `trips`、`records`、`focus_sessions`，页面通过其查询和写入接口访问 | 备份快照同时读取三表和数据库版本，恢复与清空在写事务内复核版本 |
 | 打卡与补位 | `services/quickCheckIn.js` 的 `quickCheckIn` 和 `fillCheckInLocation` | 前台单次定位和近期缓存补位共用位置写入与地名补全 |
-| 番茄当前轮次 | `pomodoro/engine.js` 定义状态转换，`stateStore.js` 管理持久化，`settle.js` 协调结算与通知 | 历史轮次状态继续经现有迁移读取。通知使用绝对结束时间。待确认结果由引擎保留，用户确认后以会话 ID 写入历史，重试不覆盖首次保存 |
+| 番茄当前轮次 | `pomodoro/engine.js` 定义状态转换，`stateStore.js` 管理持久化，`settle.js` 协调结算与通知 | 历史轮次状态继续经现有迁移读取。通知使用绝对结束时间。待确认结果由引擎保留，用户确认后以会话 ID 写入历史，重试不覆盖首次保存。写入失败时仅在进程内保留最新待存状态，重试成功前不能保证跨进程恢复。暂停提醒通过系统排期标记识别和清理 |
 | 偏好与外观 | `storage/profile.js`、`i18n/LanguageContext.js`、`theme/ThemeContext.js` | [语言匹配](../src/i18n/languages.js)由应用和通知共用。[Apple 主题](../src/theme.js)提供明暗色与专注沉浸模式，历史皮肤键仅用于备份往返 |
 | 备份、恢复和凭证 | `backup/format.js` 定义格式，`plan.js` 定义保留与合并策略，`restore.js` 管理安全副本和恢复，`state.js` 管理任务状态 | 文件与 WebDAV 是独立适配器。WebDAV 地址、账号和密码由 SecureStore 成组保存，备份偏好使用明确白名单 |
 | 洞察指标 | `utils/analytics.js`、`utils/stats.js` 和 `utils/dateUtils.js` | 调整前确认统计时间窗和口径 |
@@ -74,5 +74,6 @@ flowchart LR
 
 ## 修改前检查
 
+- [隐私同意状态](../src/usePrivacyConsent.js)控制业务导航挂载。出行方式由 HomeDataProvider 在启动、恢复和撤销时重读，主动选择使在途读取失效。专注批量改名在写事务内核对快照版本与影响条数。
 - [App.js](../App.js) 注册四个底栏路由。修改[入口映射](../src/linking.js)时，验证冷启动和通知跳转。`timeflow://focus` 到专注（Home），`timeflow://travel`、`timeflow://checkin` 和旧入口 `timeflow://Home?scene=travel` 到出行（Travel）。打开出行不会自动打卡。见[导航测试](../tests/navigation.test.cjs)。
 - 调整存储、计时或备份前查阅[决策记录](decisions/README.md)和[设备验证待办](backlog.md)。

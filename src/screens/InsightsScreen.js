@@ -65,7 +65,7 @@ export default function InsightsScreen({ navigation }) {
 
   const [tab, setTab] = useState('focus'); // 'focus' | 'travel'
   const [range, setRange] = useState('week'); // 'today' | 'week' | 'month' | 'all'
-  const [{ records, focusSessions }, setHistory] = useState({ records: [], focusSessions: [] });
+  const [{ records, focusSessions, revision }, setHistory] = useState({ records: [], focusSessions: [] });
   const [now, setNow] = useState(Date.now);
   const scopedRecords = useMemo(() => tab === 'travel' ? filterTravelRecords(records, range, now) : [],
     [tab, records, range, now]);
@@ -212,23 +212,24 @@ export default function InsightsScreen({ navigation }) {
     setRenameBusy(true);
     setRenameError(null);
     try {
-      if (await getDataRevision() !== loadedRevision.current) {
+      if (await getDataRevision() !== revision) {
         await loadData();
         setRenameError('backup_conflict');
         return;
       }
-      await renameFocusTask(renameFocusTarget, name);
+      await renameFocusTask(renameFocusTarget, name, revision, renameScope.total);
       notifyDataChanged();
       setRenameFocusTarget(null);
       setFocusDraftName('');
       await loadData();
-    } catch {
-      setRenameError('home.failBody');
+    } catch (error) {
+      if (error.code === 'CONFLICT') await loadData();
+      setRenameError(error.code === 'CONFLICT' ? 'backup_conflict' : 'home.failBody');
     } finally {
       renaming.current = false;
       setRenameBusy(false);
     }
-  }, [renameFocusTarget, renameScope.total, focusDraftName, t, loadData]);
+  }, [renameFocusTarget, renameScope.total, focusDraftName, revision, t, loadData]);
 
   const rangeOptions = [
     { key: 'today', label: t('insights.rangeToday') },

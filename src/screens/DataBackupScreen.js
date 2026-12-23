@@ -19,6 +19,7 @@ import { collectData } from '../backup/backup';
 import { buildCsv } from '../backup/csv';
 import { updateBackupState } from '../backup/state';
 import { scheduleTripReminder } from '../services/tripNotifications';
+import { useRestoreRefresh } from './home/HomeData';
 import { clearWithBackup } from '../backup/restore';
 import { Btn } from '../components/Controls';
 import HeroCard from '../components/backup/HeroCard';
@@ -58,10 +59,11 @@ export default function DataBackupScreen({ overview, visible, onReload, onClose 
   const prune = useMemo(() => planPrune(versions), [versions]);
   const starName = prune.starName;
 
+  const reloadMode = useRestoreRefresh(visible && !!restoreSrc);
   const refreshAfterChange = async () => {
     scheduleTripReminder(t('notification.tripReminderTitle'), t('notification.tripReminderBody'));
     try {
-      await Promise.all([onReload(), reloadLanguage(), reloadTheme()]);
+      await Promise.all([onReload(), reloadMode(), reloadLanguage(), reloadTheme()]);
       setRefreshFailed(false);
     } catch {
       setRefreshFailed(true);

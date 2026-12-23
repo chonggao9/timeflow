@@ -843,3 +843,36 @@ test('已写入的 V3 库可逐项关闭仓储再重新开启，设备凭据与�
     assert.deepEqual(await reload(flags).readBackupTables(), expected);
   }
 });
+
+for (const enabled of [false, true]) {
+  for (const method of ['replaceAllData', 'importRecords']) {
+    test(`过期行程提醒不影响撤销 ${method} enabled=${enabled}`, options, async t => {
+      const { store } = openFixture(t, '', { flags: { travel: enabled, backup: enabled, batchMerge: enabled, batchReplace: enabled } });
+      const reminders = loadWithAdapters('src/services/tripNotifications.js', {
+        'react-native': {}, 'expo-notifications': {}, '../storage/store': store,
+        '@react-native-async-storage/async-storage': { getItem: async () => null },
+      });
+      const old = await store.readBackupTables();
+      const ts = Date.now() - 86400000;
+      const rev = await store[method]({ trips: [{ id: 'a', startTs: ts, isActive: true }],
+        records: [{ id: 'r', timestamp: ts, tripId: 'a' }], focusSessions: [] }, old.revision);
+      await reminders.scheduleTripReminder('test', 'test');
+      assert.equal(await store.getBackupRevision(), rev);
+      await store.replaceAllData(old, rev);
+      assert.deepEqual((await store.readBackupTables()).records, []);
+    });
+  }
+  test(`改名事务拒绝过期版本和错误条数 enabled=${enabled}`, options, async t => {
+    const { store } = openFixture(t, '', { flags: { focus: enabled } });
+    const entry = { id: 'a', timestamp: 1, duration: 100, goalName: 'team' };
+    await store.saveFocusSession(entry);
+    const rev = await store.getDataRevision();
+    await store.saveFocusSession({ ...entry, id: 'b' });
+    await assert.rejects(store.renameFocusTask('team', 'new', rev, 1), { code: 'CONFLICT' });
+    const current = await store.getDataRevision();
+    await assert.rejects(store.renameFocusTask('team', 'new', current, 1), { code: 'CONFLICT' });
+    assert.equal(await store.getDataRevision(), current);
+    await store.renameFocusTask('team', 'new', current, 2);
+    assert.deepEqual((await store.getFocusHistory()).map(row => row.goalName), ['new', 'new']);
+  });
+}

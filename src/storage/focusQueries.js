@@ -1,4 +1,5 @@
 // @ts-check
+import { focusGoalGroup } from '../utils/focusRules.js';
 const FOCUS_COLS = 'id, timestamp, goal_name AS goalName, duration, category, note, partial';
 
 /** @typedef {Pick<import('../types').FocusSession, 'id'|'timestamp'|'goalName'|'duration'|'category'>} HistoryRow */
@@ -85,4 +86,20 @@ export function readFocusSessionsBetween(db, start, end) {
 export function focusValues(f) {
   return [f.id, f.timestamp, f.goalName ?? null, f.duration ?? 0, f.category ?? null,
     f.note ?? null, f.partial ? 1 : 0];
+}
+
+/** @param {import('expo-sqlite').SQLiteDatabase} db @param {string} group @param {string} goalName
+ * @param {string} [revision] @param {number} [count] */
+export async function renameFocusRows(db, group, goalName, revision, count) {
+  const conflict = () => Object.assign(new Error('CONFLICT'), { code: 'CONFLICT' });
+  if (revision != null) {
+    const row = await db.getFirstAsync('SELECT CAST(version AS TEXT) AS version FROM data_revision WHERE id = 1');
+    if (row?.version !== revision) throw conflict();
+  }
+  // SQLite trim 默认只去掉半角空格，显式对齐 focusGoalGroup 使用的 JS trim。
+  const spaces = '\t\n\v\f\r \u00a0\u1680\u2000\u2001\u2002\u2003\u2004\u2005\u2006\u2007\u2008\u2009\u200a\u2028\u2029\u202f\u205f\u3000\ufeff';
+  const result = await db.runAsync(`UPDATE focus_sessions SET goal_name = ?
+    WHERE trim(COALESCE(NULLIF(goal_name, ''), ?), ?) = ?`,
+    goalName, focusGoalGroup(null), spaces, group);
+  if (count != null && result.changes !== count) throw conflict();
 }

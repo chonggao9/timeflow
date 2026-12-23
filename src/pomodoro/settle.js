@@ -7,20 +7,20 @@ import { syncNotifications, cancelEndNotification } from './notifications.js';
 
 // 惰性结算：已结束则迁移状态并按版本落盘。
 // 返回 {state, harvested}；harvested 非空 = 本次调用完成了 focus 结算。
-// 冲突或存取失败时返回可读状态（harvested:null），
+// 版本冲突不结算，写失败保留内存收获并提示重试。
 // 未保存会话仍在 pendingHarvests 队列里，App 前台补显逻辑会消费。
 export async function settleAndPersist(now = Date.now()) {
   const state = await loadState(now);
   if (!isEnded(state, now)) return { state, harvested: null };
 
   const { state: next, harvested } = settle(state, now);
-  const result = await saveStateCAS(state.updatedAt, () => next);
-  if (!result.ok) {
+  const result = await saveStateCAS(state.updatedAt, () => next, true);
+  if (!result.ok && !result.pendingWrite) {
     return { state: result.state, harvested: null };
   }
   // 已排期的结束通知：到点 OS 自会弹出；结算后取消残留排期（如恢复时已超过 endAt）
   await cancelEndNotification(state);
-  return { state: result.state, harvested };
+  return { state: result.state, harvested, pendingWrite: result.pendingWrite };
 }
 
 /**

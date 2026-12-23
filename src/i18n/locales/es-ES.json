@@ -1,4 +1,8 @@
 {
+  "privacy_readFailed": "No se pudo leer tu decisión de privacidad. Vuelve a intentarlo.",
+  "pomodoro_savePending": "El temporizador no se ha guardado. Vuelve a intentarlo antes de cerrar la aplicación para no perder el progreso.",
+  "restore.confirmMerge": "Combinar",
+  "restore.confirmReplace": "Reemplazar datos",
   "home_loadFailed": "No se pudieron cargar los datos de inicio",
   "backup_largeFile": "Este archivo de unos {size} MiB puede tardar en leerse y consumir mucha memoria. ¿Continuar?",
   "map_coverage": "{n} de {total} paradas ubicadas. Solo se mide la distancia entre paradas consecutivas ubicadas.",
@@ -183,7 +187,6 @@
   "restore.modeMergeBody": "Conserva los datos actuales y añade los {n} registros que faltan. Podrían reaparecer registros que hayas eliminado después.",
   "restore.modeMergeBodyNone": "No falta ningún registro.",
   "restore.safeNote": "Antes de restaurar se crea una copia automática de los datos actuales. Puedes deshacer la restauración con un toque.",
-  "restore.confirm": "Restaurar",
   "restore.running": "Restaurando…",
   "restore.runningSub": "No cierres la aplicación",
   "restore.doneTitle": "Restauración completada",

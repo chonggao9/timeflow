@@ -5,7 +5,7 @@ import { SafeAreaProvider, useSafeAreaInsets } from 'react-native-safe-area-cont
 import { GestureHandlerRootView } from 'react-native-gesture-handler';
 import { Ionicons } from '@expo/vector-icons';
 import { StatusBar } from 'expo-status-bar';
-import { Alert, Platform, View, Text, Modal, TouchableOpacity, StyleSheet, BackHandler, ScrollView } from 'react-native';
+import { ActivityIndicator, Alert, Platform, View, Text, Modal, TouchableOpacity, StyleSheet, BackHandler, ScrollView } from 'react-native';
 import * as Clipboard from 'expo-clipboard';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import * as SplashScreen from 'expo-splash-screen';
@@ -16,6 +16,7 @@ import { HomeDataProvider } from './src/screens/home/HomeData';
 import { linking } from './src/linking';
 import InsightsScreen from './src/screens/InsightsScreen';
 import ProfileScreen from './src/screens/ProfileScreen';
+import { usePrivacyConsent } from './src/usePrivacyConsent';
 import PrivacyAgreement from './src/screens/PrivacyAgreement';
 import { translate } from './src/i18n/translations';
 import { languages, systemLang } from './src/i18n/languages';
@@ -133,17 +134,15 @@ function TabNavigator() {
   );
 }
 
-const PRIVACY_KEY = 'timeflow_privacy_agreed';
-
-function PrivacyModal({ visible, onAgree }) {
+function PrivacyModal({ status, onAgree }) {
   const { colors } = useTheme();
   const { t } = useI18n();
   const [showDoc, setShowDoc] = useState(false);
 
-  if (!visible) return null;
+  const failed = status === 'failed';
 
   return (
-    <Modal visible={visible} transparent animationType="fade" statusBarTranslucent>
+    <Modal visible transparent animationType="fade" statusBarTranslucent onRequestClose={() => showDoc ? setShowDoc(false) : BackHandler.exitApp()}>
       <View style={[privacyStyles.overlay, { backgroundColor: colors.scrim }]}>
         <ScrollView style={[privacyStyles.box, { backgroundColor: colors.card }]} contentContainerStyle={privacyStyles.body}>
             <Text style={[privacyStyles.title, { color: colors.textPrimary }]}>
@@ -163,6 +162,11 @@ function PrivacyModal({ visible, onAgree }) {
               </Text>
             </TouchableOpacity>
 
+            {(failed || status === 'writeFailed') && (
+              <Text accessibilityLiveRegion="polite" style={{ color: colors.warn }}>
+                {t(failed ? 'privacy_readFailed' : 'home.failBody')}
+              </Text>
+            )}
             <View style={privacyStyles.btnRow}>
               <TouchableOpacity
                 style={[privacyStyles.btn, { backgroundColor: colors.surfaceSecondary }]}
@@ -182,7 +186,7 @@ function PrivacyModal({ visible, onAgree }) {
                 activeOpacity={0.8}
               >
                 <Text style={[privacyStyles.btnText, { color: colors.onPrimary, fontWeight: '600' }]}>
-                  {t('privacy_agree')}
+                  {t(failed ? 'error_reload' : 'privacy_agree')}
                 </Text>
               </TouchableOpacity>
             </View>
@@ -255,19 +259,9 @@ const privacyStyles = StyleSheet.create({
 function AppInner() {
   const { t } = useI18n();
   const { isDark, colors } = useTheme();
-  const [privacyAgreed, setPrivacyAgreed] = useState(null); // null=检查中, false=待同意, true=已同意
+  const { status, agree, reload } = usePrivacyConsent();
+  const privacyAgreed = status === 'agreed';
   const updateCheckedRef = React.useRef(false);
-
-  useEffect(() => {
-    AsyncStorage.getItem(PRIVACY_KEY)
-      .then((val) => setPrivacyAgreed(val === '1'))
-      .catch(() => setPrivacyAgreed(true));
-  }, []);
-
-  const handleAgree = async () => {
-    await AsyncStorage.setItem(PRIVACY_KEY, '1');
-    setPrivacyAgreed(true);
-  };
 
   // 启动时检查新版本与触发自动备份（仅在用户同意隐私政策后执行一次，防止语言切换重弹）
   useEffect(() => {
@@ -316,10 +310,12 @@ function AppInner() {
     };
   }, [isDark, colors]);
 
+  if (status === 'loading') return <ActivityIndicator style={{ flex: 1 }} color={colors.primary} />;
+  if (!privacyAgreed) return <PrivacyModal status={status} onAgree={status === 'failed' ? reload : agree} />;
+
   return (
     <NavigationContainer theme={navTheme} linking={linking}>
       <HomeDataProvider tipsEnabled={privacyAgreed === true}><TabNavigator /></HomeDataProvider>
-      <PrivacyModal visible={privacyAgreed === false} onAgree={handleAgree} />
     </NavigationContainer>
   );
 }

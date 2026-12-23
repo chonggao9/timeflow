@@ -7,6 +7,7 @@ import {
   Text,
   StyleSheet,
   AppState,
+  Alert,
   Platform,
   BackHandler,
 } from 'react-native';
@@ -57,12 +58,13 @@ import {
   LONG_MS,
   isEnded,
   deriveDisplay,
+  pendingForDisplay,
   ackHarvest,
   addExtraMinutes,
   durationMs,
   MAX_PENDING_HARVESTS,
 } from '../pomodoro/engine';
-import { loadState, saveState } from '../pomodoro/stateStore';
+import { loadState, saveState, retryPendingState } from '../pomodoro/stateStore';
 import { reconcileEndNotification, settleAndPersist } from '../pomodoro/settle';
 import {
   ensureNotificationSetup,
@@ -305,7 +307,7 @@ export default function PomodoroTimer({
     }, 250);
 
     return () => clearInterval(timer);
-  }, [phase, durationMin]);
+  }, [phase, durationMin, t]);
 
   // 加载最近使用的任务名（最多 3 个，去重，最新排前）
   useEffect(() => {
@@ -356,6 +358,22 @@ export default function PomodoroTimer({
     return engineRef.current;
   }, [durationMin]);
 
+  const warningOpen = useRef(false);
+  const warnWriteFailure = useCallback(() => {
+    if (warningOpen.current) return;
+    warningOpen.current = true;
+    Alert.alert(t('home.failTitle'), t('pomodoro_savePending'), [
+      { text: t('common.cancel'), onPress: () => { warningOpen.current = false; } },
+      { text: t('dataBackup.btnRetry'), onPress: async () => {
+        warningOpen.current = false;
+        try {
+          await retryPendingState();
+          await syncEngineToUiRef.current?.();
+        } catch { warnWriteFailure(); }
+      } },
+    ]);
+  }, [t]);
+
   // 空闲态调时长 → 防抖写入 engine.focusMin
   useEffect(() => {
     if (!durationChosen.current || phase !== 'idle') return undefined;
@@ -365,12 +383,12 @@ export default function PomodoroTimer({
         if (phaseRef.current === 'idle' && !st.running && st.mode === 'focus' && st.focusMin !== durationMin) {
           const next = engineSetFocusMin(st, durationMin);
           engineRef.current = next;
-          await saveState(next);
+          await saveState(next).catch(warnWriteFailure);
         }
       } catch (e) {}
     }, 400);
     return () => clearTimeout(id);
-  }, [durationMin, phase, ensureEngine]);
+  }, [durationMin, phase, ensureEngine, warnWriteFailure]);
 
   const endNotificationTexts = useCallback((mode) => (
     mode === 'focus'
@@ -384,7 +402,7 @@ export default function PomodoroTimer({
         }
   ), [t]);
 
-  const { persistEngine, clearPauseReminder, remindIfPaused } = useFocusSession(engineRef, endNotificationTexts);
+  const { persistEngine, clearPauseReminder, remindIfPaused } = useFocusSession(engineRef, endNotificationTexts, warnWriteFailure);
 
   const showPendingHarvest = useCallback(harvest => {
     harvestedRef.current = harvest;
@@ -401,9 +419,12 @@ export default function PomodoroTimer({
   const syncEngineToUi = useCallback(async () => {
     let state = await ensureEngine();
     const original = state;
+    let harvested = null;
     try {
       const settled = await settleAndPersist(Date.now()); // 含惰性结算 + CAS 防双写
       if (engineRef.current !== original) return;
+      harvested = settled.harvested;
+      if (settled.pendingWrite) warnWriteFailure();
       state = await reconcileEndNotification(settled.state, endNotificationTexts(settled.state.mode));
     } catch (e) { /* 用内存态兜底 */ }
     if (engineRef.current !== original) return;
@@ -411,7 +432,8 @@ export default function PomodoroTimer({
 
     const now = Date.now();
     const d = deriveDisplay(state, now);
-    const hasPending = (state.pendingHarvests || []).length > 0;
+    const pending = pendingForDisplay(state, now, harvested);
+    if (d.status !== 'paused') clearPauseReminder();
 
     // 有活动/暂停会话：恢复用户偏好上下文（idle 时不动，避免覆盖用户在页面上的选择）
     if (d.running || d.status === 'paused') {
@@ -428,9 +450,9 @@ export default function PomodoroTimer({
       if (!ambientChosen.current && state.ambient) setAmbient(state.ambient);
     }
 
-    if (hasPending && phaseRef.current !== 'done') {
+    if (pending && phaseRef.current !== 'done') {
       // 补显收获页；手动保存才落库
-      showPendingHarvest(state.pendingHarvests[0]);
+      showPendingHarvest(pending);
       return;
     }
     if (d.running && d.mode === 'focus') {
@@ -446,7 +468,7 @@ export default function PomodoroTimer({
       // idle：不覆盖收获页（收获页由保存/关闭流程退出）
       setPhaseAndRef('idle');
     }
-  }, [ensureEngine, endNotificationTexts, durationMin, showPendingHarvest]);
+  }, [ensureEngine, endNotificationTexts, durationMin, showPendingHarvest, clearPauseReminder, warnWriteFailure]);
 
   syncEngineToUiRef.current = syncEngineToUi;
 
@@ -512,7 +534,7 @@ export default function PomodoroTimer({
     hapticImpact(Haptics.ImpactFeedbackStyle.Heavy);
     const now = Date.now();
     const totalSec = durationMin * 60;
-    const resolvedGoal = goalName.trim() || t('home.unnamedFocus');
+    const resolvedGoal = goalName.trim();
     if (goalName.trim()) {
       AsyncStorage.setItem(STORAGE_KEY_LAST_GOAL, goalName.trim()).catch(() => {});
     }
@@ -593,11 +615,12 @@ export default function PomodoroTimer({
     let harvested = null;
     try {
       const settled = await settleAndPersist(Date.now());
+      if (settled.pendingWrite) warnWriteFailure();
       state = settled.state;
       harvested = settled.harvested;
       engineRef.current = state;
     } catch (e) {}
-    const pending = harvested || (state && state.pendingHarvests || [])[0] || null;
+    const pending = state && pendingForDisplay(state, Date.now(), harvested);
     harvestedRef.current = pending;
     setIsSavingRecord(false);
     if (!pending) {
@@ -605,7 +628,7 @@ export default function PomodoroTimer({
       setPhaseAndRef('idle');
       if (state) setTimeLeftSec(state.focusMin * 60);
     }
-  }, [stopAmbientSound, clearPauseReminder]);
+  }, [stopAmbientSound, clearPauseReminder, warnWriteFailure]);
 
   // 休息到点：结算落盘（回 focus 待开始）
   const handleRestDone = useCallback(async () => {
@@ -617,7 +640,8 @@ export default function PomodoroTimer({
       if (feedbackTypeRef.current !== 'silent') {
         hapticNotify(Haptics.NotificationFeedbackType.Success);
       }
-      const { state } = await settleAndPersist(Date.now());
+      const { state, pendingWrite } = await settleAndPersist(Date.now());
+      if (pendingWrite) warnWriteFailure();
       engineRef.current = state;
       setTimeLeftSec(state.focusMin * 60);
     } catch (e) {
@@ -626,7 +650,7 @@ export default function PomodoroTimer({
     } finally {
       restDoneHandlingRef.current = false;
     }
-  }, []);
+  }, [warnWriteFailure]);
 
   const pauseFocus = useCallback(async () => {
     if (phaseRef.current !== 'running') return;
@@ -764,8 +788,7 @@ export default function PomodoroTimer({
     engineRef.current = next;
     const display = deriveDisplay(next, now);
     setTimeLeftSec(display.remainingSec);
-    await persistEngine(next, prev);
-    showToast(t('pomodoro.added5MinSuccess'));
+    if (await persistEngine(next, prev)) showToast(t('pomodoro.added5MinSuccess'));
   }, [showToast, persistEngine, t]);
 
   const lastRestBackPressRef = useRef(0);
@@ -805,11 +828,9 @@ export default function PomodoroTimer({
     const next = ackHarvest(st, h.sessionId);
     if (next !== st) {
       engineRef.current = next;
-      try {
-        await saveState(next);
-      } catch (e) {}
+      await saveState(next).catch(warnWriteFailure);
     }
-  }, []);
+  }, [warnWriteFailure]);
 
   // 手动保存：focus_sessions 唯一写入口径不变（数据来自结算快照 harvested）
   const saveFocusRecord = useCallback(async () => {
@@ -818,12 +839,12 @@ export default function PomodoroTimer({
     savingRef.current = true;
     setIsSavingRecord(true);
     try {
-      const currentGoal = h.goalName || goalName.trim();
+      const currentGoal = h.goalName?.trim() || '';
       const ok = await onSaveFocus({
         sessionId: h.sessionId || `focus-${h.startTs || h.endAt}`,
         timestamp: h.endAt || h.startTs || Date.now(),
         duration: h.durationSec,
-        goalName: currentGoal || t('home.unnamedFocus'),
+        goalName: currentGoal || null,
         category: h.category || categoryRef.current || 'study',
         note: '',
         partial: !!h.partial,
@@ -870,7 +891,7 @@ export default function PomodoroTimer({
       const now = Date.now();
       const prev = engineRef.current;
       const base = prev || createState({ focusMin: durationMin, now });
-      const currentGoal = goalName.trim() || t('home.unnamedFocus');
+      const currentGoal = goalName.trim();
       const prepared = {
         ...base,
         mode: 'focus',
@@ -909,9 +930,8 @@ export default function PomodoroTimer({
     const trimmed = runGoalDraft.trim();
     setGoalName(trimmed);
     setIsEditingGoalInRun(false);
-    const resolved = trimmed || t('home.unnamedFocus');
     if (engineRef.current) {
-      const next = { ...engineRef.current, goalName: resolved };
+      const next = { ...engineRef.current, goalName: trimmed };
       engineRef.current = next;
       await persistEngine(next);
     }

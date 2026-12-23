@@ -9,11 +9,10 @@ import {
   readRecordsBetween, RECORD_COLS, insertRecord, refreshTripBounds, undoAction, removeRecord,
 } from './travelQueries.js';
 import { DAY_MS, dayStart } from '../utils/dateUtils.js';
-import { focusGoalGroup } from '../utils/focusRules.js';
-import { readFocusPageRows, readFocusSessions, readFocusSessionsBetween } from './focusQueries.js';
+import { renameFocusRows, readFocusPageRows, readFocusSessions, readFocusSessionsBetween } from './focusQueries.js';
 
 /** @param {import('./store').LegacyAccess} access */
-export function legacyFocus({ getDb, runWrite, withIsolatedTransaction }) {
+export function legacyFocus({ getDb, runWrite, withWriteTransaction, withIsolatedTransaction }) {
   /** @param {import('./focusQueries').HistoryQuery} query @param {import('./focusQueries').HistoryCursor} [cursor] */
   function readFocusPage(query, cursor) {
     return withIsolatedTransaction('read', db => readFocusPageRows(db, query, cursor));
@@ -48,16 +47,9 @@ export function legacyFocus({ getDb, runWrite, withIsolatedTransaction }) {
     await runWrite(`UPDATE focus_sessions SET ${sets} WHERE id = ?`, ...values, id);
   }
 
-  /**
-   * @param {string} group
-   * @param {string} goalName
-   */
-  async function renameFocusTask(group, goalName) {
-    // SQLite trim 默认只去掉半角空格，显式对齐 focusGoalGroup 使用的 JS trim。
-    const spaces = '\t\n\v\f\r \u00a0\u1680\u2000\u2001\u2002\u2003\u2004\u2005\u2006\u2007\u2008\u2009\u200a\u2028\u2029\u202f\u205f\u3000\ufeff';
-    await runWrite(`UPDATE focus_sessions SET goal_name = ?
-      WHERE trim(COALESCE(NULLIF(goal_name, ''), ?), ?) = ?`,
-      goalName, focusGoalGroup(null), spaces, group);
+  /** @param {string} group @param {string} goalName @param {string} [revision] @param {number} [count] */
+  function renameFocusTask(group, goalName, revision, count) {
+    return withWriteTransaction(db => renameFocusRows(db, group, goalName, revision, count));
   }
 
   async function deleteFocusSession(id) {
@@ -73,11 +65,11 @@ export function legacyFocus({ getDb, runWrite, withIsolatedTransaction }) {
 /** @param {import('./store').LegacyAccess} access */
 export function legacyTravel({ getDb, runWrite, withWriteTransaction, withIsolatedTransaction, makeId, preferences }) {
   // 记住/读取上次出行方式
-  async function getLastMode() {
+  async function getLastMode(strict = false) {
     try {
       const mode = await preferences.getItem(TRANSPORT_MODE_KEY);
       return mode && TRANSPORT_MODES.some(value => value === mode) ? mode : 'walk';
-    } catch (e) { return 'walk'; }
+    } catch (e) { if (strict) throw e; return 'walk'; }
   }
   async function setLastMode(mode) {
     try { await preferences.setItem(TRANSPORT_MODE_KEY, mode); } catch (e) {}
@@ -89,10 +81,11 @@ export function legacyTravel({ getDb, runWrite, withWriteTransaction, withIsolat
     await runWrite('UPDATE trips SET name = ? WHERE id = ?', val, id);
   }
 
-  async function getCurrentTripId() {
+  async function getCurrentTripId({ readOnly = false } = {}) {
     const active = await readActiveTrip(await getDb());
     if (!active) return null;
     if (!isTripExpired(active, Date.now())) return active.id;
+    if (readOnly) return null;
     return withWriteTransaction((db) => resolveCurrentTrip(db, Date.now()));
   }
 

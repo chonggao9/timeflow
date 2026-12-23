@@ -7,6 +7,8 @@ import { createState, normalizeState, LEGACY_ACTIVE_KEY } from './engine.js';
 export const STATE_KEY = 'timeflow_pomodoro_state';
 
 let storageImpl = null;
+/** @type {PomodoroState | null} */
+let pendingState = null;
 let pendingIo = Promise.resolve();
 
 function storage() {
@@ -19,6 +21,7 @@ function storage() {
 // 纯 Node 测试注入 AsyncStorage 适配器。
 export function __useStorage(mock) {
   storageImpl = mock;
+  pendingState = null;
 }
 
 /**
@@ -81,6 +84,7 @@ function emptyState(now) {
 
 /** @param {number} now */
 async function readState(now) {
+  if (pendingState) return pendingState;
   const saved = await readJson(STATE_KEY);
   if (saved) return { ...normalizeState(saved, now), updatedAt: stateVersion(saved.updatedAt) };
 
@@ -95,14 +99,25 @@ export function loadState(now = Date.now()) {
   return withStateIo(() => readState(now).catch(() => emptyState(now)));
 }
 
-/** 显式保存仍返回计算后的状态，供前台在存储暂不可用时继续显示。
+/** 显式保存失败时保留最新会话并通知界面，重试只写当前待存状态。
  * @param {PomodoroState} state
  */
 export function saveState(state) {
   return withStateIo(async () => {
     const saved = await readJson(STATE_KEY).catch(() => null);
-    const previous = Math.max(stateVersion(saved?.updatedAt), stateVersion(state.updatedAt));
-    return (await persistState(state, previous)).state;
+    const previous = Math.max(stateVersion(saved?.updatedAt), stateVersion(state.updatedAt), stateVersion(pendingState?.updatedAt));
+    const result = await persistState(state, previous);
+    pendingState = result.ok ? null : result.state;
+    if (!result.ok) throw new Error('STATE_WRITE');
+    return result.state;
+  });
+}
+
+export function retryPendingState() {
+  return withStateIo(async () => {
+    if (!pendingState) return;
+    await storage().setItem(STATE_KEY, JSON.stringify(pendingState));
+    pendingState = null;
   });
 }
 
@@ -110,15 +125,21 @@ export function saveState(state) {
  * 按版本比较并保存。仅在同一 JS 运行时提供原子性。
  * @param {number} expectedUpdatedAt
  * @param {(cur: PomodoroState) => PomodoroState} fn
- * @returns {Promise<{ ok: true, state: PomodoroState } | { ok: false, state: PomodoroState }>}
+ * @param {boolean} [keepOnFailure] 仅结算可暂存在内存，通知编号失败仍需取消。
+ * @returns {Promise<{ok: boolean, state: PomodoroState, pendingWrite?: boolean}>}
  */
-export function saveStateCAS(expectedUpdatedAt, fn) {
+export function saveStateCAS(expectedUpdatedAt, fn, keepOnFailure = false) {
   return withStateIo(async () => {
     const now = Date.now();
     const current = await readState(now).catch(() => null);
     if (!current) return { ok: false, state: emptyState(now) };
     if (current.updatedAt !== expectedUpdatedAt) return { ok: false, state: current };
     const result = await persistState(fn(current), current.updatedAt);
-    return result.ok ? { ok: true, state: result.state } : { ok: false, state: current };
+    if (result.ok) pendingState = null;
+    else if (keepOnFailure) {
+      pendingState = result.state;
+      return { ok: false, state: pendingState, pendingWrite: true };
+    }
+    return result.ok ? result : { ok: false, state: current };
   });
 }

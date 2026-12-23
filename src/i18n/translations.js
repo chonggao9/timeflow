@@ -1,6 +1,8 @@
 import locales from './locales/index.js';
 export const translations = {
   zh: {
+    'privacy_readFailed': '无法读取隐私协议同意状态，请重试。',
+    'pomodoro_savePending': '计时状态暂未保存。请在关闭应用前重试，以免丢失进度。',
     'home_loadFailed': "首页数据加载失败",
     'backup_largeFile': "该文件约 {size} MiB，读取可能较慢并占用较多内存。继续吗？",
     'map_coverage': "共 {total} 站，已定位 {n} 站。仅估算相邻已定位站点间的距离。",
@@ -266,7 +268,8 @@ export const translations = {
     'restore.modeMergeBody': '保留现在的数据，补回 {n} 条缺少的记录。可能会补回你之后删掉的记录。',
     'restore.modeMergeBodyNone': '没有需要补回的记录。',
     'restore.safeNote': '恢复前会自动备份当前数据，恢复后可以一键撤销。',
-    'restore.confirm': '恢复',
+    'restore.confirmMerge': '合并恢复',
+    'restore.confirmReplace': '覆盖恢复',
     'restore.running': '正在恢复…',
     'restore.runningSub': '请不要关闭应用',
     'restore.doneTitle': '恢复完成',
@@ -654,6 +657,8 @@ export const translations = {
   },
 
   en: {
+    'privacy_readFailed': 'Could not read your privacy choice. Please retry.',
+    'pomodoro_savePending': 'Timer progress is unsaved. Retry before closing the app to avoid losing progress.',
     'home_loadFailed': "Could not load home data",
     'backup_largeFile': "This file is about {size} MiB. Reading it may take time and use a lot of memory. Continue?",
     'map_coverage': "Located {n} of {total} stops. Distance includes only consecutive located stops.",
@@ -914,7 +919,8 @@ export const translations = {
     'restore.modeMergeBody': 'Keep current data and add back {n} missing records. Records you deleted afterwards may come back.',
     'restore.modeMergeBodyNone': 'Nothing to add back.',
     'restore.safeNote': 'Your current data is backed up automatically before restoring, and you can undo in one tap.',
-    'restore.confirm': 'Restore',
+    'restore.confirmMerge': 'Merge backup',
+    'restore.confirmReplace': 'Replace data',
     'restore.running': 'Restoring…',
     'restore.runningSub': 'Please do not close the app',
     'restore.doneTitle': 'Restore Complete',

@@ -85,3 +85,37 @@ test('并发读取旧番茄状态只迁移一次，两者读取到实际落盘�
   assert.equal(adapter.writes, 1);
   assert.ok(adapter.records.has(LEGACY_ACTIVE_KEY));
 });
+
+test('显式写入失败保留最新内存会话，重试后可重启恢复', async t => {
+  const storage = fakeStorage(t);
+  const { retryPendingState } = require('../src/pomodoro/stateStore.js');
+  const { start } = require('../src/pomodoro/engine.js');
+  const running = start(createState(), Date.now(), 'B');
+  storage.writeFails = true;
+  await assert.rejects(saveState(running));
+  assert.equal((await loadState()).sessionId, 'B');
+  storage.writeFails = false;
+  await retryPendingState();
+  assert.equal(JSON.parse(storage.records.get(STATE_KEY)).sessionId, 'B');
+  await retryPendingState();
+  assert.equal(storage.writes, 1);
+});
+
+test('运行和暂停时不补显旧收获，结束时优先当前收获', () => {
+  const { start, pause, settle, pendingForDisplay } = require('../src/pomodoro/engine.js');
+  const now = Date.now();
+  const idle = { ...createState(), pendingHarvests: [{ sessionId: 'A' }] };
+  const running = start(idle, now, 'B');
+  assert.equal(pendingForDisplay(idle, now).sessionId, 'A');
+  assert.equal(pendingForDisplay(running, now), null);
+  assert.equal(pendingForDisplay(pause(running, now + 1000), now + 1000), null);
+  const done = settle(running, running.endAt);
+  assert.equal(pendingForDisplay(done.state, running.endAt, done.harvested).sessionId, 'B');
+});
+
+test('刚开始立即暂停仍视为暂停，旧收获不会让新会话变成空闲', () => {
+  const { start, pause, deriveDisplay } = require('../src/pomodoro/engine.js');
+  const now = Date.now();
+  const paused = pause(start(createState(), now), now);
+  assert.equal(deriveDisplay(paused, now).status, 'paused');
+});

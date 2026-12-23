@@ -292,7 +292,7 @@ export async function schedulePauseReminder(minutes = 10, customTexts) {
     }
     return await Notifications.scheduleNotificationAsync({
       content: {
-        data: { destination: 'focus' },
+        data: { destination: 'focus', kind: 'pause' },
         title: resolvedTexts.title,
         body: resolvedTexts.body,
         sound: playSound ? 'default' : false,
@@ -306,4 +306,13 @@ export async function schedulePauseReminder(minutes = 10, customTexts) {
 
 export async function cancelPauseReminder(notifId) {
   await cancelById(notifId);
+}
+
+// 进程重启后从系统排期恢复编号，保留专注结束和行程通知。
+export async function clearScheduledPauses() {
+  try {
+    const list = await Notifications.getAllScheduledNotificationsAsync();
+    await Promise.all(list.filter(item => item.content?.data?.kind === 'pause')
+      .map(item => cancelById(item.identifier)));
+  } catch { /* 通知服务暂不可用，下次对账重试。 */ }
 }

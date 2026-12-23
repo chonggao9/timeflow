@@ -267,7 +267,7 @@ export function deriveDisplay(state, now) {
   const progress = total > 0 ? clamp(1 - remainingMs / total, 0, 1) : 0;
   let status; // 枚举，文案由 界面映射（engine 无 i18n）
   if (ended) status = 'idle';
-  else if (!running && remainingMs < total) status = 'paused';
+  else if (!running && (s.sessionId || remainingMs < total)) status = 'paused';
   else if (!running) status = 'idle';
   else status = s.mode === 'focus' ? 'focusing' : 'resting';
   return {
@@ -343,4 +343,11 @@ export function normalizeState(raw, now, opts = {}) {
   s.running = false;
   s.remainingMs = Math.max(0, total - ((now - raw.startTs) - pausedTotal - extra));
   return s;
+}
+
+/** @param {import('../types').PomodoroState} state
+ * @param {number} now @param {import('../types').Harvest | null} [harvested] */
+export function pendingForDisplay(state, now, harvested = null) {
+  if (state.running || state.sessionId || deriveDisplay(state, now).status === 'paused') return null;
+  return harvested || state.pendingHarvests[0] || null;
 }

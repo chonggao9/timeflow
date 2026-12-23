@@ -1,10 +1,9 @@
 // @ts-check
 import { dayStart } from '../utils/dateUtils.js';
-import { focusGoalGroup } from '../utils/focusRules.js';
-import { focusValues, readFocusPageRows, readFocusSessions, readFocusSessionsBetween } from './focusQueries.js';
+import { focusValues, renameFocusRows, readFocusPageRows, readFocusSessions, readFocusSessionsBetween } from './focusQueries.js';
 
-/** @param {Pick<import('./store').StorageAccess, 'read' | 'readSnapshot' | 'runWrite'>} access */
-export function createFocusRepository({ read, readSnapshot, runWrite }) {
+/** @param {Pick<import('./store').StorageAccess, 'read' | 'readSnapshot' | 'runWrite' | 'withWriteTransaction'>} access */
+export function createFocusRepository({ read, readSnapshot, runWrite, withWriteTransaction }) {
   /** @param {import('./focusQueries').HistoryQuery} query @param {import('./focusQueries').HistoryCursor} [cursor] */
   function readFocusPage(query, cursor) {
     return readSnapshot(db => readFocusPageRows(db, query, cursor));
@@ -41,16 +40,9 @@ export function createFocusRepository({ read, readSnapshot, runWrite }) {
     await runWrite(`UPDATE focus_sessions SET ${sets} WHERE id = ?`, ...values, id);
   }
 
-  /**
-   * @param {string} group
-   * @param {string} goalName
-   */
-  async function renameFocusTask(group, goalName) {
-    // SQLite trim 默认只去掉半角空格，显式对齐 focusGoalGroup 使用的 JS trim。
-    const spaces = '\t\n\v\f\r \u00a0\u1680\u2000\u2001\u2002\u2003\u2004\u2005\u2006\u2007\u2008\u2009\u200a\u2028\u2029\u202f\u205f\u3000\ufeff';
-    await runWrite(`UPDATE focus_sessions SET goal_name = ?
-      WHERE trim(COALESCE(NULLIF(goal_name, ''), ?), ?) = ?`,
-      goalName, focusGoalGroup(null), spaces, group);
+  /** @param {string} group @param {string} goalName @param {string} [revision] @param {number} [count] */
+  function renameFocusTask(group, goalName, revision, count) {
+    return withWriteTransaction(db => renameFocusRows(db, group, goalName, revision, count));
   }
 
   async function deleteFocusSession(id) {

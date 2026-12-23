@@ -16,7 +16,6 @@ import {
   updateRecord,
   deleteRecord,
   updateTripName,
-  getLastMode,
 } from '../storage/store';
 import { formatLocalTime } from '../utils/dateUtils';
 import { groupTripRecords, isPlaceholderName } from '../utils/travelRules';
@@ -51,10 +50,9 @@ export default function TravelScreen() {
   const { t } = useI18n();
   const { colors } = useTheme();
   const styles = useMemo(() => makeStyles(colors), [colors]);
-  const { today: records, trips, history, loadedAt, loadToday, tipsEnabled } = useHomeData();
+  const { today: records, mode, setMode, trips, history, loadedAt, loadToday, tipsEnabled } = useHomeData();
   const activeTripId = trips.find((trip) => trip.isActive)?.id ?? null;
   const commonPlaces = useMemo(() => getTimeContextPlaceOptions(history.records, 6, loadedAt), [history.records, loadedAt]);
-  const [mode, setMode] = useState('walk');
 
   // 弹窗与抽屉状态
   const [renameTripTarget, setRenameTripTarget] = useState(/** @type {any} */ (null));
@@ -100,11 +98,6 @@ export default function TravelScreen() {
     timer?.unref?.();
     return () => clearTimeout(timer);
   }, [locStatus, locationRecordId, clearLocation]);
-
-  // 初始化上次出行方式
-  useEffect(() => {
-    (async () => setMode(await getLastMode()))();
-  }, []);
 
   // ---- 打卡点编辑抽屉 ----
   const savingPoint = React.useRef(false);

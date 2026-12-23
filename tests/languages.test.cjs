@@ -147,3 +147,21 @@ test('番茄结束和暂停提醒使用同一语言偏好，未保存时跟随�
   assert.equal(titles.size, languages.length);
   assert.equal(pauses.size, languages.length);
 });
+
+test('重建通知模块后能精准移除遗留暂停提醒', async () => {
+  const pending = new Map([['trip', {}]]);
+  const load = () => loadWithAdapters('src/pomodoro/notifications.js', {
+    '@react-native-async-storage/async-storage': { getItem: async () => null },
+    '../i18n/languages': {}, '../storage/preferenceKeys': {},
+    'expo-notifications': {
+      SchedulableTriggerInputTypes: { DATE: 'date' }, setNotificationHandler() {}, setNotificationChannelAsync: async () => {},
+      scheduleNotificationAsync: async request => { pending.set('one', request); return 'one'; },
+      getAllScheduledNotificationsAsync: async () => [...pending].map(([identifier, request]) => ({ identifier, ...request })),
+      cancelScheduledNotificationAsync: async id => pending.delete(id),
+    },
+  });
+  await load().schedulePauseReminder(10, { title: 'Pause', body: 'Test' });
+  assert.ok(pending.has('one'));
+  await load().clearScheduledPauses();
+  assert.deepEqual([...pending.keys()], ['trip']);
+});

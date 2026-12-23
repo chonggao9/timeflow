@@ -30,7 +30,7 @@ export default function RestoreSheet({ visible, source, onReleaseSource, onClose
     let active = true;
     if (!attempt) setErrMsg('');
     setStep('choose');
-    setMode('replace');
+    if (!attempt) setMode('replace');
     setResult(null);
     previewRestore(source.pkg, () => active).then(value => {
       if (active) setLoaded({ source, attempt, preview: value });
@@ -147,7 +147,7 @@ export default function RestoreSheet({ visible, source, onReleaseSource, onClose
           </>}
           <View style={styles.row}>
             <Btn variant="ghost" label={t('common.cancel')} onPress={onClose} />
-            <Btn label={t('restore.confirm')} disabled={!preview} onPress={startRestore} />
+            <Btn label={t(mode === 'merge' ? 'restore.confirmMerge' : 'restore.confirmReplace')} disabled={!preview} onPress={startRestore} />
           </View>
         </>
       )}

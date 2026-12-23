@@ -10,11 +10,11 @@ import {
 /** @param {Pick<import('./store').StorageAccess, 'read' | 'runWrite' | 'withWriteTransaction' | 'readSnapshot' | 'makeId' | 'preferences'>} access */
 export function createTravelRepository({ read, runWrite, withWriteTransaction, readSnapshot, makeId, preferences }) {
   // 记住/读取上次出行方式
-  async function getLastMode() {
+  async function getLastMode(strict = false) {
     try {
       const mode = await preferences.getItem(TRANSPORT_MODE_KEY);
       return mode && TRANSPORT_MODES.some(value => value === mode) ? mode : 'walk';
-    } catch (e) { return 'walk'; }
+    } catch (e) { if (strict) throw e; return 'walk'; }
   }
   async function setLastMode(mode) {
     try { await preferences.setItem(TRANSPORT_MODE_KEY, mode); } catch (e) {}
@@ -26,10 +26,11 @@ export function createTravelRepository({ read, runWrite, withWriteTransaction, r
     await runWrite('UPDATE trips SET name = ? WHERE id = ?', val, id);
   }
 
-  async function getCurrentTripId() {
+  async function getCurrentTripId({ readOnly = false } = {}) {
     const active = await read(readActiveTrip);
     if (!active) return null;
     if (!isTripExpired(active, Date.now())) return active.id;
+    if (readOnly) return null;
     return withWriteTransaction((db) => resolveCurrentTrip(db, Date.now()));
   }
 
