@@ -87,9 +87,13 @@ export function groupTripsByDate(trips) {
 }
 
 // 先筛打卡点再分组，避免用范围外的点推算耗时。
-/** @param {import('../types').TravelRecord[]} records */
-export function filterTravelRecords(records, range, now) {
-  const start = startOfCalendarRange(now, range);
+/**
+ * @param {import('../types').TravelRecord[]} records
+ * @param {string} range
+ * @param {number} now
+ * @param {number} [start] 日历起点独立于最后一条记录的时间
+ */
+export function filterTravelRecords(records, range, now, start = startOfCalendarRange(now, range)) {
   return records.filter(r => r.timestamp >= start && r.timestamp <= now);
 }
 

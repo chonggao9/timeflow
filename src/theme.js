@@ -98,6 +98,7 @@ export function createThemeColors(isDark = false, immersive = false) {
     onStatus: t.onPrimary,
     charge: '#152052',
     track: isDark ? '#39465A' : '#E1DFD9',
+    travelHeat: isDark ? [t.surfaceSecondary, '#294D4F', '#326662', t.accent, t.travel] : [t.surfaceSecondary, t.travelTint, '#9ACFC3', t.accent, t.travel],
     heat: isDark ? [t.surfaceSecondary, '#35496E', '#445D8B', '#9BAFE3', '#C2CDFF'] : [t.surfaceSecondary, '#DCE2F2', '#AABDE7', '#4864B0', '#304696'],
     scrim: isDark ? 'rgba(0,0,0,0.7)' : 'rgba(15,20,25,0.36)',
     onError: isDark ? '#2A1210' : '#FFFFFF',
@@ -148,7 +149,7 @@ export const radius = {
 };
 
 export const motion = {
-  press: 0.968, duration: 140, breathe: 2400, sheetOffset: 180, dialHold: 220,
+  press: 0.968, duration: 140, breathe: 4000, dialHold: 220,
   drawerOpen: 0.86, drawerRest: 0.56,
   spring: { stiffness: 324, damping: 36, mass: 1, overshootClamping: true },
 };

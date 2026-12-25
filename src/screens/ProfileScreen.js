@@ -1,13 +1,14 @@
+import { IdentityArt, Streak, AppearancePreview } from '../components/ProfileVisuals';
+import Page, { usePage } from '../components/Page';
 import { Gradient, Touch, Scene } from '../components/Surface';
 import { useFocusEffect } from '@react-navigation/native';
 import React, { useState, useCallback, useMemo, useRef } from 'react';
 import {
   View,
   Text,
-  ScrollView, useWindowDimensions,
+  Pressable, ScrollView, useWindowDimensions,
   StyleSheet,
   Alert,
-  Modal,
 } from 'react-native';
 import { Btn, Dialog, Field } from '../components/Controls';
 import Constants from 'expo-constants';
@@ -32,25 +33,20 @@ function Row({ icon, label, value, onPress, busy = false, announce = false }) {
 
   const { width, fontScale } = useWindowDimensions();
   const stack = width < 360 || fontScale > 1.15;
-  const tone = ({
-    'color-palette-outline': [colors.primary2, colors.primaryTint],
-    'locate-outline': [colors.accent, colors.surfaceSecondary],
-  })[icon];
-  const [iconColor, iconBg] = tone || [colors.textSecondary, colors.surfaceSecondary];
-
   return (
-    <Touch accessibilityRole="button" accessibilityLabel={[label, value].filter(Boolean).join(", ")}
+    <Pressable accessibilityRole="button" accessibilityLabel={[label, value].filter(Boolean).join(", ")}
       accessibilityLiveRegion={announce ? 'polite' : 'none'}
-      disabled={busy} accessibilityState={{ busy, disabled: busy }} style={styles.row} onPress={onPress} activeOpacity={0.6}>
-      <View style={[styles.iconHolder, { backgroundColor: iconBg }]}>
-        <Ionicons name={icon} size={16} color={iconColor} />
+      disabled={busy} accessibilityState={{ busy, disabled: busy }} onPress={onPress}
+      style={({ pressed }) => [styles.row, pressed && { backgroundColor: colors.surfaceSecondary }]}>
+      <View style={[styles.iconHolder, { backgroundColor: colors.surfaceSecondary }]}>
+        <Ionicons name={icon} size={18} color={colors.textSecondary} />
       </View>
       <View style={{ flex: 1, flexDirection: stack ? 'column' : 'row', gap: 4 }}>
         <Text style={[typography.row, { color: colors.textPrimary }, !stack && { flex: 1 }]}>{label}</Text>
         {value != null && <Text style={[styles.rowValue, !stack && { maxWidth: '46%' }]}>{value}</Text>}
       </View>
       <Ionicons name="chevron-forward" size={16} color={colors.textSecondary} />
-    </Touch>
+    </Pressable>
   );
 }
 
@@ -65,11 +61,12 @@ export default function ProfileScreen() {
   const { t, lang, isSystem, setLang } = useI18n();
   const { width, fontScale } = useWindowDimensions();
   const stackAppearance = width < 360 || fontScale > 1.15;
-  const { colors, layout, reduced, mode, setTheme } = useTheme();
+  const { colors, layout, mode, setTheme } = useTheme();
   const styles = useMemo(() => makeStyles(colors, layout), [colors, layout]);
 
   const [nickname, setNickname] = useState('');
   const [showPrivacy, setShowPrivacy] = useState(false);
+  const privacy = usePage(showPrivacy, () => setShowPrivacy(false));
   const [showLang, setShowLang] = useState(false);
   const [showTheme, setShowTheme] = useState(false);
   const setting = useRef(false);
@@ -182,32 +179,31 @@ export default function ProfileScreen() {
 
       <ScrollView contentContainerStyle={[styles.content, { paddingBottom: insets.bottom + 40 }]} showsVerticalScrollIndicator={false}>
         {/* 1. 现代个人身份卡片 */}
-        <View style={styles.fancyProfileCard}>
-          <Gradient diagonal rounded={radius.lg} stops={[colors.primaryTint, colors.card]} />
-          <View style={styles.avatarFancyWrap}>
-            <View style={[styles.avatarFancy, { width: 54, height: 54, borderRadius: 18 }]}>
+        <View style={[styles.fancyProfileCard, stackAppearance && { flexDirection: 'column', alignItems: 'flex-start', gap: 10 }]}>
+          <Gradient diagonal rounded={24} stops={[colors.primaryTint, colors.card]} />
+          <IdentityArt style={styles.avatarFancyWrap}>
+            <View style={styles.avatarFancy}>
               <Gradient rounded={18} stops={colors.gradient} />
-              <Ionicons name="person" size={23} color={colors.white} />
+              <Ionicons name="person" size={27} color={colors.white} />
             </View>
             <View style={styles.badgeStar}>
               <Ionicons name="star" size={10} color={colors.white} />
             </View>
-          </View>
+          </IdentityArt>
 
-          <View style={styles.profileTextWrap}>
+          <View style={[styles.profileTextWrap, stackAppearance && { flex: 0, width: '100%' }]}>
             <Text style={styles.profileNickname} numberOfLines={undefined}>
               {nickname || t('profile.defaultNickname')}
             </Text>
-            <Text style={styles.streakBadgeText}>
-              {streakDays > 0 ? t('profile.streakDays', { n: streakDays }) : t('profile.streakToday')}
-            </Text>
+            <Streak style={styles.streakBadgeText} compact={stackAppearance}
+              label={streakDays > 0 ? t('profile.streakDays', { n: streakDays }) : t('profile.streakToday')}>{streakDays}</Streak>
           </View>
 
           <Touch
             accessibilityRole="button"
             accessibilityLabel={t('profile.nickname')}
             hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
-            style={styles.editProfileBtn}
+            style={[styles.editProfileBtn, stackAppearance && { position: 'absolute', right: 16, top: 16 }]}
             onPress={() => {
               setNicknameError(false);
               setNicknameDraft(nickname);
@@ -277,14 +273,9 @@ export default function ProfileScreen() {
       </ScrollView>
 
       {/* 隐私协议 */}
-      <Modal
-        visible={showPrivacy}
-        animationType={reduced ? 'none' : 'slide'}
-        statusBarTranslucent
-        onRequestClose={() => setShowPrivacy(false)}
-      >
-        <PrivacyAgreement onClose={() => setShowPrivacy(false)} />
-      </Modal>
+      <Page page={privacy} onRequestClose={privacy.close}>
+        <PrivacyAgreement onClose={privacy.close} />
+      </Page>
 
       {/* 语言选择 Modal */}
       <Dialog sheet visible={showLang} busy={settingBusy} onClose={() => setShowLang(false)}>
@@ -316,9 +307,9 @@ export default function ProfileScreen() {
 
         <View style={{ flexDirection: stackAppearance ? 'column' : 'row', gap: 8 }}>
           {[
-            { key: 'system', icon: 'hardware-chip-outline', labelKey: 'theme.system' },
-            { key: 'light', icon: 'sunny-outline', labelKey: 'theme.light' },
-            { key: 'dark', icon: 'moon-outline', labelKey: 'theme.dark' },
+            { key: 'system', labelKey: 'theme.system' },
+            { key: 'light', labelKey: 'theme.light' },
+            { key: 'dark', labelKey: 'theme.dark' },
           ].map((opt) => {
             const active = mode === opt.key;
             return (
@@ -327,15 +318,13 @@ export default function ProfileScreen() {
                 accessibilityRole="radio"
                 disabled={settingBusy} accessibilityState={{ checked: active, disabled: settingBusy }}
                 accessibilityLabel={t(opt.labelKey)}
-                style={[styles.appearancePill, !stackAppearance && { flex: 1 }, active && styles.appearancePillActive]}
+                style={[styles.appearancePill, !stackAppearance && { flex: 1, flexDirection: 'column' }, active && styles.appearancePillActive]}
                 onPress={() => savePreference('theme', opt.key)}
                 activeOpacity={0.7}
               >
-                <Ionicons
-                  name={opt.icon}
-                  size={15}
-                  color={active ? colors.primary : colors.textSecondary}
-                />
+                <AppearancePreview mode={opt.key} />
+                {active && <Ionicons name="checkmark-circle" size={16} color={colors.primaryStrong}
+                  style={{ position: 'absolute', right: 4, top: 4 }} />}
                 <Text style={[styles.appearanceText, active && styles.appearanceTextActive]}>
                   {t(opt.labelKey)}
                 </Text>
@@ -350,7 +339,7 @@ export default function ProfileScreen() {
       {/* 昵称编辑 Modal */}
       <Dialog busy={savingNickname} visible={showEditNickname} onClose={() => setShowEditNickname(false)}>
         <Text style={styles.dialogTitle}>{t('profile.nickname')}</Text>
-        <Field label={t('profile.nickname')}
+        <Field clearable label={t('profile.nickname')}
           editable={!savingNickname}
           value={nicknameDraft}
           onChangeText={setNicknameDraft}
@@ -406,15 +395,16 @@ const makeStyles = (colors, layout) => StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     backgroundColor: colors.card,
-    borderRadius: radius.lg,
-    paddingVertical: 16,
+    borderRadius: 24,
+    overflow: 'hidden',
+    paddingVertical: 22,
     paddingHorizontal: 18,
     marginBottom: 14,
   },
   avatarFancyWrap: { position: 'relative', marginRight: 14 },
   avatarFancy: {
-    width: 54,
-    height: 54,
+    width: 60,
+    height: 60,
     borderRadius: 18,
     backgroundColor: colors.primary,
     alignItems: 'center',
@@ -434,8 +424,8 @@ const makeStyles = (colors, layout) => StyleSheet.create({
     borderColor: colors.primaryTint,
   },
   profileTextWrap: { flex: 1, justifyContent: 'center', gap: 3 },
-  profileNickname: { fontSize: 19, fontWeight: '600', letterSpacing: -0.2, color: colors.textPrimary },
-  streakBadgeText: { fontSize: 13, fontWeight: '400', color: colors.textSecondary },
+  profileNickname: { fontSize: 20, fontWeight: '600', letterSpacing: -0.2, color: colors.textPrimary },
+  streakBadgeText: { fontSize: 13, fontWeight: '500', color: colors.textPrimary },
   editProfileBtn: {
     width: 36,
     minHeight: 36,
@@ -461,16 +451,16 @@ const makeStyles = (colors, layout) => StyleSheet.create({
     marginBottom: 8,
     marginLeft: 6,
   },
-  row: { minHeight: 52, flexDirection: 'row', alignItems: 'center', gap: 12, paddingVertical: 8, paddingHorizontal: 2 },
+  row: { minHeight: 56, borderRadius: 12, flexDirection: 'row', alignItems: 'center', gap: 12, paddingVertical: 8, paddingHorizontal: 2 },
   iconHolder: {
-    width: 30,
-    height: 30,
-    borderRadius: 9,
+    width: 32,
+    height: 32,
+    borderRadius: 10,
     alignItems: 'center',
     justifyContent: 'center',
   },
   rowValue: { fontSize: 13, color: colors.textSecondary, marginRight: 4, fontWeight: '400' },
-  divider: { height: StyleSheet.hairlineWidth, backgroundColor: colors.divider, marginLeft: 44 },
+  divider: { height: StyleSheet.hairlineWidth, backgroundColor: colors.divider, marginLeft: 46 },
   footer: { textAlign: 'center', fontSize: 12, color: colors.textSecondary, marginTop: 20, fontWeight: '400' },
 
   dialogTitle: { ...typography.heading, color: colors.textPrimary, textAlign: 'center', marginBottom: 8 },
@@ -491,7 +481,7 @@ const makeStyles = (colors, layout) => StyleSheet.create({
   appearancePill: {
     minHeight: 48,
     paddingVertical: 10,
-    paddingHorizontal: 6,
+    paddingHorizontal: 10,
     borderRadius: 14,
     flexDirection: 'row',
     alignItems: 'center',

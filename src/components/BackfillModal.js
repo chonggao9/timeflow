@@ -139,7 +139,7 @@ export default function BackfillModal({
         </Touch>
       </View>
       {isCustomMode && (
-        <Field label={t('backfill.where')} value={customInput} onChangeText={setCustomInput}
+        <Field clearable label={t('backfill.where')} value={customInput} onChangeText={setCustomInput}
           placeholder={t('backfill.customPlacePlaceholder')} autoFocus returnKeyType="done" />
       )}
       <Text style={styles.mode}>{t('backfill.modeDesc')} · {t('mode.' + initial.mode)}</Text>

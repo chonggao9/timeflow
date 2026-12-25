@@ -1,16 +1,18 @@
 import React from 'react';
 import { StyleSheet, Text, View } from 'react-native';
+import { ChoiceLabel } from './InsightsMotion';
 import { Touch } from '../Surface';
 import { useTheme } from '../../theme/ThemeContext';
 
-export default function RangeChip({ label, accessibilityLabel = label, selected, onPress, onLayout, dense = false }) {
+export default function RangeChip({ label, accessibilityLabel = label, selected, onPress, onLayout, sliding, dense = false }) {
   const { colors } = useTheme();
+  const Label = sliding ? ChoiceLabel : Text;
   return (
     <Touch accessibilityRole="button" accessibilityLabel={accessibilityLabel} accessibilityState={{ selected }}
       onLayout={onLayout} onPress={onPress} activeOpacity={0.7} style={s.target}>
-      <View style={[s.pill, dense && { paddingHorizontal: 8 }, selected && { backgroundColor: colors.primaryTint }]}>
-        <Text style={[s.label, { color: selected ? colors.primaryStrong : colors.textSecondary },
-          selected && { fontWeight: '600' }]}>{label}</Text>
+      <View style={[s.pill, dense && { paddingHorizontal: 8 }, !sliding && selected && { backgroundColor: colors.primaryTint }]}>
+        <Label {...(sliding && { selected })} style={[s.label, { color: selected ? colors.primaryStrong : colors.textSecondary },
+          selected && { fontWeight: '600' }]}>{label}</Label>
       </View>
     </Touch>
   );

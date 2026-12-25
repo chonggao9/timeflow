@@ -1,7 +1,8 @@
+import Page, { usePage } from '../components/Page';
 import { Touch } from '../components/Surface';
 import React, { useMemo, useRef, useState } from 'react';
 import {
-  Alert, Modal, ScrollView, StyleSheet, Switch, Text, View,
+  Alert, ScrollView, StyleSheet, Switch, Text, View,
 } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -34,7 +35,8 @@ import CloudCopyScreen from './CloudCopyScreen';
 
 export default function DataBackupScreen({ overview, visible, onReload, onClose }) {
   const insets = useSafeAreaInsets();
-  const { reduced, colors, reloadTheme, modalBounds } = useTheme();
+  const page = usePage(visible, onClose);
+  const { colors, reloadTheme, modalBounds } = useTheme();
   const { t, lang, reloadLanguage } = useI18n();
   const styles = useMemo(() => makeStyles(colors), [colors]);
   const { state, versions, counts, refresh, start, versionAt } = overview;
@@ -82,10 +84,10 @@ export default function DataBackupScreen({ overview, visible, onReload, onClose 
     setClearBusy(false);
     setClearPreview(null);
     if (!result.ok) {
-      if (result.code === 'BUSY') { show(t('restore.busy')); return; }
-      if (result.code === 'CONFLICT') { show(t('backup_conflict')); refresh(); return; }
+      if (result.code === 'BUSY') { show(t('restore.busy'), 'warning'); return; }
+      if (result.code === 'CONFLICT') { show(t('backup_conflict'), 'warning'); refresh(); return; }
       const clearFailed = result.code === 'RESTORE_FAIL';
-      show(t(clearFailed ? 'clear.failWrite' : 'clear.failSafe'));
+      show(t(clearFailed ? 'clear.failWrite' : 'clear.failSafe'), 'error');
       if (clearFailed) refresh().catch(() => {});
       return;
     }
@@ -96,20 +98,20 @@ export default function DataBackupScreen({ overview, visible, onReload, onClose 
         { text: t('common.undo'), onPress: async () => {
           const res = await undoRestore(result.safeName, result.safeFingerprint);
           dismissRestoreUndo();
-          show(t(res.ok ? (res.warning ? 'backup_undoCleanupFailed' : 'restore.undoToast') : 'backup_conflict'));
+          show(t(res.ok ? (res.warning ? 'backup_undoCleanupFailed' : 'restore.undoToast') : 'backup_conflict'), res.ok && !res.warning ? 'success' : 'warning');
           refreshAfterChange();
         } },
       ]);
-    } else show(message);
+    } else show(message, result.warning ? 'warning' : 'success');
     refreshAfterChange();
   };
 
   const handleToggleAuto = async val => {
     try {
       await updateBackupState({ autoEnabled: val });
-      show(t(val ? 'dataBackup.toastAutoOn' : 'dataBackup.toastAutoOff'));
+      show(t(val ? 'dataBackup.toastAutoOn' : 'dataBackup.toastAutoOff'), 'success');
     } catch {
-      show(t('backup_settingFailed'));
+      show(t('backup_settingFailed'), 'error');
     }
   };
 
@@ -119,7 +121,7 @@ export default function DataBackupScreen({ overview, visible, onReload, onClose 
     try {
       const pkg = selected || await readPackage(version.name);
       if (!pkg || (!selected && computeBackupFingerprint(pkg) !== state.lastFingerprint)) {
-        show(t('backup_conflict'));
+        show(t('backup_conflict'), 'warning');
         refresh();
         return;
       }
@@ -135,7 +137,7 @@ export default function DataBackupScreen({ overview, visible, onReload, onClose 
       await updateBackupState({ lastShare: { at, versionAt: time } }).catch(() => {});
       show(t('save.toast'));
     } catch {
-      show(t('dataBackup.shareFail'));
+      show(t('dataBackup.shareFail'), 'error');
     } finally {
       sharing.current = false;
     }
@@ -195,7 +197,7 @@ export default function DataBackupScreen({ overview, visible, onReload, onClose 
       const uri = await writeCacheFile(`timeflow-export-${formatStamp(now)}.csv`, `﻿${csv}`);
       await Sharing.shareAsync(uri, { mimeType: 'text/csv', dialogTitle: t('dataBackup.exportCsv') });
     } catch (e) {
-      show(t('dataBackup.exportFail'));
+      show(t('dataBackup.exportFail'), 'error');
     } finally {
       setExporting(false);
     }
@@ -207,11 +209,11 @@ export default function DataBackupScreen({ overview, visible, onReload, onClose 
     : ui === 'empty' ? t('dataBackup.btnFirst') : ui === 'failed' ? t('dataBackup.btnRetry') : t('dataBackup.btnQuick');
 
   return (
-    <Modal visible={visible} animationType={reduced ? 'none' : 'slide'} statusBarTranslucent onRequestClose={onClose}>
+    <Page page={page} onRequestClose={page.close}>
       <View style={[styles.screen, modalBounds]}>
         {/* 导航行 */}
         <View style={[styles.nav, { paddingTop: insets.top + 8 }]}>
-          <Touch accessibilityRole="button" accessibilityLabel={t('common_back')} onPress={onClose} style={styles.backBtn} activeOpacity={0.6}>
+          <Touch accessibilityRole="button" accessibilityLabel={t('common_back')} onPress={page.close} style={styles.backBtn} activeOpacity={0.6}>
             <Ionicons name="chevron-back" size={24} color={colors.textPrimary} />
           </Touch>
           <Text style={styles.navTitle}>{t('dataBackup.navTitle')}</Text>
@@ -307,14 +309,14 @@ export default function DataBackupScreen({ overview, visible, onReload, onClose 
           onClose={() => setDetailVer(null)}
           onRestore={(pkg, version) => { setDetailVer(null); setRestoreSrc({ pkg, name: version.name, fromFile: false }); }}
           onSave={(v, pkg) => { setDetailVer(null); shareVersion(v, pkg); }}
-          onDeleted={() => { setDetailVer(null); show(t('dataBackup.toastDeleted')); refresh().catch(() => {}); }}
+          onDeleted={() => { setDetailVer(null); show(t('dataBackup.toastDeleted'), 'success'); refresh().catch(() => {}); }}
         />
         {restoreSrc && <RestoreSheet
           visible={!!restoreSrc}
           source={restoreSrc}
           onReleaseSource={used => setRestoreSrc(current => current === used ? { pkg: null } : current)}
           onClose={() => { dismissRestoreUndo(); setRestoreSrc(null); }}
-          onUndoToast={warning => show(t(warning ? 'backup_undoCleanupFailed' : 'restore.undoToast'))}
+          onUndoToast={warning => show(t(warning ? 'backup_undoCleanupFailed' : 'restore.undoToast'), warning ? 'warning' : 'success')}
           onFinished={refreshAfterChange}
         />}
         <ImportSheet
@@ -338,13 +340,13 @@ export default function DataBackupScreen({ overview, visible, onReload, onClose 
           onClose={() => setShowCloud(false)}
           onChanged={(ev) => {
             refresh().catch(() => {});
-            if (ev === 'enabled') show(t('cloud.toastOn'));
-            else if (ev === 'disabled') show(t('cloud.toastOff'));
+            if (ev === 'enabled') show(t('cloud.toastOn'), 'success');
+            else if (ev === 'disabled') show(t('cloud.toastOff'), 'success');
           }}
         />
         {toastNode}
       </View>
-    </Modal>
+    </Page>
   );
 
   // ---------- 页内子组件（共享闭包里的 colors/styles/t） ----------

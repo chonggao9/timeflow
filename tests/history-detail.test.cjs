@@ -11,7 +11,7 @@ const jsx = (type, props) => ({ type, props });
 const t = (key, args) => translate('zh', key, args);
 const i18n = { useI18n: () => ({ t, lang: 'zh', formatDate: d => d.toDateString() }) };
 const colors = { useTheme: () => ({ colors: {} }) };
-const filters = { useHistoryFilters: () => ({ filters: { range: 'all', query: '', kind: null } }) };
+const filters = { useHistoryFilters: () => ({ query: '', filters: { range: 'all', query: '', kind: null } }) };
 
 function nodes(n) {
   if (Array.isArray(n)) return n.flatMap(nodes);
@@ -24,17 +24,19 @@ function mount(file, dependencies) {
   const Component = loadWithAdapters('src/components/' + file, {
     'react/jsx-runtime': { jsx, jsxs: jsx },
     react: {
-      useMemo: fn => fn(), useCallback: fn => fn, useEffect() {},
+      useMemo: fn => fn(), useCallback: fn => fn, useEffect(fn) { if (file === 'insights/TravelHistoryModal.js') fn(); },
       useRef: current => slots[cursor++] ??= { current },
       useState(initial) {
         const i = cursor++;
         if (!(i in slots)) slots[i] = initial;
-        return [slots[i], value => { slots[i] = value; }];
+        return [slots[i], value => { slots[i] = typeof value === 'function' ? value(slots[i]) : value; }];
       },
     },
-    'react-native': { StyleSheet: { create: x => x }, Text: 'text', FlatList: 'list',
+    'react-native': { Keyboard: { dismiss() {} }, StyleSheet: { create: x => x }, Text: 'text', FlatList: 'list',
       useWindowDimensions: () => ({ width: 320, fontScale: 1.5 }), Alert: { alert: (...args) => alerts.push(args) } },
     '@expo/vector-icons': {}, 'react-native-safe-area-context': { useSafeAreaInsets: () => ({}) },
+    './Page': { usePage: (visible, close) => ({ visible, close }) },
+    '../Page': { usePage: (visible, close) => ({ visible, close }) },
     './Surface': { Touch: 'press' }, '../theme/ThemeContext': colors, '../i18n/LanguageContext': i18n,
     '../utils/stats': stats, '../utils/dateUtils': dates, '../theme': theme,
     ...dependencies,
@@ -94,13 +96,16 @@ test('详情、票据与分享按到达站显示路段，单站和短时长不�
 });
 
 test('出行历史详情跟随新快照，普通及旧版行程消失时退回列表', () => {
-  let kind = null;
+  let kind = null, query = '', aggregations = 0;
   const { render } = mount('insights/TravelHistoryModal.js', {
-    '../Surface': { Touch: 'press' }, './HistoryFilters': {
-      HistoryEmpty: 'empty', useHistoryFilters: () => ({ filters: { range: 'all', query: '', kind } }),
+    'react-native-reanimated': { View: 'animated', useAnimatedStyle: fn => fn() },
+    '../usePresence': visible => ({ present: visible, progress: { value: visible ? 1 : 0 } }),
+    '../Search': { Highlight: 'highlight' }, '../Surface': { Touch: 'press' }, './HistoryFilters': {
+      HistoryFilters: 'filters', HistoryEmpty: 'empty', useHistoryFilters: () => ({ query, filters: { range: 'all', query, kind } }),
     }, '@shopify/flash-list': { FlashList: 'list' },
     '../../theme/ThemeContext': colors, '../../i18n/LanguageContext': i18n, '../../utils/travelInsights': travel,
-    '../../utils/stats': stats, '../../utils/dateUtils': dates, '../../theme': theme, '../ModeIcon': {},
+    '../../utils/stats': { ...stats, computePathStats(rows) { aggregations++; return stats.computePathStats(rows); } },
+    '../../utils/dateUtils': dates, '../../theme': theme, '../ModeIcon': {},
     '../../utils/travelRules': require('../src/utils/travelRules.js'), '../TripDetailView': 'detail',
   });
   const guided = route(1, 59.6);
@@ -112,6 +117,24 @@ test('出行历史详情跟随新快照，普通及旧版行程消失时退回�
   kind = null;
   assert.equal(travel.groupTrips(guided.slice(0, 1))[0].mode, undefined);
   assert.equal(buildTripReceipt({ records: guided }, '?').durationSec, 59.6);
+  query = ' a ';
+  const results = () => render({ records: [...route(1, 60), ...route(2, 60)] });
+  assert.equal(results().find(n => n.type === 'filters').props.count, 2);
+  const filtered = results().find(n => n.type === 'list').props;
+  assert.equal(filtered.keyboardShouldPersistTaps, 'handled');
+  assert.equal(filtered.data.length, 4);
+  assert.equal(aggregations, 0);
+  filtered.renderItem({ item: filtered.data[1] }).props.onPress();
+  filtered.renderItem({ item: filtered.data[3] }).props.onPress();
+  assert.equal(results().find(n => n.type === 'detail').props.trip.tripId, filtered.data[1].trip.tripId);
+  assert.equal(aggregations, 1);
+  assert.ok(results().some(n => n.type === 'list'));
+  assert.equal(results().find(n => n.props.pointerEvents === 'none').props.importantForAccessibility, 'no-hide-descendants');
+  results().find(n => n.type === 'detail').props.onClose();
+  assert.equal(results().find(n => n.type === 'list').props.extraData, query);
+  assert.ok(!results().some(n => n.type === 'detail'));
+  query = '';
+  const beforeSinglePoint = aggregations;
   for (const tripId of ['new', null]) {
     const row = { ...stop(3, 0, 'A', 'walk'), tripId, locationName: null };
     const list = render({ records: [row] }).find(n => n.type === 'list').props;
@@ -119,13 +142,14 @@ test('出行历史详情跟随新快照，普通及旧版行程消失时退回�
     const records = [{ ...row, locationName: '公司' }];
     const current = render({ records }).find(n => n.type === 'detail').props.trip;
     assert.equal(current.records[0].locationName, '公司');
+    assert.equal(aggregations, beforeSinglePoint);
     assert.ok(render({ records: route(1, 600) }).some(n => n.type === 'list'));
   }
 });
 
 test('专注历史保存与删除互斥，提交中不能关闭，失败保留草稿可重试', async () => {
   const { render, alerts } = mount('FocusHistoryModal.js', {
-    './Controls': { Btn: 'btn', Field: 'input', Dialog: 'dialog' }, './insights/HistoryFilters': filters,
+    './Controls': { Btn: 'btn', Field: 'input', Dialog: 'dialog' }, './Search': { Highlight: 'highlight' }, './insights/HistoryFilters': filters,
     '../utils/focusRules': require('../src/utils/focusRules.js'), '../utils/focusCategories': require('../src/utils/focusCategories.js'),
     '../storage/store': {},
   });
@@ -137,6 +161,7 @@ test('专注历史保存与删除互斥，提交中不能关闭，失败保留�
     const props = type => screen().find(n => n.type === type).props;
     const button = key => screen().find(n => n.type === 'btn' && n.props.label === t('common.' + key)).props;
     const item = { id: 'one', timestamp: Date.now(), duration: 120, goalName: 'Read', category: 'work' };
+    assert.equal(props('list').keyboardShouldPersistTaps, 'handled');
     nodes(props('list').renderItem({ item, index: 0 })).find(n => n.type === 'press').props.onPress();
     props('input').onChangeText('Study');
     const submit = () => {

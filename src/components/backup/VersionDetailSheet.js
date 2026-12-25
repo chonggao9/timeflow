@@ -36,7 +36,7 @@ export default function VersionDetailSheet({ version, starName, visible, onClose
     return () => { active = false; };
   }, [visible, version]);
 
-  if (!version) return null;
+  if (!version) return <Dialog sheet visible={false} onClose={onClose} />;
 
   const kindLabel = version.kind === 'safe' ? t('dataBackup.kindSafe')
     : version.kind === 'manual' ? t('dataBackup.kindManual')

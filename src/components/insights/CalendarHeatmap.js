@@ -14,17 +14,23 @@ export default function CalendarHeatmap({
   const { colors } = useTheme();
   const { t, lang } = useI18n();
 
+  const travel = type === 'travel';
+  const heat = travel ? colors.travelHeat : colors.heat;
+  const ink = travel ? colors.travel : colors.primaryStrong;
   const daysGrid = data?.rows || [];
   if (daysGrid.length === 0) {
     return null;
   }
 
+  const selected = daysGrid.flat().find(day => day.dateStr === selectedDateStr);
+  const describe = day => type === 'focus' ? day.value + ' ' + t('common.minutes')
+    : t('insights.recordsCount', { n: day.value });
   const weekHeaders = Array.from({ length: 7 }, (_, i) =>
     new Date(2024, 0, 1 + i).toLocaleDateString(lang, { weekday: 'narrow' }));
 
   // 根据 level 和主题色计算格子背景
   const getCellBg = (level, isCurrentMonth) => {
-    return isCurrentMonth ? colors.heat[level] : colors.background;
+    return isCurrentMonth ? heat[level] : colors.background;
   };
 
   const getCellTextColor = (level, isCurrentMonth, isSelected) => {
@@ -53,7 +59,7 @@ export default function CalendarHeatmap({
               <View key={`week-${wIdx}`} style={styles.weekRow}>
                 {week.map((day) => {
                   const isSelected = selectedDateStr === day.dateStr;
-                  const bg = isSelected ? colors.primaryStrong : getCellBg(day.level, day.isCurrentMonth);
+                  const bg = isSelected ? ink : getCellBg(day.level, day.isCurrentMonth);
                   const txtColor = getCellTextColor(day.level, day.isCurrentMonth, isSelected);
 
                   return (
@@ -61,19 +67,20 @@ export default function CalendarHeatmap({
                       key={day.dateStr}
                       accessibilityRole="button"
                       accessibilityState={{ selected: isSelected }}
-                      accessibilityLabel={day.dateStr + ', ' + (type === 'focus' ? day.value + ' ' + t('common.minutes') : t('insights.recordsCount', { n: day.value }))}
+                      cardFeedback
+                      accessibilityLabel={day.dateStr + ', ' + describe(day)}
                       style={[
                         styles.dayCell, { borderRadius: radius.xs },
                         { backgroundColor: bg },
                         day.isToday && !isSelected && {
                           borderWidth: 1.5,
-                          borderColor: colors.primary,
+                          borderColor: ink,
                         },
                         isSelected && {
                           borderWidth: 2,
-                          borderColor: colors.textPrimary,
+                          borderColor: ink,
                           elevation: 4,
-                          shadowColor: colors.primaryStrong,
+                          shadowColor: ink,
                           shadowOffset: { width: 0, height: 2 },
                           shadowOpacity: 0.35,
                           shadowRadius: 4,
@@ -85,6 +92,7 @@ export default function CalendarHeatmap({
                       <Text style={[styles.dayText, { color: txtColor, fontWeight: day.isToday || isSelected ? '600' : '500' }]}>
                         {day.dayOfMonth}
                       </Text>
+                      {day.isToday && <View style={[styles.today, { backgroundColor: txtColor }]} />}
                       {day.value > 0 && day.isCurrentMonth && (
                         <View
                           style={[
@@ -95,6 +103,9 @@ export default function CalendarHeatmap({
                           ]}
                         />
                       )}
+                      {isSelected && <View pointerEvents="none" style={[StyleSheet.absoluteFill, {
+                        borderRadius: Math.max(0, radius.xs - 2), borderWidth: 2, borderColor: colors.onPrimary,
+                      }]} />}
                     </Touch>
                   );
                 })}
@@ -105,6 +116,11 @@ export default function CalendarHeatmap({
         </View>
       </ScrollView>
 
+      {selected && selected.records.length > 0 && (
+        <Text accessibilityLiveRegion="polite" style={{ marginTop: 10, color: ink, fontWeight: '600' }}>
+          {selected.dateStr} · {describe(selected)}
+        </Text>
+      )}
       {/* 底部图例 */}
       <View style={styles.legendRow}>
         <Text style={[styles.legendLabel, { color: colors.textSecondary }]}>
@@ -172,6 +188,7 @@ const styles = StyleSheet.create({
   dayText: {
     fontSize: 12,
   },
+  today: { position: 'absolute', top: 5, width: 12, height: 2, borderRadius: 1 },
   dot: {
     width: 3.5,
     height: 3.5,

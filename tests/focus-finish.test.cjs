@@ -6,6 +6,7 @@ const engine = require('../src/pomodoro/engine.js');
 async function session(state, onSaveFocus) {
   let cursor;
   const effects = [];
+  let appChange, focused = true;
   const slots = [], messages = [], controls = {};
   const jsx = (type, props) => {
     if (typeof type === 'string') controls[type] = props;
@@ -23,11 +24,11 @@ async function session(state, onSaveFocus) {
       useMemo: fn => fn(), useCallback: fn => fn, useEffect: fn => effects.push(fn),
     },
     'react/jsx-runtime': { jsx, jsxs: jsx },
-    'react-native': { StyleSheet: { create: s => s }, Platform: {}, AppState: { addEventListener() {} } },
+    'react-native': { StyleSheet: { create: s => s }, Platform: {}, AppState: { currentState: 'active', addEventListener(_, fn) { appChange = fn; } } },
     'react-native-gesture-handler': { Gesture: { Pan: () => gesture } },
     'react-native-reanimated': { useSharedValue: value => ({ value }) },
     '@expo/vector-icons': {}, 'react-native-safe-area-context': { useSafeAreaInsets: () => ({}) },
-    '@react-navigation/native': { useIsFocused: () => true },
+    '@react-navigation/native': { useIsFocused: () => focused },
     'expo-haptics': { ImpactFeedbackStyle: {}, NotificationFeedbackType: {} }, 'expo-notifications': {},
     '@react-native-async-storage/async-storage': { setItem: async () => {}, getItem: async () => null },
     '../utils/focusRules': require('../src/utils/focusRules.js'), '../utils/analytics': { summarizeFocus: () => ({}) },
@@ -58,8 +59,23 @@ async function session(state, onSaveFocus) {
   render();
   effects.forEach(effect => effect());
   await new Promise(resolve => setImmediate(resolve));
-  return { render, messages, state: () => state };
+  return { render, messages, state: () => state, appChange, focus: value => { focused = value; } };
 }
+
+test('切页和进入后台停用光晕，返回前台保持原计时截止时间', async () => {
+  const now = Date.now();
+  const started = engine.start(engine.createState({ now, focusMin: 25 }), now, 'visible');
+  const ui = await session(started);
+  assert.equal(ui.render().run.reduceMotion, false);
+  ui.focus(false);
+  assert.equal(ui.render().run.reduceMotion, true);
+  await ui.appChange('background');
+  ui.focus(true);
+  assert.equal(ui.render().run.reduceMotion, true);
+  await ui.appChange('active');
+  assert.equal(ui.render().run.reduceMotion, false);
+  assert.equal(ui.state().endAt, started.endAt);
+});
 
 test('暂停满一分钟才可保留，失败重试沿用会话与分类，连点不重复启动', async () => {
   const now = Date.now();
@@ -139,4 +155,24 @@ test('运行截止时间按引擎更新，暂停不显示，恢复顺延再加�
   assert.equal(ui.render().run.endLabel, '23:58');
   await ui.render().run.onAdd5Min();
   assert.equal(ui.render().run.endLabel, '00:03');
+});
+
+test('专注撤销在布局后计时，重复布局不重置，延迟回调按截止时间校正', async t => {
+  const now = Date.now();
+  t.mock.timers.enable({ apis: ['Date', 'setInterval'], now });
+  const ui = await session(engine.createState({ now, focusMin: 25 }));
+  await ui.render().idle.onStartFocus();
+  await new Promise(resolve => setImmediate(resolve));
+  t.mock.timers.tick(1200);
+  assert.equal(ui.render().run.undoExpiresAt, null);
+  ui.render().run.onUndoLayout();
+  assert.equal(ui.render().run.undoExpiresAt, now + 6200);
+  t.mock.timers.tick(1000);
+  ui.render().run.onUndoLayout();
+  assert.equal(ui.render().run.undoCountdown, 4);
+  assert.equal(ui.render().run.undoExpiresAt, now + 6200);
+  t.mock.timers.setTime(now + 7000);
+  await ui.render().run.onUndoStart();
+  assert.equal(ui.render().run.undoCountdown, 0);
+  assert.equal(ui.state().running, true);
 });

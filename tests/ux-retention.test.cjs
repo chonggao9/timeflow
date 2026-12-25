@@ -88,26 +88,60 @@ test('恢复冲突后保留来源供重新预览，成功后释放来源仍能�
   assert.equal(closed, true);
 });
 
-test('历史筛选一键恢复全部，不影响记录', () => {
+test('历史筛选合并连续输入，清空和重置立即生效，不影响记录', t => {
+  t.mock.timers.enable({ apis: ['setTimeout'] });
+  const slots = [];
+  let cursor, cleanup;
+  function render() { cursor = 0; return useHistoryFilters(); }
   const { useHistoryFilters } = loadWithAdapters('src/components/insights/HistoryFilters.js', {
+    '../EmptyState': 'empty', '../Search': { SearchField: 'search' },
     ...harness(), '@expo/vector-icons': {}, '../Controls': {},
+    react: {
+      useState(value) {
+        const i = cursor++;
+        return [slots[i] ??= value, next => { slots[i] = next; }];
+      },
+      useEffect(fn, [key]) {
+        if (key === slots[2]) return;
+        slots[2] = key;
+        cleanup?.();
+        cleanup = fn();
+      },
+    },
   });
-  const first = useHistoryFilters();
+  const first = render();
   assert.equal(first.active, false);
   first.set({ range: 'week', query: 'Station', kind: 'walk' });
-  assert.equal(useHistoryFilters().active, true);
-  useHistoryFilters().reset();
-  assert.deepEqual(useHistoryFilters().filters, { range: 'all', query: '', kind: null });
+  assert.equal(render().active, true);
+  t.mock.timers.tick(100);
+  first.set({ ...render().filters, query: 'Station B' });
+  assert.equal(render().filters.query, 'Station B');
+  t.mock.timers.tick(149);
+  assert.equal(render().query, '');
+  t.mock.timers.tick(1);
+  assert.equal(render().query, 'Station B');
+  first.set({ ...render().filters, query: '' });
+  assert.equal(render().query, '');
+  first.set({ ...render().filters, query: 'C' });
+  render().reset();
+  assert.deepEqual(render().filters, { range: 'all', query: '', kind: null });
+  t.mock.timers.tick(200);
+  assert.equal(render().query, '');
 });
 
 test('窄屏历史筛选可打开全部选项并保留搜索条件', () => {
   const adapters = harness();
+  adapters['react-native'].Keyboard = { dismiss() {} };
   adapters['react-native'].useWindowDimensions = () => ({ width: 320, fontScale: 1.5 });
   const { HistoryFilters } = loadWithAdapters('src/components/insights/HistoryFilters.js', {
+    '../EmptyState': 'empty', '../Search': { SearchField: 'search' },
     ...adapters, '@expo/vector-icons': {}, '../Controls': { Dialog: 'dialog' },
   });
   const state = { filters: { range: 'all', query: 'West', kind: null }, set: next => { state.filters = next; } };
   const render = () => HistoryFilters({ state, allKinds: 'All', options: [{ key: 'walk', label: 'Walk' }] });
+  render().props.children.find(n => n.type === 'search').props.onChangeText('');
+  assert.deepEqual(state.filters, { range: 'all', query: '', kind: null });
+  state.filters.query = 'West';
   const row = () => render().props.children.at(-1).props.children;
   assert.equal(row()[0].length, 1);
   row()[1].props.onPress();
@@ -117,14 +151,14 @@ test('窄屏历史筛选可打开全部选项并保留搜索条件', () => {
   assert.equal(choices.length, 2);
   choices[1].props.onPress();
   assert.deepEqual(state.filters, { range: 'all', query: 'West', kind: 'walk' });
-  assert.equal(row()[2], false);
+  assert.equal(row()[2].props.visible, false);
 });
 
 test('专注撤销条独立于滚动内容，过期移除按钮并原位显示结束时间', () => {
   const adapters = harness();
   adapters['react-native'].ScrollView = 'scroll';
   const { default: Running } = loadWithAdapters('src/components/pomodoro/FocusRunningView.js', {
-    ...adapters, '../Feedback': { UndoNotice: 'undo' }, '../Controls': {}, './FocusDial': {},
+    ...adapters, '../FeedbackMotion': { FeedbackMotion: 'motion', UndoTrack: 'track' }, '../Feedback': { UndoNotice: 'undo' }, '../Controls': {}, './FocusDial': {},
   });
   let starts = 0;
   const onUndoLayout = () => { starts++; };
@@ -135,13 +169,14 @@ test('专注撤销条独立于滚动内容，过期移除按钮并原位显示�
   assert.equal(starts, 0);
   footer.props.children.props.onLayout({ nativeEvent: { layout: { height: 48 } } });
   assert.equal(starts, 1);
-  assert.equal(footer.props.children.props.children.type, 'undo');
+  assert.equal(footer.props.children.props.children[0].type, 'undo');
+  assert.equal(footer.props.children.props.children[1].type, 'track');
   const [afterScroll, after] = render(0);
   assert.deepEqual(scroll.props.contentContainerStyle, afterScroll.props.contentContainerStyle);
   assert.deepEqual(footer.props.style, after.props.style);
   assert.ok(!focusNodes(after).some(n => n.type === 'undo'));
-  assert.equal(after.props.children.props.children, '预计 10:25 结束');
-  assert.equal(render(0, true)[1].props.children.props.children, 'pomodoro.pausedLabel');
+  assert.equal(after.props.children.props.children.props.children, '预计 10:25 结束');
+  assert.equal(render(0, true)[1].props.children.props.children.props.children, 'pomodoro.pausedLabel');
 });
 
 test('统计失败隐藏旧值可重试，批量改名核对范围和版本，地点与任务改名防重复提交', async () => {
@@ -150,10 +185,15 @@ test('统计失败隐藏旧值可重试，批量改名核对范围和版本，�
   const placeWrites = [], gate = Promise.withResolvers();
   const writes = [];
   const adapters = harness();
+  let pathRuns = 0;
   const { default: Screen } = loadWithAdapters('src/screens/InsightsScreen.js', {
     'react/jsx-runtime': adapters['react/jsx-runtime'],
     react: {
-      useEffect() {}, useCallback: fn => fn, useMemo: fn => fn(),
+      useEffect() {}, useCallback: fn => fn, useMemo(fn, deps) {
+        const i = cursor++;
+        if (!slots[i] || !deps.every((v, j) => Object.is(v, slots[i].deps[j]))) slots[i] = { deps, value: fn() };
+        return slots[i].value;
+      },
       useRef: current => slots[cursor++] ??= { current },
       useState(initial) {
         const i = cursor++;
@@ -184,19 +224,31 @@ test('统计失败隐藏旧值可重试，批量改名核对范围和版本，�
     '../i18n/LanguageContext': { useI18n: () => ({ t: (key, params) => translate('en', key, params) }) },
     '../backup/schedule': { notifyDataChanged() {} },
     '../utils/focusRules': require('../src/utils/focusRules.js'),
+    '../utils/dateUtils': require('../src/utils/dateUtils.js'),
     '../utils/analytics': require('../src/utils/analytics.js'), '../utils/travelInsights': require('../src/utils/travelInsights.js'),
-    '../utils/stats': { isPlaceholderName: () => true, computePathStats: rows => rows[0]?.tripId === 'review-t' ? [] : assert.fail('专注页不应计算出行路段') }, '../components/Surface': {},
+    '../utils/stats': { isPlaceholderName: () => true, computePathStats: rows => {
+      if (rows[0]?.tripId === 'perf') {
+        pathRuns++;
+        return [];
+      }
+      return rows[0]?.tripId === 'review-t' ? [] : assert.fail('专注页不应计算出行路段');
+    } }, '../components/Surface': {},
     '../components/Controls': { Btn: 'btn', Dialog: 'dialog', Field: 'field' }, '../components/insights/FocusInsights': 'focus',
     '../components/insights/TravelInsights': {}, '../components/insights/TravelHistoryModal': {},
+    'react-native-reanimated': { View: 'animated' },
+    '../components/insights/InsightsMotion': {
+      ChoiceLabel: 'text', useIndicator: () => ({ indicator: null, measure() {} }), useContentTransition: () => ({}),
+    },
     '../components/insights/TimeReview': 'review', '../components/insights/RangeChip': 'chip',
     '../components/FocusHistoryModal': {}, './RouteMapScreen': {}, '../components/TripReceiptModal': {},
+    '../components/Page': { __esModule: true, default: 'page', usePage: (visible, close) => ({ visible, close }) },
     '../components/TripDetailView': 'detail', '../components/travel/Routes': { RouteEditor: 'editor' },
   });
   const render = () => {
     cursor = 0;
     return Screen({}).props.children;
   };
-  const content = () => render().find(n => n?.type === 'scroll').props.children.at(-1);
+  const content = () => render().find(n => n?.type === 'scroll').props.children.at(-1).props.children;
   assert.equal(content().type, 'spinner');
   for (const next of [{ revision: 'v1', focusSessions: [{ id: 1 }], records: [] }, null]) {
     result = undefined;
@@ -217,16 +269,17 @@ test('统计失败隐藏旧值可重试，批量改名核对范围和版本，�
   assert.equal(content().props.reviewEntry, undefined);
   for (const [index, range, period] of [[0, 'today', 'day'], [2, 'month', 'week'], [3, 'all', 'day'], [1, 'week', 'week']]) {
     const [strip] = toolbar();
+    const chips = row => row.props.children.flat().filter(n => n?.type === 'chip');
     assert.equal(strip.props.horizontal, true);
-    assert.deepEqual(strip.props.children.map(n => n.props.label), ['Today', 'Week', 'Month', 'All']);
-    assert.deepEqual(strip.props.children.map(n => n.props.accessibilityLabel), ['Today', 'This Week', 'This Month', 'All Time']);
-    strip.props.children[index].props.onPress();
+    assert.deepEqual(chips(strip).map(n => n.props.label), ['Today', 'Week', 'Month', 'All']);
+    assert.deepEqual(chips(strip).map(n => n.props.accessibilityLabel), ['Today', 'This Week', 'This Month', 'All Time']);
+    chips(strip)[index].props.onPress();
     const [ranges, , entry] = toolbar();
-    assert.equal(ranges.props.children[index].props.selected, true);
+    assert.equal(chips(ranges)[index].props.selected, true);
     const offsets = [];
     ranges.props.ref.current = { scrollTo: ({ x }) => offsets.push(x) };
     ranges.props.onLayout({ nativeEvent: { layout: { width: 180 } } });
-    ranges.props.children[index].props.onLayout({ nativeEvent: { layout: { x: index * 72, width: 64 } } });
+    chips(ranges)[index].props.onLayout({ nativeEvent: { layout: { x: index * 72, width: 64 } } });
     assert.equal(offsets.at(-1), Math.max(0, index * 72 + 64 - 180));
     assert.equal(entry.props.accessibilityLabel, 'Time review');
     assert.equal(entry.props.children[1].props.children, 'Review');
@@ -241,7 +294,7 @@ test('统计失败隐藏旧值可重试，批量改名核对范围和版本，�
   const row = { id: 'r', tripId: 'review-t', timestamp: 5, locationName: 'A' };
   const trip = { tripId: row.tripId, records: [row] };
   report().props.onTrip(trip, 0, 10);
-  const detail = () => render().find(n => n?.type === 'modal' && n.props.visible)?.props.children.props.children;
+  const detail = () => render().find(n => n?.type === 'page' && n.props.page.visible)?.props.children.props.children;
   result = { revision: 'new', focusSessions: [], records: [{ ...row, locationName: 'B' }, { ...row, id: 'later', timestamp: 11 }] };
   await report().props.refresh();
   assert.equal(detail()?.type, 'detail');
@@ -257,7 +310,7 @@ test('统计失败隐藏旧值可重试，批量改名核对范围和版本，�
   assert.equal(editor().props.initial, draft);
   assert.notEqual(detail()?.type, 'detail');
   editor().props.onClose();
-  render().find(n => n?.type === 'modal' && n.props.visible).props.onRequestClose();
+  render().find(n => n?.type === 'page' && n.props.page.visible).props.onRequestClose();
   report().props.onClose();
   assert.equal(report(), undefined);
   assert.equal(content().props.range, 'week');
@@ -274,7 +327,12 @@ test('统计失败隐藏旧值可重试，批量改名核对范围和版本，�
   const save = () => dialog().children.at(-1).props.children.at(-1).props;
   assert.equal(save().label, 'Rename 2 sessions');
   assert.ok(dialog().children.some(n => n?.props?.children === '1 session is outside this date range.'));
+  field().onChangeText('  ');
+  await save().onPress();
+  assert.equal(field().error, translate('en', 'home.renameEmpty'));
+  assert.equal(writes.length, 0);
   field().onChangeText('Study');
+  assert.ok(!field().error);
   const submit = save().onPress;
   const pending = submit();
   assert.equal(dialog().busy, true);
@@ -292,7 +350,11 @@ test('统计失败隐藏旧值可重试，批量改名核对范围和版本，�
 
   const open = id => render().find(n => n?.props?.onRenameStop).props.onRenameStop({ id });
   open('A');
+  await save().onPress();
+  assert.equal(field().error, translate('en', 'home.renameEmpty'));
+  assert.equal(placeWrites.length, 0);
   field().onChangeText('Station');
+  assert.ok(!field().error);
   const confirm = save().onPress;
   const first = confirm();
   await confirm();
@@ -313,6 +375,20 @@ test('统计失败隐藏旧值可重试，批量改名核对范围和版本，�
   assert.equal(dialog(), undefined);
   open('B');
   assert.equal(field().value, '');
+
+  // 十万条记录的同一快照，回顾刷新不重新分组或计算路径。
+  const largeSnapshot = Array.from({ length: 100000 }, (_, i) => ({ id: String(i), timestamp: i + 1, tripId: 'perf' }));
+  result = { revision: 'large', records: largeSnapshot, focusSessions: [] };
+  toolbar()[2].props.onPress();
+  await report().props.refresh();
+  toolbar()[0].props.children.flat().filter(n => n?.type === 'chip')[3].props.onPress();
+  render()[0].props.children[2].props.children[0].props.children[2].props.onPress();
+  const trips = content().props.allTrips;
+  assert.equal(pathRuns, 1);
+  assert.equal(trips[0].records.length, largeSnapshot.length);
+  await report().props.refresh();
+  assert.equal(content().props.allTrips, trips);
+  assert.equal(pathRuns, 1);
 });
 
 test('未访问的页签不消耗提示，跳过和重进不重复展示，两项任务独立', async () => {
@@ -442,6 +518,11 @@ test('提前结束按实际比例展示，旧记录不猜目标，分类可展�
   const render = extra => focusNodes(Harvest({ ...props, category, ...extra }));
   const nodes = render({ plannedSec: 1800 });
   assert.equal(nodes.find(n => n.type === 'dial').props.ratio, 0.4);
+  assert.ok(!nodes.find(n => n.type === 'dial').props.completed);
+  const full = render({ isPartialHarvest: false, reduceMotion: true }).find(n => n.type === 'dial');
+  assert.equal(full.props.completed, true);
+  assert.equal(full.props.reduceMotion, true);
+  assert.equal(full.props.ratio, 1);
   assert.ok(!render().some(n => n.type === 'dial'));
   assert.ok(nodes.some(n => String(n.props.children).includes('只累计时长')));
   const buttons = nodes.filter(n => n.type === 'button');

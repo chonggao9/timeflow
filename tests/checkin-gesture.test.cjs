@@ -2,7 +2,7 @@ const assert = require('node:assert/strict');
 const test = require('node:test');
 const { loadWithAdapters } = require('./fixtures/load-with-adapters.cjs');
 
-function mount(activeTripId, requestForegroundPermission = async () => false, alert = assert.fail, loadToday = async () => {}, setLastMode = async () => {}, guide) {
+function mount(activeTripId, requestForegroundPermission = async () => false, alert = assert.fail, loadToday = async () => {}, setLastMode = async () => {}, guide, reduced = false) {
   const calls = [];
   const undo = [];
   const state = [], refs = [];
@@ -48,7 +48,7 @@ function mount(activeTripId, requestForegroundPermission = async () => false, al
   });
   function render() {
     i = j = 0;
-    return useTripCheckIn({ guide, activeTripId, mode: 'walk', t: key => key, loadToday });
+    return useTripCheckIn({ reduced, guide, activeTripId, mode: 'walk', t: key => key, loadToday });
   }
   return { actions: render(), calls, undo, render };
 }
@@ -98,6 +98,38 @@ test('记忆出行方式失败仍完成打卡、调度提醒并提供撤销', as
   await new Promise(setImmediate);
   assert.deepEqual(calls, [{ mode: 'walk', endTripId: null }, 'schedule']);
   assert.equal(undo.length, 1);
+});
+
+test('慢刷新结束前保持成功态，恢复后下一次打卡立即生效', async t => {
+  t.mock.timers.enable({ apis: ['Date', 'setTimeout'], now: 1000 });
+  const refresh = Promise.withResolvers();
+  const { render, calls } = mount('active', undefined, assert.fail, () => refresh.promise);
+  const pending = render().handleCheckIn();
+  await new Promise(setImmediate);
+  t.mock.timers.tick(2600);
+  assert.equal(render().success, true);
+  render().handleCheckinPress();
+  assert.equal(calls.length, 2);
+  refresh.resolve();
+  await pending;
+  assert.equal(render().success, false);
+  await render().handleCheckIn();
+  assert.equal(calls.length, 4);
+  t.mock.timers.tick(1199);
+  assert.equal(render().success, true);
+  t.mock.timers.tick(1);
+  assert.equal(render().success, false);
+});
+
+test('减少动效时按下和松开无需动画，长按仍只提交一次', async t => {
+  t.mock.timers.enable({ apis: ['setTimeout'] });
+  const { actions, calls } = mount('active', undefined, assert.fail, undefined, undefined, null, true);
+  actions.handleCheckinPressIn();
+  actions.handleCheckinLongPress();
+  actions.handleCheckinPressOut();
+  actions.handleCheckinPress();
+  await new Promise(setImmediate);
+  assert.deepEqual(calls, [{ mode: 'walk', endTripId: 'active' }, 'cancel']);
 });
 
 test('连续短按只打卡一次，不会结束行程', async t => {

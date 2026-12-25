@@ -174,6 +174,7 @@ export default function PomodoroTimer({
   const { show: showToast, node: toastNode } = useToast();
 
   const [undoCountdown, setUndoCountdown] = useState(0);
+  const [undoExpiresAt, setUndoExpiresAt] = useState(null);
   const undoTimerRef = useRef(null);
 
   // P1-3: 权限铺垫弹窗与被拒轻提示
@@ -191,6 +192,7 @@ export default function PomodoroTimer({
   const restDoneHandlingRef = useRef(false);
 
   const focused = useIsFocused();
+  const [foreground, setForeground] = useState(AppState.currentState === 'active');
   const todaySummary = useMemo(() => summarizeFocus(todayFocusRecords), [todayFocusRecords]);
 
   const selectedCategoryMeta = useMemo(
@@ -281,6 +283,7 @@ export default function PomodoroTimer({
   const syncEngineToUiRef = useRef(null);
   useEffect(() => {
     const sub = AppState.addEventListener('change', async (nextState) => {
+      setForeground(nextState === 'active');
       if (nextState === 'active') {
         await syncEngineToUiRef.current?.();
       }
@@ -476,9 +479,10 @@ export default function PomodoroTimer({
 
   const startUndoTimer = useCallback(() => {
     if (undoTimerRef.current) return;
-    let count = 5;
+    const deadline = Date.now() + 5000;
+    setUndoExpiresAt(deadline);
     undoTimerRef.current = setInterval(() => {
-      count -= 1;
+      const count = Math.ceil((deadline - Date.now()) / 1000);
       if (count <= 0) {
         clearInterval(undoTimerRef.current);
         undoTimerRef.current = null;
@@ -495,6 +499,7 @@ export default function PomodoroTimer({
       undoTimerRef.current = null;
     }
     setUndoCountdown(0);
+    if (undoExpiresAt && Date.now() >= undoExpiresAt) return;
     hapticImpact(Haptics.ImpactFeedbackStyle.Medium);
     if (startPersistPromiseRef.current) {
       try {
@@ -528,7 +533,7 @@ export default function PomodoroTimer({
   const executeStartFocus = useCallback(async () => {
     let st = await ensureEngine();
     if (st && (st.pendingHarvests || []).length >= MAX_PENDING_HARVESTS) {
-      showToast(t('pomodoro.pendingLimitDesc'));
+      showToast(t('pomodoro.pendingLimitDesc'), 'warning');
       showPendingHarvest(st.pendingHarvests[0]);
       return;
     }
@@ -562,6 +567,7 @@ export default function PomodoroTimer({
 
     if (undoTimerRef.current) clearInterval(undoTimerRef.current);
     undoTimerRef.current = null;
+    setUndoExpiresAt(null);
     setUndoCountdown(5);
     checkPermStatusOnRun();
 
@@ -719,7 +725,7 @@ export default function PomodoroTimer({
     if (!prev) return;
     if (isEnded(prev, now)) return handleTimerDone();
     if ((prev?.pendingHarvests || []).length >= MAX_PENDING_HARVESTS) {
-      showToast(t('pomodoro.pendingLimitDesc'));
+      showToast(t('pomodoro.pendingLimitDesc'), 'warning');
       return;
     }
     const plannedSec = durationMs(prev) / 1000;
@@ -786,19 +792,19 @@ export default function PomodoroTimer({
     const now = Date.now();
     const currentTotalMin = Math.round(durationMs(prev) / 60000);
     if (currentTotalMin >= MAX_MIN) {
-      showToast(t('pomodoro.reachMaxDuration'));
+      showToast(t('pomodoro.reachMaxDuration'), 'warning');
       return;
     }
     const next = addExtraMinutes(prev, 5, now);
     if (next === prev) {
-      showToast(t('pomodoro.reachMaxDuration'));
+      showToast(t('pomodoro.reachMaxDuration'), 'warning');
       return;
     }
     hapticImpact(Haptics.ImpactFeedbackStyle.Light);
     engineRef.current = next;
     const display = deriveDisplay(next, now);
     setTimeLeftSec(display.remainingSec);
-    if (await persistEngine(next, prev)) showToast(t('pomodoro.added5MinSuccess'));
+    if (await persistEngine(next, prev)) showToast(t('pomodoro.added5MinSuccess'), 'success');
   }, [showToast, persistEngine, t]);
 
   const lastRestBackPressRef = useRef(0);
@@ -866,7 +872,7 @@ export default function PomodoroTimer({
       if (currentGoal) addRecentGoal(currentGoal);
       await ackCurrentHarvest();
       harvestedRef.current = null;
-      showToast(t('pomodoro.saved', { min: Math.floor(h.durationSec / 60) }));
+      showToast(t('pomodoro.saved', { min: Math.floor(h.durationSec / 60) }), 'success');
       return true;
     } catch {
       setSaveFailed(true);
@@ -897,7 +903,7 @@ export default function PomodoroTimer({
   const startAnother5MinFocus = useCallback(async () => {
     hapticImpact(Haptics.ImpactFeedbackStyle.Medium);
     if ((engineRef.current?.pendingHarvests || []).length >= MAX_PENDING_HARVESTS) {
-      showToast(t('pomodoro.pendingLimitDesc'));
+      showToast(t('pomodoro.pendingLimitDesc'), 'warning');
       return;
     }
     const ok = await saveFocusRecord('five');
@@ -922,7 +928,7 @@ export default function PomodoroTimer({
       };
       const started = engineStart(prepared, now);
       if (started.blocked) {
-        showToast(t('pomodoro.pendingLimitDesc'));
+        showToast(t('pomodoro.pendingLimitDesc'), 'warning');
         return;
       }
       engineRef.current = started;
@@ -1052,6 +1058,7 @@ export default function PomodoroTimer({
       <>
         {header}
         <FocusHarvestView
+          reduceMotion={reduceMotion || !focused || !foreground}
           colors={colors}
           t={t}
           isPartialHarvest={isPartialHarvest}
@@ -1096,7 +1103,7 @@ export default function PomodoroTimer({
           restTimeLeftSec={restTimeLeftSec}
           formatTime={formatTime}
           isLongRest={isLongRest}
-          reduceMotion={reduceMotion}
+          reduceMotion={reduceMotion || !focused || !foreground}
           onSkipRest={() => resetToIdle()}
         />
         {toastNode}
@@ -1119,6 +1126,7 @@ export default function PomodoroTimer({
           timeLeftSec={timeLeftSec}
           formatTime={formatTime}
           undoCountdown={undoCountdown}
+          undoExpiresAt={undoExpiresAt}
           onUndoLayout={startUndoTimer}
           onUndoStart={handleUndoStart}
           permDeniedBanner={permDeniedBanner}
@@ -1130,13 +1138,13 @@ export default function PomodoroTimer({
           onAbandon={onAbandonPress}
           onTogglePause={phase === "paused" ? resumeFocus : pauseFocus}
           ambientPicker={ambientPicker}
-          reduceMotion={reduceMotion}
+          reduceMotion={reduceMotion || !focused || !foreground || isEditingGoalInRun || showAbandonModal}
         />
 
         {/* 运行中编辑专注目标 Modal */}
         <Dialog visible={focused && isEditingGoalInRun} onClose={() => setIsEditingGoalInRun(false)}>
           <Text style={[styles.modalTitle, { color: colors.textPrimary }]}>{t('home.renameFocusTitle')}</Text>
-          <Field label={t('home.renameFocusTitle')} value={runGoalDraft} onChangeText={setRunGoalDraft}
+          <Field clearable label={t('home.renameFocusTitle')} value={runGoalDraft} onChangeText={setRunGoalDraft}
             placeholder={t('pomodoro.notePlaceholder')} maxLength={30} autoFocus
             returnKeyType="done" onSubmitEditing={saveGoalInRun} />
           <View style={styles.goalActions}>
@@ -1163,6 +1171,7 @@ export default function PomodoroTimer({
     <View style={{ flex: 1, alignSelf: "stretch" }}>
       {header}
       <FocusIdleView
+        reduceMotion={reduceMotion || !focused || !foreground || showHistoryModal || showPermDialog}
         focused={focused}
         topInset={topInset}
         dateLabel={dateLabel}

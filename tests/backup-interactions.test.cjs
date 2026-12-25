@@ -32,6 +32,7 @@ function mount(file, adapters, props = {}, name = 'default') {
     'react-native': { StyleSheet: { create: s => s }, Platform: { OS: 'android' }, Modal: 'modal',
       Text: 'text', useWindowDimensions: () => ({ width: 320 }), useColorScheme: () => 'light' },
     '@expo/vector-icons': {}, 'react-native-safe-area-context': { useSafeAreaInsets: () => ({}) },
+    '../components/Page': { __esModule: true, default: 'page', usePage: (visible, close) => ({ visible, close }) },
     '../components/Surface': {}, '../components/Controls': controls, '../i18n/LanguageContext': lang,
     '../theme/ThemeContext': theme, '../theme': require('../src/theme.js'), '../storage/preferenceKeys': keys,
     ...adapters,
@@ -157,7 +158,7 @@ test('云端保存和关闭期间锁定输入、测试及返回，失败保留�
     assert.equal(calls, 1);
     assert.ok(fields().every(n => n.props.editable === false));
     assert.ok(button('cloud.test').disabled);
-    get('modal').onRequestClose();
+    get('page').onRequestClose();
     assert.equal(closed, 0);
     gate.reject(Error('offline'));
     await Promise.all([a, b]);

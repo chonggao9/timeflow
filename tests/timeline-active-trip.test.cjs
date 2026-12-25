@@ -10,21 +10,29 @@ test('出行抽屉只结束活动行程，没有活动行程时展示最近一�
     'react/jsx-runtime': { jsx, jsxs: jsx },
     react: { useMemo: make => make(), useState: initial => [initial, () => {}] },
     'react-native': { Animated: { createAnimatedComponent: c => c }, StyleSheet: { create: s => s } },
-    '@expo/vector-icons': {}, 'react-native-svg': {}, './RouteDrawer': 'drawer',
+    '@expo/vector-icons': {}, 'react-native-svg': {}, './RouteDrawer': 'drawer', '../../utils/dateUtils': require('../src/utils/dateUtils.js'),
     '../../theme': require('../src/theme.js'),
     '../../theme/ThemeContext': { useTheme: () => ({ colors }) },
     '../../i18n/LanguageContext': { useI18n: () => ({ t: key => key, lang: 'zh' }) },
     '../../components/Surface': {}, '../../components/Timeline': {}, '../../components/travel/SegmentModeSheet': {},
+    '../../components/FeedbackMotion': { FeedbackMotion: 'motion' },
     '../../components/Feedback': { useToast: () => ({ show: msg => notices.push(msg) }) },
     '../../storage/store': { setLastMode: async () => { throw Error('disk'); } }, '../../utils/stats': require('../src/utils/stats.js'),
   });
   const ended = [];
-  const render = (activeTripId, success = false) => TravelScene({
+  const render = (activeTripId, success = false, loading = false) => TravelScene({
+    loading,
     success,
     tripGroups: [{ tripId: 'newer' }, { tripId: 'active' }], activeTripId,
     setMode: value => selections.push(value),
     chargeProgress: { interpolate: () => 0 }, travelDurationSec: 60, onEndTrip: id => ended.push(id),
   }).props;
+  const busy = render('active', false, true).actions.props.children[1].props.children.props;
+  assert.equal(busy.disabled, true);
+  assert.equal(busy.accessibilityState.busy, true);
+  assert.equal(busy.accessibilityLabel, 'travel_saving');
+  assert.equal(busy.children.at(-1).props.children[1].props.children, 'travel_saving');
+  assert.equal(busy.delayLongPress, 650);
   const drawer = render('active');
   await drawer.children[1].props.onSelectMode('bike');
   assert.deepEqual(selections, ['bike']);
@@ -42,7 +50,8 @@ test('出行抽屉只结束活动行程，没有活动行程时展示最近一�
       assert.equal(button.disabled, true);
       assert.equal(Object.assign({}, ...button.style).backgroundColor, success === true ? colors.success : colors.textSecondary);
       const [icon, group] = button.children.at(-1).props.children;
-      assert.equal(icon.props.color, colors.onStatus);
+      assert.equal(icon.props.pop, true);
+      assert.equal(icon.props.children.props.color, colors.onStatus);
       assert.equal(Object.assign({}, ...group.props.children.props.style).color, colors.onStatus);
     }
   }
@@ -78,6 +87,14 @@ test('窄屏或大字体下长站名可完整换行，状态标签与站名在�
     const row = tree.find(n => Array.isArray(n.props.children) && n.props.children.includes(name));
     assert.equal(row.props.style.flexWrap, 'wrap');
     assert.ok(nodes(row).some(n => n.props.children === 'home.tripCurrent'));
+    const guide = { nextIndex: 2, stops: ['A', 'B', 'C', 'D'].map((label, id) => ({ id, label })) };
+    const plan = nodes(Timeline({ groups, activeTripId: 'active', guide })).map(n => n.props.children);
+    assert.ok(plan.includes('map.end'));
+    assert.ok(plan.includes('route_next'));
+    assert.ok(plan.includes('route_stop · D'));
+    assert.ok(!plan.includes('route_stop · B'));
+    assert.equal(plan.filter(text => text === 'home.tripCurrent').length, 1);
+    assert.ok(!tree.some(n => n.props.children === 'map.end'));
   }
 });
 
@@ -122,7 +139,11 @@ test('编辑中间站不提供结束，末站草稿未保存时保留输入并�
   assert.equal(button(false, 'trip.markAsEnd'), undefined);
   button(true, 'trip.markAsEnd').props.onPress();
   const field = () => render(true).find(n => n.type === 'input').props;
+  field().onChangeText(' ');
+  field().onSubmitEditing();
+  assert.equal(field().error, 'home.renameEmpty');
   field().onChangeText('B');
+  assert.ok(!field().error);
   button(true, 'trip.markAsEnd').props.onPress();
   assert.equal(field().value, 'B');
   assert.deepEqual(calls, ['end', 'trip_saveFirst']);

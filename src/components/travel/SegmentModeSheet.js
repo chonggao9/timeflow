@@ -18,7 +18,7 @@ export default function SegmentModeSheet({
   const { colors } = useTheme();
   const { t } = useI18n();
 
-  if (!visible) return null;
+  if (!visible) return <Dialog visible={false} sheet onClose={onClose} />;
 
   const styles = makeStyles(colors);
 

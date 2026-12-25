@@ -1,5 +1,6 @@
 import { Touch } from '../Surface';
-import Bento from './Bento';
+import Bento, { MetricRows } from './Bento';
+import RoutePager from './RoutePager';
 import TrendBars from './TrendBars';
 import React, { useState, useMemo, useEffect } from 'react';
 import { View, Text, StyleSheet } from 'react-native';
@@ -19,6 +20,8 @@ export default function TravelInsights({
   travelRecords = [],
   paths = [],
   range = 'week',
+  numbers,
+  shownCharts,
   now,
   emptyState,
   rangeLabel,
@@ -32,7 +35,6 @@ export default function TravelInsights({
 
   const [selectedBarIdx, setSelectedBarIdx] = useState(null);
   const [selectedDate, setSelectedDate] = useState(null);
-  const [selectedRouteIdx, setSelectedRouteIdx] = useState(0);
   const [showUnnamedTip, setShowUnnamedTip] = useState(true);
 
   useEffect(() => {
@@ -89,8 +91,6 @@ export default function TravelInsights({
     return computeMonthHeatmap(travelRecords, now, 'travel');
   }, [travelRecords, range, now]);
 
-  // 选中的路线信息
-  const activeRoute = discoveredRoutes[selectedRouteIdx] || discoveredRoutes[0];
   // 下钻记录
   const drilldownData = useMemo(() => {
     const selectedDay = selectedDate && monthHeatmapData?.rows.flat().find(day => day.dateStr === selectedDate);
@@ -135,14 +135,11 @@ export default function TravelInsights({
         </Touch>
       )}
 
-      {/* 3 核心指标卡 */}
-      <Bento travel items={[
-        [t('insights.travelTotalTrips'), travelMetrics.tripCount, t('insights.recordsCount', { n: travelRecords.length }), 'location-outline'],
+      <Bento travel numbers={numbers} amounts={hasData ? [travelRecords.length > 1 ? totalDurSec : null, travelMetrics.tripCount, travelRecords.length] : []} items={[
         [t('insights.travelTotalDuration'), !travelRecords.length ? '—' : travelRecords.length === 1 ? t('review_only') : formatTripDuration(totalDurSec, lang), travelRecords.length > 1
           ? t('insights_perTrip', { min: travelMetrics.averageMin }) : '', 'time-outline'],
-        [t('insights.routeInsights'), travelMetrics.topRouteStr, discoveredRoutes.length
-          ? t('insights_median', { min: travelMetrics.topRouteMedianMin }) + ' · ' + t('insights.placeTimes', { n: travelMetrics.topRouteCount }) : '', 'map-outline'],
-        [t('insights_modes'), topModes.map(m => t('mode.' + m)).join(' · ') || '—', topModes.length ? '' : t('insights_noMode'), 'train-outline'],
+        [t('insights.travelTotalTrips'), travelMetrics.tripCount, '', 'navigate-outline'],
+        [t('insights.totalRecords'), travelRecords.length, '', 'location-outline'],
       ]} />
 
       {!hasData && emptyState}
@@ -181,13 +178,14 @@ export default function TravelInsights({
                 </Text>
               </View>
 
-              <TrendBars bars={trendBars} metric="count" selected={selectedBarIdx} onSelect={setSelectedBarIdx} />
+              <TrendBars shownCharts={shownCharts} bars={trendBars} metric="count" selected={selectedBarIdx} onSelect={setSelectedBarIdx} />
             </View>
           )}
 
           {/* 下钻明细展开 */}
           {drilldownData && (
             <ChartDrilldownList
+              selection={selectedDate ?? selectedBarIdx}
               title={drilldownData.title}
               items={drilldownData.items}
               type="travel"
@@ -199,60 +197,59 @@ export default function TravelInsights({
             />
           )}
 
-          {/* ③ 高频路线与规律分析 */}
-          {activeRoute && (
-            <View style={[styles.card, colors.panel]}>
-              <View style={styles.cardHeader}>
-                <View style={styles.routeHeaderLeft}>
-                  <Text style={[styles.sectionTitle, { color: colors.textPrimary }]}>
-                    {tripTitle([activeRoute.fromName, activeRoute.toName], t)}
-                  </Text>
-                  <Text style={[styles.routeBadge, { color: colors.travel, backgroundColor: colors.travelTint }]}>
-                    {t('insights.discoveredRouteBadge')}
-                  </Text>
-                </View>
-                {discoveredRoutes.length > 1 && (
-                  <Touch
-                    accessibilityRole="button" accessibilityLabel={t('insights_nextRoute')}
-                    onPress={() => setSelectedRouteIdx((selectedRouteIdx + 1) % discoveredRoutes.length)}
-                    style={styles.switchRouteBtn}
-                  >
-                    <Ionicons name="swap-horizontal" size={16} color={colors.primary} />
-                  </Touch>
-                )}
-              </View>
+          <MetricRows travel rows={[
+            [t('insights.routeInsights'), travelMetrics.topRouteStr, discoveredRoutes.length
+              ? t('insights_median', { min: travelMetrics.topRouteMedianMin }) + ' · ' + t('insights.placeTimes', { n: travelMetrics.topRouteCount }) : ''],
+            [t('insights_modes'), topModes.map(m => t('mode.' + m)).join(' · ') || '—', topModes.length ? '' : t('insights_noMode')],
+          ]} />
 
-              <View style={[styles.routeMetaGrid, { borderTopColor: colors.hairline }]}>
-                <View style={styles.routeMetaCol}>
-                  <Text style={[styles.routeMetaVal, { color: colors.textPrimary }]}>
-                    {activeRoute.medianSec
-                      ? `${Math.round(activeRoute.medianSec / 60)} ${t('common.minutes')}`
-                      : '—'}
-                  </Text>
-                  <Text style={[styles.routeMetaKey, { color: colors.textSecondary }]}>
-                    {t('insights.typicalDuration')}
-                  </Text>
+          {/* ③ 高频路线与规律分析 */}
+          {discoveredRoutes.length > 0 && (
+            <RoutePager key={discoveredRoutes.length} routes={discoveredRoutes}>
+              {activeRoute => <View style={[styles.card, colors.panel]}>
+                <View style={styles.cardHeader}>
+                  <View style={styles.routeHeaderLeft}>
+                    <Text style={[styles.sectionTitle, { color: colors.textPrimary }]}>
+                      {tripTitle([activeRoute.fromName, activeRoute.toName], t)}
+                    </Text>
+                    <Text style={[styles.routeBadge, { color: colors.travel, backgroundColor: colors.travelTint }]}>
+                      {t('insights.discoveredRouteBadge')}
+                    </Text>
+                  </View>
                 </View>
-                <View style={styles.routeMetaCol}>
-                  <Text style={[styles.routeMetaVal, { color: colors.textPrimary }]}>
-                    {activeRoute.sampleCount
-                      ? `${Math.round(activeRoute.p25Sec / 60)}–${Math.round(activeRoute.p75Sec / 60)} ${t('common.minutes')}`
-                      : '—'}
-                  </Text>
-                  <Text style={[styles.routeMetaKey, { color: colors.textSecondary }]}>
-                    {t('insights.fluctuation')} {t('insights_percentiles')}
-                  </Text>
+
+                <View style={[styles.routeMetaGrid, { borderTopColor: colors.hairline }]}>
+                  <View style={styles.routeMetaCol}>
+                    <Text style={[styles.routeMetaVal, { color: colors.textPrimary }]}>
+                      {activeRoute.medianSec
+                        ? `${Math.round(activeRoute.medianSec / 60)} ${t('common.minutes')}`
+                        : '—'}
+                    </Text>
+                    <Text style={[styles.routeMetaKey, { color: colors.textSecondary }]}>
+                      {t('insights.typicalDuration')}
+                    </Text>
+                  </View>
+                  <View style={styles.routeMetaCol}>
+                    <Text style={[styles.routeMetaVal, { color: colors.textPrimary }]}>
+                      {activeRoute.sampleCount
+                        ? `${Math.round(activeRoute.p25Sec / 60)}–${Math.round(activeRoute.p75Sec / 60)} ${t('common.minutes')}`
+                        : '—'}
+                    </Text>
+                    <Text style={[styles.routeMetaKey, { color: colors.textSecondary }]}>
+                      {t('insights.fluctuation')} {t('insights_percentiles')}
+                    </Text>
+                  </View>
+                  <View style={styles.routeMetaCol}>
+                    <Text style={[styles.routeMetaVal, { color: colors.textPrimary }]}>
+                      {activeRoute.sampleCount}
+                    </Text>
+                    <Text style={[styles.routeMetaKey, { color: colors.textSecondary }]}>
+                      {t('insights.samplesCount')}
+                    </Text>
+                  </View>
                 </View>
-                <View style={styles.routeMetaCol}>
-                  <Text style={[styles.routeMetaVal, { color: colors.textPrimary }]}>
-                    {activeRoute.sampleCount}
-                  </Text>
-                  <Text style={[styles.routeMetaKey, { color: colors.textSecondary }]}>
-                    {t('insights.samplesCount')}
-                  </Text>
-                </View>
-              </View>
-            </View>
+              </View>}
+            </RoutePager>
           )}
 
           {/* ④ 交通方式占比 */}
@@ -421,9 +418,6 @@ const styles = StyleSheet.create({
     paddingHorizontal: 7,
     paddingVertical: 2.5,
     borderRadius: 6,
-  },
-  switchRouteBtn: {
-    width: 48, height: 48, alignItems: 'center', justifyContent: 'center',
   },
   routeMetaGrid: {
     flexWrap: 'wrap',

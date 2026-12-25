@@ -14,6 +14,7 @@ export default function FocusHarvestView({
   colors,
   t,
   isPartialHarvest,
+  reduceMotion,
   durationMin,
   category,
   onChangeCategory,
@@ -67,13 +68,13 @@ export default function FocusHarvestView({
       >
         {isPartialHarvest ? (
           plannedSec > 0 && (
-            <FocusDial compact ratio={harvestDurationSec / plannedSec} color={selectedCategoryMeta.color}
+            <FocusDial compact reduceMotion={reduceMotion} ratio={harvestDurationSec / plannedSec} color={selectedCategoryMeta.color}
               label={t('insights_partial')} time={String(displayMin)}
               goal={t('pomodoro.planned', { min: plannedSec / 60 })} />
           )
         ) : (
-          <FocusDial compact ratio={1} color={colors.accent} label={t('pomodoro.postTitle')}
-            time={'+' + displayMin} goal={t('common.minutes')} />
+          <FocusDial compact completed reduceMotion={reduceMotion} ratio={1} color={colors.accent} label={t('pomodoro.postTitle')}
+            time={String(displayMin)} goal={t('common.minutes')} />
         )}
 
         <Text accessibilityRole="header" accessibilityLiveRegion="polite" style={[styles.harvestTitle, { color: colors.textPrimary }]}>

@@ -38,15 +38,17 @@ function harness(lang = 'zh') {
     useI18n: () => ({ t: (key, params) => translate(lang, key, params) }) };
 }
 
-function mountMap(enabled) {
+function mountMap(enabled, raw = false) {
   const { adapters, render, useTheme, useI18n } = harness();
-  const { GoogleTripMap: Map, validPoints, routeSegments } = loadWithAdapters('src/components/travel/TripMap.js', {
-    ...adapters, 'expo-constants': { expoConfig: { extra: { googleMapsEnabled: enabled } } },
+  const module = loadWithAdapters('src/components/travel/TripMap.js', {
+    ...adapters, 'react-native-svg': {}, './TrailMotion': {}, 'expo-constants': { expoConfig: { extra: { googleMapsEnabled: enabled } } },
     'react-native-maps': { __esModule: true, default: 'map', Marker: 'pin', Polyline: 'line' },
     '../../theme/ThemeContext': { useTheme }, '../../i18n/LanguageContext': { useI18n },
     '../../utils/dateUtils': { formatLocalTime: () => '09:00' },
     '../../utils/travelRules': { isPlaceholderName: () => true }, '../Surface': { Touch: 'press' },
   });
+  if (raw) return module;
+  const { GoogleTripMap: Map, validPoints, routeSegments } = module;
   const sparse = validPoints([{ lat: 0, lng: 0 }, { lat: 90.1, lng: 0 }, { lat: null, lng: 1 },
     { lat: 23, lng: 181 }, { lat: 1, lng: 2 }]);
   assert.equal(sparse.length, 2);
@@ -68,10 +70,12 @@ test('预览单点不连线，详情可缩放，原生就绪未加载仍超时�
   t.mock.timers.enable({ apis: ['setTimeout'] });
   const render = mountMap(true);
   const preview = render(true);
+  assert.equal(preview('diagram').length, 1);
   assert.equal(preview('line').length, 0);
   assert.equal(preview('pin').length, 1);
   assert.equal(preview('map')[0].zoomEnabled, false);
   const detail = render();
+  assert.equal(detail('diagram').length, 0);
   assert.equal(detail('map')[0].zoomEnabled, true);
   assert.equal(detail('line')[0].coordinates.length, 2);
   detail('map')[0].onMapReady();
@@ -81,6 +85,7 @@ test('预览单点不连线，详情可缩放，原生就绪未加载仍超时�
   failed('press')[0].onPress();
   render()('map')[0].onMapLoaded();
   assert.equal(render()('text').length, 0);
+  assert.equal(render(true)('diagram').length, 0);
   t.mock.timers.tick(13000);
   assert.equal(render()('map').length, 1);
 });
@@ -91,6 +96,7 @@ function mountTravel(lang, checkin = {}, sample) {
   const records = sample || [{ tripId: 'active', timestamp: 1 }, { id: 'stop', tripId: 'active', timestamp: 2, locationName: '台北站 Taipei Station' }];
   const Screen = loadWithAdapters('src/screens/TravelScreen.js', {
     ...adapters, '../components/Controls': { Dialog: 'dialog', Btn: 'btn' },
+    '@expo/vector-icons': { Ionicons: 'icon' }, '../components/FeedbackMotion': { FeedbackMotion: 'motion' },
     '../components/Surface': { Scene: 'scene', Touch: 'touch' }, '@react-navigation/native': { useIsFocused: () => true },
     'react-native-safe-area-context': { useSafeAreaInsets: () => ({ top: 24 }) },
     '../storage/store': { getLastMode: async () => 'walk' }, '../utils/dateUtils': { formatLocalTime: () => '09:00' },
@@ -125,7 +131,9 @@ test('打卡等待定位、超时和收起时行程页顶部不位移，保留�
     assert.equal(children[0].type, 'travel');
     if (checkin.locStatus) {
       const notices = children[0].props.children.filter(Boolean);
-      assert.deepEqual(notices.map(n => n.type), ['touch', 'undo']);
+      assert.deepEqual(notices.map(n => n.type), ['motion', 'undo']);
+      assert.equal(notices[0].props.children.type, 'touch');
+      assert.equal(notices[1].props.expiresAt, checkin.undoAction.expiresAt);
     }
     return nodes;
   }
@@ -138,6 +146,7 @@ test('打卡等待定位、超时和收起时行程页顶部不位移，保留�
   checkin.locStatus = 'timeout';
   const retry = checkTop()('touch')[0];
   assert.equal(retry.disabled, false);
+  assert.equal(retry.children[0].props.name, 'refresh');
   retry.onPress();
   assert.equal(checkin.handleLocBarPress.mock.callCount(), 1);
   t.mock.timers.tick(3000);
@@ -154,11 +163,11 @@ test('中英文结束弹窗展示末站和站数，取消不写入，确认只�
     for (const value of ['台北站 Taipei Station', '09:00', translate(lang, 'map.stops', { n: 2 })]) assert.ok(text.includes(value));
     open('btn')[0].onPress();
     assert.deepEqual(calls, []);
-    assert.equal(render(Screen)('dialog').length, 0);
+    assert.equal(render(Screen)('dialog')[0].visible, false);
     render(Screen)('sheet')[0].onEndTrip();
     render(Screen)('btn')[1].onPress();
     assert.deepEqual(calls, ['active']);
-    assert.equal(render(Screen)('dialog').length, 0);
+    assert.equal(render(Screen)('dialog')[0].visible, false);
   }
 });
 
@@ -166,4 +175,67 @@ test('今日出行按趟相加，剔除早晚通勤之间的空档', () => {
   const sample = [8, 8.5, 18, 18.5].map((hour, i) => ({ timestamp: hour * 3600000, tripId: i < 2 ? 'a' : 'b' }));
   const { render, Screen } = mountTravel('zh', {}, sample);
   assert.equal(render(Screen)('travel')[0].travelDurationSec, 3600);
+});
+
+test('仅当前打卡回填坐标时生长最后一段，断点、撤销和旧记录不连线', () => {
+  const { splitTrail } = mountMap(true, true);
+  const points = [{ stopIndex: 0, id: 'a' }, { stopIndex: 1, id: 'b' }];
+  const coords = [1, 2];
+  assert.deepEqual(splitTrail(points, coords, 'b'), { fixed: [], growing: [1, 2] });
+  assert.deepEqual(splitTrail(points, coords, null), { fixed: [[1, 2]], growing: null });
+  assert.deepEqual(splitTrail(points, coords, 'a'), { fixed: [[1, 2]], growing: null });
+  points[1].stopIndex = 2;
+  assert.deepEqual(splitTrail(points, coords, 'b'), { fixed: [], growing: null });
+  assert.deepEqual(splitTrail(points.slice(0, 1), [1], 'b'), { fixed: [], growing: null });
+});
+
+test('慢定位只在坐标就绪时播放一次，撤销、切页、减少动态效果及后台中止后不重播', t => {
+  t.mock.timers.enable({ apis: ['setTimeout'] });
+  let cursor, onState, start;
+  const slots = [];
+  const { useTrailMotion } = loadWithAdapters('src/components/travel/TrailMotion.js', {
+    'react/jsx-runtime': {}, 'react-native-svg': {},
+    'react-native-reanimated': { createAnimatedComponent: x => x },
+    'react-native': { AppState: { currentState: 'active', addEventListener(_, fn) { onState = fn; return { remove() {} }; } } },
+    react: {
+      useState(value) {
+        const i = cursor++;
+        if (!(i in slots)) slots[i] = value;
+        return [slots[i], v => { slots[i] = v; }];
+      },
+      useRef: current => slots[cursor++] ??= { current },
+      useEffect(fn, deps) {
+        const i = cursor++;
+        if (slots[i] && deps.every((v, j) => slots[i].deps[j] === v)) return;
+        slots[i]?.cleanup?.();
+        slots[i] = { deps, cleanup: fn() };
+      },
+    },
+  });
+  const render = (id, last = id, visible = true) => {
+    cursor = 0;
+    const motion = useTrailMotion(id, last, visible);
+    start = motion.onTrailStart;
+    return motion.growingId;
+  };
+  assert.equal(render('b', null), null);
+  t.mock.timers.tick(10000);
+  assert.equal(render('b'), 'b');
+  t.mock.timers.tick(900);
+  assert.equal(render('b'), 'b');
+  start('b');
+  assert.equal(render('b'), 'b');
+  t.mock.timers.tick(550);
+  assert.equal(render('b'), 'b');
+  t.mock.timers.tick(50);
+  assert.equal(render('b'), null);
+  assert.equal(render('c'), 'c');
+  assert.equal(render(null, 'b'), null);
+  assert.equal(render('d', 'd', false), null);
+  assert.equal(render('d'), null);
+  assert.equal(render('e'), 'e');
+  onState('background');
+  assert.equal(render('e'), null);
+  onState('active');
+  assert.equal(render('e'), null);
 });

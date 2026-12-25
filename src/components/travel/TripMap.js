@@ -1,5 +1,7 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { ActivityIndicator, Text, View } from 'react-native';
+import Svg from 'react-native-svg';
+import { Station, TrailLine } from './TrailMotion';
 import Constants from 'expo-constants';
 import MapView, { PROVIDER_GOOGLE, Marker, Polyline } from 'react-native-maps';
 import { useTheme } from '../../theme/ThemeContext';
@@ -35,17 +37,66 @@ export function routeSegments(points, values) {
   return segments.filter(segment => segment.length > 1);
 }
 
+export function splitTrail(points, coords, growingId) {
+  const last = points.length - 1;
+  const grow = growingId && last > 0 && points[last].id === growingId &&
+    points[last].stopIndex === points[last - 1].stopIndex + 1;
+  return {
+    fixed: routeSegments(grow ? points.slice(0, last) : points, coords),
+    growing: grow ? coords.slice(-2) : null,
+  };
+}
+
+// 预览禁止平移缩放，原生地图只需在视口变化时投影末段，动画在 UI 线程绘制。
+function PreviewTrail({ map, coords, colors, growingId, connected, breathe, viewport, onTrailStart, onTrailFailure }) {
+  const [position, setPosition] = useState(null);
+  const last = coords[coords.length - 1];
+  const previous = connected ? coords[coords.length - 2] : null;
+  useEffect(() => {
+    let live = true;
+    const view = map.current;
+    if (!view) return;
+    Promise.all([view.pointForCoordinate(last), previous && view.pointForCoordinate(previous)])
+      .then(([to, from]) => {
+        if (!live) return;
+        setPosition({ to, from, last, previous });
+        if (growingId && (!to || (previous && !from))) onTrailFailure(growingId);
+      }).catch(() => {
+        if (!live) return;
+        setPosition(null);
+        if (growingId) onTrailFailure(growingId);
+      });
+    return () => { live = false; };
+  }, [last, previous, viewport, map, growingId, onTrailFailure]);
+  if (!position?.to || position.last.latitude !== last.latitude || position.last.longitude !== last.longitude) return null;
+  if (previous && (position.previous?.latitude !== previous.latitude ||
+    position.previous?.longitude !== previous.longitude)) return null;
+  const { to, from } = position;
+  return (
+    <View pointerEvents="none" style={{ position: 'absolute', top: 0, left: 0, right: 0, bottom: 0 }}>
+      <Svg width="100%" height="100%">
+        {!!growingId && connected && from && <TrailLine key={growingId} from={from} to={to} colors={colors} />}
+        <Station x={to.x} y={to.y} colors={colors} breathe={breathe} arriving={growingId} onTrailStart={onTrailStart} />
+      </Svg>
+    </View>
+  );
+}
+
 export default function TripMap({ offline = false, ...props }) {
   if (offline) return props.children;
   return <GoogleTripMap {...props} />;
 }
 
-export function GoogleTripMap({ points, preview = false, children, footer = null, onOpen }) {
+export function GoogleTripMap({ points, preview = false, growingId = null, current = false, breathe = false, onTrailStart, onTrailFailure, children, footer = null, onOpen }) {
   const { colors, isDark } = useTheme();
   const { t } = useI18n();
   const ref = useRef(null);
   const [state, setState] = useState(mapsEnabled ? 'loading' : 'missing');
   const coords = useMemo(() => points.map(p => ({ latitude: p.lat, longitude: p.lng })), [points]);
+  const [viewport, setViewport] = useState(0);
+  const shownOnBackdrop = useRef(null);
+  const arrival = preview && state === 'loaded' && growingId !== shownOnBackdrop.current ? growingId : null;
+  const { fixed, growing } = splitTrail(points, coords, arrival);
   const [ready, setReady] = useState(false);
 
   useEffect(() => {
@@ -91,18 +142,36 @@ export function GoogleTripMap({ points, preview = false, children, footer = null
           onPress={onOpen} onMarkerPress={onOpen}
           scrollEnabled={!preview} zoomEnabled={!preview} rotateEnabled={!preview}
           pitchEnabled={!preview} toolbarEnabled={false} zoomControlEnabled={false}
+          onRegionChangeComplete={preview ? () => setViewport(value => value + 1) : undefined}
           onMapReady={() => setReady(true)}
-          onMapLoaded={() => setState(current => current === 'loading' ? 'loaded' : current)}>
-          {routeSegments(points, coords).map((line, i) => (
-            <Polyline key={i} coordinates={line} strokeColor={colors.primary} strokeWidth={4} />
-          ))}
+          onMapLoaded={() => {
+            if (state === 'loading') shownOnBackdrop.current = growingId;
+            setState(current => current === 'loading' ? 'loaded' : current);
+          }}>
+          {fixed.map((line, i) => <Polyline key={'rim' + i} coordinates={line} strokeColor={colors.card} strokeWidth={8} />)}
+          {fixed.map((line, i) => <Polyline key={'path' + i} coordinates={line} strokeColor={colors.travel} strokeWidth={4} zIndex={1} />)}
           {points.map((p, i) => (
-            <Marker key={p.id || i} coordinate={coords[i]}
-              pinColor={p.stopIndex === 0 ? colors.success : colors.primaryStrong}
+            <Marker key={preview ? (p.id || i) + ':' + isDark : p.id || i} coordinate={coords[i]}
+              anchor={preview ? { x: 0.5, y: 0.5 } : undefined}
+              tracksViewChanges={!preview}
+              pinColor={p.stopIndex === 0 ? colors.success : colors.travel}
               title={isPlaceholderName(p.locationName) ? t('common.unnamed') : p.locationName}
-              description={formatLocalTime(p.timestamp)} />
+              description={formatLocalTime(p.timestamp)}>
+              {preview && <View style={{ width: 12, height: 12, borderRadius: 6, borderWidth: 3,
+                borderColor: colors.travel, backgroundColor: p.stopIndex === 0 ? colors.travel : colors.card }} />}
+            </Marker>
           ))}
         </MapView>
+      )}
+      {preview && state === 'loading' && (
+        <View pointerEvents="none" importantForAccessibility="no-hide-descendants"
+          style={{ position: 'absolute', top: 0, bottom: 0, left: 0, right: 0, backgroundColor: colors.land }}>
+          {children}
+        </View>
+      )}
+      {preview && state === 'loaded' && (current || growingId) && (
+        <PreviewTrail map={ref} coords={coords} viewport={viewport} colors={colors} breathe={breathe && current}
+          onTrailStart={onTrailStart} onTrailFailure={onTrailFailure} growingId={arrival} connected={!!growing} />
       )}
       {!fallback && footer}
     </View>

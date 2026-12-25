@@ -16,7 +16,9 @@ import SegmentModeSheet from '../../components/travel/SegmentModeSheet';
 import Timeline from '../../components/Timeline';
 import { useTheme } from '../../theme/ThemeContext';
 import { useI18n } from '../../i18n/LanguageContext';
-import { formatTripDuration } from '../../utils/stats';
+import { formatTripDuration, isPlaceholderName } from '../../utils/stats';
+import { formatLocalTime } from '../../utils/dateUtils';
+import { FeedbackMotion } from '../../components/FeedbackMotion';
 import { useToast } from '../../components/Feedback';
 import { setLastMode } from '../../storage/store';
 
@@ -34,6 +36,7 @@ const AnimatedCircle = Animated.createAnimatedComponent(Circle);
  * @param {string[]} props.commonPlaces
  * @param {React.ReactNode} props.tip
  * @param {React.ReactNode} props.children
+ * @param {boolean} [props.blocked]
  * @param {boolean} props.loading
  * @param {boolean | 'ended'} props.success
  * @param {Animated.Value} props.checkinScale
@@ -54,7 +57,7 @@ const AnimatedCircle = Animated.createAnimatedComponent(Circle);
  */
 export default function TravelScene({
   children,
-  tip, guide, routeRow,
+  tip, guide, routeRow, arrivalId, covered,
   tripGroups,
   travelCount,
   travelDurationSec,
@@ -62,7 +65,8 @@ export default function TravelScene({
   setMode,
   activeTripId,
   commonPlaces,
-  loading,
+  loading: saving,
+  blocked = false,
   success,
   checkinScale,
   chargeProgress,
@@ -94,12 +98,13 @@ export default function TravelScene({
     try {
       await setLastMode(value);
     } catch {
-      show(t('travel_modeNotSaved'));
+      show(t('travel_modeNotSaved'), 'warning');
     }
   };
   const timeline = (
     <Timeline
       groups={tripGroups}
+      guide={guide}
       onRename={onRenamePoint}
       onShowMap={onShowMap}
       onShowReceipt={onShowReceipt}
@@ -111,6 +116,8 @@ export default function TravelScene({
       activeTripId={activeTripId}
     />
   );
+  const [buttonHeight, setButtonHeight] = useState(52);
+  const loading = saving || (blocked && !success);
   const checkinInk = success ? colors.onStatus : colors.white;
   const final = guide && guide.nextIndex === guide.stops.length - 1;
   const buttonLabel = guide
@@ -134,27 +141,29 @@ export default function TravelScene({
         <Pressable
           style={[
             styles.checkinMainBtn,
+            (loading || success) && { minHeight: buttonHeight },
             success === 'ended' && styles.checkinBtnEnded,
             success === true && styles.checkinBtnSuccess,
           ]}
+          onLayout={loading || success ? undefined : e => setButtonHeight(e.nativeEvent.layout.height)}
           onPressIn={onCheckinPressIn}
           onPressOut={onCheckinPressOut}
           onPress={onCheckinPress}
           onLongPress={onCheckinLongPress}
           delayLongPress={650}
           accessibilityRole="button"
-          accessibilityLabel={success ? t(success === 'ended' ? 'checkin.ended' : 'checkin.done')
+          accessibilityLabel={loading ? t('travel_saving') : success ? t(success === 'ended' ? 'checkin.ended' : 'checkin.done')
             : buttonLabel}
-          accessibilityHint={hasActiveTrip && !final ? t('checkin.hint') : undefined}
-          accessibilityState={{ disabled: loading || !!success, busy: !!loading }}
+          accessibilityHint={!loading && !success && hasActiveTrip && !final ? t('checkin.hint') : undefined}
+          accessibilityState={{ disabled: loading || !!success, busy: !!loading || blocked }}
           disabled={loading || !!success}
         >
-          {!success && <>
-            <Gradient stops={colors.gradient} rounded={radius.action} />
-            <View style={[StyleSheet.absoluteFill, { backgroundColor: colors.buttonShade, borderRadius: radius.action }]} />
-          </>}
+          <Gradient stops={colors.gradient} rounded={radius.action} />
+          <View style={[StyleSheet.absoluteFill, { backgroundColor: colors.buttonShade, borderRadius: radius.action }]} />
+          {!!success && <FeedbackMotion stationary pointerEvents="none"
+            style={[StyleSheet.absoluteFill, success === 'ended' ? styles.checkinBtnEnded : styles.checkinBtnSuccess]} />}
           {/* 长按充能内衬 */}
-          {!success && <Animated.View
+          {!reduced && !success && <Animated.View
             style={[
               styles.chargeFill,
               {
@@ -171,14 +180,15 @@ export default function TravelScene({
           />}
 
           {loading ? (
-            <ActivityIndicator size="small" color={checkinInk} />
+            <View style={styles.checkinInnerRow}>
+              <ActivityIndicator size="small" color={checkinInk} />
+              <Text style={[styles.checkinBtnTitle, { flexShrink: 1 }]}>{t('travel_saving')}</Text>
+            </View>
           ) : success ? (
             <View style={styles.checkinInnerRow}>
-              <Ionicons
-                name={success === 'ended' ? 'flag' : 'checkmark-circle'}
-                size={22}
-                color={checkinInk}
-              />
+              <FeedbackMotion pop>
+                <Ionicons name={success === 'ended' ? 'flag' : 'checkmark-circle'} size={22} color={checkinInk} />
+              </FeedbackMotion>
               <View style={styles.checkinTextGroup}>
                 <Text style={[styles.checkinBtnTitle, { color: checkinInk }]}>
                   {success === 'ended' ? t('checkin.ended') : t('checkin.done')}
@@ -198,7 +208,7 @@ export default function TravelScene({
                     strokeWidth={3}
                     fill="none"
                   />
-                  <AnimatedCircle
+                  {!reduced && <AnimatedCircle
                     cx={20}
                     cy={20}
                     r={17}
@@ -212,7 +222,7 @@ export default function TravelScene({
                     strokeLinecap="round"
                     fill="none"
                     transform="rotate(-90 20 20)"
-                  />
+                  />}
                 </Svg>
                 <View style={styles.fingerIconCenter}>
                   <Ionicons name="finger-print-outline" size={24} color={checkinInk} />
@@ -235,11 +245,16 @@ export default function TravelScene({
   );
 
   const current = hasActiveTrip ? tripGroups.find(group => group.tripId === activeTripId) : tripGroups[0];
+  const last = current?.records?.[current.records.length - 1];
+  const currentLabel = last && [formatLocalTime(last.timestamp), t('home.tripCurrent'),
+    isPlaceholderName(last.locationName) ? t('common.unnamed') : last.locationName].join(' · ');
   return (
-    <RouteDrawer t={t} trip={current} active={hasActiveTrip} mode={mode} openModes={() => setShowModes(true)}
+    <RouteDrawer covered={covered || showModes} t={t} trip={current} active={hasActiveTrip} mode={mode} openModes={() => setShowModes(true)}
       onShowMap={onShowMap} onShowReceipt={onShowReceipt} onEndTrip={() => onEndTrip(activeTripId)}
       summary={[travelCount, tripGroups.length, !travelCount ? '—' : travelCount === 1 ? t('review_only') : formatTripDuration(travelDurationSec, lang)]}
-      notice={<>{children}{modeToast}</>} actions={actions} tip={<>{tip}{routeRow}</>}>
+      currentLabel={currentLabel} arrivalId={arrivalId} guidance={guide ? routeRow : null}
+      elapsed={current?.records?.length > 1 ? formatTripDuration((current.endTs - current.startTs) / 1000, lang) : null}
+      notice={<>{children}{modeToast}</>} actions={actions} tip={<>{tip}{!guide && routeRow}</>}>
       {timeline}
       <SegmentModeSheet visible={showModes} title={t('travel_mode')} currentMode={mode}
         onSelectMode={selectMode} onClose={() => setShowModes(false)} />

@@ -1,5 +1,5 @@
 import { Touch } from '../Surface';
-import Bento from './Bento';
+import Bento, { MetricRows } from './Bento';
 import TrendBars from './TrendBars';
 import React, { useState, useMemo } from 'react';
 import { View, Text, StyleSheet } from 'react-native';
@@ -44,6 +44,8 @@ function getTaskDisplayName(taskName, t) {
 export default function FocusInsights({
   focusSessions = [],
   range = 'week',
+  numbers,
+  shownCharts,
   now,
   emptyState,
   onRenameTask,
@@ -120,29 +122,12 @@ export default function FocusInsights({
 
   return (
     <View style={styles.container}>
-      {/* 智能分析一句话结论置顶 */}
-      {summaryText && (
-        <View style={[styles.summaryCard, { backgroundColor: colors.primaryTint }]}>
-          <View style={styles.summaryHead}>
-            <Ionicons name="sparkles" size={16} color={colors.primaryStrong} />
-            <Text style={[styles.summaryHeadText, { color: colors.primaryStrong }]}>
-              {t('insights.summaryPrefix')}
-            </Text>
-          </View>
-          <Text style={[styles.summaryBodyText, { color: colors.textPrimary }]}>{summaryText}</Text>
-        </View>
-      )}
-
-      {/* ① 3 核心指标卡 */}
-      <Bento items={[
+      <Bento numbers={numbers} amounts={hasData ? [metrics.totalDurationSec, metrics.completedPomodoros, metrics.maxSessionSec] : []} items={[
         [t('insights.focusDuration'), formatShortDuration(metrics.totalDurationSec), range === 'all' ? '' : !metrics.canCompare
           ? t('insights_noBase') : metrics.growthRate === 0 ? t('insights.vsPrevFlat')
           : t(metrics.growthRate > 0 ? 'insights.vsPrevUp' : 'insights.vsPrevDown', { pct: Math.abs(metrics.growthRate) }), 'time-outline'],
         [t('insights.pomodoroCount'), metrics.completedPomodoros, metrics.partialCount ? t('insights.partialSummary', { n: metrics.partialCount }) : '', 'flame-outline'],
-        [t('insights.longestSession'), formatShortDuration(metrics.maxSessionSec), metrics.daysCount
-          ? t('insights.dailyAvg') + ' ' + formatShortDuration(metrics.dailyAvgSec) : '', 'timer-outline'],
-        [t('insights.goldenHours'), metrics.peakPeriods.map(p => getPeriodSpan(p.key, t)).join(' · ') || '—',
-          metrics.peakSec ? formatShortDuration(metrics.peakSec) : '', 'sunny-outline'],
+        [t('insights.longestSession'), formatShortDuration(metrics.maxSessionSec), '', 'timer-outline'],
       ]} />
 
       {!hasData && emptyState}
@@ -181,13 +166,14 @@ export default function FocusInsights({
                 </Text>
               </View>
 
-              <TrendBars bars={trendBars} metric="mins" selected={selectedBarIdx} onSelect={setSelectedBarIdx} />
+              <TrendBars shownCharts={shownCharts} bars={trendBars} metric="mins" selected={selectedBarIdx} onSelect={setSelectedBarIdx} />
             </View>
           )}
 
           {/* 下钻明细展开 */}
           {drilldownData && (
             <ChartDrilldownList
+              selection={selectedDate ?? selectedBarIdx}
               title={drilldownData.title}
               items={drilldownData.items}
               type="focus"
@@ -196,6 +182,24 @@ export default function FocusInsights({
                 setSelectedDate(null);
               }}
             />
+          )}
+
+          <MetricRows rows={[
+            [t('insights.goldenHours'), metrics.peakPeriods.map(p => getPeriodSpan(p.key, t)).join(' · ') || '—',
+              metrics.peakSec ? formatShortDuration(metrics.peakSec) : ''],
+            [t('insights.dailyAvg'), metrics.daysCount ? formatShortDuration(metrics.dailyAvgSec) : '—'],
+          ]} />
+
+          {summaryText && (
+            <View style={[styles.summaryCard, { backgroundColor: colors.primaryTint }]}>
+              <View style={styles.summaryHead}>
+                <Ionicons name="sparkles" size={16} color={colors.primaryStrong} />
+                <Text style={[styles.summaryHeadText, { color: colors.primaryStrong }]}>
+                  {t('insights.summaryPrefix')}
+                </Text>
+              </View>
+              <Text style={[styles.summaryBodyText, { color: colors.textPrimary }]}>{summaryText}</Text>
+            </View>
           )}
 
           {/* ③ 分类分布 */}

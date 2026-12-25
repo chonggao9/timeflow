@@ -1,5 +1,6 @@
 import { Touch } from '../Surface';
-import React from 'react';
+import React, { useLayoutEffect } from 'react';
+import Animated, { useAnimatedStyle, useSharedValue, withTiming } from 'react-native-reanimated';
 import { View, Text, StyleSheet } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { useTheme } from '../../theme/ThemeContext';
@@ -11,21 +12,32 @@ import ModeIcon from '../ModeIcon';
 import { typography } from '../../theme';
 
 export default function ChartDrilldownList({
+  selection,
   title,              // e.g. "10月30日 明细"
   items = [],         // 记录列表
   type = 'focus',     // 'focus' | 'travel'
   onClose,
   onPressItem,
 }) {
-  const { colors } = useTheme();
+  const { colors, reduced } = useTheme();
+  const travel = type === 'travel';
+  const progress = useSharedValue(1);
+  useLayoutEffect(() => {
+    progress.value = reduced ? 1 : 0;
+    if (!reduced) progress.value = withTiming(1, { duration: 220 });
+  }, [selection, reduced, progress]);
+  const reveal = useAnimatedStyle(() => ({
+    opacity: 0.55 + 0.45 * progress.value,
+    transform: [{ translateY: 6 * (1 - progress.value) }],
+  }));
   const { t } = useI18n();
 
   return (
-    <View style={[styles.container, { backgroundColor: colors.card, borderColor: colors.hairline }]}>
+    <Animated.View style={[styles.container, reveal, { backgroundColor: colors.card, borderColor: colors.hairline }]}>
       <View style={styles.header}>
         <View style={styles.titleArea}>
           <Text style={[styles.title, { color: colors.textPrimary }]}>{title || t('insights.drilldownTitle')}</Text>
-          {items.length > 0 && <Text style={[styles.countBadge, { color: colors.primary, backgroundColor: colors.primaryTint }]}>
+          {items.length > 0 && <Text style={[styles.countBadge, { color: travel ? colors.travel : colors.primary, backgroundColor: travel ? colors.travelTint : colors.primaryTint }]}>
             {items.length}
           </Text>}
         </View>
@@ -116,7 +128,7 @@ export default function ChartDrilldownList({
           );
         })}
       </View>}
-    </View>
+    </Animated.View>
   );
 }
 

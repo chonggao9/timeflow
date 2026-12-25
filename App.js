@@ -26,23 +26,28 @@ import { ThemeProvider, useTheme } from './src/theme/ThemeContext';
 import { checkForUpdate, openUpdateUrl } from './src/utils/updater';
 import { initBackupSchedule } from './src/backup/schedule';
 
+import { ReduceMotion, ReducedMotionConfig } from 'react-native-reanimated';
+import { DockIcon, DockIndicator } from './src/components/DockMotion';
 import { Touch } from './src/components/Surface';
 
 SplashScreen.preventAutoHideAsync().catch(() => {});
 
 function Dock({ state, descriptors, navigation }) {
-  const { colors } = useTheme();
+  const { colors, reduced } = useTheme();
+  const [width, setWidth] = useState(0);
   const insets = useSafeAreaInsets();
   return (
     <View style={{
       backgroundColor: colors.glass,
-      borderTopWidth: 0.5,
-      borderTopColor: colors.divider,
+      borderTopWidth: StyleSheet.hairlineWidth,
+      borderTopColor: colors.hairline,
       paddingBottom: Math.max(insets.bottom, 6) + 2,
       paddingHorizontal: 10,
       paddingTop: 5,
     }}>
-      <View style={{ flexDirection: 'row', width: '100%', maxWidth: 640, alignSelf: 'center' }}>
+      <View onLayout={e => setWidth(e.nativeEvent.layout.width)}
+        style={{ flexDirection: 'row', width: '100%', maxWidth: 640, alignSelf: 'center' }}>
+        <DockIndicator index={state.index} cell={width / state.routes.length} color={colors.primaryTint} reduced={reduced} />
         {state.routes.map((route, i) => {
           const { options } = descriptors[route.key];
           const focused = state.index === i;
@@ -51,23 +56,16 @@ function Dock({ state, descriptors, navigation }) {
             <Touch key={route.key} accessibilityRole="tab" accessibilityState={{ selected: focused }}
               accessibilityLabel={options.tabBarLabel}
               hitSlop={{ top: 4, bottom: 4, left: 2, right: 2 }}
-              style={{ flex: 1, alignItems: 'center', justifyContent: 'center', minHeight: 46, paddingVertical: 2, gap: 2 }}
+              style={{ flex: 1, alignItems: 'center', justifyContent: 'flex-start', minHeight: 46, paddingVertical: 2, gap: 2 }}
               onLongPress={() => navigation.emit({ type: 'tabLongPress', target: route.key })}
               onPress={() => {
                 const event = navigation.emit({ type: 'tabPress', target: route.key, canPreventDefault: true });
                 if (!focused && !event.defaultPrevented) navigation.navigate(route.name);
               }}>
-              <View style={{
-                paddingHorizontal: 14,
-                paddingVertical: 3,
-                borderRadius: 99,
-                backgroundColor: focused ? colors.primaryTint : 'transparent',
-                alignItems: 'center',
-                justifyContent: 'center',
-              }}>
+              <DockIcon focused={focused} name={route.name} reduced={reduced}>
                 {options.tabBarIcon({ focused, color })}
-              </View>
-              <Text numberOfLines={1} adjustsFontSizeToFit style={{ color, fontWeight: focused ? '600' : '500', fontSize: 11, textAlign: 'center' }}>{options.tabBarLabel}</Text>
+              </DockIcon>
+              <Text numberOfLines={1} adjustsFontSizeToFit style={{ color, fontWeight: focused ? '700' : '500', fontSize: 11, textAlign: 'center' }}>{options.tabBarLabel}</Text>
             </Touch>
           );
         })}
@@ -82,10 +80,9 @@ function TabNavigator() {
   const { t } = useI18n();
   const { colors } = useTheme();
   return (
-    <Tab.Navigator backBehavior="history" tabBar={props => <Dock {...props} />}
+    <Tab.Navigator sceneContainerStyle={{ backgroundColor: colors.background }} backBehavior="history" tabBar={props => <Dock {...props} />}
       screenOptions={{
         headerShown: false,
-        sceneStyle: { backgroundColor: colors.background },
       }}
     >
       <Tab.Screen
@@ -347,6 +344,7 @@ function Root() {
   return (
     <View onLayout={onReady} style={{ flex: 1, backgroundColor: colors.background }}>
       <StatusBar style={isDark ? 'light' : 'dark'} backgroundColor={colors.background} />
+      <ReducedMotionConfig mode={reduced ? ReduceMotion.Always : ReduceMotion.Never} />
       <AppInner />
     </View>
   );

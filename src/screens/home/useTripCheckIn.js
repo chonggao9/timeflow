@@ -26,13 +26,15 @@ import { scheduleTripReminder, cancelTripReminder } from '../../services/tripNot
 
 /**
  * @param {Object} params
+ * @param {boolean} [params.reduced]
  * @param {TransportMode | string} params.mode
  * @param {import('../../types').Guidance | null} [params.guide]
  * @param {string | null} params.activeTripId
  * @param {(committed?: boolean, options?: {waitForAlert: boolean}) => Promise<any>} params.loadToday
  * @param {(key: string, defaultVal?: any, opt?: any) => string} params.t
  */
-export function useTripCheckIn({ mode, guide, activeTripId, loadToday, t }) {
+export function useTripCheckIn({ reduced = false, mode, guide, activeTripId, loadToday, t }) {
+  const [blocked, setBlocked] = useState(false);
   const [loading, setLoading] = useState(false);
   const [success, setSuccess] = useState(/** @type {boolean | 'ended'} */ (false));
 
@@ -46,6 +48,7 @@ export function useTripCheckIn({ mode, guide, activeTripId, loadToday, t }) {
   const fillSeqRef = useRef(0);
   const checkingInRef = useRef(false);
   const undoing = useRef(false);
+  const [reverting, setReverting] = useState(false);
 
   // 主打卡按钮物理下潜与环形蓄力充能进度
   const checkinScale = useRef(new Animated.Value(1)).current;
@@ -114,10 +117,12 @@ export function useTripCheckIn({ mode, guide, activeTripId, loadToday, t }) {
   const handleCheckIn = useCallback(async (isEndTrip = false, route = null, temporary = false) => {
     if (checkingInRef.current || undoing.current) return;
     checkingInRef.current = true;
+    setBlocked(true);
     setLoading(true);
     const endTripId = isEndTrip ? activeTripId : null;
     setUndoAction(null);
     let saved = false;
+    let showUntil = 0;
     try {
       const targetMode = /** @type {TransportMode} */ (mode);
       const guided = route || guide ? await routeCheckIn(
@@ -146,7 +151,7 @@ export function useTripCheckIn({ mode, guide, activeTripId, loadToday, t }) {
       }
 
       notifyDataChanged();
-      setTimeout(() => setSuccess(false), didEndTrip ? 1500 : 1200);
+      showUntil = Date.now() + (didEndTrip ? 1500 : 1200);
 
       await requestForegroundPermission().catch(() => false);
       if (id === locTargetRef.current) fillLocation(id);
@@ -170,23 +175,33 @@ export function useTripCheckIn({ mode, guide, activeTripId, loadToday, t }) {
         Alert.alert(t('home.failTitle'), t(guide || route ? 'trip.refreshHint' : 'home.failBody'));
       }
     } finally {
-      setTimeout(() => {
+      const release = () => {
         checkingInRef.current = false;
-      }, 1000);
+        setBlocked(false);
+        setSuccess(false);
+      };
+      const remaining = showUntil - Date.now();
+      if (remaining > 0) setTimeout(release, remaining);
+      else release();
     }
   }, [activeTripId, guide, mode, loadToday, t, fillLocation]);
 
   const changeTarget = useCallback(async (index, value) => {
     if (!guide || checkingInRef.current || undoing.current) return;
     checkingInRef.current = true;
+    setBlocked(true);
     try {
       await adjustRoute(guide, index, value);
       setUndoAction(null);
     } catch {
       Alert.alert(t('trip.refreshHint'));
     } finally {
-      await loadToday();
-      checkingInRef.current = false;
+      try {
+        await loadToday();
+      } finally {
+        checkingInRef.current = false;
+        setBlocked(false);
+      }
     }
   }, [guide, loadToday, t]);
 
@@ -215,8 +230,9 @@ export function useTripCheckIn({ mode, guide, activeTripId, loadToday, t }) {
   const handleCheckinPressIn = useCallback(() => {
     if (loading || success) return;
     isChargingLongRef.current = false;
+    if (reduced) return;
     Animated.spring(checkinScale, {
-      toValue: 0.95,
+      toValue: 0.97,
       friction: 6,
       tension: 140,
       useNativeDriver: true,
@@ -230,9 +246,10 @@ export function useTripCheckIn({ mode, guide, activeTripId, loadToday, t }) {
       easing: Easing.linear,
       useNativeDriver: false,
     }).start();
-  }, [loading, success, checkinScale, chargeProgress, activeTripId]);
+  }, [reduced, loading, success, checkinScale, chargeProgress, activeTripId]);
 
   const handleCheckinPressOut = useCallback(() => {
+    if (reduced) return;
     Animated.spring(checkinScale, {
       toValue: 1,
       friction: 5,
@@ -246,7 +263,7 @@ export function useTripCheckIn({ mode, guide, activeTripId, loadToday, t }) {
       easing: Easing.out(Easing.ease),
       useNativeDriver: false,
     }).start();
-  }, [checkinScale, chargeProgress]);
+  }, [reduced, checkinScale, chargeProgress]);
 
   const handleCheckinLongPress = useCallback(() => {
     if (loading || success) return;
@@ -295,6 +312,7 @@ export function useTripCheckIn({ mode, guide, activeTripId, loadToday, t }) {
   const handleUndo = useCallback(async () => {
     if (!undoAction || undoing.current || loading) return;
     undoing.current = true;
+    setReverting(true);
     setUndoAction(null);
     try {
       if (Date.now() >= undoAction.expiresAt || !await undoTripAction(undoAction)) {
@@ -312,10 +330,12 @@ export function useTripCheckIn({ mode, guide, activeTripId, loadToday, t }) {
       Alert.alert(t('trip.undoUnavailable'), t('trip.refreshHint'));
     } finally {
       undoing.current = false;
+      setReverting(false);
     }
   }, [undoAction, loading, loadToday, t, reconcileTripReminder, clearLocation]);
 
   return {
+    blocked: blocked || reverting,
     loading,
     success,
     locStatus,

@@ -26,7 +26,7 @@ export default function TripRenameModal({
     }
   }, [trip, visible]);
 
-  if (!visible || !trip) return null;
+  if (!visible || !trip) return <Dialog visible={false} sheet onClose={onClose} />;
 
   // 推荐名称：根据起点与终点推导（例如「公司 → 家」），以及「日常通勤」
   const suggestions = [];
@@ -50,7 +50,7 @@ export default function TripRenameModal({
   return (
     <Dialog sheet visible={visible} onClose={onClose}>
       <Text style={styles.dialogTitle}>{t('trip.renameTitle')}</Text>
-      <Field label={t('trip.renameTitle')} value={draftName} onChangeText={setDraftName}
+      <Field clearable label={t('trip.renameTitle')} value={draftName} onChangeText={setDraftName}
         placeholder={t('trip.renamePlaceholder')} autoFocus returnKeyType="done" onSubmitEditing={handleConfirm} />
 
       <View>

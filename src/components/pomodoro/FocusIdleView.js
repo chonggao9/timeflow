@@ -6,7 +6,6 @@ import {
   StyleSheet,
   ScrollView,
   AppState,
-  TextInput,
   useWindowDimensions,
 } from 'react-native';
 import Reanimated from 'react-native-reanimated';
@@ -24,6 +23,7 @@ const MORE_MINUTES = [FOCUS_MIN_LIMIT, 10, 20, 30, 60, 90, FOCUS_MAX_LIMIT];
 
 export default function FocusIdleView({
   focused,
+  reduceMotion,
   topInset = 0,
   dateLabel,
   themeAction,
@@ -90,38 +90,9 @@ export default function FocusIdleView({
   const goalFields = (
     <>
       {/* 目标输入框 */}
-      <View
-        style={[
-          styles.goalInputWrap,
-          {
-            backgroundColor: colors.surfaceSecondary,
-            borderColor: colors.hairline,
-          },
-        ]}
-      >
-        <Ionicons
-          name="bookmark-outline"
-          size={15}
-          color={colors.textSecondary}
-          style={{ marginRight: 8 }}
-        />
-        <TextInput
-          style={[styles.goalInput, { color: colors.textPrimary }]}
-          accessibilityLabel={t('pomodoro.notePlaceholder')}
-          value={draftGoal ?? ''}
-          onChangeText={setDraftGoal}
-          placeholder={t('pomodoro.notePlaceholder')}
-          placeholderTextColor={colors.textSecondary}
-          maxLength={40}
-          returnKeyType="done"
-        />
-        {!!draftGoal && (
-          <Touch accessibilityRole="button" accessibilityLabel={t('pomodoro_clearGoal')}
-            onPress={() => setDraftGoal('')} style={{ width: 48, minHeight: 48, alignItems: 'center', justifyContent: 'center' }}>
-            <Ionicons name="close-circle" size={16} color={colors.textSecondary} />
-          </Touch>
-        )}
-      </View>
+      <Field clearable leadingIcon="bookmark-outline" clearLabel={t('pomodoro_clearGoal')}
+        label={t('pomodoro.notePlaceholder')} value={draftGoal ?? ''} onChangeText={setDraftGoal}
+        placeholder={t('pomodoro.notePlaceholder')} maxLength={40} returnKeyType="done" />
 
       {/* 最近任务 Chip */}
       {recentGoals && recentGoals.length > 0 && (
@@ -168,7 +139,7 @@ export default function FocusIdleView({
 
       <View style={styles.presets}>{MORE_MINUTES.map(renderPreset)}</View>
       <Field label={t('pomodoro.customDuration') + ' · ' + t('common.minutes')}
-        value={customInput}
+        error={customError} value={customInput}
         onChangeText={(val) => {
           setCustomInput(val);
           setCustomError('');
@@ -177,10 +148,6 @@ export default function FocusIdleView({
         maxLength={3}
         autoFocus
       />
-
-      {customError ? (
-        <Text accessibilityLiveRegion="polite" style={[styles.modalErrorText, { color: colors.err }]}>{customError}</Text>
-      ) : null}
 
       <View style={styles.modalBtnRow}>
         <Btn variant="ghost" label={t('common.cancel')} onPress={() => setShowCustomModal(false)} />
@@ -269,7 +236,7 @@ export default function FocusIdleView({
         {tip ? <View>{tip}</View> : <View />}
         <GestureDetector gesture={panGesture}>
           <Reanimated.View collapsable={false} style={{ paddingVertical: 6 }}>
-            <FocusDial compact={height < 740} color={selectedCategoryMeta.color} label={selectedCategoryMeta.name}
+            <FocusDial reduceMotion={reduceMotion} compact={height < 740} color={selectedCategoryMeta.color} label={selectedCategoryMeta.name}
               goal={focusEndLabel(t, now, now + durationMin * 60000)} editHint={t('home.renameFocusTitle')}
               time={String(durationMin).padStart(2, '0') + ':00'} onEdit={edit} />
           </Reanimated.View>
@@ -362,21 +329,6 @@ export default function FocusIdleView({
 }
 
 const styles = StyleSheet.create({
-  goalInputWrap: {
-    minHeight: 48, minWidth: 48,
-    flexDirection: 'row',
-    alignItems: 'center',
-    paddingHorizontal: 12,
-    paddingVertical: 6,
-    borderRadius: 12,
-    borderWidth: 1,
-    marginTop: 10,
-  },
-  goalInput: {
-    flex: 1,
-    fontSize: 13,
-    padding: 0,
-  },
   recentWrap: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -420,10 +372,6 @@ const styles = StyleSheet.create({
   modalHint: {
     fontSize: 13,
     marginBottom: 16,
-  },
-  modalErrorText: {
-    fontSize: 13,
-    marginBottom: 8,
   },
   modalBtnRow: {
     gap: 10,

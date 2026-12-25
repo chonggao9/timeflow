@@ -1,104 +1,33 @@
-import React, { useEffect, useRef } from 'react';
-import { View, StyleSheet, Animated, Easing } from 'react-native';
+import React, { useEffect } from 'react';
+import { AppState } from 'react-native';
 import { UndoNotice } from '../Feedback';
+import { FeedbackMotion, UndoTrack } from '../FeedbackMotion';
 import { useTheme } from '../../theme/ThemeContext';
 
-export default function UndoBar({
-  visible,
-  message,
-  onUndo,
-  onDismiss,
-  duration = 5000,
-}) {
+export default function UndoBar({ visible, message, onUndo, onDismiss, expiresAt }) {
   const { colors } = useTheme();
-  const progressAnim = useRef(new Animated.Value(1)).current;
-  const fadeAnim = useRef(new Animated.Value(0)).current;
-
   useEffect(() => {
-    if (visible) {
-      fadeAnim.setValue(0);
-      progressAnim.setValue(1);
-
-      Animated.timing(fadeAnim, {
-        toValue: 1,
-        duration: 200,
-        useNativeDriver: true,
-      }).start();
-
-      Animated.timing(progressAnim, {
-        toValue: 0,
-        duration,
-        easing: Easing.linear,
-        useNativeDriver: false,
-      }).start(({ finished }) => {
-        if (finished && onDismiss) {
-          onDismiss();
-        }
-      });
-    } else {
-      Animated.timing(fadeAnim, {
-        toValue: 0,
-        duration: 150,
-        useNativeDriver: true,
-      }).start();
-    }
+    if (!visible) return;
+    const timer = setTimeout(onDismiss, Math.max(0, expiresAt - Date.now()));
+    const subscription = AppState.addEventListener('change', state => {
+      if (state === 'active' && Date.now() >= expiresAt) {
+        clearTimeout(timer);
+        onDismiss();
+      }
+    });
     return () => {
-      progressAnim.stopAnimation();
-      fadeAnim.stopAnimation();
+      clearTimeout(timer);
+      subscription.remove();
     };
-  }, [visible, duration, onDismiss, progressAnim, fadeAnim]);
+  }, [visible, expiresAt, onDismiss]);
 
-  if (!visible) return null;
-
-  const progressWidth = progressAnim.interpolate({
-    inputRange: [0, 1],
-    outputRange: ['0%', '100%'],
-  });
-
+  if (!visible || Date.now() >= expiresAt) return null;
   return (
-    <Animated.View
-      style={[
-        styles.container,
-        {
-          opacity: fadeAnim,
-          backgroundColor: colors.feedback,
-        },
-      ]}
-    >
+    <FeedbackMotion key={expiresAt} style={[colors.shadow.float, {
+      marginHorizontal: 16, marginVertical: 4, borderRadius: 14, backgroundColor: colors.feedback,
+    }]}>
       <UndoNotice message={message} onUndo={onUndo} />
-      {/* 底部进度条 */}
-      <View style={[styles.track, { backgroundColor: colors.onFeedback + '26' }]}>
-        <Animated.View
-          style={[
-            styles.progressBar,
-            {
-              width: progressWidth,
-              backgroundColor: colors.feedbackAction,
-            },
-          ]}
-        />
-      </View>
-    </Animated.View>
+      <UndoTrack expiresAt={expiresAt} />
+    </FeedbackMotion>
   );
 }
-
-const styles = StyleSheet.create({
-  container: {
-    marginHorizontal: 16,
-    marginVertical: 4,
-    borderRadius: 14,
-    overflow: 'hidden',
-    shadowColor: '#000',
-    shadowOffset: { width: 0, height: 4 },
-    shadowOpacity: 0.25,
-    shadowRadius: 8,
-    elevation: 8,
-  },
-  track: {
-    height: 3,
-    width: '100%',
-  },
-  progressBar: {
-    height: 3,
-  },
-});

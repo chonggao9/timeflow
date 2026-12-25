@@ -1,6 +1,10 @@
+import Page, { usePage } from '../Page';
 import { Touch } from '../Surface';
-import React, { useState, useMemo, useCallback } from 'react';
-import { View, Text, StyleSheet, Modal } from 'react-native';
+import React, { useState, useMemo, useCallback, useRef } from 'react';
+import Animated, { useAnimatedStyle } from 'react-native-reanimated';
+import usePresence from '../usePresence';
+import { View, Text, StyleSheet, Keyboard, ScrollView, useWindowDimensions } from 'react-native';
+import { Highlight } from '../Search';
 import { HistoryFilters, HistoryEmpty, useHistoryFilters } from './HistoryFilters';
 import { FlashList } from '@shopify/flash-list';
 import { Ionicons } from '@expo/vector-icons';
@@ -8,7 +12,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useTheme } from '../../theme/ThemeContext';
 import { useI18n } from '../../i18n/LanguageContext';
 import { groupTrips, groupTripsByDate, tripTitle } from '../../utils/travelInsights';
-import { formatTripDuration } from '../../utils/stats';
+import { computePathStats, formatTripDuration } from '../../utils/stats';
 import { formatLocalTime, startOfCalendarRange } from '../../utils/dateUtils';
 import ModeIcon from '../ModeIcon';
 import { TRANSPORT_MODES, recordedMode } from '../../utils/travelRules';
@@ -20,26 +24,42 @@ export default function TravelHistoryModal({
   visible,
   onClose,
   records = [],
-  discoveredRoutes = [],
   onShowMap,
   onShowReceipt,
   onRenameStop,
 }) {
   const insets = useSafeAreaInsets();
+  const { width } = useWindowDimensions();
   const { reduced, colors } = useTheme();
   const { t, lang, formatDate } = useI18n();
 
   const state = useHistoryFilters();
-  const { query, kind: modeFilter, range } = state.filters;
+  const { kind: modeFilter, range } = state.filters;
+  const { query } = state;
   const [selectedId, setSelectedId] = useState(null);
-  const close = () => {
+  const page = usePage(visible, () => {
     setSelectedId(null);
     state.reset();
     onClose();
-  };
+  });
+  const close = page.close;
   const allTrips = useMemo(() => visible ? groupTrips(records) : [], [records, visible]);
   const selectedTrip = selectedId && allTrips.find(trip => trip.tripId === selectedId);
-  const flatItems = useMemo(() => {
+  React.useEffect(() => {
+    if (selectedId && !selectedTrip) setSelectedId(null);
+  }, [selectedId, selectedTrip]);
+  const { present, progress } = usePresence(!!selectedTrip, reduced, 260, 220);
+  // 只有两站详情会展示同路段比较，同一个快照下连续查看时复用统计。
+  const getRoutes = useMemo(() => {
+    let paths;
+    return () => paths ??= computePathStats(records);
+  }, [records]);
+  const previousTrip = useRef(null);
+  if (selectedTrip || !present) previousTrip.current = selectedTrip;
+  const detailStyle = useAnimatedStyle(() => ({
+    transform: [{ translateX: (1 - progress.value) * width }],
+  }));
+  const { flatItems, count } = useMemo(() => {
     const now = Date.now();
     const start = startOfCalendarRange(now, range);
     let trips = allTrips.filter(tr => tr.records.some(r => r.timestamp >= start && r.timestamp <= now));
@@ -64,7 +84,7 @@ export default function TravelHistoryModal({
         items.push({ type: 'trip', key: `tr-${tr.tripId}-${tr.startTs}`, trip: tr });
       });
     });
-    return items;
+    return { flatItems: items, count: trips.length };
   }, [allTrips, query, modeFilter, range]);
 
   const renderItem = useCallback(({ item }) => {
@@ -83,13 +103,16 @@ export default function TravelHistoryModal({
 
     const { trip } = item;
     const title = tripTitle(trip.route, t);
+    const term = query.trim().toLowerCase();
+    const station = term && !title.toLowerCase().includes(term)
+      ? trip.records.find(r => r.locationName?.toLowerCase().includes(term))?.locationName : null;
     const dur = formatTripDuration(trip.durationMs / 1000, lang);
     const canShowMap = onShowMap && hasCoords(trip.records);
 
     return (
       <Touch
         style={[styles.tripCard, { backgroundColor: colors.card, borderColor: colors.hairline }]}
-        accessibilityRole="button" onPress={() => setSelectedId(trip.tripId)}
+        accessibilityRole="button" onPress={() => { Keyboard.dismiss(); setSelectedId(current => current ?? trip.tripId); }}
         activeOpacity={0.7}
       >
         <View style={styles.tripHead}>
@@ -97,11 +120,12 @@ export default function TravelHistoryModal({
             <ModeIcon mode={trip.mode} size={16} color={colors.travel} />
           </View>
           <Text style={[styles.tripTitle, { color: colors.textPrimary }]} numberOfLines={2}>
-            {title}
+            <Highlight text={title} query={query} />
           </Text>
           <Text style={[styles.tripDur, { color: colors.textPrimary }]}>{dur}</Text>
         </View>
 
+        {!!station && <Text style={{ color: colors.textSecondary }}><Highlight text={station} query={query} /></Text>}
         <View style={styles.tripMeta}>
           <Text style={[styles.tripMetaText, { color: colors.textSecondary }]}>
             {formatLocalTime(trip.startTs)} · {t('history.stops', { n: trip.count })}
@@ -111,7 +135,7 @@ export default function TravelHistoryModal({
               <Touch
                 style={styles.actionIconBtn}
                 accessibilityRole="button" accessibilityLabel={t('receipt.btn')}
-                onPress={() => onShowReceipt(trip)}
+                onPress={() => { Keyboard.dismiss(); onShowReceipt(trip); }}
               >
                 <Ionicons name="receipt-outline" size={15} color={colors.textSecondary} />
               </Touch>
@@ -120,7 +144,7 @@ export default function TravelHistoryModal({
               <Touch
                 style={styles.actionIconBtn}
                 accessibilityRole="button" accessibilityLabel={t('timeline.mapBtn')}
-                onPress={() => onShowMap(trip)}
+                onPress={() => { Keyboard.dismiss(); onShowMap(trip); }}
               >
                 <Ionicons name="map-outline" size={15} color={colors.primary} />
               </Touch>
@@ -130,48 +154,51 @@ export default function TravelHistoryModal({
         </View>
       </Touch>
     );
-  }, [colors, t, lang, formatDate, onShowMap, onShowReceipt]);
+  }, [colors, t, lang, query, formatDate, onShowMap, onShowReceipt]);
 
   if (!visible) return null;
 
   return (
-    <Modal visible={visible} statusBarTranslucent animationType={reduced ? 'none' : 'slide'} onRequestClose={selectedTrip ? () => setSelectedId(null) : close}>
+    <Page page={page} onRequestClose={present ? () => setSelectedId(null) : close}>
       <View style={[styles.modalRoot, { backgroundColor: colors.background, paddingTop: insets.top, paddingBottom: insets.bottom }]}>
-        {selectedTrip ? (
-          // 详情视图：内联切换，不新建 Modal
+        <Animated.View style={styles.listContainer} pointerEvents={present ? 'none' : 'auto'}
+          importantForAccessibility={present ? 'no-hide-descendants' : 'auto'}>
+          <HistoryFilters state={state} count={count} allKinds={t('insights.tripHistoryAllModes')} title={t('insights.tripHistoryTitle')} onClose={close}
+            placeholder={t('insights.tripHistorySearchPlaceholder')}
+            options={TRANSPORT_MODES.map(key => ({ key, label: t('mode.' + key) }))} />
+          {/* FlashList 渲染 */}
+          <View style={styles.listWrap}>
+            {flatItems.length === 0 ? (
+              <ScrollView keyboardShouldPersistTaps="handled">
+                <HistoryEmpty reset={state.active ? state.reset : null} hasRecords={!!records.length} label={t('insights.tripHistoryEmpty')} />
+              </ScrollView>
+            ) : (
+              <FlashList keyboardShouldPersistTaps="handled"
+                extraData={query}
+                data={flatItems}
+                renderItem={renderItem}
+                estimatedItemSize={72}
+                contentContainerStyle={styles.listContent}
+                keyExtractor={(item) => item.key}
+              />
+            )}
+          </View>
+        </Animated.View>
+        {present && previousTrip.current && <Animated.View
+          pointerEvents={selectedTrip ? 'auto' : 'none'} importantForAccessibility={selectedTrip ? 'auto' : 'no-hide-descendants'}
+          style={[StyleSheet.absoluteFill, { top: insets.top, bottom: insets.bottom, backgroundColor: colors.background }, detailStyle]}>
           <TripDetailView
-            trip={selectedTrip}
+            trip={previousTrip.current}
             allTrips={allTrips}
-            discoveredRoutes={discoveredRoutes}
+            discoveredRoutes={previousTrip.current.records.length === 2 ? getRoutes() : []}
             onClose={() => setSelectedId(null)}
             onRenameStop={onRenameStop}
             onShowMap={onShowMap}
             onShowReceipt={onShowReceipt}
           />
-        ) : (
-          // 列表视图
-          <View style={styles.listContainer}>
-            <HistoryFilters state={state} allKinds={t('insights.tripHistoryAllModes')} title={t('insights.tripHistoryTitle')} onClose={close}
-              placeholder={t('insights.tripHistorySearchPlaceholder')}
-              options={TRANSPORT_MODES.map(key => ({ key, label: t('mode.' + key) }))} />
-            {/* FlashList 渲染 */}
-            <View style={styles.listWrap}>
-              {flatItems.length === 0 ? (
-                <HistoryEmpty hasRecords={!!records.length} label={t('insights.tripHistoryEmpty')} />
-              ) : (
-                <FlashList
-                  data={flatItems}
-                  renderItem={renderItem}
-                  estimatedItemSize={72}
-                  contentContainerStyle={styles.listContent}
-                  keyExtractor={(item) => item.key}
-                />
-              )}
-            </View>
-          </View>
-        )}
+        </Animated.View>}
       </View>
-    </Modal>
+    </Page>
   );
 }
 

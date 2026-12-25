@@ -1,6 +1,6 @@
 import React, { createContext, useContext, useState, useEffect, useCallback, useMemo } from 'react';
 import { useReducedMotion } from 'react-native-reanimated';
-import { useColorScheme, useWindowDimensions } from 'react-native';
+import { AccessibilityInfo, AppState, useColorScheme, useWindowDimensions } from 'react-native';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { createThemeColors, layoutForWidth } from '../theme';
 import { THEME_KEY } from '../storage/preferenceKeys';
@@ -12,6 +12,29 @@ async function readMode() {
   return saved === 'light' || saved === 'dark' ? saved : 'system';
 }
 
+export function observeMotion(update) {
+  let version = 0;
+  const refresh = () => {
+    const request = ++version;
+    AccessibilityInfo.isReduceMotionEnabled().then(value => {
+      if (request === version) update(value);
+    }).catch(() => {}); // 读取失败时保留最近一次系统值
+  };
+  const motion = AccessibilityInfo.addEventListener('reduceMotionChanged', value => {
+    version++;
+    update(value);
+  });
+  const state = AppState.addEventListener('change', value => {
+    if (value === 'active') refresh();
+  });
+  refresh();
+  return () => {
+    version++;
+    motion.remove();
+    state.remove();
+  };
+}
+
 function useThemeValue(viewport) {
   const [immersive, setImmersive] = useState(false);
   const { width } = useWindowDimensions();
@@ -19,7 +42,8 @@ function useThemeValue(viewport) {
   // Android 运行中调整显示密度时，Modal 和 Dimensions 可能仍用旧密度换算窗口。
   const modalBounds = useMemo(() => viewport && viewport.width < width
     ? { maxWidth: viewport.width, maxHeight: viewport.height } : undefined, [viewport, width]);
-  const reduced = useReducedMotion();
+  const [reduced, setReduced] = useState(useReducedMotion());
+  useEffect(() => observeMotion(setReduced), []);
   const systemScheme = useColorScheme(); // 'light' | 'dark' | null
   const [mode, setMode] = useState('system'); // 用户偏好：system / light / dark
   const [hydrated, setHydrated] = useState(false);

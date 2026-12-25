@@ -16,6 +16,7 @@ const countCoords = (records) =>
 
 export default function Timeline({
   groups = [],
+  guide = null,
   onRename,
   onShowMap,
   onShowReceipt,
@@ -29,6 +30,7 @@ export default function Timeline({
   const { t, lang } = useI18n();
   const { colors } = useTheme();
   const { width, fontScale } = useWindowDimensions();
+  const timeWidth = Math.ceil(46 * Math.max(1, fontScale));
   const styles = useMemo(() => makeStyles(colors), [colors]);
 
   // 折叠状态记录：key 为 tripId，true 代表折叠，false 代表展开
@@ -182,6 +184,29 @@ export default function Timeline({
         {/* 展开内容：打卡点轨道 */}
         {!isCollapsed && (
           <View style={styles.trackContainer}>
+            {isOngoing && guide && guide.stops.slice(guide.nextIndex).reverse().map((planned, i) => {
+              const index = guide.stops.length - 1 - i;
+              const final = i === 0;
+              const next = index === guide.nextIndex;
+              return (
+                <View style={styles.segmentRow} key={'plan-' + planned.id}>
+                  <View style={{ width: timeWidth }} />
+                  <View style={styles.segmentLineCol}>
+                    <View style={{ position: 'absolute', top: final ? '50%' : 0, bottom: 0, borderLeftWidth: 2,
+                      borderStyle: 'dashed', borderColor: colors.outline }} />
+                    <View style={{ marginVertical: 'auto', width: 12, height: 12, backgroundColor: colors.card,
+                      borderColor: next ? colors.travel : colors.outline, borderWidth: 2, borderRadius: final ? 2 : 6,
+                      transform: [{ rotate: final ? '45deg' : '0deg' }] }} />
+                  </View>
+                  <View style={{ flex: 1, padding: 6 }}>
+                    {final && <Text style={{ color: colors.textSecondary, fontSize: 12 }}>{t('map.end')}</Text>}
+                    <Text style={{ color: next ? colors.travel : colors.textSecondary, fontSize: next ? 17 : 15, fontWeight: next ? '700' : '500' }}>
+                      {next ? t('route_next', { place: planned.label }) : t('route_stop', { n: index + 1 }) + ' · ' + planned.label}
+                    </Text>
+                  </View>
+                </View>
+              );
+            })}
             {rev.map((r, j) => {
               const isHead = j === 0;
               const isTail = j === rev.length - 1;
@@ -199,7 +224,7 @@ export default function Timeline({
                   {/* 打卡点行 */}
                   <View style={styles.nodeRow}>
                     {/* 时间列 */}
-                    <Text style={[styles.nodeTime, isCurrent && styles.nodeTimeCurrent]}>
+                    <Text style={[styles.nodeTime, { width: timeWidth }, isCurrent && styles.nodeTimeCurrent]}>
                       {formatLocalTime(r.timestamp)}
                     </Text>
 
@@ -294,9 +319,9 @@ export default function Timeline({
                   {/* 路段耗时胶囊行（两点之间） */}
                   {durBelow != null && (
                     <View style={styles.segmentRow}>
-                      <View style={{ width: 42 }} />
+                      <View style={{ width: timeWidth }} />
                       <View style={styles.segmentLineCol}>
-                        <View style={{ flex: 1, borderLeftWidth: 1.5, borderStyle: 'dashed', borderColor: colors.divider }} />
+                        <View style={{ flex: 1, borderLeftWidth: 2, borderColor: colors.travel }} />
                       </View>
                       <View style={styles.segmentContent}>
                         <Touch
@@ -530,16 +555,16 @@ const makeStyles = (colors) =>
       marginVertical: 3,
     },
     nodeTime: {
-      minWidth: 42,
-      textAlign: 'right',
+      fontVariant: ['tabular-nums'],
+      textAlign: 'left',
       fontSize: 13,
       fontWeight: '500',
       color: colors.textSecondary,
       paddingTop: 12,
     },
     nodeTimeCurrent: {
-      fontWeight: '600',
-      color: colors.primaryStrong,
+      fontWeight: '700',
+      color: colors.travel,
     },
     lineCol: {
       alignSelf: 'stretch',
@@ -552,7 +577,7 @@ const makeStyles = (colors) =>
       width: 16,
       height: 16,
       borderRadius: 8,
-      backgroundColor: colors.primaryTint,
+      backgroundColor: colors.travelTint,
       alignItems: 'center',
       justifyContent: 'center',
     },
@@ -560,7 +585,7 @@ const makeStyles = (colors) =>
       width: 10,
       height: 10,
       borderRadius: 5,
-      backgroundColor: colors.primary,
+      backgroundColor: colors.travel,
     },
     startDot: {
       width: 10,
@@ -574,14 +599,14 @@ const makeStyles = (colors) =>
       width: 8,
       height: 8,
       borderRadius: 4,
-      backgroundColor: colors.textSecondary,
+      backgroundColor: colors.travel,
     },
     verticalLine: {
       position: 'absolute',
       top: 28,
-      bottom: -4,
+      bottom: -10,
       width: 2,
-      backgroundColor: colors.divider,
+      backgroundColor: colors.travel,
     },
     pointCardWrap: {
       flex: 1,
@@ -598,7 +623,7 @@ const makeStyles = (colors) =>
       borderRadius: radius.md,
     },
     pointCardCurrent: {
-      backgroundColor: colors.surfaceSecondary,
+      backgroundColor: colors.travelTint,
       paddingHorizontal: 12,
     },
     pointCardStart: {
@@ -621,7 +646,7 @@ const makeStyles = (colors) =>
     },
     pointNameCurrent: {
       ...typography.section,
-      color: colors.primaryStrong,
+      color: colors.travel,
     },
     pointNameStart: {
       color: colors.textPrimary,
@@ -667,7 +692,7 @@ const makeStyles = (colors) =>
     pillCurrent: {
       maxWidth: '100%',
       marginLeft: 'auto',
-      backgroundColor: colors.primary,
+      backgroundColor: colors.travel,
       borderRadius: 8,
       paddingHorizontal: 8,
       paddingVertical: 3,
@@ -675,7 +700,7 @@ const makeStyles = (colors) =>
     pillCurrentText: {
       fontSize: 11,
       fontWeight: '500',
-      color: colors.onPrimary,
+      color: colors.card,
     },
     pillStart: {
       maxWidth: '100%',

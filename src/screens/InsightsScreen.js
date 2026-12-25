@@ -1,3 +1,4 @@
+import Page, { usePage } from '../components/Page';
 import { Touch, Scene } from '../components/Surface';
 import { Btn, Dialog, Field } from '../components/Controls';
 import React, { useState, useCallback, useMemo, useEffect, useRef } from 'react';
@@ -6,9 +7,7 @@ import {
   Text,
   ScrollView,
   StyleSheet,
-  Modal,
   Alert,
-  BackHandler,
   AppState,
   ActivityIndicator,
   useWindowDimensions,
@@ -28,6 +27,7 @@ import {
 import { computeLikeForLikeProgress } from '../utils/analytics';
 import { notifyDataChanged } from '../backup/schedule';
 import { focusGoalGroup, isUnnamedFocus } from '../utils/focusRules';
+import { startOfCalendarRange } from '../utils/dateUtils';
 import { filterTravelRecords, groupTrips } from '../utils/travelInsights';
 import { computePathStats, isPlaceholderName } from '../utils/stats';
 import { useTheme } from '../theme/ThemeContext';
@@ -37,6 +37,8 @@ import { radius, typography } from '../theme';
 import { RouteEditor } from '../components/travel/Routes';
 import FocusInsights from '../components/insights/FocusInsights';
 import TimeReview from '../components/insights/TimeReview';
+import Animated from 'react-native-reanimated';
+import { ChoiceLabel, useContentTransition, useIndicator } from '../components/insights/InsightsMotion';
 import RangeChip from '../components/insights/RangeChip';
 import TravelInsights from '../components/insights/TravelInsights';
 import TravelHistoryModal from '../components/insights/TravelHistoryModal';
@@ -68,15 +70,25 @@ export default function InsightsScreen({ navigation }) {
 
   const [tab, setTab] = useState('focus'); // 'focus' | 'travel'
   const [range, setRange] = useState('week'); // 'today' | 'week' | 'month' | 'all'
+  const tabs = useIndicator(tab, true);
+  const ranges = useIndicator(range);
+  const shownCharts = useMemo(() => new Set(), [range]);
+  const { contentStyle } = useContentTransition(tab);
+  const numbers = useRef({ currentValues: {}, from: null });
+  useEffect(() => { numbers.current.from = null; }, [range, tab]);
   const [{ records, focusSessions, revision }, setHistory] = useState({ records: [], focusSessions: [] });
   const [now, setNow] = useState(Date.now);
-  const scopedRecords = useMemo(() => tab === 'travel' ? filterTravelRecords(records, range, now) : [],
-    [tab, records, range, now]);
+  // 回顾按分钟刷新。范围起点未变且没有未来打卡时，保留分组和路线统计的输入引用。
+  const latestPoint = useMemo(() => tab === 'travel'
+    ? records.reduce((last, point) => Math.max(last, point.timestamp), -Infinity) : -Infinity, [tab, records]);
+  const rangeStart = startOfCalendarRange(now, range);
+  const cutoff = Math.min(now, latestPoint);
+  const scopedRecords = useMemo(() => tab === 'travel'
+    ? filterTravelRecords(records, range, cutoff, rangeStart) : [], [tab, records, range, cutoff, rangeStart]);
   const paths = useMemo(() => scopedRecords.length ? computePathStats(scopedRecords) : [], [scopedRecords]);
 
   // 弹窗状态
   const [showTravelHistory, setShowTravelHistory] = useState(false);
-  const historyPaths = useMemo(() => showTravelHistory ? computePathStats(records) : [], [records, showTravelHistory]);
   const [showFocusHistory, setShowFocusHistory] = useState(false);
   const [detailRecordId, setDetailRecordId] = useState(null);
   const scopedTrips = useMemo(() => tab === 'travel' ? groupTrips(scopedRecords) : [], [tab, scopedRecords]);
@@ -96,6 +108,7 @@ export default function InsightsScreen({ navigation }) {
     setReviewSelection(null);
     setDetailRecordId(null);
   };
+  const detailPage = usePage(!!(detailTrip || reviewSelection), closeDetail);
   const [mapTrip, setMapTrip] = useState(null);
   const [receiptTrip, setReceiptTrip] = useState(null);
 
@@ -110,6 +123,7 @@ export default function InsightsScreen({ navigation }) {
   const renaming = useRef(false);
   const [renameBusy, setRenameBusy] = useState(false);
   const [renameError, setRenameError] = useState(null);
+  const [nameRequired, setNameRequired] = useState(false);
   const renameScope = useMemo(() => {
     if (!renameFocusTarget) return { total: 0, outside: 0 };
     const matches = focusSessions.filter(row => focusGoalGroup(row.goalName) === renameFocusTarget);
@@ -140,25 +154,17 @@ export default function InsightsScreen({ navigation }) {
   }, []);
 
   const handleSwitchTab = useCallback((newTab) => {
+    numbers.current.from = null;
     setTab(newTab);
     AsyncStorage.setItem(STORAGE_KEY_TAB, newTab).catch(() => {});
   }, []);
 
   const handleSwitchRange = useCallback((newRange) => {
+    numbers.current.from = { ...numbers.current.currentValues };
     setNow(Date.now());
     setRange(newRange);
     AsyncStorage.setItem(STORAGE_KEY_RANGE, newRange).catch(() => {});
   }, []);
-
-  // 硬件返回键处理
-  useEffect(() => {
-    if (!detailTrip) return;
-    const sub = BackHandler.addEventListener('hardwareBackPress', () => {
-      closeDetail();
-      return true;
-    });
-    return () => sub.remove();
-  }, [detailTrip]);
 
   const loadData = useCallback(async () => {
     const request = ++latestLoad.current;
@@ -192,6 +198,7 @@ export default function InsightsScreen({ navigation }) {
   // 地点命名
   const handleStartRenamePlace = useCallback((rec) => {
     if (!rec || savingPlace.current) return;
+    setNameRequired(false);
     setNamingRecord(rec);
     setPlaceDraftName(isPlaceholderName(rec.locationName) ? '' : (rec.locationName || ''));
   }, []);
@@ -202,7 +209,7 @@ export default function InsightsScreen({ navigation }) {
     if (!namingRecord || savingPlace.current) return;
     const name = placeDraftName.trim();
     if (!name) {
-      Alert.alert(t('common.tip'), t('home.renameEmpty'));
+      setNameRequired(true);
       return;
     }
     savingPlace.current = true;
@@ -226,6 +233,7 @@ export default function InsightsScreen({ navigation }) {
   const handleStartRenameFocus = useCallback((taskName) => {
     if (!taskName) return;
     setRenameError(null);
+    setNameRequired(false);
     setRenameFocusTarget(taskName);
     setFocusDraftName(isUnnamedFocus(taskName) ? '' : taskName);
   }, []);
@@ -234,7 +242,7 @@ export default function InsightsScreen({ navigation }) {
     if (!renameFocusTarget || renaming.current || !renameScope.total) return;
     const name = focusDraftName.trim();
     if (!name) {
-      Alert.alert(t('common.tip'), t('home.renameEmpty'));
+      setNameRequired(true);
       return;
     }
     renaming.current = true;
@@ -321,9 +329,11 @@ export default function InsightsScreen({ navigation }) {
           revealRange();
         }}
         contentContainerStyle={{ gap: compact ? 4 : 8, alignItems: 'center' }}>
+        {ranges.indicator}
         {rangeOptions.map(opt => (
-          <RangeChip key={opt.key} label={opt.short || opt.label} accessibilityLabel={opt.label} selected={range === opt.key}
+          <RangeChip sliding={!reduced} key={opt.key} label={opt.short || opt.label} accessibilityLabel={opt.label} selected={range === opt.key}
             onLayout={event => {
+              ranges.measure(opt.key, event.nativeEvent.layout);
               rangeBounds.current[opt.key] = event.nativeEvent.layout;
               if (range === opt.key) revealRange();
             }}
@@ -349,29 +359,32 @@ export default function InsightsScreen({ navigation }) {
         {compact && historyButton}
         <View style={[{ flexDirection: 'row', alignItems: 'center', gap: 8 }, compact && { width: '100%' }]}>
           <View style={[styles.segmentedControl, compact && { flex: 1 }]}>
+            {tabs.indicator}
             <Touch
-              style={[styles.segmentBtn, compact && { flex: 1 }, tab === 'focus' && styles.segmentBtnActive]}
+              onLayout={event => tabs.measure('focus', event.nativeEvent.layout)}
+              style={[styles.segmentBtn, compact && { flex: 1 }, reduced && tab === 'focus' && styles.segmentBtnActive]}
               hitSlop={{ top: 6, bottom: 6 }}
               accessibilityRole="tab"
               accessibilityState={{ selected: tab === 'focus' }}
               onPress={() => handleSwitchTab('focus')}
               activeOpacity={0.8}
             >
-              <Text style={[styles.segmentText, tab === 'focus' && styles.segmentTextActive]}>
+              <ChoiceLabel selected={tab === 'focus'} style={[styles.segmentText, tab === 'focus' && styles.segmentTextActive]}>
                 {t('insights.segFocus')}
-              </Text>
+              </ChoiceLabel>
             </Touch>
             <Touch
-              style={[styles.segmentBtn, compact && { flex: 1 }, tab === 'travel' && styles.segmentBtnActive]}
+              onLayout={event => tabs.measure('travel', event.nativeEvent.layout)}
+              style={[styles.segmentBtn, compact && { flex: 1 }, reduced && tab === 'travel' && styles.segmentBtnActive]}
               hitSlop={{ top: 6, bottom: 6 }}
               accessibilityRole="tab"
               accessibilityState={{ selected: tab === 'travel' }}
               onPress={() => handleSwitchTab('travel')}
               activeOpacity={0.8}
             >
-              <Text style={[styles.segmentText, tab === 'travel' && styles.segmentTextActive]}>
+              <ChoiceLabel selected={tab === 'travel'} style={[styles.segmentText, tab === 'travel' && styles.segmentTextActive]}>
                 {t('insights.segTravel')}
-              </Text>
+              </ChoiceLabel>
             </Touch>
           </View>
           {!compact && historyButton}
@@ -386,37 +399,43 @@ export default function InsightsScreen({ navigation }) {
         showsVerticalScrollIndicator={false}
       >
         {compact && rangeRow}
-        {loadStatus === 'loading' ? (
-          <ActivityIndicator accessibilityLabel={t('insights_loading')} color={colors.primary} />
-        ) : loadStatus === 'failed' ? (
-          <View style={styles.emptyCard}>
-            <Text accessibilityLiveRegion="polite" style={{ color: colors.textPrimary }}>{t('insights_loadFailed')}</Text>
-            <Btn label={t('error_reload')} onPress={loadData} />
-          </View>
-        ) : tab === 'focus' ? (
-          <FocusInsights
-            focusSessions={focusSessions}
-            emptyState={emptyState}
-            key={range}
-            now={now}
-            range={range}
-            onRenameTask={handleStartRenameFocus}
-          />
-        ) : (
-          <TravelInsights
-            rangeLabel={rangeOptions.find(option => option.key === range)?.label}
-            travelRecords={scopedRecords}
-            paths={paths}
-            emptyState={emptyState}
-            key={range}
-            now={now}
-            range={range}
-            onOpenAllHistory={() => setShowTravelHistory(true)}
-            onStartRenameRecord={handleStartRenamePlace}
-            allTrips={scopedTrips}
-            onSelectRecord={setDetailRecordId}
-          />
-        )}
+        <Animated.View style={contentStyle}>
+          {loadStatus === 'loading' ? (
+            <ActivityIndicator accessibilityLabel={t('insights_loading')} color={colors.primary} />
+          ) : loadStatus === 'failed' ? (
+            <View style={styles.emptyCard}>
+              <Text accessibilityLiveRegion="polite" style={{ color: colors.textPrimary }}>{t('insights_loadFailed')}</Text>
+              <Btn label={t('error_reload')} onPress={loadData} />
+            </View>
+          ) : tab === 'focus' ? (
+            <FocusInsights
+              focusSessions={focusSessions}
+              emptyState={emptyState}
+              shownCharts={shownCharts}
+              numbers={numbers}
+              key={range}
+              now={now}
+              range={range}
+              onRenameTask={handleStartRenameFocus}
+            />
+          ) : (
+            <TravelInsights
+              rangeLabel={rangeOptions.find(option => option.key === range)?.label}
+              travelRecords={scopedRecords}
+              paths={paths}
+              emptyState={emptyState}
+              shownCharts={shownCharts}
+              numbers={numbers}
+              key={range}
+              now={now}
+              range={range}
+              onOpenAllHistory={() => setShowTravelHistory(true)}
+              onStartRenameRecord={handleStartRenamePlace}
+              allTrips={scopedTrips}
+              onSelectRecord={setDetailRecordId}
+            />
+          )}
+        </Animated.View>
       </ScrollView>
 
       {reviewPeriod && (
@@ -431,7 +450,6 @@ export default function InsightsScreen({ navigation }) {
         visible={showTravelHistory}
         onClose={() => setShowTravelHistory(false)}
         records={records}
-        discoveredRoutes={historyPaths}
         onShowMap={(tr) => setMapTrip(tr)}
         onShowReceipt={(tr) => setReceiptTrip(tr)}
         onRenameStop={handleStartRenamePlace}
@@ -456,26 +474,26 @@ export default function InsightsScreen({ navigation }) {
 
       {/* 最近行程和时间回顾共用详情，另存草稿独立于刷新结果 */}
       {(detailTrip || reviewSelection) && (
-        <Modal visible statusBarTranslucent animationType={reduced ? 'none' : 'slide'} onRequestClose={closeDetail}>
+        <Page page={detailPage} onRequestClose={detailPage.close}>
           <View style={[styles.screen, { paddingTop: insets.top }]}>
             {reviewSelection && (!detailTrip || loadStatus !== 'ready') ? (
               <View style={{ padding: 16, gap: 12 }}>
                 <Text style={{ color: colors.textPrimary }}>{t(loadStatus === 'failed' ? 'insights_loadFailed' : 'trip.refreshHint')}</Text>
                 <Btn label={t('error_reload')} onPress={loadData} />
-                <Btn label={t('common_back')} onPress={closeDetail} />
+                <Btn label={t('common_back')} onPress={detailPage.close} />
               </View>
             ) : <TripDetailView
               trip={detailTrip}
               onEditRoute={reviewSelection ? initial => setRouteDraft({ initial, tripId: detailTrip.tripId }) : undefined}
               allTrips={reviewDetail?.trips || scopedTrips}
               discoveredRoutes={reviewDetail?.paths || paths}
-              onClose={closeDetail}
+              onClose={detailPage.close}
               onRenameStop={handleStartRenamePlace}
               onShowMap={(tr) => setMapTrip(tr)}
               onShowReceipt={(tr) => setReceiptTrip(tr)}
             />}
           </View>
-        </Modal>
+        </Page>
       )}
       {routeDraft && <RouteEditor initial={routeDraft.initial} sourceTripId={routeDraft.tripId}
         fromHistory onClose={() => setRouteDraft(null)} />}
@@ -501,9 +519,9 @@ export default function InsightsScreen({ navigation }) {
       {/* 地点命名 Modal */}
       <Dialog busy={placeBusy} visible={Boolean(namingRecord)} onClose={closePlace}>
         <Text style={styles.dialogTitle}>{t('insights.renamePlaceTitle')}</Text>
-        <Field label={t('insights.renamePlaceTitle')}
+        <Field clearable label={t('insights.renamePlaceTitle')}
           editable={!placeBusy}
-          value={placeDraftName}
+          error={nameRequired && !placeDraftName.trim() && t('home.renameEmpty')} value={placeDraftName}
           onChangeText={setPlaceDraftName}
           placeholder={t('insights.renamePlacePlaceholder')}
           autoFocus
@@ -539,8 +557,8 @@ export default function InsightsScreen({ navigation }) {
         {renameScope.outside > 0 && (
           <Text style={styles.dialogSubTitle}>{t('insights_outsideRange', { n: renameScope.outside })}</Text>
         )}
-        <Field label={t('home.renameFocusTitle')} editable={!renameBusy}
-          value={focusDraftName}
+        <Field clearable label={t('home.renameFocusTitle')} editable={!renameBusy}
+          error={nameRequired && !focusDraftName.trim() && t('home.renameEmpty')} value={focusDraftName}
           onChangeText={setFocusDraftName}
           placeholder={t('home.renameFocusPlaceholder')}
           autoFocus

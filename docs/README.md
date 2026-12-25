@@ -10,6 +10,7 @@
 | 数据归谁管理，哪些决策仍有影响？ | [架构地图](architecture.md)、[架构决策](decisions/README.md) |
 | SQLite V4 如何升级、验证和回退？ | [存储决策与升级验收](decisions/storage.md)、[仓储回归测试](../tests/storage-schema.test.cjs) |
 | 新增界面如何设计与验收？ | [界面与交互规范](specs/ui-ux.md) |
+| 微交互与沉浸式动效如何复测？ | [组件与动效规范](specs/ui-ux.md#组件参考与微交互)、[整包验收与回归用例](backlog.md#微交互与沉浸式动效验收) |
 | 全 App 产品体验如何审查？ | [任务与验收方案](changes/product-experience/proposal.md)、[证据与进度](changes/product-experience/progress.md) |
 | 每日时间轴与每周洞察如何计算和验收？ | [时间回顾](specs/ui-ux.md#时间回顾)、[设计与进度](changes/review-insights/progress.md) |
 | 如何保存常用路线和按站打卡？ | [交互与回归](specs/ui-ux.md#常用路线与快捷打卡)、[备份兼容](specs/backup.md)、[验收进度](changes/time-management-01/progress.md) |

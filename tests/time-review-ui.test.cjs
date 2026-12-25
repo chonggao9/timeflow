@@ -5,6 +5,27 @@ const { translate, translations } = require('../src/i18n/translations.js');
 const ts = (day, hour = 0) => +new Date(2026, 11, day, hour);
 const jsx = (type, props) => ({ type, props });
 
+function reviewMotion(dark = false, reduced = true) {
+  const times = [], delays = [];
+  const seen = { current: { day: false, week: false } };
+  const motion = loadWithAdapters('src/components/insights/ReviewMotion.js', {
+    'react/jsx-runtime': { jsx, jsxs: jsx },
+    react: { useRef: () => seen, useLayoutEffect: fn => fn() },
+    '@expo/vector-icons': { Ionicons: 'icon' },
+    'react-native': { View: 'view', Text: 'text', StyleSheet: { create: x => x } },
+    'react-native-reanimated': {
+      Text: 'text', View: 'view', Easing: { linear: x => x }, useSharedValue: value => ({ value }),
+      useAnimatedStyle: fn => fn,
+      withDelay(ms, animation) { delays.push(ms); return animation; },
+      withTiming(value, { duration }) { times.push(duration); return value; },
+    },
+    '../../theme/ThemeContext': { useTheme: () => ({ colors: require('../src/theme.js').createThemeColors(dark), reduced }) },
+    '../Surface': { Touch: 'touch', Gradient: 'gradient' }, './TrendBars': { barScale: () => 1 },
+  });
+  return { ...motion, times, delays };
+}
+const timeline = [reviewMotion().TimelineEvent, reviewMotion(true).TimelineEvent];
+
 function fixture(lang = 'zh', width = 320, fontScale = 1.4, dark = false) {
   let cursor, tree;
   const slots = [];
@@ -36,6 +57,14 @@ function fixture(lang = 'zh', width = 320, fontScale = 1.4, dark = false) {
       StyleSheet: { create: x => x }, useWindowDimensions: () => ({ width, fontScale }) },
     '@shopify/flash-list': { FlashList: 'list' },
     'react-native-safe-area-context': { useSafeAreaInsets: () => ({ top: 24, bottom: 16 }) },
+    'react-native-reanimated': { View: 'view' },
+    '../Controls': { Dialog: 'dialog' }, './ReviewCalendar': 'calendar',
+    './useReviewSwipe': (width, reduced, previous, next) => ({ handlers: { previous, next } }),
+    './InsightsMotion': { useIndicator: () => ({}), useContentTransition: () => ({}) },
+    './ReviewMotion': { useReviewEntrance: () => ({}), ReviewColumn: 'column', BasisBar: 'basis',
+      TimelineEvent: timeline[Number(dark)] },
+    './Bento': { metricArt: () => null }, './RollingValue': 'rolling',
+    '../Page': { usePage: (visible, close) => ({ visible, close }) },
     '../Surface': { Touch: 'touch' }, './RangeChip': 'chip',
     '../../theme/ThemeContext': { useTheme: () => ({ colors: require('../src/theme.js').createThemeColors(dark), reduced: true }) },
     '../../i18n/LanguageContext': { useI18n: () => ({ lang, t: (k, p) => translate(lang, k, p), formatDate: d => String(d.getDate()) }) },
@@ -48,6 +77,7 @@ function fixture(lang = 'zh', width = 320, fontScale = 1.4, dark = false) {
   const nodes = [];
   function visit(n) {
     if (Array.isArray(n)) return n.map(visit).join('');
+    if (typeof n?.type === 'function') return visit(n.type(n.props));
     if (!n?.props) return typeof n === 'string' || typeof n === 'number' ? String(n) : '';
     const text = n.type === 'list'
       ? visit(n.props.ListHeaderComponent) + n.props.data.map((item, index) => visit(n.props.renderItem({ item, index }))).join('')
@@ -68,6 +98,15 @@ function fixture(lang = 'zh', width = 320, fontScale = 1.4, dark = false) {
   }
   return { props, calls, nodes, press, render, back() { tree.props.onRequestClose(); return render(); } };
 }
+
+test('回顾只为可进入明细的指标卡提供按压反馈', () => {
+  const ui = fixture();
+  ui.props.records = [];
+  ui.render();
+  const cards = ui.nodes.filter(n => n.type === 'touch' && n.props.cardFeedback != null);
+  assert.equal(cards.length, 2);
+  assert.deepEqual(cards.map(n => [n.props.disabled, n.props.cardFeedback]), [[false, true], [true, false]]);
+});
 
 test('周图切换出行、按日下钻、分项明细与系统返回逐级恢复', () => {
   const ui = fixture();
@@ -171,7 +210,11 @@ test('九语胶囊使用完整读屏名称、48 dp 热区和明暗选中底色',
     const { default: Chip } = loadWithAdapters('src/components/insights/RangeChip.js', {
       'react/jsx-runtime': { jsx, jsxs: jsx }, react: {},
       'react-native': { StyleSheet: { create: s => s }, View: 'view', Text: 'text' },
-      '../Surface': { Touch: 'touch' }, '../../theme/ThemeContext': { useTheme: () => ({ colors }) },
+      './InsightsMotion': { ChoiceLabel: 'text' },
+      './ReviewMotion': { useReviewEntrance: () => ({}), ReviewColumn: 'column', BasisBar: 'basis',
+      TimelineEvent: timeline[Number(dark)] },
+    './Bento': { metricArt: () => null }, './RollingValue': 'rolling',
+    '../Surface': { Touch: 'touch' }, '../../theme/ThemeContext': { useTheme: () => ({ colors }) },
     });
     for (const lang of Object.keys(translations)) {
       for (const selected of [false, true]) {
@@ -198,6 +241,10 @@ test('事件轴按首点及结束时刻排列，不倒推开始，保留分类�
   assert.doesNotMatch(body, /09:00阅读/);
   assert.match(ui.press('时间说明'), /最后一次打卡/);
   const trip = ui.nodes.find(n => n.type === 'touch' && n.text.startsWith('08:00'));
+  trip.props.onPressIn();
+  assert.equal(trip.props.children[0].props.style.at(-1)().opacity, 1);
+  trip.props.onPressOut();
+  assert.equal(trip.props.children[0].props.style.at(-1)().opacity, 0);
   assert.match(trip.props.accessibilityLabel, /08:00.*出行.*站8.*09:00.*1小时/);
   ui.press(trip.props.accessibilityLabel);
   assert.deepEqual(ui.calls, ['trip']);
@@ -260,6 +307,7 @@ test('出行日均展开核对两期样本，进行中不作比较，点相关�
   ui.render();
   assert.match(ui.press('出行'), /日均出行少了1小时/);
   ui.press(ui.nodes.find(n => n.type === 'touch' && n.text.includes('日均出行')).text);
+  assert.deepEqual(ui.nodes.filter(n => n.type === 'basis').map(n => n.props.ratio), [0.5, 1]);
   assert.match(ui.press('查看相关记录 ›'), /站8 → 站9/);
   ui.back();
   ui.props.activeId = '16';
@@ -288,4 +336,161 @@ test('日周日期与相对标签独立排版，不再展示截止时间，保�
   assert.match(cross.render(), /11月30日 – 12月6日本周/);
   cross.props.now = ts(32);
   assert.match(cross.render(), /2026年12月28日 – 2027年1月3日本周/);
+});
+
+test('回顾滑动和箭头共用日周边界，周图不接管翻页，日历取消和选择', () => {
+  const ui = fixture();
+  ui.props.records.push({ timestamp: ts(4), tripId: 'old', id: 'old' });
+  ui.render();
+  ui.press('出行');
+  const area = () => ui.nodes.find(n => n.props.previous || n.props.next).props;
+  assert.equal(area().next, null);
+  assert.ok(ui.nodes.some(n => n.type === 'scroll' && n.props.horizontal && !n.props.previous));
+  area().previous();
+  assert.match(ui.render(), /12月7日 – 13日/);
+  area().previous();
+  assert.match(ui.render(), /11月30日 – 12月6日/);
+  assert.equal(area().previous, null);
+  assert.ok(ui.nodes.some(n => n.type === 'chip' && n.props.selected && n.props.label === '出行'));
+  ui.press('每日回顾');
+  const pick = () => {
+    ui.nodes.find(n => n.props.accessibilityLabel?.includes('选择日期')).props.onPress();
+    ui.render();
+    return ui.nodes.find(n => n.type === 'calendar').props;
+  };
+  const before = ui.render();
+  pick().onClose();
+  assert.equal(ui.render(), before);
+  pick().onPick(ts(15));
+  assert.match(ui.render(), /12月15日昨天/);
+  area().next();
+  assert.match(ui.render(), /12月16日今天/);
+  assert.equal(area().next, null);
+  ui.press('出行 ›1小时1 段行程');
+  assert.ok(!ui.nodes.some(n => n.props.previous || n.props.next || n.props.accessibilityLabel?.includes('选择日期')));
+});
+
+test('轻量日历按本地日标记两类记录，周一开头，跨月整周、未来与无记录边界覆盖九语', () => {
+  for (const lang of Object.keys(translations)) {
+    let month;
+    const chosen = [];
+    const Calendar = loadWithAdapters('src/components/insights/ReviewCalendar.js', {
+      'react/jsx-runtime': { jsx, jsxs: jsx },
+      react: { useMemo: fn => fn(), useState: fn => [month ??= fn(), next => { month = next; }] },
+      'react-native': { Text: 'text', View: 'view' }, '@expo/vector-icons': {},
+      '../Controls': { Dialog: 'dialog', Btn: 'button' }, '../Surface': { Touch: 'touch' },
+      '../../theme/ThemeContext': { useTheme: () => ({ colors: require('../src/theme.js').createThemeColors(true) }) },
+      '../../i18n/LanguageContext': { useI18n: () => ({ lang, t: k => translate(lang, k) }) },
+      '../../utils/dateUtils': require('../src/utils/dateUtils.js'),
+    }).default;
+    const props = { cache: { current: null }, date: ts(1), now: ts(3, 10), records: [{ timestamp: ts(0, 22) }],
+      sessions: [{ timestamp: ts(2, 8) }, { timestamp: ts(3, 12) }], onPick: d => chosen.push(d) };
+    const cells = () => {
+      const items = [];
+      function visit(n) {
+        if (Array.isArray(n)) n.forEach(visit);
+        if (n?.type === 'touch') items.push(n.props);
+        if (n?.props) visit(n.props.children);
+      }
+      visit(Calendar(props));
+      return items;
+    };
+    let [close, prev, next, ...days] = cells();
+    const marked = d => d.accessibilityLabel.includes(translate(lang, 'review_hasData'));
+    assert.deepEqual(days.slice(0, 4).map(marked), [true, false, true, false]);
+    const cached = props.cache.current.marked;
+    props.now += 60000;
+    cells();
+    assert.equal(props.cache.current.marked, cached);
+    props.now = ts(3, 12);
+    assert.equal(marked(cells()[6]), true);
+    assert.notEqual(props.cache.current.marked, cached);
+    assert.equal(days[1].disabled, false);
+    assert.equal(days[4].disabled, true);
+    assert.equal(next.disabled, true);
+    days[1].onPress();
+    assert.deepEqual(chosen, [ts(1)]);
+    props.week = true;
+    assert.equal(cells().filter(c => c.accessibilityState.selected).length, 7);
+    prev.onPress();
+    assert.equal(cells()[1].disabled, true);
+    assert.equal(cells()[3].disabled, true);
+    month = null;
+    props.records = props.sessions = [];
+    props.week = false;
+    assert.equal(cells().slice(3).filter(c => !c.disabled).length, 1);
+  }
+});
+
+test('从周图下钻再翻日，系统返回仍回到原周报', () => {
+  const ui = fixture();
+  ui.props.records.push({ timestamp: ts(8), tripId: 'early', id: 'early' });
+  ui.render();
+  ui.press('出行');
+  ui.press('16 · 出行 · 1小时');
+  ui.nodes.find(n => n.props.previous).props.previous();
+  assert.match(ui.render(), /12月15日/);
+  assert.match(ui.back(), /12月14日 – 20日本周.*每日分布/);
+  assert.deepEqual(ui.calls, []);
+});
+
+test('一体总览分区读屏，手动翻日传递上期秒数，返回明细不重滚，单点不伪造时长', () => {
+  const ui = fixture('zh', 390, 1);
+  ui.props.initialPeriod = 'day';
+  ui.props.focusSessions.push({ timestamp: ts(15, 10), duration: 900, id: 'old' });
+  ui.props.records.pop();
+  ui.render();
+  const values = () => ui.nodes.filter(n => n.type === 'rolling').map(n => n.props);
+  assert.equal(values().length, 1);
+  assert.equal(values()[0].amount, 3600);
+  assert.ok(ui.nodes.some(n => n.props.accessibilityLabel?.includes('出行 · 仅 1 个打卡点 ·')));
+  ui.nodes.find(n => n.props.previous).props.previous();
+  ui.render();
+  assert.equal(values()[0].history.current.from.focus.amount, 3600);
+  assert.equal(values()[0].amount, 900);
+  ui.nodes.find(n => n.props.cardFeedback).props.onPress();
+  ui.render();
+  ui.back();
+  assert.equal(values()[0].history.current.from, null);
+});
+
+test('周图保留并列峰值、今天和未来，展开洞察的比例使用两期分类时长', () => {
+  const ui = fixture();
+  learning(ui);
+  ui.render();
+  const columns = () => ui.nodes.filter(n => n.type === 'column').map(n => n.props);
+  assert.equal(columns().length, 7);
+  assert.equal(columns().filter(n => n.peak).length, 3);
+  assert.equal(columns().filter(n => n.today).length, 1);
+  assert.equal(columns().filter(n => n.height === 0).length, 4);
+  ui.press(ui.nodes.find(n => n.type === 'touch' && n.text.startsWith('学习')).text);
+  assert.deepEqual(ui.nodes.filter(n => n.type === 'basis').map(n => n.props.ratio), [1, 0.5]);
+  ui.press('出行');
+  assert.ok(columns().every(n => n.travel && !n.peak));
+  assert.ok(!ui.nodes.some(n => n.type === 'basis'));
+});
+
+test('日报前六项按序呈现，翻页、返回和减少动态效果跳过重播，周报独立入场', () => {
+  const { eventProgress, useReviewEntrance, times, delays } = reviewMotion(false, false);
+  assert.equal(eventProgress(60, 1, false), 0);
+  assert.ok(eventProgress(60, 0, false) > 0);
+  assert.equal(eventProgress(560, 5, false), 1);
+  assert.equal(eventProgress(0, 6, false), 1);
+  assert.equal(eventProgress(0, 0, true), 1);
+  useReviewEntrance('day', 1, false, false);
+  assert.deepEqual(times, []);
+  useReviewEntrance('day', 1, true, false);
+  useReviewEntrance('day', 2, true, false);
+  useReviewEntrance('week', 1, true, false);
+  useReviewEntrance('day', 1, true, false);
+  useReviewEntrance('week', 1, true, false);
+  assert.deepEqual(times, [560, 544]);
+  assert.deepEqual(delays, [120]);
+  const quiet = reviewMotion();
+  quiet.useReviewEntrance('week', 1, true, true);
+  const bar = quiet.BasisBar({ ratio: 0.5, animate: true });
+  assert.equal(bar.props.children.props.style.at(-1)().transform[0].scaleX, 0.5);
+  const column = quiet.ReviewColumn({ elapsed: { value: 0 }, height: 47, travel: true });
+  assert.equal(column.props.children[0].props.style.at(-1)().transform[0].scaleY, 0.5);
+  assert.deepEqual(quiet.times, []);
 });

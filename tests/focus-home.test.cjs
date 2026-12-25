@@ -89,14 +89,14 @@ test('专注首页时长范围 2–120 分钟，历史入口唯一，目标与�
   const categories = require('../src/utils/focusCategories.js').FOCUS_CATEGORIES;
   const index = categories.findIndex(c => c.key !== 'work');
   const edit = () => {
-    render().find(n => n.type === 'input').props.onChangeText('Code');
+    render().find(n => n.type === 'field' && n.props.clearable).props.onChangeText('Code');
     render().filter(n => n.props.accessibilityRole === 'radio')[index].props.onPress();
     assert.deepEqual(changes, []);
   };
   edit();
   render().find(n => n.type === 'dialog' && n.props.visible).props.onClose();
   dial.props.onEdit();
-  assert.equal(render().find(n => n.type === 'input').props.value, 'Read');
+  assert.equal(render().find(n => n.type === 'field' && n.props.clearable).props.value, 'Read');
   edit();
   render().find(n => n.props.label === translate('en', 'common.done')).props.onPress();
   assert.deepEqual(changes, ['Code', categories[index].key]);
@@ -167,19 +167,24 @@ test('休息期间提示不轮播，减少动态效果时关闭呼吸，保留�
 
 test('待机细环无进度指针，运行显示剩余比例，暂停或减少动态效果停止呼吸', () => {
   let reduced = false, repeats = 0, timings = 0;
+  const durations = [];
+  let refs = [], slot = 0;
   const jsx = (type, props) => ({ type, props });
   const { default: Dial } = loadWithAdapters('src/components/pomodoro/FocusDial.js', {
-    'react/jsx-runtime': { jsx, jsxs: jsx }, react: { useEffect: fn => fn() },
+    'react/jsx-runtime': { jsx, jsxs: jsx }, react: { useEffect: fn => fn(), useRef: current => refs[slot++] ??= { current } },
     'react-native': { StyleSheet: {}, useWindowDimensions: () => ({ width: 320 }) },
-    'react-native-svg': { Circle: 'circle' },
+    'react-native-svg': { Circle: 'circle', Path: 'path' },
     'react-native-reanimated': {
+      createAnimatedComponent: type => type, useAnimatedProps: fn => fn(),
       useSharedValue: value => ({ value }), useAnimatedStyle: fn => fn(),
-      withRepeat: value => { repeats++; return value; }, withTiming: value => { timings++; return value; },
+      withRepeat: value => { repeats++; return value; }, withTiming: (value, opts) => { timings++; durations.push(opts.duration); return value; },
     },
     '../../theme': require('../src/theme.js'), '../Surface': {},
     '../../theme/ThemeContext': { useTheme: () => ({ colors: {}, reduced }) },
   });
-  function circles(props) {
+  function circles(props, update = false) {
+    slot = 0;
+    if (!update) refs = [];
     const found = [];
     function visit(node) {
       if (Array.isArray(node)) return node.forEach(visit);
@@ -187,17 +192,36 @@ test('待机细环无进度指针，运行显示剩余比例，暂停或减少�
       if (node?.props) visit(node.props.children);
     }
     visit(Dial({ color: '#3A62D8', ...props }));
-    return found.filter(c => c.r === 104);
+    return found.map(c => ({ ...c, ...c.animatedProps }));
   }
-  assert.deepEqual(circles({}).map(c => c.strokeWidth), [2]);
+  assert.deepEqual(circles({}).filter(c => c.r === 120).map(c => c.strokeWidth), [2]);
+  circles({ time: '45:00' }, true);
+  assert.ok(durations.includes(220));
   const arc = circles({ ratio: 0.25, breathe: true }).find(c => c.strokeDasharray);
   assert.equal(arc.strokeDashoffset, arc.strokeDasharray[0] * 0.75);
   assert.equal(repeats, 1);
-  circles({ ratio: 0.25, paused: true });
+  const extended = circles({ ratio: 0.5, paused: true }, true);
+  assert.equal(extended.find(c => c.strokeDasharray).strokeDashoffset, arc.strokeDasharray[0] / 2);
+  assert.equal(extended.find(c => c.r === 5.5).cy, 251);
+  assert.ok(durations.includes(400));
+  assert.equal(circles({ ratio: 0, paused: true }).find(c => c.r === 5.5).cy, 11);
   assert.equal(repeats, 1);
-  reduced = true;
+  assert.ok(durations.includes(4000));
+  assert.ok(durations.includes(450));
+  circles({ ratio: 0.25, breathe: true }, true);
+  assert.ok(durations.includes(350));
+  assert.ok(durations.includes(300));
+  const complete = circles({ ratio: 1, completed: true });
+  assert.ok(complete.some(c => c.r === 18 && c.cy === 18));
+  assert.ok(!complete.some(c => c.strokeDasharray || c.r === 5.5));
+  assert.ok(complete.some(c => c.r === 18 && c.strokeOpacity === 0));
+  assert.ok(durations.includes(600));
   const before = timings;
+  const beforeRepeats = repeats;
+  circles({ ratio: 0.5, reduceMotion: true, breathe: true });
+  assert.equal(timings, before);
+  reduced = true;
   circles({ ratio: 0.25, breathe: true });
   assert.equal(timings, before);
-  assert.equal(repeats, 1);
+  assert.equal(repeats, beforeRepeats);
 });

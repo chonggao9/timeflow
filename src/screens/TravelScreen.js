@@ -1,3 +1,5 @@
+import { Ionicons } from '@expo/vector-icons';
+import { FeedbackMotion } from '../components/FeedbackMotion';
 import { Btn, Dialog } from '../components/Controls';
 import { Scene, Touch } from '../components/Surface';
 import React, { useState, useEffect, useMemo } from 'react';
@@ -47,7 +49,7 @@ const LOCATION_MESSAGES = {
 export default function TravelScreen() {
   const focused = useIsFocused();
   const { t } = useI18n();
-  const { colors } = useTheme();
+  const { colors, reduced } = useTheme();
   const styles = useMemo(() => makeStyles(colors), [colors]);
   const { today: records, guide, recentRoute, mode, setMode, trips, history, loadedAt, loadToday, tipsEnabled } = useHomeData();
   const activeTripId = trips.find((trip) => trip.isActive)?.id ?? null;
@@ -59,12 +61,14 @@ export default function TravelScreen() {
   const [backfill, setBackfill] = useState(/** @type {{id: string, mode: string, timestamp?: number, tripId?: string} | null} */ (null));
   const openBackfill = data => setBackfill({ ...data, id: makeRecordId() });
   const [segmentTarget, setSegmentTarget] = useState(/** @type {any} */ (null));
+  const [routesOpen, setRoutesOpen] = useState(false);
   const [mapTrip, setMapTrip] = useState(/** @type {any} */ (null));
   const [receiptTrip, setReceiptTrip] = useState(/** @type {any} */ (null));
 
   // 出行打卡与定位 Hook
   const {
     loading,
+    blocked,
     success,
     locStatus,
     clearLocation,
@@ -82,6 +86,7 @@ export default function TravelScreen() {
     handleCheckinPress,
     handleDirectEndTrip, handleCheckIn, changeTarget,
   } = useTripCheckIn({
+    reduced,
     guide,
     mode,
     activeTripId,
@@ -199,7 +204,7 @@ export default function TravelScreen() {
   const lastStop = activeStops?.[activeStops.length - 1];
   const [endingTrip, setEndingTrip] = useState(null);
   const confirmEndTrip = () => {
-    if (lastStop && !savingPoint.current && !loading && !success) setEndingTrip(activeTripId);
+    if (lastStop && !savingPoint.current && !loading && !blocked && !success) setEndingTrip(activeTripId);
   };
   useEffect(() => {
     if (!focused || endingTrip !== activeTripId || !lastStop) setEndingTrip(null);
@@ -210,21 +215,24 @@ export default function TravelScreen() {
   return (
     <Scene style={styles.screen}>
       <TravelScene
+        covered={!!(routesOpen || mapTrip || receiptTrip || backfill || renameTarget || renameTripTarget || endingTrip || segmentTarget)}
         tip={tipsEnabled && !history.hasRecords && <FirstUseTip task="travel" />}
         tripGroups={tripGroups}
         travelCount={travelCount}
         travelDurationSec={travelDurationSec}
         mode={guide?.mode || mode}
         guide={guide}
-        routeRow={(!activeTripId || guide) && <RouteRow guide={guide} recent={recentRoute}
-          disabled={loading || !!success} places={commonPlaces} refresh={loadToday}
+        routeRow={(!activeTripId || guide) && <RouteRow onCover={setRoutesOpen} guide={guide} recent={recentRoute}
+          disabled={blocked || loading || !!success} places={commonPlaces} refresh={loadToday}
           onStart={route => handleCheckIn(false, route)} onTemporary={() => handleCheckIn(false, null, true)}
           onTarget={index => changeTarget(index)} />}
         setMode={guide ? value => changeTarget(guide.nextIndex, value) : setMode}
         activeTripId={activeTripId}
         commonPlaces={commonPlaces}
+        blocked={blocked}
         loading={loading}
         success={success}
+        arrivalId={locationRecordId}
         checkinScale={checkinScale}
         chargeProgress={chargeProgress}
         onCheckinPressIn={handleCheckinPressIn}
@@ -242,23 +250,27 @@ export default function TravelScreen() {
         onQuickName={handleQuickName}
       >
         {locStatus && records.some(record => record.id === locationRecordId) && (
-          <Touch style={[styles.location, { backgroundColor: locStatus === 'pending' ? colors.surfaceSecondary : colors.warnBg }]}
-            hitSlop={{ top: 6, bottom: 6 }}
-            accessibilityRole={locStatus === 'pending' ? 'text' : 'button'}
-            disabled={locStatus === 'pending'} onPress={handleLocBarPress}>
-            {locStatus === 'pending' && <ActivityIndicator size="small" color={colors.primary} />}
-            <Text accessibilityLiveRegion="polite" style={{
-              color: locStatus === 'pending' ? colors.textSecondary : colors.warn, fontSize: 12, lineHeight: 16, flex: 1,
-            }}>
-              {t('travel_saved')} · {t(LOCATION_MESSAGES[locStatus] || 'travel_unavailable')}
-            </Text>
-          </Touch>
+          <FeedbackMotion>
+            <Touch style={[styles.location, { backgroundColor: locStatus === 'pending' ? colors.surfaceSecondary : colors.warnBg }]}
+              hitSlop={{ top: 6, bottom: 6 }}
+              accessibilityRole={locStatus === 'pending' ? 'text' : 'button'}
+              disabled={locStatus === 'pending'} onPress={handleLocBarPress}>
+              {locStatus === 'pending' ? <ActivityIndicator size="small" color={colors.primary} /> :
+                <Ionicons accessible={false} size={17} color={colors.warn}
+                  name={locStatus === 'permission' || locStatus === 'services-off' ? 'settings-outline' : 'refresh'} />}
+              <Text accessibilityLiveRegion="polite" style={{
+                color: locStatus === 'pending' ? colors.textSecondary : colors.warn, fontSize: 12, lineHeight: 16, flex: 1,
+              }}>
+                {t('travel_saved')} · {t(LOCATION_MESSAGES[locStatus] || 'travel_unavailable')}
+              </Text>
+            </Touch>
+          </FeedbackMotion>
         )}
         <UndoBar
           visible={!!undoAction}
           message={undoAction?.message}
           onUndo={handleUndo}
-          key={undoAction?.expiresAt}
+          expiresAt={undoAction?.expiresAt}
           onDismiss={dismissUndo}
         />
       </TravelScene>
@@ -285,8 +297,9 @@ export default function TravelScreen() {
         onClose={() => setRenameTarget(null)}
       />
 
-      {endingTrip && endingTrip === activeTripId && lastStop && (
-        <Dialog visible={focused} busy={loading} onClose={() => setEndingTrip(null)}>
+      <Dialog visible={focused && !!endingTrip && endingTrip === activeTripId && !!lastStop}
+        busy={loading} onClose={() => setEndingTrip(null)}>
+        {lastStop && endingTrip && <>
           <Text accessibilityRole="header" style={{ color: colors.textPrimary, fontSize: 19, fontWeight: '700' }}>
             {t('trip.endConfirmTitle')}
           </Text>
@@ -307,8 +320,8 @@ export default function TravelScreen() {
               setRenameTarget(null);
             })} />
           </View>
-        </Dialog>
-      )}
+        </>}
+      </Dialog>
 
       {/* 修改路段出行方式抽屉 */}
       <SegmentModeSheet
@@ -355,6 +368,6 @@ const makeStyles = (colors) =>
     },
     location: {
       flexDirection: 'row', alignItems: 'center', gap: 8, minHeight: 34,
-      marginHorizontal: 16, marginBottom: 4, paddingHorizontal: 12, paddingVertical: 6, borderRadius: 99,
+      marginHorizontal: 16, marginBottom: 4, paddingHorizontal: 12, paddingVertical: 6, borderRadius: 16,
     },
   });

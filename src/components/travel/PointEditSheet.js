@@ -33,6 +33,7 @@ export default function PointEditSheet({
   const [draftMode, setDraftMode] = useState('walk');
   const [draftTimestamp, setDraftTimestamp] = useState(Date.now());
   const [showMore, setShowMore] = useState(false);
+  const [nameRequired, setNameRequired] = useState(false);
 
   useEffect(() => {
     if (record) {
@@ -40,10 +41,11 @@ export default function PointEditSheet({
       setDraftMode(record.mode || 'walk');
       setDraftTimestamp(record.timestamp || Date.now());
       setShowMore(false);
+      setNameRequired(false);
     }
   }, [record, visible]);
 
-  if (!visible || !record) return null;
+  if (!visible || !record) return <Dialog visible={false} sheet onClose={onClose} />;
 
   const originalName = isPlaceholderName(record.locationName) ? '' : record.locationName;
   const hasChanges = draftName !== originalName || draftMode !== (record.mode || 'walk')
@@ -52,7 +54,7 @@ export default function PointEditSheet({
   const handleSave = () => {
     const name = draftName.trim();
     if (!name) {
-      Alert.alert(t('home.renameEmpty'));
+      setNameRequired(true);
       return;
     }
     onSave({
@@ -80,8 +82,8 @@ export default function PointEditSheet({
     <Dialog sheet visible={visible} onClose={onClose}>
       <Text style={styles.dialogTitle}>{t('home.renameTitle')}</Text>
       <Text style={styles.dialogSub}>{t('home.renameSub')}</Text>
-      <Field label={t('home.renameTitle')}
-        value={draftName}
+      <Field clearable label={t('home.renameTitle')}
+        error={nameRequired && !draftName.trim() && t('home.renameEmpty')} value={draftName}
         onChangeText={setDraftName}
         placeholder={t('home.renamePlaceholder')}
         autoFocus={false}

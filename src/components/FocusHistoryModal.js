@@ -1,11 +1,12 @@
+import Page, { usePage } from './Page';
 import { Touch } from './Surface';
 import React, { useMemo, useState, useRef, useEffect } from 'react';
 import {
   View,
   Text,
   StyleSheet,
-  Modal,
   FlatList,
+  Keyboard,
   ActivityIndicator,
   useWindowDimensions,
   Alert,
@@ -13,6 +14,7 @@ import {
 import { Ionicons } from '@expo/vector-icons';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Btn, Dialog, Field } from './Controls';
+import { Highlight } from './Search';
 import { HistoryFilters, HistoryEmpty, useHistoryFilters } from './insights/HistoryFilters';
 import { useTheme } from '../theme/ThemeContext';
 import { useI18n } from '../i18n/LanguageContext';
@@ -35,7 +37,7 @@ export default function FocusHistoryModal({
   onUpdateFocusSession,
   onDeleteFocusSession,
 }) {
-  const { reduced, colors } = useTheme();
+  const { colors } = useTheme();
   const { t, lang, formatDate } = useI18n();
   const { width, fontScale } = useWindowDimensions();
   const stack = width < 360 || fontScale > 1.15;
@@ -43,7 +45,8 @@ export default function FocusHistoryModal({
 
   const insets = useSafeAreaInsets();
   const state = useHistoryFilters();
-  const { range, query, kind } = state.filters;
+  const { range, kind } = state.filters;
+  const { query } = state;
   const [editItem, setEditItem] = useState(null);
   const [draftCat, setDraftCat] = useState(null);
   const [draftName, setDraftName] = useState('');
@@ -89,13 +92,12 @@ export default function FocusHistoryModal({
         if (pending.current === request) pending.current = null;
       }
     };
-    const timer = setTimeout(() => load(), query.trim() ? 150 : 0);
+    load();
     return () => {
       active = false;
       pending.current = null;
-      clearTimeout(timer);
     };
-  }, [request, query]);
+  }, [request]);
 
   const current = page?.request === request ? page : null;
   const { rows: sortedRecords = [], totalCount = 0, totalSec = 0, categories } = current || {};
@@ -173,23 +175,24 @@ export default function FocusHistoryModal({
     ]);
   };
 
-  if (!visible) return null;
-  const close = () => {
+  const transition = usePage(visible, () => {
     state.reset();
     onClose();
-  };
+  });
+  const close = transition.close;
+  if (!visible) return null;
 
   return (
-    <Modal visible statusBarTranslucent animationType={reduced ? 'none' : 'slide'} onRequestClose={editItem ? closeEdit : close}>
+    <Page page={transition} onRequestClose={editItem ? closeEdit : close}>
       <View style={{ flex: 1, backgroundColor: colors.background, paddingTop: insets.top, paddingBottom: insets.bottom }}>
-        <HistoryFilters state={state} allKinds={t('history_allCategories')} title={t('focusHistory.title')} onClose={close}
+        <HistoryFilters state={state} count={current?.totalCount} allKinds={t('history_allCategories')} title={t('focusHistory.title')} onClose={close}
           placeholder={t('history_focusSearch')}
           options={[...FOCUS_CATEGORIES, UNCATEGORIZED].map(c => ({ key: c.key, label: t(c.i18nKey) }))} />
-        <FlatList data={sortedRecords} keyExtractor={r => r.id} contentContainerStyle={{ paddingHorizontal: 16 }}
+        <FlatList keyboardShouldPersistTaps="handled" data={sortedRecords} keyExtractor={r => r.id} contentContainerStyle={{ paddingHorizontal: 16 }}
           onEndReached={() => { if (!failed && current?.next) current.load(current.next); }}
           onEndReachedThreshold={0.5}
           ListFooterComponent={failed ? <Btn label={t('error_reload')} onPress={() => setRetry(n => n + 1)} /> : null}
-          ListEmptyComponent={current ? <HistoryEmpty hasRecords={current.hasRecords} label={t('focusHistory.empty')} />
+          ListEmptyComponent={current ? <HistoryEmpty reset={state.active ? state.reset : null} hasRecords={current.hasRecords} label={t('focusHistory.empty')} />
             : !failed ? <ActivityIndicator accessibilityLabel={t('insights_loading')} color={colors.primary} /> : null}
           ListHeaderComponent={totalCount ? (
             <>
@@ -232,7 +235,7 @@ export default function FocusHistoryModal({
                       <View key={'legend-' + idx} style={styles.legendItem}>
                         <View style={[styles.legendBox, { backgroundColor: d.color }]} />
                         <Text style={styles.legendText}>
-                          {d.name} {formatDuration(d.sec, lang)}
+                          <Highlight text={d.name} query={query} /> {formatDuration(d.sec, lang)}
                         </Text>
                       </View>
                     ))}
@@ -267,7 +270,7 @@ export default function FocusHistoryModal({
                       styles.recordCard,
                       isPending ? styles.recordCardPending : styles.recordCardNormal,
                     ]}
-                    accessibilityRole="button" onPress={() => openEdit(r)}
+                    accessibilityRole="button" onPress={() => { Keyboard.dismiss(); openEdit(r); }}
                     activeOpacity={0.7}
                   >
                     <View style={styles.recordHeader}>
@@ -279,7 +282,9 @@ export default function FocusHistoryModal({
                         ]}
                         numberOfLines={2}
                       >
-                        {displayName}
+                        <Highlight text={displayName} query={query} />
+                        {query.trim() && catMeta.name.toLowerCase().includes(query.trim().toLowerCase()) &&
+                          <> · <Highlight text={catMeta.name} query={query} /></>}
                       </Text>
 
                       {isPending && (
@@ -344,7 +349,7 @@ export default function FocusHistoryModal({
 
           {/* 备注内容 */}
           <Text style={styles.editSectionLabel}>{t('focusHistory.taskName')}</Text>
-          <Field label={t('focusHistory.taskName')} editable={!submitting} value={draftName} onChangeText={setDraftName}
+          <Field clearable label={t('focusHistory.taskName')} editable={!submitting} value={draftName} onChangeText={setDraftName}
             placeholder={t('pomodoro.taskPlaceholder')} returnKeyType="done" />
           <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 10 }}>
             <Btn variant="danger" label={t('common.delete')} disabled={submitting === 'save'} loading={submitting === 'delete'} onPress={handleDelete} />
@@ -353,7 +358,7 @@ export default function FocusHistoryModal({
           </View>
         </Dialog>
       </View>
-    </Modal>
+    </Page>
   );
 }
 

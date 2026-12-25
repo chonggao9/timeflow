@@ -156,6 +156,15 @@ test('TimeFlow defaults, immersive colors and accessible heat levels', () => {
   const running = createThemeColors(true, true);
   assert.deepEqual([light.background, dark.background, running.background], ['#F1EFEA', '#191F2B', '#151C28']);
   for (const c of [light, dark, running]) {
+    c.travelHeat.forEach((bg, level) => checkContrast(level >= 3 ? c.onPrimary : c.textPrimary, bg));
+    checkContrast(c.onPrimary, c.travel);
+    checkContrast(c.onPrimary, c.primaryStrong);
+    for (const [tint, ink] of [[c.travelTint, c.travel], [c.primaryTint, c.primaryStrong]]) {
+      for (const bg of [c.card, tint]) {
+        checkContrast(c.textPrimary, overlay(ink, bg, 0.1));
+        checkContrast(ink, overlay(ink, bg, 0.1));
+      }
+    }
     c.heat.forEach((bg, level) => checkContrast(level >= 3 ? c.onPrimary : c.textPrimary, bg));
     for (const bg of [c.background, c.card, c.surfaceSecondary, c.primaryTint]) {
       for (const fg of [c.textPrimary, c.textSecondary, c.primaryStrong]) checkContrast(fg, bg);
@@ -184,7 +193,8 @@ function controls(file, dark = false, window = { width: 375, fontScale: 1 }) {
   });
   const colors = createThemeColors(dark);
   const modules = {
-    react: { ...require('react'), useRef: current => ({ current }) },
+    react: { ...require('react'), useRef: current => ({ current }), useState: x => [x, () => {}], useLayoutEffect() {} },
+    './usePresence': visible => ({ present: visible, progress: { value: 1 } }),
     'react-native': {
       useWindowDimensions: () => window,
       StyleSheet: { create: styles => styles }, Platform: { OS: 'android' },
@@ -192,6 +202,11 @@ function controls(file, dark = false, window = { width: 375, fontScale: 1 }) {
       TouchableOpacity: 'TouchableOpacity', Text: 'Text', TextInput: 'TextInput',
       View: 'View', ActivityIndicator: 'ActivityIndicator', Pressable: 'Pressable',
     },
+    './FeedbackMotion': {},
+    'react-native-reanimated': { createAnimatedComponent: c => c, ScrollView: 'ScrollView', View: 'animated', Text: 'AnimatedText', FadeIn: { duration: () => null },
+      useSharedValue: value => ({ value }), useAnimatedStyle: fn => fn, useAnimatedScrollHandler: fn => fn, withTiming: x => x },
+    'react-native-svg': { __esModule: true, default: 'Svg', Path: 'Path', Circle: 'Circle' },
+    './RollingValue': 'RollingValue',
     '../Surface': { Touch: 'TouchableOpacity', Gradient: 'Gradient' },
     './Surface': { Touch: 'TouchableOpacity', Gradient: 'Gradient', Sheet: 'Sheet' },
     '../theme': { radius }, '../../theme': { radius }, '@expo/vector-icons': { Ionicons: 'Icon' },
@@ -288,21 +303,33 @@ test('trend columns report units, selection and drilldown index for both metrics
   for (const metric of ['mins', 'count']) {
     const selections = [];
     const chart = TrendBars({
-      metric, selected: 0, onSelect: index => selections.push(index),
+      metric, shownCharts: new Set(), selected: 0, onSelect: index => selections.push(index),
       bars: [{ label: 'Mon', count: 2, mins: 25 }, { label: 'Tue', count: 0, mins: 0 }],
     });
     const [summary, row] = chart.props.children;
-    assert.equal(summary.props.accessibilityLiveRegion, 'polite');
+    const bubble = summary.props.children[1];
+    assert.equal(bubble.props.children.props.accessibilityLiveRegion, 'polite');
+    assert.equal(bubble.props.style[0].position, 'absolute');
     const [first, next] = row.props.children;
     const offsets = [];
     row.props.ref.current = { scrollTo: ({ x }) => offsets.push(x) };
     first.props.onLayout({ nativeEvent: { layout: { x: 240, width: 48 } } });
     assert.deepEqual(offsets, [144]);
-    assert.equal(next.props.onLayout, undefined);
+    next.props.onLayout({ nativeEvent: { layout: { x: 288, width: 48 } } });
+    assert.deepEqual(offsets, [144]);
+    chart.props.onLayout({ nativeEvent: { layout: { width: 180 } } });
+    bubble.props.onLayout({ nativeEvent: { layout: { width: 100 } } });
+    const position = bubble.props.style[2];
+    for (const [x, left] of [[144, 70], [110, 80], [250, 0]]) {
+      row.props.onScroll({ contentOffset: { x } });
+      assert.equal(position().transform[0].translateX, left);
+    }
+    row.props.onScroll({ contentOffset: { x: 280 } });
+    assert.equal(position().opacity, 0);
     checkButton(first.props, metric === 'mins' ? 'Mon, 25 min' : 'Mon, 2 check-ins', 48);
     assert.equal(first.props.accessibilityState.selected, true);
     const selectedStyle = Object.assign({}, ...first.props.style);
-    assert.equal(selectedStyle.borderColor, createThemeColors().primary);
+    assert.equal(selectedStyle.borderColor, metric === 'mins' ? createThemeColors().primary : createThemeColors().travel);
     assert.ok(selectedStyle.borderWidth >= 1);
     assert.equal(Object.assign({}, ...next.props.style).borderColor, 'transparent');
     assert.equal(next.props.accessibilityState.selected, false);
@@ -315,18 +342,20 @@ test('trend columns report units, selection and drilldown index for both metrics
 test('统计标题可换行，窄屏和大字显示单列', () => {
   for (const [width, fontScale, direction] of [[320, 1, 'column'], [320, 1.5, 'column'], [393, 1.5, 'column'], [393, 1, 'row'], [600, 1, 'row']]) {
     const { default: Bento } = controls('insights/Bento', false, { width, fontScale });
-    const items = ['Total Trips', 'Total Travel Time', 'Route Insights', 'Top transport by check-in'];
-    const data = items.map(label => [label, 0, '', 'time-outline']);
-    const rows = Bento({ items: data }).props.children;
-    const travel = Bento({ items: data, travel: true }).props.children;
-    const surface = card => Object.assign({}, ...card.props.style).backgroundColor;
-    assert.equal(surface(rows[0].props.children[0]), createThemeColors().primaryTint);
-    assert.equal(surface(travel[0].props.children[1]), createThemeColors().travelTint);
-    for (const row of rows) {
+    for (const travel of [true, false]) {
+      const data = ['Duration', 'Count', 'Other'].map(label => [label, '10h 35m', 'detail', 'time-outline']);
+      const [gradient, art, lead, row] = Bento({ items: data, travel, amounts: [38100] }).props.children;
+      const c = createThemeColors();
+      assert.deepEqual(gradient.props.stops, [travel ? c.travelTint : c.primaryTint, c.card]);
+      assert.equal(art.props.pointerEvents, 'none');
       assert.equal(row.props.style.flexDirection, direction);
-      for (const card of row.props.children) {
-        const label = card.props.children[0].props.children[0];
-        assert.equal(label.props.numberOfLines, undefined);
+      assert.equal(row.props.children.length, 2);
+      assert.equal(lead.props.accessibilityLabel, 'Duration, 10h 35m, detail');
+      for (const card of [lead, ...row.props.children]) {
+        assert.equal(card.props.children[0].props.children[1].props.numberOfLines, undefined);
+        const value = card.props.children[1].props;
+        assert.ok(value.style.fontSize >= (card === lead ? 36 : 21));
+        assert.equal(value.unitSize, card === lead ? 17 : undefined);
       }
     }
   }
@@ -341,4 +370,14 @@ test('窗口宽度跨过 360 和 400 dp 时调整间距，标题与列表字号�
   ]) {
     assert.deepEqual(layoutForWidth(width), { inset, gap });
   }
+});
+
+test('趋势柱延迟每列 24ms，封顶 144ms，400ms 到顶，减少动画直接显示', () => {
+  const { barScale } = controls('insights/TrendBars');
+  assert.equal(barScale(0, 0), 0);
+  assert.equal(barScale(24, 1), 0);
+  assert.ok(barScale(200, 1) > 0 && barScale(200, 1) < barScale(200, 0));
+  assert.equal(barScale(400, 0), 1);
+  assert.equal(barScale(544, 60), 1);
+  assert.equal(barScale(0, 2, true), 1);
 });

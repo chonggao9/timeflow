@@ -49,6 +49,8 @@ test('个人页切换语言来源更新备份依赖，重新聚焦刷新天数�
     'react-native-safe-area-context': { useSafeAreaInsets: () => ({ top: 0, bottom: 0 }) },
     '@expo/vector-icons': {}, 'expo-constants': constants,
     '../theme': require('../src/theme.js'), '../theme/ThemeContext': { useTheme: () => ({ colors: require('../src/theme.js').createThemeColors(false), layout: {} }) },
+    '../components/Page': { usePage: (visible, close) => ({ visible, close }) },
+    '../components/ProfileVisuals': { Streak: 'streak', AppearancePreview: 'preview' },
     '../components/Surface': {}, '../components/Controls': { Field: 'field', Btn: 'btn' },
     '../i18n/languages': { languages: [] },
     '../i18n/LanguageContext': { useI18n: () => ({ lang: 'en', isSystem, t: (key, p) => p?.n ?? key }) },
@@ -91,6 +93,7 @@ test('个人页切换语言来源更新备份依赖，重新聚焦刷新天数�
     focus();
     await new Promise(resolve => setImmediate(resolve));
     assert.ok(render().some(p => p.children === days));
+    assert.ok(render().some(p => p.label === days && p.children === days));
   }
   const row = () => render().find(p => p.label === 'profile.checkUpdate');
   const check = row().onPress;

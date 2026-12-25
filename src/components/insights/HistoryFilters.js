@@ -1,21 +1,33 @@
 import { Touch } from '../Surface';
-import React, { useState } from 'react';
-import { View, Text, StyleSheet, useWindowDimensions } from 'react-native';
+import React, { useEffect, useState } from 'react';
+import { Keyboard, View, Text, StyleSheet, useWindowDimensions } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { useTheme } from '../../theme/ThemeContext';
 import { useI18n } from '../../i18n/LanguageContext';
-import { Btn, Dialog, Field } from '../Controls';
+import EmptyState from '../EmptyState';
+import { SearchField } from '../Search';
+import { Btn, Dialog } from '../Controls';
 
 const initial = { range: 'all', query: '', kind: null };
 
 export function useHistoryFilters() {
   const [filters, set] = useState(initial);
+  const [applied, apply] = useState('');
+  const input = filters.query;
+  useEffect(() => {
+    if (!input.trim()) {
+      apply('');
+      return;
+    }
+    const timer = setTimeout(() => apply(input), 150);
+    return () => clearTimeout(timer);
+  }, [input]);
   const reset = () => set(initial);
   const active = filters.range !== 'all' || !!filters.query || !!filters.kind;
-  return { filters, set, reset, active };
+  return { filters, set, reset, active, query: input.trim() ? applied : '' };
 }
 
-export function HistoryFilters({ state, title, placeholder, allKinds, options, onClose }) {
+export function HistoryFilters({ state, count, title, placeholder, allKinds, options, onClose }) {
   const { colors } = useTheme();
   const { t } = useI18n();
   const { filters, active, reset, set } = state;
@@ -28,14 +40,16 @@ export function HistoryFilters({ state, title, placeholder, allKinds, options, o
     const quick = width < 360 || fontScale > 1.15 ? [current]
       : [choices[0], current === choices[0] ? choices[1] : current];
     const select = key => {
+      Keyboard.dismiss();
       set({ ...filters, [field]: key });
       setOpen(null);
     };
+    const showOptions = () => { Keyboard.dismiss(); setOpen(field); };
     const option = ({ key, label }) => {
       const selected = filters[field] === key;
       return (
         <Touch key={key ?? 'any'} accessibilityRole="button" accessibilityState={{ selected }}
-          onPress={() => selected && open === null ? setOpen(field) : select(key)}
+          onPress={() => selected && open === null ? showOptions() : select(key)}
           style={[styles.chip, { backgroundColor: selected ? colors.primaryTint : colors.surfaceSecondary,
             borderColor: selected ? colors.primary : 'transparent' }]}>
           <Text style={{ textAlign: 'center', fontSize: 13, fontWeight: selected ? '600' : '500', color: selected ? colors.primaryStrong : colors.textSecondary }}>
@@ -48,15 +62,13 @@ export function HistoryFilters({ state, title, placeholder, allKinds, options, o
       <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
         {quick.map(option)}
         <Touch accessibilityRole="button" accessibilityLabel={choices[0].label + ' · ' + t('focus_more')}
-          style={styles.action} onPress={() => setOpen(field)}>
+          style={styles.action} onPress={showOptions}>
           <Ionicons name="ellipsis-horizontal" size={22} color={colors.primaryStrong} />
         </Touch>
-        {open === field && (
-          <Dialog sheet visible onClose={() => setOpen(null)}>
-            {choices.map(option)}
-            <Btn variant="ghost" label={t('common.cancel')} onPress={() => setOpen(null)} />
-          </Dialog>
-        )}
+        <Dialog sheet visible={open === field} onClose={() => setOpen(null)}>
+          {open === field && choices.map(option)}
+          <Btn variant="ghost" label={t('common.cancel')} onPress={() => setOpen(null)} />
+        </Dialog>
       </View>
     );
   }
@@ -69,13 +81,18 @@ export function HistoryFilters({ state, title, placeholder, allKinds, options, o
           <Ionicons name="close" color={colors.textPrimary} size={24} />
         </Touch>
       </View>
-      {active && (
-        <Touch style={[styles.action, { alignSelf: 'flex-start' }]} accessibilityRole="button" onPress={reset}>
-          <Text style={{ color: colors.primaryStrong, fontWeight: '600' }}>{t('history_reset')}</Text>
-        </Touch>
-      )}
-      <Field label={placeholder} placeholder={placeholder} returnKeyType="search" value={filters.query}
+      <SearchField placeholder={placeholder} value={filters.query}
         onChangeText={query => set({ ...filters, query })} />
+      {active && (
+        <View style={[styles.row, { minHeight: 48, justifyContent: 'space-between' }]}>
+          {state.query === filters.query && count != null && <Text accessibilityLiveRegion="polite" style={{ color: colors.textSecondary }}>
+            {t('search_results', { n: count })}
+          </Text>}
+          {count !== 0 && <Touch style={styles.action} accessibilityRole="button" onPress={reset}>
+            <Text style={{ color: colors.primaryStrong, fontWeight: '600' }}>{t('history_reset')}</Text>
+          </Touch>}
+        </View>
+      )}
       {chips('range', [
         { key: 'all', label: t('insights.rangeAll') },
         { key: 'today', label: t('insights.rangeToday') },
@@ -87,14 +104,12 @@ export function HistoryFilters({ state, title, placeholder, allKinds, options, o
   );
 }
 
-export function HistoryEmpty({ hasRecords, label }) {
-  const { colors } = useTheme();
+export function HistoryEmpty({ hasRecords, label, reset }) {
   const { t } = useI18n();
-  return (
-    <Text accessibilityLiveRegion="polite" style={{ padding: 16, textAlign: 'center', color: colors.textSecondary }}>
-      {hasRecords ? t('history.noMatch') : label}
-    </Text>
-  );
+  return <EmptyState icon={hasRecords ? 'search-outline' : 'time-outline'}
+    title={hasRecords ? t('history.noMatch') : label}
+    hint={hasRecords ? t('search_hint') : null}
+    action={reset && t('history_reset')} onPress={reset} />;
 }
 
 const styles = StyleSheet.create({

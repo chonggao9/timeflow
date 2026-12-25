@@ -1,3 +1,4 @@
+import { FeedbackMotion, UndoTrack } from '../FeedbackMotion';
 import { UndoNotice } from '../Feedback';
 import React from 'react';
 import { View, Text, ScrollView, Linking } from 'react-native';
@@ -15,6 +16,7 @@ export default function FocusRunningView({
   timeLeftSec,
   formatTime,
   undoCountdown,
+  undoExpiresAt,
   onUndoStart,
   onUndoLayout,
   permDeniedBanner,
@@ -43,7 +45,7 @@ export default function FocusRunningView({
     }}>
       <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 12 }}>
         <View style={{ flex: 1, gap: 3, minHeight: 74, justifyContent: 'center' }}>
-          <Text style={{ color: colors.textPrimary, fontSize: 16, fontWeight: '600' }}>{isPaused ? t('pomodoro.pausedLabel') : t('tab_focus')}</Text>
+          <Text style={{ color: colors.textPrimary, fontSize: 23, fontWeight: '700' }}>{isPaused ? t('pomodoro.pausedLabel') : t('tab_focus')}</Text>
           {permDeniedBanner ? (
             <Touch accessibilityRole="button"
               onPress={() => Linking.openSettings()}
@@ -62,7 +64,7 @@ export default function FocusRunningView({
       </View>
       <FocusDial ratio={remainingRatio} color={selectedCategoryMeta.color} time={formatTime(timeLeftSec)}
         label={selectedCategoryMeta.name} goal={goalName || t('home.renameFocusTitle')}
-        editHint={t('home.renameFocusTitle')} paused={isPaused} onEdit={onEditGoal} breathe={!isPaused && !reduceMotion} />
+        editHint={t('home.renameFocusTitle')} paused={isPaused} reduceMotion={reduceMotion} onEdit={onEditGoal} breathe={!isPaused && !reduceMotion} />
       <View style={{ gap: 10 }}>
         <View style={{ flexDirection: 'row', gap: 10 }}>
           <View style={{ flex: 1 }}><Btn label={t(isPaused ? 'pomodoro.resume' : 'pomodoro.pause')} onPress={onTogglePause} /></View>
@@ -78,16 +80,19 @@ export default function FocusRunningView({
       <View style={{ width: '100%', maxWidth: 540, alignSelf: 'center', paddingHorizontal: 20,
         paddingVertical: 8, minHeight: noticeHeight + 16, justifyContent: 'center' }}>
         {undoCountdown > 0 ? (
-          <View onLayout={e => {
+          <FeedbackMotion onLayout={e => {
             setNoticeHeight(e.nativeEvent.layout.height);
             onUndoLayout();
           }}>
             <UndoNotice countdown message={t('pomodoro.undoStart', { n: undoCountdown })} onUndo={onUndoStart} />
-          </View>
+            <UndoTrack expiresAt={undoExpiresAt} />
+          </FeedbackMotion>
         ) : (
-          <Text style={{ color: colors.textSecondary, fontSize: 14, textAlign: 'center', fontVariant: ['tabular-nums'] }}>
-            {isPaused ? t('pomodoro.pausedLabel') : endLabel}
-          </Text>
+          <FeedbackMotion stationary key="end">
+            <Text style={{ color: colors.textSecondary, fontSize: 14, textAlign: 'center', fontVariant: ['tabular-nums'] }}>
+              {isPaused ? t('pomodoro.pausedLabel') : endLabel}
+            </Text>
+          </FeedbackMotion>
         )}
       </View>
     </>

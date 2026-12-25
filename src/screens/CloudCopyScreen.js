@@ -1,10 +1,11 @@
 // 「云端副本」页（全屏 Modal）：测试连接通过才能保存并开启。
 // 设计稿要点：每次进入页面重置 tested=false，测试通过前「保存并开启」不可点；
 // 应用密码只存 SecureStore，绝不写入备份。
+import Page, { usePage } from '../components/Page';
 import { Touch } from '../components/Surface';
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
-  KeyboardAvoidingView, Modal, Platform, ScrollView, StyleSheet, Text, View,
+  KeyboardAvoidingView, Platform, ScrollView, StyleSheet, Text, View,
 } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -17,7 +18,7 @@ import { Btn, Field } from '../components/Controls';
 
 export default function CloudCopyScreen({ visible, onClose, onChanged }) {
   const insets = useSafeAreaInsets();
-  const { reduced, colors, modalBounds } = useTheme();
+  const { colors, modalBounds } = useTheme();
   const { t } = useI18n();
   const styles = useMemo(() => makeStyles(colors), [colors]);
   const state = useBackupState();
@@ -29,7 +30,8 @@ export default function CloudCopyScreen({ visible, onClose, onChanged }) {
   const [pending, setPending] = useState(null);
   const busy = !!pending;
   const writing = useRef(false);
-  const close = () => { if (!writing.current) onClose(); };
+  const page = usePage(visible, onClose);
+  const close = () => { if (!writing.current) page.close(); };
 
   // 表单最新值的镜像：测试请求在飞行途中用户改了输入时，旧结果不得给新内容放行
   const formRef = useRef({ url: '', user: '', pass: '' });
@@ -94,7 +96,7 @@ export default function CloudCopyScreen({ visible, onClose, onChanged }) {
   };
 
   return (
-    <Modal visible={visible} animationType={reduced ? 'none' : 'slide'} statusBarTranslucent onRequestClose={close}>
+    <Page page={page} onRequestClose={close}>
       <View style={[styles.screen, modalBounds]}>
         <View style={[styles.nav, { paddingTop: insets.top + 8 }]}>
           <Touch accessibilityRole="button" accessibilityLabel={t('common_back')} disabled={busy} accessibilityState={{ disabled: busy }} onPress={close} style={styles.backBtn} activeOpacity={0.6}>
@@ -189,7 +191,7 @@ export default function CloudCopyScreen({ visible, onClose, onChanged }) {
           </ScrollView>
         </KeyboardAvoidingView>
       </View>
-    </Modal>
+    </Page>
   );
 }
 

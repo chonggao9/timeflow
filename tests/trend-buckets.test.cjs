@@ -82,3 +82,11 @@ test('全部趋势覆盖最早一周和多年记录，分桶不遗漏不重复',
     }
   }
 });
+
+test('复用出行统计时跨日仍排除昨天末站，未来记录到点才纳入', () => {
+  const midnight = +new Date(2026, 11, 26);
+  const rows = [{ timestamp: midnight - 1 }, { timestamp: midnight + 1 }];
+  assert.deepEqual(filterTravelRecords(rows, 'today', midnight - 1, midnight), []);
+  assert.deepEqual(filterTravelRecords(rows, 'today', midnight, midnight), []);
+  assert.deepEqual(filterTravelRecords(rows, 'today', midnight + 1, midnight), rows.slice(1));
+});
