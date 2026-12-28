@@ -247,7 +247,6 @@ export default function TodayScreen({navigation,route}) {
         if(!/^([01]\d|2[0-3]):[0-5]\d$/.test(time)) return Alert.alert(t('today_clock'));
         r.start=Number(time.slice(0,2))*60+Number(time.slice(3));
         r.span=Number(r.span||r.minutes||30);
-        if (!r.minutes) r.minutes=r.span;
       } else {delete r.start;delete r.span;}
       r.original ??= r.minutes;
     }
@@ -319,6 +318,7 @@ export default function TodayScreen({navigation,route}) {
       <Text style={{color:on?colors.primaryStrong:colors.textPrimary,fontWeight:on?'700':'400'}}>{on?'✓ ':''}{label}</Text>
     </Touch>);
   const button=(label,fn,key=label)=><Btn key={key} label={label} disabled={busy} variant="ghost" onPress={fn}/>;
+  const restoreTask=r=>button(r.name+' · '+t('common.undo'),()=>save([{...r,cancelled:false}]),r.id);
   function taskRow(r) {
     const running=timer?.sessionId && timer.taskId===r.id;
     const progress=r.minutes ? spent(r)/(r.minutes*60) : 0;
@@ -568,12 +568,12 @@ export default function TodayScreen({navigation,route}) {
     if(sheet==='pick') return <>{pending.filter(x=>x.habitId===draft.id).map(r=>button(r.name,()=>start(r),r.id))}
       {button(draft.name,()=>start(draft))}</>;
     if(sheet==='inbox') return <>
-      {all.filter(r=>!r.day).map(r=>button(r.name,()=>edit(r,panel),r.id))}
+      {all.filter(r=>!r.day).map(r=>r.cancelled?restoreTask(r):button(r.name,()=>edit(r,panel),r.id))}
       <Btn label={t('today_add')} onPress={()=>create(undefined,panel)}/>
     </>;
     if(sheet==='review') return <>
       <Text style={text}>{t('today_invested')} {formatTripDuration(invested,lang)} · {t('today_budget')} {formatTripDuration(goal*60,lang)}</Text>
-      {all.filter(x=>x.cancelled && x.day===day).map(r=>button(r.name+' · '+t('common.undo'),()=>save([{...r,cancelled:false}]),r.id))}
+      {all.filter(x=>x.cancelled && x.day===day).map(restoreTask)}
       <Text style={text}>{t('tab_focus')} {minutes(totals.focus)} · {t('today_up')} × {totals.countUp}</Text>
       <Text style={text}>{t('today_plan')} · {t('tab_focus')} {minutes(totals.planned)} / {minutes(totals.focus)}</Text>
       <Text style={text}>{t('today_manual')} {minutes(totals.manual)} · {t('today_spent')} {minutes(totals.focus+totals.manual)}</Text>

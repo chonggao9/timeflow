@@ -81,12 +81,37 @@ for(const on of [false,true]) test('习惯在新旧仓储、回顾、备份、�
   assert.equal(habitLogs(updated.plans,updated.sessions).get(h.id).get(day).amount,2100);
 });
 
+test('Android 7 只按通知权限排期，Android 8 起还需可用渠道',async()=>{
+  for (const Version of [24,25,26]) {
+    let granted=true,scheduled=0,channel=null;
+    const {syncHabitReminders:sync}=loadWithAdapters('src/services/habitReminders.js',{
+      'react-native':{Platform:{OS:'android',Version}},
+      '../storage/store':{readReminderHabits:async()=>[{...h,reminder:'07:05'}]},
+      '../pomodoro/reminderAccess':{},
+      '../pomodoro/notifications':{ensureNotificationSetup:async()=>{}},
+      'expo-notifications':{
+        AndroidImportance:{DEFAULT:3,NONE:0},SchedulableTriggerInputTypes:{DAILY:'daily'},
+        setNotificationChannelAsync:async()=>{},getNotificationChannelAsync:async()=>channel,
+        getPermissionsAsync:async()=>({granted}),getAllScheduledNotificationsAsync:async()=>[],
+        scheduleNotificationAsync:async()=>{scheduled++;},
+      },
+    });
+    assert.equal(await sync(k=>k),Version<26);
+    channel={importance:0};
+    if(Version>=26) assert.equal(await sync(k=>k),false);
+    granted=false;
+    assert.equal(await sync(k=>k),false);
+    assert.equal(scheduled,Version<26?1:0);
+  }
+});
+
 test('独立日/周提醒按 ID 更新，暂停、归档和清空不会取消专注提醒，后台不申请权限',async()=>{
   let granted=false,asked=0,scheduled=0;
   let plans=[{...h,reminder:'07:05'}];
   const pending=new Map([['focus',{identifier:'focus'}]]);
   const settings=[];
   const {syncHabitReminders:sync,habitPermission,habitSettings}=loadWithAdapters('src/services/habitReminders.js',{
+    'react-native':{Platform:{OS:'android',Version:33}},
     '../storage/store':{readReminderHabits:async()=>plans},
     '../pomodoro/reminderAccess':{openReminderSettings:async issue=>settings.push(issue.channelId)},
     '../pomodoro/notifications':{ensureNotificationSetup:async()=>{}},

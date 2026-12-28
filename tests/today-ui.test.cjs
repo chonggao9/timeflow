@@ -204,4 +204,44 @@ test('今日页新增、专注关联、勾选、撤销、补记、切换时间�
   paused.props.onPress();
   assert.deepEqual(calls.at(-1),['Home']);
   assert.ok(render().some(n=>n.type==='text' && n.props.children==='today_travelling'));
+
+  tap('today_list');
+  await t.test('无日期任务取消后重开收集箱，仍可直接恢复并安排日期',async sub=>{
+    sub.after(()=>render().find(n=>n.type==='dialog')?.props.onClose());
+    tap('today_inbox');
+    tap('today_add');
+    get('today_plan').onChangeText('待安排');
+    await tap('common.save');
+    tap('today_inbox');
+    tap('待安排');
+    await tap('today_cancel');
+    const task=async()=>(await store.readPlanner()).plans.find(r=>r.name==='待安排');
+    assert.equal((await task()).cancelled,true);
+    tap('today_inbox');
+    assert.ok(get('待安排 · common.undo'));
+    await tap('待安排 · common.undo');
+    assert.equal((await task()).cancelled,false);
+    tap('today_inbox');
+    tap('待安排');
+    tap('today_title');
+    await tap('common.save');
+    assert.equal((await task()).day,today);
+    assert.ok(get('待安排 common.done'));
+  });
+
+  await t.test('保存时间块时保留零预算和独立设置的非零预算',async()=>{
+    for(const minutes of [0,15]) {
+      tap('today_add');
+      const name='排时'+minutes;
+      get('today_plan').onChangeText(name);
+      get('today_budget · common.minutes').onChangeText(String(minutes));
+      get('today_clock').onChangeText('10:30');
+      get('today_span').onChangeText('45');
+      await tap('common.save');
+      const task=(await store.readPlanner()).plans.find(r=>r.name===name);
+      assert.equal(task.span,45);
+      assert.equal(task.minutes,minutes);
+      assert.equal(task.original,minutes);
+    }
+  });
 });

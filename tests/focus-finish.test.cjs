@@ -3,7 +3,7 @@ const assert = require('node:assert/strict');
 const { loadWithAdapters } = require('./fixtures/load-with-adapters.cjs');
 const engine = require('../src/pomodoro/engine.js');
 
-async function session(state, onSaveFocus, notifications) {
+async function session(state, onSaveFocus, notifications, { requestedPlan, getItem = async () => null } = {}) {
   let cursor;
   const effects = [];
   let appChange, focused = true;
@@ -31,7 +31,7 @@ async function session(state, onSaveFocus, notifications) {
     '@expo/vector-icons': {}, 'react-native-safe-area-context': { useSafeAreaInsets: () => ({}) },
     '@react-navigation/native': { useIsFocused: () => focused },
     'expo-haptics': { ImpactFeedbackStyle: {}, NotificationFeedbackType: {} }, 'expo-notifications': notifications || {},
-    '@react-native-async-storage/async-storage': { setItem: async () => {}, getItem: async () => null },
+    '@react-native-async-storage/async-storage': { setItem: async () => {}, getItem },
     '../utils/focusRules': require('../src/utils/focusRules.js'), '../utils/analytics': { summarizeFocus: () => ({}) },
     '../utils/focusCategories': require('../src/utils/focusCategories.js'), '../utils/dateUtils': require('../src/utils/dateUtils.js'), '../utils/stats': {},
     '../theme': { motion: {} }, '../theme/ThemeContext': { useTheme: () => ({ colors: {}, setImmersive() {} }) },
@@ -55,7 +55,7 @@ async function session(state, onSaveFocus, notifications) {
   function render() {
     cursor = 0;
     for (const key of Object.keys(controls)) delete controls[key];
-    Timer({ onSaveFocus });
+    Timer({ onSaveFocus, requestedPlan, navigation: { setParams() { requestedPlan = undefined; } } });
     return controls;
   }
   render();
@@ -63,6 +63,59 @@ async function session(state, onSaveFocus, notifications) {
   await new Promise(resolve => setImmediate(resolve));
   return { render, messages, state: () => state, appChange, focus: value => { focused = value; } };
 }
+
+test('首次从今日进入专注，偏好晚到时仍按任务名称、剩余预算及同一 ID 开始', async () => {
+  const options = {
+    requestedPlan: { name: '新任务', taskId: 't', minutes: 20, left: 10 },
+    getItem: async key => ({ timeflow_last_focus_goal: '旧目标', timeflow_last_focus_duration: '45' })[key],
+  };
+  const ui = await session(engine.createState(), null, null, options);
+  const idle = ui.render().idle;
+  assert.equal(idle.goalName, '新任务');
+  assert.equal(idle.durationMin, 10);
+  await idle.onStartFocus();
+  await new Promise(resolve => setImmediate(resolve));
+  assert.equal(ui.state().goalName, '新任务');
+  assert.equal(ui.state().taskId, 't');
+  assert.equal(ui.state().focusMin, 10);
+  ui.render().run.onAbandon();
+  await ui.render().end.onAbandon();
+  assert.equal(ui.state().focusMin, 45);
+  assert.equal(ui.render().idle.durationMin, 45);
+  const other = await session(engine.createState(), null, null, options);
+  other.render().idle.onPlan();
+  assert.equal(other.render().idle.durationMin, 45);
+  assert.equal(other.render().idle.goalName, '');
+  const free = await session(engine.createState(), null, null, { getItem: options.getItem });
+  assert.equal(free.render().idle.durationMin, 45);
+  assert.equal(free.render().idle.goalName, '旧目标');
+});
+
+test('任务预算超过默认时长时，使用读回的常用时长与剩余预算中较短的一项', async () => {
+  for (const minutes of [15,45]) {
+    const ui = await session(engine.createState(), null, null, {
+      requestedPlan: { name: '任务', taskId: 't', left: 35 },
+      getItem: async key => key === 'timeflow_last_focus_duration' ? String(minutes) : null,
+    });
+    assert.equal(ui.render().idle.durationMin, Math.min(minutes,35));
+    ui.render().idle.onPlan();
+    assert.equal(ui.render().idle.durationMin, minutes);
+  }
+});
+
+test('偏好读取慢时保留手动修改的名称和时长', async () => {
+  const pending = Promise.withResolvers();
+  const ui = await session(engine.createState(), null, null, {
+    requestedPlan: { name: '任务', taskId: 't', left: 10 },
+    getItem: async key => ({ timeflow_last_focus_duration: pending.promise, timeflow_last_focus_goal: '旧目标' })[key],
+  });
+  ui.render().idle.onChangeGoal('修改');
+  ui.render().idle.onSelectDuration(15);
+  pending.resolve('45');
+  await new Promise(resolve => setImmediate(resolve));
+  assert.equal(ui.render().idle.goalName, '修改');
+  assert.equal(ui.render().idle.durationMin, 15);
+});
 
 test('Android 13 通知未允许但可申请时先解释，拒绝后仍可计时，永久拒绝不反复弹窗', async () => {
   let requests = 0;

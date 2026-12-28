@@ -135,7 +135,7 @@ export default function PomodoroTimer({
   const { t, lang } = useI18n();
 
   const [plan,setPlan] = useState(null);
-  const baseDuration = useRef(null);
+  const planDuration = useRef(null);
   const [nextPlan,setNextPlan] = useState(null);
   const [countUp,setCountUp] = useState(false);
   const [complete,setComplete] = useState(false);
@@ -148,6 +148,7 @@ export default function PomodoroTimer({
   const [timeLeftSec, setTimeLeftSec] = useState(DEFAULT_DURATION_MIN * 60);
   const [category, setCategory] = useState('study'); // 首次使用默认「学习」
   const [goalName, setGoalName] = useState('');
+  const goalChosen = useRef(false);
   const [isEditingGoalInRun, setIsEditingGoalInRun] = useState(false);
   const [runGoalDraft, setRunGoalDraft] = useState('');
   const [ambient, setAmbient] = useState('none');
@@ -237,6 +238,15 @@ export default function PomodoroTimer({
     hapticImpact(Haptics.ImpactFeedbackStyle.Light);
   }, []);
 
+  // 任务仅限制本次倒计时。偏好读取和导航请求无论谁先完成，都保留常用时长。
+  const applyDuration = useCallback((base, left) => {
+    planDuration.current = left >= MIN_MIN ? { base, left } : null;
+    const minutes = left >= MIN_MIN ? Math.min(base, left) : base;
+    setDurationMin(minutes);
+    setTimeLeftSec(minutes * 60);
+    currentMinShared.value = minutes;
+  }, [currentMinShared]);
+
   useEffect(() => {
     if (!requestedPlan || !focused) return;
     navigation.setParams({plan:undefined});
@@ -248,15 +258,11 @@ export default function PomodoroTimer({
       return;
     }
     setPlan(requestedPlan);
+    goalChosen.current = true;
     setGoalName(requestedPlan.name);
     if (requestedPlan.category) handleSelectCategory(requestedPlan.category);
-    const left = requestedPlan.left;
-    if (left >= MIN_MIN && left < durationMin) {
-      baseDuration.current ??= durationMin;
-      setDurationMin(left);
-      currentMinShared.value = left;
-    }
-  }, [requestedPlan, focused, navigation, handleSelectCategory, durationMin, showToast, t]);
+    applyDuration(planDuration.current?.base ?? durationMin, requestedPlan.left);
+  }, [requestedPlan, focused, navigation, handleSelectCategory, durationMin, applyDuration, showToast, t]);
 
   // ==================== Effects ====================
 
@@ -284,18 +290,16 @@ export default function PomodoroTimer({
         if (lastDur && !durationChosen.current && phaseRef.current === 'idle') {
           const val = parseInt(lastDur, 10);
           if (!isNaN(val) && val >= MIN_MIN && val <= MAX_MIN) {
-            setDurationMin(val);
-            setTimeLeftSec(val * 60);
-            currentMinShared.value = val;
+            applyDuration(val, planDuration.current?.left);
           }
         }
         const lastGoal = await AsyncStorage.getItem(STORAGE_KEY_LAST_GOAL);
-        if (lastGoal && typeof lastGoal === 'string' && phaseRef.current === 'idle') {
+        if (lastGoal && typeof lastGoal === 'string' && !goalChosen.current && phaseRef.current === 'idle') {
           setGoalName(lastGoal);
         }
       } catch (e) {}
     })();
-  }, [currentMinShared]);
+  }, [applyDuration]);
 
   useEffect(() => {
     ensureNotificationSetup(); // handler + Android channel（结束通知唯一封装，仅配置通道不弹窗）
@@ -771,6 +775,10 @@ export default function PomodoroTimer({
     hapticImpact(Haptics.ImpactFeedbackStyle.Light);
     stopAmbientSound();
     let next = engineReset(prev || createState({ now, focusMin: durationMin }), now);
+    if (planDuration.current) {
+      next = engineSetFocusMin(next, planDuration.current.base);
+      applyDuration(next.focusMin);
+    }
     next = { ...next, taskId:undefined, habitId:undefined, goalName: '' };
     setPlan(null);
     setNextPlan(null);
@@ -780,7 +788,7 @@ export default function PomodoroTimer({
     setTimeLeftSec(next.focusMin * 60);
     engineRef.current = next;
     await persistEngine(next, prev); // 取消结束通知 + 落盘
-  }, [stopAmbientSound, durationMin, persistEngine, clearPauseReminder, handleTimerDone]);
+  }, [stopAmbientSound, durationMin, persistEngine, clearPauseReminder, handleTimerDone, applyDuration]);
 
   const handleModalEarlyFinish = useCallback(async () => {
     setShowAbandonModal(false);
@@ -842,11 +850,9 @@ export default function PomodoroTimer({
     if (next.mode !== 'focus') next = engineSwitchMode(next, 'focus', now);
     next = engineSetFocusMin(next, durationMin);
     if (clearGoal) {
-      if (baseDuration.current) {
-        next=engineSetFocusMin(next,baseDuration.current);
-        setDurationMin(baseDuration.current);
-        currentMinShared.value=baseDuration.current;
-        baseDuration.current=null;
+      if (planDuration.current) {
+        next = engineSetFocusMin(next, planDuration.current.base);
+        applyDuration(next.focusMin);
       }
       setPlan(null);
       next = { ...next, taskId:undefined, habitId:undefined, goalName: '' };
@@ -860,7 +866,7 @@ export default function PomodoroTimer({
     setIsPartialHarvest(false);
     engineRef.current = next;
     await persistEngine(next, prev);
-  }, [persistEngine, durationMin, clearPauseReminder, goalName]);
+  }, [persistEngine, durationMin, clearPauseReminder, goalName, applyDuration]);
 
   // P2-2: 运行中 +5 分钟（上限 120 分钟）
   const handleAdd5MinInRun = useCallback(async () => {
@@ -1066,16 +1072,18 @@ export default function PomodoroTimer({
     const prev = engineRef.current || createState({ now });
     // settle 已把 mode 置为 short/long 时沿用；仍为 focus（结算失败）才切换，目标模式由引擎推导
     const base = prev.mode === 'focus' ? engineSwitchMode(prev, nextModeAfterEnd(prev), now) : prev;
-    const next = engineStart({...base,taskId:undefined,habitId:undefined}, now);
+    const next = engineStart({...base,focusMin:planDuration.current?.base ?? base.focusMin,taskId:undefined,habitId:undefined}, now);
+    if (planDuration.current) applyDuration(next.focusMin);
     setRestTimeLeftSec(deriveDisplay(next, now).remainingSec);
     setPhaseAndRef('rest');
     await persistEngine(next, prev); // 排期休息结束通知
-  }, [saveFocusRecord, persistEngine]);
+  }, [saveFocusRecord, persistEngine, applyDuration]);
 
   // ==================== react-native-gesture-handler 转盘拖动 ====================
   const dragStartMinShared = useSharedValue(DEFAULT_DURATION_MIN);
 
   const handleMinuteChangeWorklet = useCallback((nextMin) => {
+    planDuration.current = null;
     durationChosen.current = true;
     setDurationMin(nextMin);
     setTimeLeftSec(nextMin * 60);
@@ -1118,11 +1126,8 @@ export default function PomodoroTimer({
   }, [countUp, handleMinuteChangeWorklet, rememberDuration]);
 
   const handleDurationPreset = (mins) => {
-    baseDuration.current=null;
     durationChosen.current = true;
-    currentMinShared.value = mins;
-    setDurationMin(mins);
-    setTimeLeftSec(mins * 60);
+    applyDuration(mins);
     rememberDuration(mins);
     hapticImpact(Haptics.ImpactFeedbackStyle.Light);
   };
@@ -1294,11 +1299,7 @@ export default function PomodoroTimer({
           if (plan) {
             setPlan(null);
             setGoalName('');
-            if (baseDuration.current) {
-              setDurationMin(baseDuration.current);
-              currentMinShared.value=baseDuration.current;
-              baseDuration.current=null;
-            }
+            if (planDuration.current) applyDuration(planDuration.current.base);
           }
           else navigation.navigate('Today',{picking:true});
         }}
@@ -1321,7 +1322,7 @@ export default function PomodoroTimer({
         category={category}
         onSelectCategory={handleSelectCategory}
         goalName={goalName}
-        onChangeGoal={setGoalName}
+        onChangeGoal={name => { goalChosen.current = true; setGoalName(name); }}
         recentGoals={recentGoals}
         selectedCategoryMeta={selectedCategoryMeta}
         onStartFocus={startFocus}

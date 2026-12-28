@@ -1,28 +1,31 @@
 // @ts-check
+import { Platform } from 'react-native';
 import * as Notifications from 'expo-notifications';
 import { readReminderHabits } from '../storage/store';
 import { openReminderSettings } from '../pomodoro/reminderAccess';
 import { ensureNotificationSetup } from '../pomodoro/notifications';
 
 const habitChannel = 'daily-habits';
+const hasChannels = Platform.OS === 'android' && Platform.Version >= 26;
 const prefix = 'habit:';
 /** @typedef {(key:string)=>string} Translate */
 
 /** 仅在用户主动打开提醒时申请通知权限。@param {Translate} t @param {boolean} request */
 export async function habitPermission(t, request) {
   await ensureNotificationSetup();
-  await Notifications.setNotificationChannelAsync(habitChannel, {
+  if (hasChannels) await Notifications.setNotificationChannelAsync(habitChannel, {
     name:t('today_habits'), importance:Notifications.AndroidImportance.DEFAULT, sound:'default',
   });
   let status = await Notifications.getPermissionsAsync();
   if (request && !status.granted && status.canAskAgain) status = await Notifications.requestPermissionsAsync();
+  if (!hasChannels || !status.granted) return status.granted;
   const channel = await Notifications.getNotificationChannelAsync(habitChannel);
-  return status.granted && !!channel && channel.importance !== Notifications.AndroidImportance.NONE;
+  return !!channel && channel.importance !== Notifications.AndroidImportance.NONE;
 }
 
 export async function habitSettings() {
   const permission=await Notifications.getPermissionsAsync();
-  await openReminderSettings({key:'habit_unavailable',channelId:permission.granted?habitChannel:undefined});
+  await openReminderSettings({key:'habit_unavailable',channelId:hasChannels && permission.granted?habitChannel:undefined});
 }
 
 /** @param {Translate} t */
