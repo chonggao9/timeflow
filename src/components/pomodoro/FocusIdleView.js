@@ -22,6 +22,7 @@ const QUICK_MINUTES = [5, 15, 25, 45];
 const MORE_MINUTES = [FOCUS_MIN_LIMIT, 10, 20, 30, 60, 90, FOCUS_MAX_LIMIT];
 
 export default function FocusIdleView({
+  countUp, onToggleMode, linked, onPlan, budget, used,
   focused,
   reduceMotion,
   topInset = 0,
@@ -44,6 +45,8 @@ export default function FocusIdleView({
   onStartFocus,
   ambientPicker,
   onOpenHistory,
+  acquireSheet,
+  releaseSheet,
 }) {
   const { height, width, fontScale = 1 } = useWindowDimensions();
   const layout = layoutForWidth(width);
@@ -56,7 +59,13 @@ export default function FocusIdleView({
   const [customInput, setCustomInput] = useState(String(durationMin));
   const [customError, setCustomError] = useState('');
 
+  const closeCustom = () => {
+    setShowCustomModal(false);
+    releaseSheet?.('custom');
+  };
+
   const handleOpenCustom = () => {
+    if (acquireSheet && !acquireSheet('custom')) return;
     setCustomInput(String(durationMin));
     setCustomError('');
     setShowCustomModal(true);
@@ -69,7 +78,7 @@ export default function FocusIdleView({
       return;
     }
     onSelectDuration(val);
-    setShowCustomModal(false);
+    closeCustom();
   };
 
   const currentGoalTrimmed = (goalName || '').trim();
@@ -81,7 +90,7 @@ export default function FocusIdleView({
         accessibilityLabel={minutes + ' ' + t('common.minutes')}
         style={[styles.presetChip, { width: width < 360 || fontScale > 1.15 ? '46%' : '30%', flexGrow: 0 },
           { backgroundColor: selected ? colors.primary : colors.surfaceSecondary }]}
-        onPress={() => { onSelectDuration(minutes); setShowCustomModal(false); }}>
+        onPress={() => { onSelectDuration(minutes); closeCustom(); }}>
         <Text style={[styles.presetText, { color: selected ? colors.onPrimary : colors.textPrimary }]}>{minutes}</Text>
       </Touch>
     );
@@ -129,7 +138,7 @@ export default function FocusIdleView({
     </>
   );
   const customDialog = (
-    <Dialog sheet visible={showCustomModal} onClose={() => setShowCustomModal(false)}>
+    <Dialog sheet visible={focused !== false && showCustomModal} onClose={closeCustom}>
       <Text style={[styles.modalTitle, { color: colors.textPrimary }]}>
         {t('pomodoro.customDuration')}
       </Text>
@@ -150,17 +159,25 @@ export default function FocusIdleView({
       />
 
       <View style={styles.modalBtnRow}>
-        <Btn variant="ghost" label={t('common.cancel')} onPress={() => setShowCustomModal(false)} />
+        <Btn variant="ghost" label={t('common.cancel')} onPress={closeCustom} />
         <Btn label={t('common.confirm')} onPress={handleConfirmCustom} />
       </View>
     </Dialog>
   );
 
   const edit = () => {
+    if (acquireSheet && !acquireSheet('goal')) return;
     setDraftGoal(goalName);
     setDraftCategory(category);
   };
-  const close = () => setDraftGoal(null);
+  const close = () => {
+    setDraftGoal(null);
+    releaseSheet?.('goal');
+  };
+  useEffect(() => () => {
+    releaseSheet?.('goal');
+    releaseSheet?.('custom');
+  }, [releaseSheet]);
   const apply = () => {
     onChangeGoal(draftGoal);
     if (draftCategory !== category) onSelectCategory(draftCategory);
@@ -233,17 +250,22 @@ export default function FocusIdleView({
           gap: height < 740 ? 12 : layout.gap + 4,
         }}
       >
-        {tip ? <View>{tip}</View> : <View />}
+        {tip ? <View>{tip}</View> : null}
+        <View style={{flexDirection:'row',gap:8}}>
+          <Btn variant="ghost" label={t(countUp ? 'today_toDown' : 'today_toUp')} onPress={onToggleMode} />
+          <Btn variant="ghost" label={t(linked ? 'today_unlink' : 'today_pick')} onPress={onPlan} />
+        </View>
+        {!!budget && <Text style={{color:colors.primaryStrong,textAlign:'center'}}>{t('today_spent')} {Math.floor((used||0)/60)} / {budget} {t('common.minutes')}</Text>}
         <GestureDetector gesture={panGesture}>
           <Reanimated.View collapsable={false} style={{ paddingVertical: 6 }}>
             <FocusDial reduceMotion={reduceMotion} compact={height < 740} color={selectedCategoryMeta.color} label={selectedCategoryMeta.name}
-              goal={focusEndLabel(t, now, now + durationMin * 60000)} editHint={t('home.renameFocusTitle')}
-              time={String(durationMin).padStart(2, '0') + ':00'} onEdit={edit} />
+              goal={countUp ? t('today_up') : focusEndLabel(t, now, now + durationMin * 60000)} editHint={t('home.renameFocusTitle')}
+              time={countUp ? '00:00' : String(durationMin).padStart(2, '0') + ':00'} onEdit={edit} />
           </Reanimated.View>
         </GestureDetector>
         <View style={{ gap: layout.gap }}>
           <View style={{ flexDirection: 'row', gap: 6 }}>
-            {[...QUICK_MINUTES, null].map(min => {
+            {!countUp && [...QUICK_MINUTES, null].map(min => {
               const selected = min ? min === durationMin : !QUICK_MINUTES.includes(durationMin);
               const custom = !min && selected;
               return (
@@ -293,7 +315,7 @@ export default function FocusIdleView({
       <View style={{ paddingHorizontal: layout.inset + 2, paddingTop: 2, paddingBottom: 14 }}>
         <Btn label={t('pomodoro.startFocus')} onPress={onStartFocus} />
       </View>
-      <Dialog sheet visible={draftGoal !== null} onClose={close}>
+      <Dialog sheet visible={focused !== false && draftGoal !== null} onClose={close}>
         <Text accessibilityRole="header" style={{ color: colors.textPrimary, ...typography.heading }}>{t('home.renameFocusTitle')}</Text>
         {goalFields}
         <View style={[styles.presets, { marginVertical: 8 }]}>

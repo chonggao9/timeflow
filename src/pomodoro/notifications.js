@@ -132,11 +132,14 @@ async function getLang() {
   }
 }
 
-let handlerReady = false;
+/** @type {Promise<void> | undefined} */
+let setup;
 
 export function ensureNotificationSetup() {
-  if (handlerReady) return;
-  handlerReady = true;
+  return setup ??= setupChannels().catch(() => { setup = undefined; });
+}
+
+async function setupChannels() {
   try {
     Notifications.setNotificationHandler({
       handleNotification: async () => ({
@@ -146,41 +149,37 @@ export function ensureNotificationSetup() {
         shouldSetBadge: false,
       }),
     });
-    getLang().then((lang) => {
-      const s = NOTIF_STRINGS[lang] || NOTIF_STRINGS.zh;
-      // 1. 声音+震动渠道 (HIGH)
-      Notifications.setNotificationChannelAsync(CHANNEL_SOUND, {
-        name: s.channelSoundName,
-        importance: Notifications.AndroidImportance.HIGH,
-        sound: 'default',
-        vibrationPattern: [0, 250, 250, 250],
-      }).catch(() => {});
-      // 2. 仅震动渠道 (HIGH, 无声音)
-      Notifications.setNotificationChannelAsync(CHANNEL_VIBRATE, {
-        name: s.channelVibrateName,
-        importance: Notifications.AndroidImportance.HIGH,
-        sound: null,
-        enableVibrate: true,
-        vibrationPattern: [0, 250, 250, 250],
-      }).catch(() => {});
-      // 3. 静音渠道 (LOW, 无声音无震动)
-      Notifications.setNotificationChannelAsync(CHANNEL_SILENT, {
-        name: s.channelSilentName,
-        importance: Notifications.AndroidImportance.LOW,
-        sound: null,
-        enableVibrate: false,
-      }).catch(() => {});
-      // 兼容旧渠道
-      Notifications.setNotificationChannelAsync(CHANNEL_ID, {
-        name: s.channelName,
-        importance: Notifications.AndroidImportance.HIGH,
-        sound: 'default',
-        vibrationPattern: [0, 250, 250, 250],
-      }).catch(() => {});
-    }).catch(() => {});
-  } catch (e) {
-    /* 静默 */
-  }
+  } catch { /* 通知处理器不可用时仍尝试创建渠道。 */ }
+  const lang = await getLang();
+  const s = NOTIF_STRINGS[lang] || NOTIF_STRINGS.zh;
+  await Promise.all([
+    Notifications.setNotificationChannelAsync(CHANNEL_SOUND, {
+      name: s.channelSoundName,
+      importance: Notifications.AndroidImportance.HIGH,
+      sound: 'default',
+      vibrationPattern: [0, 250, 250, 250],
+    }),
+    Notifications.setNotificationChannelAsync(CHANNEL_VIBRATE, {
+      name: s.channelVibrateName,
+      importance: Notifications.AndroidImportance.HIGH,
+      sound: null,
+      enableVibrate: true,
+      vibrationPattern: [0, 250, 250, 250],
+    }),
+    Notifications.setNotificationChannelAsync(CHANNEL_SILENT, {
+      name: s.channelSilentName,
+      importance: Notifications.AndroidImportance.LOW,
+      sound: null,
+      enableVibrate: false,
+    }),
+    // 兼容旧渠道
+    Notifications.setNotificationChannelAsync(CHANNEL_ID, {
+      name: s.channelName,
+      importance: Notifications.AndroidImportance.HIGH,
+      sound: 'default',
+      vibrationPattern: [0, 250, 250, 250],
+    }),
+  ]);
 }
 
 function defaultTexts(state, lang = 'zh') {
@@ -191,41 +190,39 @@ function defaultTexts(state, lang = 'zh') {
   return { title: s.restTitle, body: s.restBody };
 }
 
-async function getFeedbackType() {
+export async function getReminderChannelId() {
   try {
     const feedback = await AsyncStorage.getItem(FOCUS_FEEDBACK_KEY);
-    return feedback === 'vibrate' || feedback === 'silent' ? feedback : 'sound';
+    return feedback === 'vibrate' ? CHANNEL_VIBRATE : feedback === 'silent' ? CHANNEL_SILENT : CHANNEL_SOUND;
   } catch (e) {
-    return 'sound';
+    return CHANNEL_SOUND;
   }
 }
 
 // 排期 endAt 时刻的结束通知，返回通知 id（失败返回 null）。
+/**
+ * @param {import('../types').PomodoroState} state
+ * @param {{title: string, body: string}} [texts]
+ */
 export async function scheduleEndNotification(state, texts) {
   try {
-    ensureNotificationSetup();
+    await ensureNotificationSetup();
     if (!state.running || !state.endAt || state.endAt <= Date.now()) return null;
     let resolvedTexts = texts;
     if (!resolvedTexts) {
       const lang = await getLang();
       resolvedTexts = defaultTexts(state, lang);
     }
-    const feedback = await getFeedbackType();
-    let channelId = CHANNEL_SOUND;
-    let playSound = true;
-    if (feedback === 'vibrate') {
-      channelId = CHANNEL_VIBRATE;
-      playSound = false;
-    } else if (feedback === 'silent') {
-      channelId = CHANNEL_SILENT;
-      playSound = false;
-    }
+    const channelId = await getReminderChannelId();
+    if (state.endAt <= Date.now()) return null;
     return await Notifications.scheduleNotificationAsync({
+      identifier: state.notifId ?? undefined,
       content: {
         data: { destination: 'focus' },
         title: resolvedTexts.title,
         body: resolvedTexts.body,
-        sound: playSound ? 'default' : false,
+        sound: channelId === CHANNEL_SOUND ? 'default' : false,
+        vibrate: channelId === CHANNEL_VIBRATE ? [0, 250, 250, 250] : undefined,
       },
       trigger: { type: Notifications.SchedulableTriggerInputTypes.DATE, date: new Date(state.endAt), channelId },
     });
@@ -247,22 +244,24 @@ export async function cancelEndNotification(state) {
 }
 
 // 对账：running 且 endAt 在未来 → 确保有排期（notifId 缺失则补排，兜住 排期失败/OEM 清理）；
-// 非 running → 取消残留排期。返回带最新 notifId 的 state（调用方负责落盘）。
+// 自然到期可能早于系统投递，保留通知编号直到用户重置或开始下一轮。
 // prev = 变换前的旧 state：engine 的 pause/reset/switchMode 会把 notifId 清成 null，
 // 取消残留排期必须用旧 state 上的 id（否则暂停/切模式后旧结束通知仍会在 endAt 弹出）。
 /**
  * @param {import('../types').PomodoroState} state
  * @param {{title: string, body: string}} [texts]
  * @param {import('../types').PomodoroState | null} [prev]
+ * @param {boolean} [refresh] 从设置返回后，用相同编号替换原闹钟。
  */
-export async function syncNotifications(state, texts, prev = null) {
+export async function syncNotifications(state, texts, prev = null, refresh = false) {
   const staleId = prev && prev.notifId && prev.notifId !== state.notifId ? prev.notifId : null;
   if (staleId) await cancelById(staleId);
-  if (state.running && state.endAt && state.endAt > Date.now()) {
-    if (state.notifId) return state;
+  if (state.running && state.endAt) {
+    if ((state.notifId && !refresh) || state.endAt <= Date.now()) return state;
     const notifId = await scheduleEndNotification(state, texts);
     return notifId ? { ...state, notifId } : state;
   }
+  if (!state.running && !state.sessionId && state.settledEndAt) return state;
   if (state.notifId) {
     await cancelById(state.notifId);
     return { ...state, notifId: null };
@@ -272,7 +271,7 @@ export async function syncNotifications(state, texts, prev = null) {
 
 export async function schedulePauseReminder(minutes = 10, customTexts) {
   try {
-    ensureNotificationSetup();
+    await ensureNotificationSetup();
     let resolvedTexts = customTexts;
     if (!resolvedTexts) {
       const lang = await getLang();
@@ -280,22 +279,14 @@ export async function schedulePauseReminder(minutes = 10, customTexts) {
       resolvedTexts = { title: s.pauseTitle, body: s.pauseBody };
     }
     const triggerDate = new Date(Date.now() + Math.max(1, minutes) * 60 * 1000);
-    const feedback = await getFeedbackType();
-    let channelId = CHANNEL_SOUND;
-    let playSound = true;
-    if (feedback === 'vibrate') {
-      channelId = CHANNEL_VIBRATE;
-      playSound = false;
-    } else if (feedback === 'silent') {
-      channelId = CHANNEL_SILENT;
-      playSound = false;
-    }
+    const channelId = await getReminderChannelId();
     return await Notifications.scheduleNotificationAsync({
       content: {
         data: { destination: 'focus', kind: 'pause' },
         title: resolvedTexts.title,
         body: resolvedTexts.body,
-        sound: playSound ? 'default' : false,
+        sound: channelId === CHANNEL_SOUND ? 'default' : false,
+        vibrate: channelId === CHANNEL_VIBRATE ? [0, 250, 250, 250] : undefined,
       },
       trigger: { type: Notifications.SchedulableTriggerInputTypes.DATE, date: triggerDate, channelId },
     });

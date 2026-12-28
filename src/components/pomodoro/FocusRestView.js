@@ -13,6 +13,7 @@ export default function FocusRestView({
   isLongRest,
   tipIndex,
   reduceMotion,
+  reminderNotice,
   onSkipRest,
 }) {
   // 每次休息只显示一句，倒计时期间保持不变。
@@ -36,7 +37,7 @@ export default function FocusRestView({
       <FocusDial ratio={restTimeLeftSec / totalSec} time={formatTime(restTimeLeftSec)} color={colors.accent}
         label={t(isLongRest ? 'pomodoro.longRestTitle' : 'pomodoro.shortRestTitle')}
         goal={t('pomodoro.restTitle')} reduceMotion={reduceMotion} breathe={!reduceMotion} />
-      <Text style={{ color: colors.textSecondary, textAlign: 'center', fontSize: 14, lineHeight: 20 }}>{tips[tipIndex]}</Text>
+      {reminderNotice || <Text style={{ color: colors.textSecondary, textAlign: 'center', fontSize: 14, lineHeight: 20 }}>{tips[tipIndex]}</Text>}
       <View style={{ flexDirection: 'row' }}>
         <Btn label={t('pomodoro.skipRest')} onPress={onSkipRest} />
       </View>

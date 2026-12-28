@@ -71,7 +71,8 @@ function fixture(lang = 'zh', width = 320, fontScale = 1.4, dark = false) {
     '../../storage/store': {
       getCurrentTripId: () => ({ then(fn) { fn(props.activeId ?? null); return { catch() {} }; } }),
     },
-    ...Object.fromEntries(['timeReview', 'dateUtils', 'stats', 'focusRules', 'focusCategories'].map(name =>
+    '../habits/Parts': {progressLabel:(h,n,goal)=>n+'/'+goal,habitSources:()=>'',quantity:(_,n)=>n},
+    ...Object.fromEntries(['habits','planner','timeReview', 'dateUtils', 'stats', 'focusRules', 'focusCategories'].map(name =>
       ['../../utils/' + name, require('../src/utils/' + name + '.js')])),
   });
   const nodes = [];
@@ -419,6 +420,9 @@ test('轻量日历按本地日标记两类记录，周一开头，跨月整周�
     props.records = props.sessions = [];
     props.week = false;
     assert.equal(cells().slice(3).filter(c => !c.disabled).length, 1);
+    props.plans=[{kind:'habit',day:'2026-12-01'},{kind:'check',amount:1,day:'2026-12-01'}];
+    assert.equal(cells().slice(3).filter(c => !c.disabled).length, 3);
+    assert.ok(marked(cells()[4]));
   }
 });
 
@@ -493,4 +497,15 @@ test('日报前六项按序呈现，翻页、返回和减少动态效果跳过�
   const column = quiet.ReviewColumn({ elapsed: { value: 0 }, height: 47, travel: true });
   assert.equal(column.props.children[0].props.style.at(-1)().transform[0].scaleY, 0.5);
   assert.deepEqual(quiet.times, []);
+});
+
+test('仅有习惯记录的日回顾显示进度，仍能返回上一天',()=>{
+  const ui=fixture();
+  const day='2026-12-16';
+  Object.assign(ui.props,{initialPeriod:'day',records:[],focusSessions:[],plans:[
+    {id:'h',kind:'habit',name:'散步',day:'2026-12-15',unit:'once',goal:1,days:[2,3]},
+    {kind:'check',habitId:'h',day,amount:1},
+  ]});
+  assert.match(ui.render(),/每日习惯.*✓.*散步.*1\/1/);
+  assert.match(ui.press(translate('zh','review_prev')),/散步.*0\/1/);
 });

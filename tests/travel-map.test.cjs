@@ -103,11 +103,11 @@ function mountTravel(lang, checkin = {}, sample) {
     '../utils/travelRules': require('../src/utils/travelRules.js'),
     '../utils/travelInsights': { getTimeContextPlaceOptions: () => [] },
     '../theme/ThemeContext': { useTheme }, '../i18n/LanguageContext': { useI18n },
-    '../backup/schedule': {}, './RouteMapScreen': {}, '../components/TripReceiptModal': {},
-    '../components/BackfillModal': {}, '../components/travel/UndoBar': 'undo', '../components/travel/PointEditSheet': 'sheet',
-    '../components/travel/SegmentModeSheet': {}, '../components/travel/TripRenameModal': {},
+    '../backup/schedule': {}, './RouteMapScreen': 'map', '../components/TripReceiptModal': 'receipt',
+    '../components/BackfillModal': 'backfill', '../components/travel/UndoBar': 'undo', '../components/travel/PointEditSheet': 'sheet',
+    '../components/travel/SegmentModeSheet': 'segment', '../components/travel/TripRenameModal': 'rename',
     './home/useTripCheckIn': { useTripCheckIn: () => ({ ...checkin, handleDirectEndTrip(id, close) { calls.push(id); close(); } }) },
-    '../components/travel/Routes': {}, './home/TravelScene': 'travel', '../services/quickCheckIn': {}, './home/FirstUseTip': {},
+    '../components/travel/Routes': { RouteRow: 'routes' }, './home/TravelScene': 'travel', '../services/quickCheckIn': { makeRecordId: () => 'bf-1' }, './home/FirstUseTip': {},
     './home/HomeData': { useHomeData: () => ({ today: records, history: {}, trips: [{ id: 'active', isActive: true }] }) },
   }).default;
   return { render, Screen, calls };
@@ -238,4 +238,53 @@ test('慢定位只在坐标就绪时播放一次，撤销、切页、减少动�
   assert.equal(render('e'), null);
   onState('active');
   assert.equal(render('e'), null);
+});
+
+test('出行页同级入口互斥不叠开，保留打卡点编辑到结束确认的父子层级', () => {
+  const { render, Screen, calls } = mountTravel('zh');
+  const travel = () => render(Screen)('travel')[0];
+  // 1. 先点出行方式，再快速点补记与行程重命名，只保留出行方式。
+  travel().onModesChange(true);
+  travel().onOpenBackfill();
+  travel().onRenameTrip({ tripId: 'active' });
+  let nodes = render(Screen);
+  assert.equal(nodes('travel')[0].modesOpen, true);
+  assert.equal(nodes('backfill').length, 0);
+  assert.equal(nodes('rename')[0].visible, false);
+  nodes('travel')[0].onModesChange(false);
+  assert.equal(render(Screen)('travel')[0].modesOpen, false);
+
+  // 2. 先点补记，再快速点出行方式、地图和小票，只保留补记。
+  travel().onOpenBackfill();
+  travel().onModesChange(true);
+  travel().onShowMap({ tripId: 'active', records: [] });
+  travel().onShowReceipt({ tripId: 'active', records: [] });
+  nodes = render(Screen);
+  assert.equal(nodes('backfill').length, 1);
+  assert.equal(nodes('travel')[0].modesOpen, false);
+  assert.equal(nodes('map').length, 0);
+  assert.equal(nodes('receipt').length, 0);
+  nodes('backfill')[0].onClose();
+  assert.equal(render(Screen)('backfill').length, 0);
+
+  // 3. 打卡点编辑内打开结束确认是合法父子层级；取消回到编辑，确认后两层同关。
+  travel().onRenamePoint({ id: 'stop', timestamp: 2 });
+  travel().onModesChange(true);
+  nodes = render(Screen);
+  assert.equal(nodes('sheet')[0].visible, true);
+  assert.equal(nodes('travel')[0].modesOpen, false);
+  nodes('sheet')[0].onEndTrip();
+  nodes = render(Screen);
+  assert.equal(nodes('sheet')[0].visible, true);
+  assert.equal(nodes('dialog')[0].visible, true);
+  nodes('btn')[0].onPress();
+  nodes = render(Screen);
+  assert.equal(nodes('sheet')[0].visible, true);
+  assert.equal(nodes('dialog')[0].visible, false);
+  nodes('sheet')[0].onEndTrip();
+  render(Screen)('btn')[1].onPress();
+  assert.deepEqual(calls, ['active']);
+  nodes = render(Screen);
+  assert.equal(nodes('sheet')[0].visible, false);
+  assert.equal(nodes('dialog')[0].visible, false);
 });

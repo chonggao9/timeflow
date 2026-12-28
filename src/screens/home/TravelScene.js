@@ -58,6 +58,8 @@ const AnimatedCircle = Animated.createAnimatedComponent(Circle);
 export default function TravelScene({
   children,
   tip, guide, routeRow, arrivalId, covered,
+  modesOpen,
+  onModesChange,
   tripGroups,
   travelCount,
   travelDurationSec,
@@ -89,7 +91,10 @@ export default function TravelScene({
   const { colors, reduced } = useTheme();
   const styles = useMemo(() => makeStyles(colors), [colors]);
 
-  const [showModes, setShowModes] = useState(false);
+  const [localShowModes, setLocalShowModes] = useState(false);
+  const controlledModes = typeof onModesChange === 'function';
+  const showModes = controlledModes ? !!modesOpen : localShowModes;
+  const setShowModes = controlledModes ? onModesChange : setLocalShowModes;
   const { show, node: modeToast } = useToast();
   const selectMode = async (value) => {
     setMode(value);

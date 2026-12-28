@@ -1,4 +1,5 @@
 // @ts-check
+import { readPlans } from './planQueries.js';
 import { readGuide, readRoutes, writeGuide } from './routeState.js';
 import { countRestoreImpact, insertPayloadRows, readBackupRevision } from './restoreQueries.js';
 import { readHistory } from './snapshotRepository.js';
@@ -10,7 +11,7 @@ export function createBackupRepository({ read, readSnapshot, withWriteTransactio
   function readBackupTables() {
     return readSnapshot(async (db) => ({
       revision: await readBackupRevision(db),
-      routes: await readRoutes(db), guidance: await readGuide(db),
+      plans: await readPlans(db), routes: await readRoutes(db), guidance: await readGuide(db),
       trips: await readTrips(db),
       ...await readHistory(db),
     }));
@@ -31,6 +32,7 @@ export function createBackupRepository({ read, readSnapshot, withWriteTransactio
   function readBackupIds() {
     return readSnapshot(async db => ({
       revision: await readBackupRevision(db),
+      plans: await db.getAllAsync('SELECT id FROM plans'),
       routes: await db.getAllAsync('SELECT id FROM route_templates'),
       trips: await db.getAllAsync('SELECT id FROM trips'),
       records: await db.getAllAsync('SELECT id FROM records'),
@@ -56,6 +58,7 @@ export function createBackupRepository({ read, readSnapshot, withWriteTransactio
   async function clearAll(expected = undefined) {
     return commitBackupChange(expected, async (db) => {
       await db.runAsync('DELETE FROM trips');
+      await db.runAsync('DELETE FROM plans');
       await db.runAsync('DELETE FROM focus_sessions');
     });
   }
@@ -66,6 +69,7 @@ export function createBackupRepository({ read, readSnapshot, withWriteTransactio
   async function replaceAllData(payload, expected = undefined, guidance = null) {
     return commitBackupChange(expected, async (db) => {
       await db.runAsync('DELETE FROM records');
+      await db.runAsync('DELETE FROM plans');
       await db.runAsync('DELETE FROM focus_sessions');
       await db.runAsync('DELETE FROM trips');
       await insertPayloadRows(db, payload, false, batchReplace);

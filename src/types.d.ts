@@ -46,7 +46,49 @@ export interface Trip {
 }
 
 /** 单次专注记录 (对应 store.js 的 FOCUS_COLS 映射后) */
-export interface FocusSession {
+export interface PlanLink {
+  used?: number;
+  minutes?: number;
+  taskId?: string;
+  habitId?: string;
+  countUp?: boolean;
+  complete?: boolean;
+}
+
+export interface Plan extends PlanLink {
+  id: string;
+  kind: 'task' | 'habit' | 'manual' | 'check' | 'link';
+  name?: string;
+  day?: string;
+  minutes?: number;
+  original?: number;
+  order?: number;
+  start?: number;
+  span?: number;
+  category?: string;
+  note?: string;
+  goal?: number;
+  unit?: 'minutes' | 'times' | 'once';
+  days?: number[];
+  habitIcon?: string;
+  habitColor?: number;
+  period?: string;
+  reminder?: string;
+  paused?: boolean;
+  priorRules?: { until: string; days: number[]; goal: number }[];
+  amount?: number;
+  minutesUnit?: boolean;
+  until?: string;
+  star?: boolean;
+  done?: boolean;
+  archived?: boolean;
+  cancelled?: boolean;
+  previous?: string;
+  forward?: string;
+  focusId?: string;
+}
+
+export interface FocusSession extends PlanLink {
   /** 专注记录唯一 ID，新记录沿用计时会话 ID，历史记录保留原值 */
   id: string;
   /** 专注完成时刻的时间戳 (毫秒) */
@@ -64,7 +106,7 @@ export interface FocusSession {
 }
 
 /** 结算收获项 (对应 engine.js settle 输出的 harvested) */
-export interface Harvest {
+export interface Harvest extends PlanLink {
   /** 会话 ID，如 focus-1729000000000-kh8dy5wez1 */
   sessionId: string;
   /** 会话实际开始时间戳 (毫秒) */
@@ -86,7 +128,9 @@ export interface Harvest {
 }
 
 /** 番茄专注状态机完整状态 (对应 engine.js createState v2) */
-export interface PomodoroState {
+export interface PomodoroState extends PlanLink {
+  elapsedMs?: number;
+  resumedAt?: number | null;
   /** 协议版本号 (目前固定为 2) */
   v: 2;
   /** 当前模式：专注 / 短休 / 长休 */
@@ -140,16 +184,16 @@ export interface BackupPreview {
   revision: string;
   prefs: BackupPackage['data']['prefs'];
   matchesPackage: (candidate: BackupPackage) => boolean;
-  tables: { routes?: { added: number; removed: number; shared: number } } & Record<'records' | 'trips' | 'focusSessions', { added: number; removed: number; shared: number }>;
+  tables: { plans?: { added: number; removed: number; shared: number }; routes?: { added: number; removed: number; shared: number } } & Record<'records' | 'trips' | 'focusSessions', { added: number; removed: number; shared: number }>;
   replaceOverwritten: number;
   mergeAdded: number;
   currentCounts: BackupPackage['counts'];
 }
 
-/** 备份 V2 数据包明文结构 (对应 format.js buildPackage) */
+/** 备份 V1–V3 数据包明文结构 (对应 format.js buildPackage) */
 export interface BackupPackage {
   app: 'timeflow';
-  v: 1 | 2;
+  v: 1 | 2 | 3;
   /** ISO 格式的时间字符串，如 2026-10-30T08:00:00.000Z */
   createdAt: string;
   device: string;
@@ -158,11 +202,13 @@ export interface BackupPackage {
     focus: number;
     trips: number;
     routes?: number;
+    plans?: number;
   };
   data: {
     records: TravelRecord[];
     trips: Trip[];
     routes?: RouteTemplate[];
+    plans?: Plan[];
     focusSessions: FocusSession[];
     prefs: Record<string, string | null>;
   };

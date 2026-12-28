@@ -1,5 +1,5 @@
 import { Touch } from '../Surface';
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { StyleSheet, Text, View, useWindowDimensions } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { Dialog } from '../Controls';
@@ -17,7 +17,7 @@ export const AMBIENT_OPTIONS = [
   { key: 'stream', icon: 'water-outline', label: 'pomodoro.ambient_stream' },
 ];
 
-export default function AmbientPicker({ value, onSelect }) {
+export default function AmbientPicker({ value, onSelect, focused = true, acquireSheet, releaseSheet }) {
   const { colors } = useTheme();
   const { t } = useI18n();
   const [open, setOpen] = useState(false);
@@ -25,7 +25,17 @@ export default function AmbientPicker({ value, onSelect }) {
   const columns = width < 360 || fontScale > 1.1 ? 2 : 4;
   const current = AMBIENT_OPTIONS.find(item => item.key === value) || AMBIENT_OPTIONS[0];
   const title = t('pomodoro.bgSound');
-  const close = () => setOpen(false);
+  const openPicker = () => {
+    if (acquireSheet && !acquireSheet('ambient')) return;
+    setOpen(true);
+  };
+  const close = () => {
+    setOpen(false);
+    releaseSheet?.('ambient');
+  };
+  useEffect(() => () => {
+    releaseSheet?.('ambient');
+  }, [releaseSheet]);
 
   return (
     <>
@@ -44,14 +54,14 @@ export default function AmbientPicker({ value, onSelect }) {
         hitSlop={{ top: 6, bottom: 6, left: 4, right: 4 }}
         accessibilityRole="button"
         accessibilityLabel={title + ' · ' + t(current.label)}
-        onPress={() => setOpen(true)}
+        onPress={openPicker}
       >
         <Ionicons name={current.icon} size={16} color={value === 'none' ? colors.textSecondary : colors.primaryStrong} />
         <Text numberOfLines={1} style={{ color: value === 'none' ? colors.textSecondary : colors.primaryStrong, fontSize: 12.5, fontWeight: '600' }}>
           {t(current.label)}
         </Text>
       </Touch>
-      <Dialog sheet visible={open} onClose={close}>
+      <Dialog sheet visible={focused && open} onClose={close}>
         <View style={styles.header}>
           <Text accessibilityRole="header" style={[styles.title, { color: colors.textPrimary }]}>{title}</Text>
           <Touch accessibilityRole="button" accessibilityLabel={t('common_close')}

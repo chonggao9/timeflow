@@ -11,6 +11,7 @@ import { FOCUS_CATEGORIES } from '../../utils/focusCategories';
 import FocusDial from './FocusDial';
 
 export default function FocusHarvestView({
+  countUp, taskId, complete, onComplete, nextName, budget, used,
   colors,
   t,
   isPartialHarvest,
@@ -46,7 +47,7 @@ export default function FocusHarvestView({
     <Btn label={label} variant={primary ? 'primary' : 'ghost'} onPress={onPress}
       disabled={isSavingRecord} loading={savingAction === action} />
   );
-  const saveOnly = saveButton('only', t(isPartialHarvest ? 'pomodoro.saveAndEnd' : 'pomodoro.saveOnlyLink'),
+  const saveOnly = saveButton('only', nextName ? t('common.save')+' → '+nextName : t(isPartialHarvest ? 'pomodoro.saveAndEnd' : 'pomodoro.saveOnlyLink'),
     onSaveOnly, isPartialHarvest);
   const rest = saveButton('rest', t('pomodoro.saveAndRestBtn', { min: restMin }), onSaveAndRest, !isPartialHarvest);
 
@@ -66,7 +67,8 @@ export default function FocusHarvestView({
         contentContainerStyle={styles.doneScroll}
         showsVerticalScrollIndicator={false}
       >
-        {isPartialHarvest ? (
+        {countUp ? <FocusDial compact reduceMotion ratio={1} color={colors.accent} label={t('today_up')}
+          time={String(displayMin)} goal={t('common.minutes')} /> : isPartialHarvest ? (
           plannedSec > 0 && (
             <FocusDial compact reduceMotion={reduceMotion} ratio={harvestDurationSec / plannedSec} color={selectedCategoryMeta.color}
               label={t('insights_partial')} time={String(displayMin)}
@@ -78,13 +80,13 @@ export default function FocusHarvestView({
         )}
 
         <Text accessibilityRole="header" accessibilityLiveRegion="polite" style={[styles.harvestTitle, { color: colors.textPrimary }]}>
-          {isPartialHarvest
+          {countUp ? t('today_up') : isPartialHarvest
             ? t('pomodoro.partialHarvestTitle', { min: displayMin })
             : t('pomodoro.harvestTitle')}
         </Text>
 
         <Text style={[styles.harvestSub, { color: colors.textSecondary }]}>
-          {isPartialHarvest
+          {countUp ? goalName : isPartialHarvest
             ? t('pomodoro.partialHarvestSub')
             : isLongRest
             ? t('pomodoro.harvestSubLong', { n: todayCount + 1, min: longRestMin })
@@ -150,19 +152,27 @@ export default function FocusHarvestView({
         )}
 
         <View style={styles.doneBtnGroup}>
+          {!!budget && <Text style={{color:colors.primaryStrong,textAlign:'center'}}>
+            {t('today_spent')} {Math.floor(((used||0)+harvestDurationSec)/60)} / {budget} {t('common.minutes')}
+          </Text>}
+          {!!taskId && <Touch accessibilityRole="checkbox" accessibilityState={{checked:complete}}
+            disabled={isSavingRecord} onPress={onComplete} style={{minHeight:48, justifyContent:'center'}}>
+            <Text style={{color:colors.primaryStrong}}>{complete ? '☑ ' : '☐ '}{t('today_complete')}</Text>
+          </Touch>}
           {saveFailed && (
             <Text accessibilityRole="alert" accessibilityLiveRegion="assertive"
               style={{ color: colors.err, textAlign: 'center', fontSize: 14 }}>{t('home.failBody')}</Text>
           )}
-          {isPartialHarvest ? saveOnly : rest}
-          {isPartialHarvest ? rest : saveOnly}
+          {countUp || nextName || isPartialHarvest ? saveOnly : rest}
+          {!nextName && !countUp && (isPartialHarvest ? rest : saveOnly)}
+          {!nextName && !complete && !countUp && <>
           <Text style={{ color: colors.textSecondary, fontSize: 13, textAlign: 'center' }}>
             {t('pomodoro.saveBeforeNext')}
           </Text>
           <View style={{ flexDirection: 'row', gap: 10 }}>
             {saveButton('again', t('pomodoro.saveAndAnotherBtn', { min: durationMin }), onSaveAndAnother)}
             {saveButton('five', t('pomodoro.saveAnother5MinLink'), onSaveAndAnother5Min)}
-          </View>
+          </View></>}
         </View>
       </ScrollView>
     </View>

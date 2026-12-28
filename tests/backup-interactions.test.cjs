@@ -108,6 +108,7 @@ test('清空确认只提交一次，安全副本状态和撤销清理失败均�
   const { button, get } = mount('screens/DataBackupScreen', {
     'expo-sharing': {}, 'expo-document-picker': {}, 'expo-file-system': {},
     '../backup/files': {}, '../backup/hash': {}, '../backup/format': format, '../backup/plan': require('../src/backup/plan.js'),
+    '../services/habitReminders': { async syncHabitReminders() { return true; } },
     '../backup/backup': {}, '../backup/csv': {}, '../backup/state': {}, '../services/tripNotifications': { scheduleTripReminder() {} },
     './home/HomeData': { useRestoreRefresh: () => async () => {} },
     '../backup/restore': { async clearWithBackup(revision) {

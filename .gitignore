@@ -12,6 +12,8 @@ ios/
 # 本地 Expo 模块的原生代码（自定义模块 timeflow-location 需提交，例外 android/ 规则）
 !modules/timeflow-location/android/
 !modules/timeflow-location/android/**
+!modules/timeflow-reminders/android/
+!modules/timeflow-reminders/android/**
 modules/**/build/
 modules/**/.gradle/
 .gradle/

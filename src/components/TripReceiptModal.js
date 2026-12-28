@@ -4,7 +4,6 @@ import {
   Text,
   useWindowDimensions,
   StyleSheet,
-  Modal,
   ScrollView,
   Share,
   Pressable,
@@ -13,6 +12,7 @@ import {
 import Svg, { Circle, Path, Line } from 'react-native-svg';
 import { Gradient } from './Surface';
 import { Btn } from './Controls';
+import TouchModal from './TouchModal';
 import { captureRef } from 'react-native-view-shot';
 import * as FileSystem from 'expo-file-system';
 import * as Sharing from 'expo-sharing';
@@ -144,7 +144,7 @@ export default function TripReceiptModal({ visible, trip, onClose }) {
     </View>
   );
   return (
-    <Modal visible={visible} transparent onRequestClose={onClose}>
+    <TouchModal visible={visible} transparent onRequestClose={onClose}>
       <View style={{ flex: 1, backgroundColor: colors.scrim, justifyContent: 'center', paddingHorizontal: layout.inset }}>
         <Pressable accessible={false} style={StyleSheet.absoluteFill} onPress={onClose} />
         <View style={{ maxHeight: '85%', width: '100%', maxWidth: 440, alignSelf: 'center', gap: 8 }}>
@@ -197,6 +197,6 @@ export default function TripReceiptModal({ visible, trip, onClose }) {
           {!scrollActions && actions}
         </View>
       </View>
-    </Modal>
+    </TouchModal>
   );
 }

@@ -1,12 +1,12 @@
 import { FeedbackMotion, UndoTrack } from '../FeedbackMotion';
 import { UndoNotice } from '../Feedback';
 import React from 'react';
-import { View, Text, ScrollView, Linking } from 'react-native';
+import { View, Text, ScrollView } from 'react-native';
 import { Btn } from '../Controls';
-import { Touch } from '../Surface';
 import FocusDial from './FocusDial';
 
 export default function FocusRunningView({
+  countUp, onFinish,
   colors,
   t,
   insets,
@@ -19,7 +19,7 @@ export default function FocusRunningView({
   undoExpiresAt,
   onUndoStart,
   onUndoLayout,
-  permDeniedBanner,
+  reminderNotice,
   todayCountOrdinal,
   selectedCategoryMeta,
   goalName,
@@ -46,17 +46,9 @@ export default function FocusRunningView({
       <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 12 }}>
         <View style={{ flex: 1, gap: 3, minHeight: 74, justifyContent: 'center' }}>
           <Text style={{ color: colors.textPrimary, fontSize: 23, fontWeight: '700' }}>{isPaused ? t('pomodoro.pausedLabel') : t('tab_focus')}</Text>
-          {permDeniedBanner ? (
-            <Touch accessibilityRole="button"
-              onPress={() => Linking.openSettings()}
-              style={{ alignSelf: 'flex-start', justifyContent: 'center', minHeight: 48 }}>
-              <Text style={{ color: colors.textSecondary, fontSize: 12, textAlign: 'left' }}>
-                {t('pomodoro.permBannerDenied')} · <Text style={{ color: colors.primaryStrong, fontWeight: '600' }}>{t('pomodoro.permGoSetting')}</Text>
-              </Text>
-            </Touch>
-          ) : (
+          {reminderNotice || (
             <Text style={{ color: colors.textSecondary, fontSize: 12.5, minHeight: 48, textAlignVertical: 'center' }}>
-              {t('pomodoro.todayNth', { n: todayCountOrdinal })}
+              {countUp ? t('today_up') : t('pomodoro.todayNth', { n: todayCountOrdinal })}
             </Text>
           )}
         </View>
@@ -70,7 +62,8 @@ export default function FocusRunningView({
           <View style={{ flex: 1 }}><Btn label={t(isPaused ? 'pomodoro.resume' : 'pomodoro.pause')} onPress={onTogglePause} /></View>
           <View style={{ flex: 1 }}><Btn variant="ghost" label={t('pomodoro.abandon')} onPress={onAbandon} /></View>
         </View>
-        <Btn variant="ghost" label={t('pomodoro.add5Min')} onPress={onAdd5Min} />
+        {countUp ? <Btn label={t('today_finish')} onPress={onFinish} disabled={timeLeftSec < 60} />
+          : <Btn variant="ghost" label={t('pomodoro.add5Min')} onPress={onAdd5Min} />}
       </View>
     </ScrollView>
   );

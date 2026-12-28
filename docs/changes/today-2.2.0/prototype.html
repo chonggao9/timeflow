@@ -1,0 +1,192 @@
+<!doctype html>
+<html lang="zh-CN"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>TimeFlow 2.2.0 · 今日交互原型</title>
+<style>
+*{box-sizing:border-box}body{margin:0;font:15px/1.5 "Segoe UI","Microsoft YaHei","Noto Sans SC",sans-serif;background:radial-gradient(ellipse at 25% 15%,#f8f6ef,transparent 58%),#e5e7eb;color:var(--ink);--bg:#f1efea;--card:#faf8f4;--ink:#273044;--sub:#586173;--p:#384fae;--t:#e1e5f7;--line:#27304417;--green:#21675d;--gold:#995817;--purple:#6354b8;--blue:#287397;--danger:#a43c38;--w:min(430px,100vw);--h:min(900px,100dvh - 38px);display:grid;place-items:center;height:100dvh}
+body.dark{color-scheme:dark;background:#111722;--bg:#191f2b;--card:#242d3b;--ink:#e4e8ef;--sub:#afbbcb;--p:#b1c1ff;--t:#303e61;--line:#e4e8ef22;--green:#91d8ca;--gold:#f3ba7d;--purple:#b4a6ff;--blue:#88cee9;--danger:#ffada9}
+aside{position:absolute;top:32px;left:3%;font:bold 21px system-ui;letter-spacing:-.7px}aside small{display:block;letter-spacing:.5px;margin-top:6px}
+#app,dialog{width:var(--w);height:var(--h);max-height:100dvh;max-width:100%;background:var(--bg);color:var(--ink);border:none;border-radius:32px;overflow:hidden;padding:0}
+#app{position:relative;box-shadow:0 20px 65px #27304420,0 0 0 5px #ffffff70;display:flex;flex-direction:column}
+main{overflow:auto;overscroll-behavior:contain;scrollbar-width:none;padding:16px 18px 96px;flex:1}
+button,input,select{font:inherit;color:inherit;border:0;background:none;border-radius:12px;min-width:0;min-height:46px;padding:0 10px}
+button{cursor:pointer;display:inline-flex;align-items:center;justify-content:center;gap:6px;transition:background .15s,transform .15s;overflow-wrap:anywhere}
+button:active{transform:scale(.956);background:var(--line)}button:focus-visible,input:focus,select:focus{outline:2px solid var(--p)}svg{flex:none;vertical-align:middle}
+.row,header,nav,.week,.group{display:flex;align-items:center}.row,header{justify-content:space-between;gap:6px}
+h1,h2,p{margin:0}h1{font-size:28px;letter-spacing:-1px}h2{font-size:18px}small,.sub{font-size:13px;color:var(--sub);font-weight:400}strong{font-size:22px}b{font-weight:600}
+header>button:first-child{padding:0;gap:10px}header .group button{padding:0;width:42px}
+.week{margin:9px 0 14px;justify-content:space-between;touch-action:pan-y}
+.week button{width:13%;padding:5px 0 2px;flex-direction:column;gap:1px;font-size:16px;font-weight:600;border-radius:16px}
+.week small{font-size:12px}.week i{width:4px;height:4px;border-radius:50%}.dot{background:currentColor}
+.week .sel{color:white;background:#4359b3}.sel small{color:inherit}
+.card,.hero{background:var(--card);border-radius:21px}
+.hero{position:relative;display:block;width:100%;overflow:hidden;text-align:left;background:linear-gradient(110deg,#e4e9fb,#f8e7d3);color:#283961;padding:15px 18px}
+.hero>svg{position:absolute;right:0;bottom:0;height:100%;width:55%}.hero>div{position:relative}.hero strong{font-size:30px;line-height:1.4}.hero .stats{font-size:13px;margin-top:5px}
+.dark .hero{color:#eef2ff;background:linear-gradient(110deg,#303e61,#494764)}.dark .hero>svg{opacity:.7}
+.section{margin:11px 0 5px;min-height:44px}.section button{font-size:13px;color:var(--sub);padding:0 4px}
+.habits{display:flex;overflow:auto;padding:14px 5px 11px;scrollbar-width:none;align-items:flex-start}
+.habits button{flex:1;min-width:24%;flex-direction:column;gap:2px;padding:0 2px;font-size:14px}
+.ring{position:relative;display:grid;place-items:center;width:52px;height:52px;color:var(--c);margin-bottom:3px}
+.ring>svg:first-child{position:absolute;inset:0;transform:rotate(-90deg)}.ring em{position:absolute;right:-2px;bottom:0;background:var(--c);color:var(--card);border-radius:50%;display:grid;place-items:center;width:18px;height:18px}
+.seg{padding:3px;background:var(--line);border-radius:14px}.seg button{padding:0 10px;min-height:34px}.seg .active{background:var(--card);color:var(--p);font-weight:bold;box-shadow:0 1px 3px #19214013}
+.task{display:flex;align-items:center;gap:0;padding:5px 5px 5px 2px;min-height:73px}.task+.task{border-top:1px solid var(--line)}
+.fill{display:block;flex:1;min-width:0;text-align:left;padding:6px 0;overflow-wrap:anywhere}.fill small,label{display:block;margin-top:4px}.fill b{font-size:16px}.check{color:var(--sub);width:46px;flex:none}.play{width:46px;flex:none;color:var(--p)}.play svg{background:var(--t);border-radius:50%;padding:8px;width:34px;height:34px}.star{color:var(--gold)}.muted{color:var(--sub);text-decoration:line-through}
+.track{height:4px;background:var(--line);border-radius:6px;margin:7px 0 2px;overflow:hidden}.track div{background:var(--p);height:100%}
+nav{background:var(--card);border-top:1px solid var(--line);padding:6px 0 calc(6px + env(safe-area-inset-bottom))}
+nav button{flex:1;flex-direction:column;gap:1px;font-size:12px;color:var(--sub)}nav span{padding:4px 15px;border-radius:24px}.on{color:var(--p);font-weight:bold}.on span{background:var(--t)}
+.primary,#plus{background:linear-gradient(115deg,#2b50ec,#4f46e5);color:white;font-weight:600}
+.sticky{position:sticky;top:-1px;background:var(--bg);z-index:2;padding-block:5px}#plus{border-radius:14px;width:40px;height:40px;min-height:40px;box-shadow:0 3px 8px #3345c526}
+dialog{margin:auto;background:transparent}dialog::backdrop{background:#10193155}
+dialog[open]{display:flex;align-items:flex-end}
+article{background:var(--card);width:100%;max-height:94%;overflow:auto;border-radius:26px 26px 0 0;padding:8px 20px calc(24px + env(safe-area-inset-bottom));animation:up .22s ease-out}
+article:before{content:"";display:block;margin:0 auto 6px;width:38px;height:4px;background:var(--line);border-radius:8px}
+@keyframes up{from{transform:translateY(22px);opacity:.45}}
+input,select{width:100%;background:var(--bg);margin:4px 0 9px;padding:10px}label{color:var(--sub);font-size:13px;flex:1;min-width:0}label input,select{font-size:16px;color:var(--ink)}
+input[type=checkbox]{width:20px;min-height:auto;height:20px;vertical-align:middle;margin:8px 6px 8px 0;accent-color:var(--p)}
+.wide{width:100%;margin-top:9px}.soft{color:var(--p);background:var(--t)}.danger{color:var(--danger)}
+.pad{padding:16px;margin-top:12px}.center{text-align:center;padding:25px 0}.wrap{display:flex;flex-wrap:wrap;gap:6px;margin:8px 0}
+#toast{position:absolute;bottom:92px;left:14px;max-width:calc(100% - 97px);border-radius:14px;background:var(--ink);color:var(--card);padding:0 14px;line-height:46px;font-size:14px;box-shadow:0 6px 18px #19214022}
+#toast:empty{display:none}.hour{width:100%;border-top:1px solid var(--line);border-radius:0;align-items:start;justify-content:start;padding:5px 0;height:90px;font-size:12px;color:var(--sub)}
+.scroll{overflow:auto;max-height:calc(var(--h) - 160px);scrollbar-width:thin}.timeline{position:relative;margin-top:14px}.block{position:absolute;background:var(--t);border-left:4px solid var(--p);text-align:left;justify-content:start;overflow:hidden;line-height:1.25;min-height:22px;font-size:14px;padding:0 6px}
+.block:nth-of-type(even){background:color-mix(in srgb,var(--green) 13%,var(--card));border-color:var(--green)}
+.grip{touch-action:none;cursor:grab;padding:8px 3px}.now{position:absolute;height:2px;background:#d5674d;left:42px;right:0;pointer-events:none}
+@media(max-width:820px){aside{display:none}}@media(max-width:500px){body{--h:100dvh;--w:100vw}#app,dialog{border-radius:0}}
+@media(max-width:370px){main{padding:10px 10px 100px}.hero{padding:12px}.hero>svg{width:44%}.seg button{padding:0 6px}.section button{font-size:12px}article{padding-inline:12px}}
+@media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+</style>
+<aside>TimeFlow <small>2.2.0　/　交互原型</small></aside>
+<div id="app"><main></main><nav></nav><div id="toast" role="status"></div></div>
+<dialog id="sheet"><article></article></dialog>
+<script>
+const $=s=>document.querySelector(s), main=$('main'),sheet=$('dialog'),panel=$('article')
+const paths={today:'M3 7h18v14H3z M7 3v6m10-6v6M3 12h18m-14 4 2 2 5-4',focus:'M9 2h6m-3 0v3m7 0 2 2M12 9v5l3 1M21 14a9 9 0 1 1-18 0 9 9 0 1 1 18 0',travel:'M12 22S4 14 4 9a8 8 0 0 1 16 0c0 5-8 13-8 13M15 9a3 3 0 1 1-6 0 3 3 0 1 1 6 0',me:'M16 7a4 4 0 1 1-8 0 4 4 0 1 1 8 0M4 21a8 7 0 0 1 16 0',inbox:'M3 13 6 5h12l3 8v7H3zM3 13h5l2 3h4l2-3h5',more:'M5 12h.2M12 12h.2M19 12h.2',right:'M9 5l7 7-7 7',down:'M5 9l7 7 7-7',plus:'M5 12h14M12 5v14',close:'M6 6l12 12M6 18 18 6',list:'M3 6h1m4 0h13M3 12h1m4 0h13M3 18h1m4 0h13',time:'M21 12a9 9 0 1 1-18 0 9 9 0 1 1 18 0M12 7v5l3 2',book:'M12 6Q7 3 2 5v14q5-2 10 1 5-3 10-1V5q-5-2-10 1v14',water:'M12 2Q5 11 5 14a7 7 0 0 0 14 0q0-3-7-12M9 14q0 2 2 3',leaf:'M12 21Q4 14 12 3q8 11 0 18M8 11 2 8q0 12 10 13 10-1 10-13l-6 3',run:'M17 5a1.5 1.5 0 1 1-3 0 1.5 1.5 0 1 1 3 0M5 10l4-3 5 2 3 4h4m-7-4-4 6 5 2-2 5M3 20l4-1 2-3',check:'M4 12l5 5L20 6',circle:'M22 12a10 10 0 1 1-20 0 10 10 0 1 1 20 0',play:'M7 4v16l13-8z',star:'M12 2l3 6 7 1-5 5 1 7-6-3-6 3 1-7-5-5 7-1z'}
+function icon(k,n=22){return `<svg aria-hidden="true" width="${n}" height="${n}" viewBox="0 0 24 24" fill="${['star','play'].includes(k)?'currentColor':'none'}" stroke="currentColor" stroke-width="${k==='more'?3.5:1.8}" stroke-linecap="round" stroke-linejoin="round"><path d="${paths[k]}"/></svg>`}
+const art=`<svg aria-hidden="true" viewBox="0 0 218 120" preserveAspectRatio="xMaxYMax slice"><defs><linearGradient id="fade"><stop stop-color="white" stop-opacity="0"/><stop offset=".58" stop-color="white"/></linearGradient><mask id="m"><rect width="220" height="120" fill="url(#fade)"/></mask><path id="pine" d="M0 0l-4 10 2-1-5 9 3-1-5 10h18l-5-10 3 1-5-9 2 1z"/></defs>
+<g mask="url(#m)"><circle cx="155" cy="43" r="29" fill="#ffefd4"/><circle cx="155" cy="43" r="20" fill="#ffbf78"/>
+<path fill="#b9bddb" d="M0 89Q46 81 88 59T150 58Q162 68 193 41L220 32V125H0"/>
+<path fill="#959fce" d="M0 97Q65 44 125 71T220 54V125H0"/>
+<path fill="#707fbb" d="M0 97Q62 69 115 87Q152 90 220 57V125H0"/>
+<path fill="#485993" d="M0 118Q32 86 95 102T220 78V125H0"/>
+<g fill="#384a80"><use href="#pine" transform="translate(193 65) scale(.96)"/><use href="#pine" transform="translate(207 48) scale(1.4)"/><use href="#pine" transform="translate(180 81) scale(.65)"/><path d="M100 123Q186 102 220 75V125"/></g><path d="M85 33q5-1 8 4 2-5 8-6m6-10q3 0 5 3 2-4 6-4" stroke="#48578a" stroke-width="1.6" fill="none"/></g></svg>`
+const esc=s=>String(s).replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('"','&quot;')
+const pad=n=>String(n).padStart(2,'0'),date=d=>new Date(d+'T12:00:00'),key=d=>[d.getFullYear(),pad(d.getMonth()+1),pad(d.getDate())].join('-')
+const add=(d,n)=>{let v=date(d);v.setDate(v.getDate()+n);return key(v)}
+const today=key(new Date()),clock=m=>pad(Math.floor(m/60))+':'+pad(m%60),mins=s=>Number(s.slice(0,2))*60+Number(s.slice(3)),duration=m=>m>=60?Math.floor(m/60)+'时'+(m%60?m%60+'分':''):m+'分钟'
+const storage='timeflow.today.220.preview',units=['次','分钟','次'],colors=['--purple','--blue','--gold','--green']
+function demo(){return {view:0,dark:false,habits:['阅读','喝水','冥想','运动'].map((name,i)=>({id:i+1,name,type:[1,2,0,1][i],goal:[30,8,1,45][i],icon:['book','water','leaf','run'][i],start:add(today,-6),week:false})),
+logs:{[today]:{2:5,3:1}},tasks:[
+['梳理产品设计方案',90,'工作','09:30',true],['读完《深度工作》第三章',45,'阅读','',true,1],['去公园慢跑',45,'运动','17:00',false,4],['取快递',0,'生活',''],['整理会议纪要',30,'工作','08:30'],['晨间阅读',30,'阅读','07:30',false,1],['整理旅行照片',30,'生活',''],['挑选新书',0,'阅读',''],['准备周报',45,'工作','10:00']].map(([name,plan,cat,time,star,h],i)=>({name,plan,cat,time,star,h,id:i+1,day:i===6?'':i===7?add(today,-1):i===8?add(today,1):today,done:i===4||i===5})),
+sessions:[[1,50,0],[5,25,0],[6,30,1]].map(([task,min,h])=>({day:today,task,min,h}))}}
+let data,day=today,expanded=false,undo,timer,positions=[0,0]
+try{data=JSON.parse(localStorage.getItem(storage))}catch{}
+data ||=demo()
+const tasks=()=>data.tasks.filter(t=>t.day===day),habits=()=>data.habits.filter(h=>day>=h.start&&(!h.end||day<h.end)&&(!h.week||date(day).getDay()%6)),task=id=>data.tasks.find(t=>t.id===id),habit=id=>data.habits.find(h=>h.id===id)
+const sum=(a,fn)=>a.reduce((s,x)=>s+(fn(x)||0),0),spent=(id,d=day)=>sum(data.sessions,s=>s.day===d&&s.task===id?s.min:0)
+const value=(id,d=day)=>(data.logs[d]?.[id]||0)+sum(data.sessions,s=>s.day===d&&s.h===id?s.min:0)
+const btn=(title,fn,html,cl='')=>`<button class="${cl}" aria-label="${esc(title)}" onclick="${fn}">${html||esc(title)}</button>`
+const wide=(name,fn,cl='soft')=>btn(name,fn,'','wide '+cl)
+function modal(title,html){panel.innerHTML=`<header><h2 id="title">${esc(title)}</h2>${btn('关闭','sheet.close()',icon('close'))}</header>`+html
+sheet.setAttribute('aria-labelledby','title');if(!sheet.open)sheet.showModal();panel.scrollTop=0;panel.querySelector('[autofocus]')?.focus()}
+sheet.onclick=e=>{if(e.target===sheet)sheet.close()}
+function save(){try{localStorage.setItem(storage,JSON.stringify(data))}catch{notice('仅当前页面保存')}}
+function notice(msg,old){clearTimeout(timer);undo=old;$('#toast').innerHTML=esc(msg)+(old?btn('撤销','revert()'):'');timer=setTimeout(()=>$('#toast').innerHTML='',4200)}
+function revert(){data=undo;render();notice('已撤销')}
+function change(msg,fn){const old=structuredClone(data);fn();sheet.close();render();notice(msg,old)}
+function go(d){sheet.close();day=d;expanded=false;positions=[0,0];render();main.scrollTop=0}
+function view(v){positions[data.view]=main.scrollTop;data.view=v;render();main.scrollTop=positions[v]||(v?$('.sticky').offsetTop:0)}
+function habitTile(h,i){
+const n=value(h.id),ok=n>=h.goal
+return btn(h.name+' '+n+'/'+h.goal+units[h.type],`hit(${h.id})`,`<div class="ring" style="--c:var(${colors[i%4]})"><svg width="52" height="52"><circle cx="26" cy="26" r="23" stroke="currentColor" stroke-opacity=".14" stroke-width="4" fill="none"/><circle cx="26" cy="26" r="23" stroke="currentColor" stroke-linecap="round" stroke-width="4" fill="none" pathLength="100" stroke-dasharray="${Math.min(100,100*n/h.goal)} 100"/></svg>${icon(h.icon)}${ok?'<em>'+icon('check',14)+'</em>':''}</div><b>${esc(h.name)}</b><small>${ok?'已达标':n+'/'+h.goal+(h.type===1?' 分':' 次')}</small>`)}
+function item(t){let n=spent(t.id),id=t.id
+return `<div class="task">${btn(t.done?'重新打开':'标记完成',`toggle(${id})`,icon(t.done?'check':'circle'),'check')}
+${btn(t.name,`edit(${id})`,`<b class="${t.done?'muted':''}">${esc(t.name)}</b> ${t.star?'<span class="star">'+icon('star',14)+'</span>':''}<small>${[t.time,t.cat,t.plan?(n?n+' / ':'')+t.plan+' 分钟':n?duration(n):''].filter(Boolean).join(' · ')}</small>${n&&t.plan&&!t.done?bar(n/t.plan):''}`,'fill')}
+${!t.done&&day===today?btn('专注 '+t.name,`focusPanel(${id})`,icon('play'),'play'):''}</div>`}
+function toggle(id){const t=task(id);change(t.done?'已重新打开':'已完成计划',()=>t.done=!t.done)}
+function bar(v){return `<div class="track"><div style="width:${Math.min(v,1)*100}%"></div></div>`}
+function render(){
+const scroll=$('.scroll')?.scrollTop;document.body.classList.toggle('dark',data.dark);save()
+const a=tasks(),done=a.filter(t=>t.done),open=a.filter(t=>!t.done).sort((x,y)=>!!y.star-!!x.star),hs=habits(),d=date(day),first=add(day,-((d.getDay()+6)%7)),inbox=data.tasks.filter(t=>!t.day)
+const name=day===today?'今天':day===add(today,1)?'明天':day===add(today,-1)?'昨天':'计划'
+main.innerHTML=`<header>${btn('选择日期','calendar()',`<h1>${name}</h1><small>${d.getMonth()+1}月${d.getDate()}日 ${icon('down',14)}</small>`)}
+<div class="group">${btn('收集箱 '+inbox.length,'box()',icon('inbox'))}${btn('更多','menu()',icon('more'))}</div></header>
+<div class="week">${Array.from('一二三四五六日',(s,i)=>{let k=add(first,i);return btn(k,"go('"+k+"')",`<small>${s}</small>${date(k).getDate()}<i class="${data.tasks.some(t=>t.day===k)?'dot':''}"></i>`,day===k?'sel':k===today?'on':'')}).join('')}</div>
+<button class="hero" onclick="review()">${art}<div><b>${day===today?'今日':'当日'}进度</b> ${icon('right',14)}<br><strong>${done.length}</strong> / ${a.length} 项完成<div class="stats">预计 ${duration(sum(a,t=>t.plan))}　投入 ${duration(sum(a,t=>spent(t.id)))}</div></div></button>
+<div class="row section"><h2>每日习惯</h2>${btn('习惯管理','manage()',hs.filter(h=>value(h.id)>=h.goal).length+' / '+hs.length+' 达标 '+icon('right',16))}</div>
+<div class="card habits">${hs.map(habitTile).join('')||btn('＋ 创建习惯','editHabit()')}</div>
+<div class="row section sticky"><h2>${day===today?'今日':'当日'}计划</h2><div class="group" style="gap:8px"><div class="group seg">${['清单','时间轴'].map((s,i)=>btn(s,'view('+i+')',icon(i?'time':'list',16)+s,data.view===i?'active':'')).join('')}</div><button id="plus" aria-label="添加计划" onclick="edit()"></button></div></div>
+${data.view?timeline(a):`<div class="card">${open.map(item).join('')||'<div class="center">'+(done.length?'计划全部完成':btn('＋ 添加第一项计划','edit()'))+'</div>'}</div>
+${done.length?btn('已完成 '+done.length,'expanded=!expanded;render()',icon(expanded?'down':'right',16)+'已完成 '+done.length,'sub'):''}
+<div class="card">${expanded?done.map(item).join(''):''}</div>`}
+${data.tasks.some(t=>t.day===add(day,-1)&&!t.done&&!t.forward)?wide('查看前一天未完成的计划','carry()'):''}
+${wide('查看当日回顾','review()')}`
+$('nav').innerHTML=['今日','专注','出行','我的'].map((s,i)=>btn(s,['go(today)','chooseFocus()','travel()','profile()'][i],'<span>'+icon(['today','focus','travel','me'][i])+'</span>'+s,i?'':'on')).join('')
+$('#plus').innerHTML=icon('plus',24)
+if($('.scroll'))$('.scroll').scrollTop=scroll??630;let x;$('.week').ontouchstart=e=>x=e.touches[0].clientX;$('.week').ontouchend=e=>{let dx=e.changedTouches[0].clientX-x;if(Math.abs(dx)>45)go(add(day,dx<0?7:-7))}
+}
+function calendar(){modal('选择日期',`<input type="date" value="${day}" onchange="if(this.value)go(this.value)"><div class="row">${btn('上一周','go(add(day,-7))')+btn('今天','go(today)','','soft')+btn('下一周','go(add(day,7))')}</div>`)}
+function menu(){modal('今日 · 2.2.0',wide('每日回顾','review()')+wide('管理习惯','manage()')+wide('收集箱','box()')+wide(data.dark?'切换暖纸':'切换暮蓝','theme()')+wide('重置演示数据','resetDemo()','danger'))}
+function theme(){data.dark=!data.dark;render();sheet.close()}
+function resetDemo(){modal('重置演示数据？','仅清除本原型中的修改。'+wide('确认重置','data=demo();go(today);notice("已重置")'.replaceAll('"',"'"),'danger'))}
+function box(){modal('收集箱',data.tasks.filter(t=>!t.day).map(t=>wide(t.name+' · 安排日期','edit('+t.id+')')).join('')||'<p>暂时没有待安排的事</p>');panel.innerHTML+=wide('＋ 暂存一件事',"edit(0,'',true)",'primary')}
+function carry(){modal('前一天未完成',data.tasks.filter(t=>t.day===add(day,-1)&&!t.done&&!t.forward).map(t=>wide(t.name+' · 安排到所选日','forward('+t.id+')')).join(''))}
+function forward(id){let t=task(id);change('已安排到所选日',()=>{t.forward=true;data.tasks.push({...t,id:Date.now(),day,time:'',star:false,forward:false,plan:Math.max(0,t.plan-spent(id,t.day))})})}
+function edit(id=0,time='',inbox=false){
+let t=task(id)||{name:'',cat:'生活',time,day:inbox?'':day,plan:time?60:0}
+modal(id?'编辑计划':'添加计划',`<form id="plan">
+<input aria-label="计划名称" name="title" placeholder="想完成什么？" maxlength="60" required pattern=".*[^ ].*" value="${esc(t.name)}" autofocus>
+<div class="row"><label>日期 · 留空放入收集箱<input type="date" name="date" value="${t.day}" ${spent(id,t.day)?'readonly':''}></label><label>开始时间 · 可选<input type="time" name="time" value="${t.time}"></label></div>
+<div class="row">${!spent(id,t.day)?btn('所选日',"event.preventDefault();this.form.elements.date.value=day")+btn('明天',"event.preventDefault();this.form.elements.date.value=add(today,1)") :''}<button type="button" onclick="this.form.elements.time.value=''">取消排时</button></div>
+<div class="row"><label>预计分钟<input type="number" name="plan" min="0" max="1440" placeholder="不限" value="${t.plan||''}"></label><label>分类<select name="cat">${['工作','学习','阅读','运动','生活'].map(c=>`<option ${c===t.cat?'selected':''}>${c}</option>`).join('')}</select></label></div>
+<label>关联时长习惯<select name="h"><option value="0">不关联</option>${data.habits.filter(h=>h.type===1&&!h.end).map(h=>`<option value="${h.id}" ${t.h===h.id?'selected':''}>${esc(h.name)}</option>`).join('')}</select></label>
+<label><input type="checkbox" name="star" ${t.star?'checked':''}>设为重点（每天最多 3 项）</label>
+<p class="danger" id="err"></p><button class="wide primary">${id?'保存修改':'添加计划'}</button></form>
+${id?`<div class="row">${btn('上移','move('+id+',-1)')+btn('下移','move('+id+',1)')+btn('删除','removeTask('+id+')','','danger')}</div>`:''}`)
+$('#plan').onsubmit=e=>{e.preventDefault();const f=Object.fromEntries(new FormData(e.target)),name=f.title.trim(),plan=+f.plan||(f.time&&f.date?30:0)
+if(!name)return $('#err').textContent='请填写名称'
+if(f.star&&f.date&&data.tasks.filter(x=>x.id!==id&&x.star&&x.day===f.date).length>=3)return $('#err').textContent='每天最多设置三项重点'
+if(f.date&&f.time&&mins(f.time)+plan>1440)return $('#err').textContent='请将时间块安排在当天内'
+change(f.date?'计划已保存':'已放入收集箱',()=>{Object.assign(t,{name,id:id||Date.now(),plan,cat:f.cat,h:+f.h,time:f.date?f.time:'',day:f.date,star:!!f.star});if(!id)data.tasks.unshift(t)})}}
+function move(id,dir){let t=task(id),a=tasks().filter(x=>!!x.star===!!t.star&&!!x.done===!!t.done),other=a[a.indexOf(t)+dir];if(!other)return $('#err').textContent='已经到达同组边界';change('已调整顺序',()=>{let b=data.tasks,i=b.indexOf(t),j=b.indexOf(other);b[i]=other;b[j]=t})}
+function removeTask(id){change('已删除，保留专注记录',()=>data.tasks=data.tasks.filter(t=>t.id!==id))}
+function timeline(a){
+let blocks=a.filter(t=>t.time).sort((a,b)=>mins(a.time)-mins(b.time)),free=a.filter(t=>!t.time)
+const now=new Date(),m=now.getHours()*60+now.getMinutes()
+return `<div class="card pad"><b>未安排时间 · ${free.length}</b><div class="wrap">${free.map(t=>btn(t.name,'edit('+t.id+')','','soft')).join('')}</div><small>点空白处添加，拖动左侧把手调整时间。未填时长默认 30 分钟。</small><div class="row">${btn('早晨',"scrollHour(7)")+btn('现在',"scrollHour(new Date().getHours())")+btn('晚上',"scrollHour(18)")}</div></div>
+<div class="scroll"><div class="timeline">${Array.from({length:24},(_,i)=>`<button class="hour" onclick="edit(0,clock(${i*60}+Math.floor(event.offsetY/22.5)*15))">${pad(i)}:00</button>`).join('')}
+${blocks.map(t=>{let start=mins(t.time),over=blocks.filter(x=>mins(x.time)<start+t.plan&&mins(x.time)+x.plan>start),w=100/over.length
+return `<button class="block" style="top:${start*1.5}px;height:${Math.max(22,t.plan*1.5-2)}px;left:calc(48px + (100% - 48px)*${over.indexOf(t)/over.length});width:calc((100% - 48px)*${w/100})" onclick="edit(${t.id})"><span class="grip" onpointerdown="drag(event,${t.id})">⠿</span><span>${t.done?'✓ ':''}${esc(t.name)}　${t.time} – ${clock(start+t.plan)}</span></button>`}).join('')}
+${day===today?`<div class="now" style="top:${m*1.5}px"></div>`:''}</div></div>`}
+function scrollHour(h){$('.scroll').scrollTop=h*90;main.scrollTop=$('.scroll').offsetTop-58}
+function drag(e,id){let el=e.currentTarget,t=task(id),start=mins(t.time),n=start;el.setPointerCapture(e.pointerId)
+el.onpointermove=p=>{n=Math.max(0,Math.min(1440-t.plan,start+15*Math.round((p.clientY-e.clientY)/22.5)));el.parentNode.style.top=n*1.5+'px'}
+el.onpointercancel=()=>render();el.onpointerup=()=>{if(n!==start){el.onclick=p=>p.stopPropagation();change('已移到 '+clock(n),()=>t.time=clock(n))}}}
+function manage(){modal('习惯管理',data.habits.filter(h=>!h.end).map(h=>wide(h.name+' · '+(h.week?'工作日':'每天')+h.goal+units[h.type],'detail('+h.id+')')).join('')+wide('＋ 新建习惯','editHabit()','primary'))}
+function editHabit(){modal('新建习惯',`<form id="newH"><input required maxlength="12" placeholder="习惯名称" aria-label="习惯名称" autofocus><label>目标类型<select onchange="this.form.querySelector('[type=number]').disabled=this.value==='0'"><option value="0">一次完成</option><option value="1">累计时长（分钟）</option><option value="2">累计次数</option></select></label><label>每日目标<input disabled type="number" min="1" max="999" value="1" required></label><label><input type="checkbox">仅周一至周五</label><button class="primary wide">从所选日开始</button></form>`)
+$('#newH').onsubmit=e=>{e.preventDefault();let [title,type,goal,week]=e.target.elements;if(!title.value.trim())return title.focus()
+change('已创建习惯',()=>data.habits.push({id:Date.now(),name:title.value.trim(),type:+type.value,goal:+type.value?+goal.value:1,week:week.checked,icon:['leaf','book','water'][type.value],start:day}))}}
+function detail(id){let h=habit(id)
+modal(h.name,`<div class="center"><strong>${value(id)} / ${h.goal} ${units[h.type]}</strong><p>截至所选日的近七天</p></div><div class="week">${Array.from({length:7},(_,i)=>{let d=add(day,i-6);return `<div><small>${date(d).getDate()}日</small><br>${value(id,d)>=h.goal?'✓':value(id,d)||'–'}</div>`}).join('')}</div>`+
+(habits().includes(h)&&day<=today?wide('手动记录','recordHabit('+id+')'):'')+wide('从所选日归档','archive('+id+')','danger'))}
+function archive(id){change('已归档习惯',()=>habit(id).end=day)}
+function recordHabit(id){let h=habit(id);modal('手动记录 · '+h.name,`<label>本日手动记录（${units[h.type]}），不含专注<input type="number" id="amount" min="0" required max="${h.type?999:1}" value="${data.logs[day]?.[id]||0}"></label>`+wide('保存','logHabit('+id+')','primary'))}
+function logHabit(id){let input=$('#amount');if(input&&!input.reportValidity())return;change('已记录习惯',()=>{data.logs[day]??={};data.logs[day][id]=input?+input.value:value(id)+1})}
+function hit(id){let h=habit(id);if(day>today||value(id)>=h.goal)return detail(id)
+if(h.type!==1)return logHabit(id)
+if(day!==today)return recordHabit(id)
+let t=tasks().find(t=>!t.done&&t.h===id)
+focusPanel(t?.id||0,id)}
+function chooseFocus(){modal('开始专注',wide('自由专注','focusPanel()','primary')+data.tasks.filter(t=>t.day===today&&!t.done).map(t=>wide(t.name,'focusPanel('+t.id+')')).join(''))}
+function focusPanel(id=0,h=0){
+let t=task(id);h=h||t?.h||0;let linked=habit(h);if(linked&&(linked.end<=today||linked.start>today||linked.week&&date(today).getDay()%6===0))h=0
+modal(t?.name||linked?.name||'自由专注',`<div class="center"><div style="margin:auto;width:186px;aspect-ratio:1;border:6px solid var(--t);border-top-color:var(--p);border-radius:50%;display:grid;place-items:center;font-size:40px" id="dial">25:00</div><p>${h?'同步习惯 · '+esc(linked.name):''}</p></div>
+<label>本轮分钟数<input type="number" min="2" max="120" id="minutes" value="25" required oninput="$('#dial').textContent=pad(this.value)+':00'"></label>
+<small>原型会直接模拟本轮结束，便于体验进度变化。</small>
+${t?'<label><input id="mark" type="checkbox">同时完成这项计划</label>':''}`+wide('模拟专注并保存',`finish(${id},${h})`,'primary')+(h?wide('仅手动记录习惯','recordHabit('+h+')'):''))
+}
+function finish(taskId,h){let input=$('#minutes');if(!input.reportValidity())return;change('已计入今天的专注',()=>{data.sessions.push({day:today,task:taskId,h,min:+input.value});if($('#mark')?.checked)task(taskId).done=true})}
+function profile(){modal('我的',`<div class="card pad"><small>近七天专注</small><p><strong>${duration(sum(data.sessions,s=>s.day>=add(today,-6)?s.min:0))}</strong></p></div>`+wide('数据统计','stats()')+wide('时间回顾','review()')+wide('习惯管理','manage()')+wide('外观与演示设置','menu()'))}
+function stats(){modal('数据统计 · 近七天',Array.from({length:7},(_,i)=>{let d=add(today,i-6),m=sum(data.sessions,s=>s.day===d?s.min:0);return btn(d,"go('"+d+"');review()",`${d}　${duration(m)} ${icon('right',16)}`,'wide soft')}).join(''))}
+function review(){let a=tasks(),n=sum(a,t=>spent(t.id)),total=sum(data.sessions,s=>s.day===day?s.min:0)
+modal('时间回顾 · '+day,`<div class="pad"><strong>${duration(total)}</strong> 专注<p>计划内 ${duration(n)}　计划外 ${duration(total-n)}</p><p>完成 ${a.filter(t=>t.done).length} / ${a.length} 项</p></div><h2>实际投入 / 预计</h2>${a.map(t=>`<div class="pad"><div class="row"><div style="overflow-wrap:anywhere">${esc(t.name)}${t.forward?' · 已顺延':''}</div><small>${spent(t.id)} / ${t.plan||'–'} 分</small></div>${t.plan?bar(spent(t.id)/t.plan):''}</div>`).join('')}`+wide('安排下一天','go(add(day,1))','primary'))}
+function travel(){modal('出行','<p class="pad">此处保留原有出行入口，今日页原型不使用定位或记录行程。</p>'+wide('返回今日','go(today)'))}
+render()
+</script></html>

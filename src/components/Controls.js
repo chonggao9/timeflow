@@ -2,9 +2,10 @@ import React, { useRef, useState } from 'react';
 import Animated, { useAnimatedStyle, useSharedValue, withTiming } from 'react-native-reanimated';
 import { Ionicons } from '@expo/vector-icons';
 import { useI18n } from '../i18n/LanguageContext';
-import usePresence from './usePresence';
+import usePresence, { exitTouchProps } from './usePresence';
+import TouchModal from './TouchModal';
 import {
-  ActivityIndicator, KeyboardAvoidingView, Modal, Platform, Pressable, ScrollView,
+  ActivityIndicator, KeyboardAvoidingView, Platform, Pressable, ScrollView,
   StyleSheet, Text, TextInput, View,
 } from 'react-native';
 import { useTheme } from '../theme/ThemeContext';
@@ -119,7 +120,7 @@ export function Dialog({ visible, onClose, children, sheet = false, busy = false
   }
   const Panel = sheet ? Sheet : Animated.View;
   return (
-    <Modal visible={present} transparent animationType={'none'}
+    <TouchModal visible={present} transparent animationType={'none'}
       onRequestClose={() => { if (visible && !busy) onClose(); }}>
       <KeyboardAvoidingView behavior={Platform.OS === 'ios' ? 'padding' : undefined}
         importantForAccessibility={visible ? 'auto' : 'no-hide-descendants'}
@@ -133,7 +134,8 @@ export function Dialog({ visible, onClose, children, sheet = false, busy = false
           </ScrollView>
         </Panel>
       </KeyboardAvoidingView>
-    </Modal>
+      {!visible && <View style={StyleSheet.absoluteFill} {...exitTouchProps} />}
+    </TouchModal>
   );
 }
 

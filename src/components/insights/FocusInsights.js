@@ -130,6 +130,7 @@ export default function FocusInsights({
         [t('insights.longestSession'), formatShortDuration(metrics.maxSessionSec), '', 'timer-outline'],
       ]} />
 
+      {!!metrics.countUpCount && <Text style={{color:colors.textSecondary}}>{t('today_up')} × {metrics.countUpCount}</Text>}
       {!hasData && emptyState}
       {hasData && (
         <>

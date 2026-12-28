@@ -55,15 +55,22 @@ export default function TravelScreen() {
   const activeTripId = trips.find((trip) => trip.isActive)?.id ?? null;
   const commonPlaces = useMemo(() => getTimeContextPlaceOptions(history.records, 6, loadedAt), [history.records, loadedAt]);
 
-  // 弹窗与抽屉状态
-  const [renameTripTarget, setRenameTripTarget] = useState(/** @type {any} */ (null));
-  const [renameTarget, setRenameTarget] = useState(/** @type {any} */ (null));
-  const [backfill, setBackfill] = useState(/** @type {{id: string, mode: string, timestamp?: number, tripId?: string} | null} */ (null));
-  const openBackfill = data => setBackfill({ ...data, id: makeRecordId() });
-  const [segmentTarget, setSegmentTarget] = useState(/** @type {any} */ (null));
+  // 同级弹层与抽屉统一互斥，保留打卡点编辑 → 结束确认的父子层级。
+  const [overlay, setOverlay] = useState(/** @type {any} */ (null));
+  const openOverlay = (kind, data) => setOverlay(current => current ?? { kind, data });
+  const closeOverlay = kind => setOverlay(current => current?.kind === kind ? null : current);
+  const renameTripTarget = overlay?.kind === 'renameTrip' ? overlay.data : null;
+  const renameTarget = overlay?.kind === 'renamePoint' ? overlay.data : null;
+  const backfill = overlay?.kind === 'backfill' ? overlay.data : null;
+  const openBackfill = data => openOverlay('backfill', { ...data, id: makeRecordId() });
+  const segmentTarget = overlay?.kind === 'segment' ? overlay.data : null;
   const [routesOpen, setRoutesOpen] = useState(false);
-  const [mapTrip, setMapTrip] = useState(/** @type {any} */ (null));
-  const [receiptTrip, setReceiptTrip] = useState(/** @type {any} */ (null));
+  const mapTrip = overlay?.kind === 'map' ? overlay.data : null;
+  const receiptTrip = overlay?.kind === 'receipt' ? overlay.data : null;
+  const endingTrip = overlay?.kind === 'endTrip' ? overlay.tripId
+    : overlay?.kind === 'renamePoint' ? overlay.endingTrip : null;
+  const modesOpen = overlay?.kind === 'modes';
+  const routeOverlay = overlay?.kind === 'routes' || overlay?.kind === 'adjusting' ? overlay.kind : null;
 
   // 出行打卡与定位 Hook
   const {
@@ -125,7 +132,7 @@ export default function TravelScreen() {
     if (changedTime) dismissUndo();
     notifyDataChanged();
     if (locStatus === 'no-address' && data.locationName) clearLocation(data.id);
-    setRenameTarget(null);
+    closeOverlay('renamePoint');
     if (changedTime) await reconcileTripReminder();
     await loadToday(true);
   };
@@ -147,7 +154,7 @@ export default function TravelScreen() {
     dismissUndo();
     reconcileTripReminder();
     clearLocation(id);
-    setRenameTarget(null);
+    closeOverlay('renamePoint');
     await loadToday(true);
   };
 
@@ -161,7 +168,7 @@ export default function TravelScreen() {
   // ---- 行程重命名 ----
   const handleSaveTripName = async (tripId, name) => {
     if (!await saveChange(() => updateTripName(tripId, name))) return;
-    setRenameTripTarget(null);
+    closeOverlay('renameTrip');
     await loadToday(true);
   };
 
@@ -174,7 +181,7 @@ export default function TravelScreen() {
       locationName: data.locationName,
       lat: null, lng: null, mode: data.mode,
     }))) return;
-    setBackfill(null);
+    closeOverlay('backfill');
     reconcileTripReminder();
     Vibration.vibrate(25);
     await loadToday(true);
@@ -184,7 +191,7 @@ export default function TravelScreen() {
   const handleConfirmSegmentMode = async (newMode) => {
     if (!segmentTarget) return;
     if (!await saveChange(() => updateRecord(segmentTarget.id, { mode: newMode }))) return;
-    setSegmentTarget(null);
+    closeOverlay('segment');
     await loadToday(true);
   };
 
@@ -202,12 +209,22 @@ export default function TravelScreen() {
 
   const activeStops = tripGroups.find(group => group.tripId === activeTripId)?.records;
   const lastStop = activeStops?.[activeStops.length - 1];
-  const [endingTrip, setEndingTrip] = useState(null);
   const confirmEndTrip = () => {
-    if (lastStop && !savingPoint.current && !loading && !blocked && !success) setEndingTrip(activeTripId);
+    if (!lastStop || savingPoint.current || loading || blocked || success) return;
+    setOverlay(current => {
+      if (!current) return { kind: 'endTrip', tripId: activeTripId };
+      if (current.kind === 'renamePoint' && !current.endingTrip) return { ...current, endingTrip: activeTripId };
+      return current;
+    });
   };
+  const closeEndTrip = () => setOverlay(current => {
+    if (!current) return null;
+    if (current.kind === 'endTrip') return null;
+    if (current.kind === 'renamePoint' && current.endingTrip) return { ...current, endingTrip: null };
+    return current;
+  });
   useEffect(() => {
-    if (!focused || endingTrip !== activeTripId || !lastStop) setEndingTrip(null);
+    if (endingTrip && (!focused || endingTrip !== activeTripId || !lastStop)) closeEndTrip();
   }, [focused, endingTrip, activeTripId, lastStop]);
 
   const travelDurationSec = useMemo(() => travelSeconds(tripGroups), [tripGroups]);
@@ -215,7 +232,9 @@ export default function TravelScreen() {
   return (
     <Scene style={styles.screen}>
       <TravelScene
-        covered={!!(routesOpen || mapTrip || receiptTrip || backfill || renameTarget || renameTripTarget || endingTrip || segmentTarget)}
+        covered={!!(routesOpen || overlay)}
+        modesOpen={focused && modesOpen}
+        onModesChange={open => open ? openOverlay('modes') : closeOverlay('modes')}
         tip={tipsEnabled && !history.hasRecords && <FirstUseTip task="travel" />}
         tripGroups={tripGroups}
         travelCount={travelCount}
@@ -223,6 +242,9 @@ export default function TravelScreen() {
         mode={guide?.mode || mode}
         guide={guide}
         routeRow={(!activeTripId || guide) && <RouteRow onCover={setRoutesOpen} guide={guide} recent={recentRoute}
+          openOverlay={focused ? routeOverlay : null}
+          onRequestOpen={kind => openOverlay(kind)}
+          onRequestClose={closeOverlay}
           disabled={blocked || loading || !!success} places={commonPlaces} refresh={loadToday}
           onStart={route => handleCheckIn(false, route)} onTemporary={() => handleCheckIn(false, null, true)}
           onTarget={index => changeTarget(index)} />}
@@ -240,12 +262,12 @@ export default function TravelScreen() {
         onCheckinPress={handleCheckinPress}
         onCheckinLongPress={handleCheckinLongPress}
         onOpenBackfill={() => openBackfill({ mode })}
-        onRenamePoint={setRenameTarget}
-        onShowMap={setMapTrip}
-        onShowReceipt={setReceiptTrip}
-        onChangeSegmentMode={setSegmentTarget}
+        onRenamePoint={target => openOverlay('renamePoint', target)}
+        onShowMap={trip => openOverlay('map', trip)}
+        onShowReceipt={trip => openOverlay('receipt', trip)}
+        onChangeSegmentMode={target => openOverlay('segment', target)}
         onEndTrip={confirmEndTrip}
-        onRenameTrip={setRenameTripTarget}
+        onRenameTrip={trip => openOverlay('renameTrip', trip)}
         onAddStopBetween={openBackfill}
         onQuickName={handleQuickName}
       >
@@ -278,7 +300,7 @@ export default function TravelScreen() {
       {backfill && (
         <BackfillModal
           visible={focused}
-          onClose={() => setBackfill(null)}
+          onClose={() => closeOverlay('backfill')}
           onSave={handleSaveBackfill}
           commonPlaces={commonPlaces}
           initial={backfill}
@@ -294,11 +316,11 @@ export default function TravelScreen() {
         onSave={handleSavePointEdit}
         onDelete={handleDeletePoint}
         onEndTrip={confirmEndTrip}
-        onClose={() => setRenameTarget(null)}
+        onClose={() => closeOverlay('renamePoint')}
       />
 
       <Dialog visible={focused && !!endingTrip && endingTrip === activeTripId && !!lastStop}
-        busy={loading} onClose={() => setEndingTrip(null)}>
+        busy={loading} onClose={closeEndTrip}>
         {lastStop && endingTrip && <>
           <Text accessibilityRole="header" style={{ color: colors.textPrimary, fontSize: 19, fontWeight: '700' }}>
             {t('trip.endConfirmTitle')}
@@ -314,10 +336,9 @@ export default function TravelScreen() {
           </View>
           <Text style={{ color: colors.textSecondary, fontSize: 14 }}>{t('trip.endConfirmBody')}</Text>
           <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 10 }}>
-            <Btn variant="secondary" label={t('common.cancel')} disabled={loading} onPress={() => setEndingTrip(null)} />
+            <Btn variant="secondary" label={t('common.cancel')} disabled={loading} onPress={closeEndTrip} />
             <Btn label={t('trip.end')} loading={loading} onPress={() => handleDirectEndTrip(endingTrip, () => {
-              setEndingTrip(null);
-              setRenameTarget(null);
+              setOverlay(null);
             })} />
           </View>
         </>}
@@ -328,7 +349,7 @@ export default function TravelScreen() {
         visible={focused && !!segmentTarget}
         currentMode={segmentTarget?.mode || 'walk'}
         onSelectMode={handleConfirmSegmentMode}
-        onClose={() => setSegmentTarget(null)}
+        onClose={() => closeOverlay('segment')}
       />
 
       {/* 行程命名弹窗 */}
@@ -336,7 +357,7 @@ export default function TravelScreen() {
         visible={focused && !!renameTripTarget}
         trip={renameTripTarget}
         onSave={handleSaveTripName}
-        onClose={() => setRenameTripTarget(null)}
+        onClose={() => closeOverlay('renameTrip')}
       />
 
       {/* 轨迹地图模态框 */}
@@ -344,7 +365,7 @@ export default function TravelScreen() {
         <RouteMapScreen
           visible={focused && !!mapTrip}
           tripRecords={mapTrip?.records || []}
-          onClose={() => setMapTrip(null)}
+          onClose={() => closeOverlay('map')}
         />
       )}
 
@@ -353,7 +374,7 @@ export default function TravelScreen() {
         <TripReceiptModal
           visible={focused && !!receiptTrip}
           trip={receiptTrip}
-          onClose={() => setReceiptTrip(null)}
+          onClose={() => closeOverlay('receipt')}
         />
       )}
     </Scene>

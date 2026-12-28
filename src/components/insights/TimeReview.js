@@ -17,13 +17,16 @@ import RangeChip from './RangeChip';
 import { useTheme } from '../../theme/ThemeContext';
 import { useI18n } from '../../i18n/LanguageContext';
 import { getCurrentTripId } from '../../storage/store';
+import { habitTarget, habitLogs } from '../../utils/habits';
+import { dayKey } from '../../utils/planner';
+import { progressLabel, quantity, habitSources } from '../habits/Parts';
 import { buildReview } from '../../utils/timeReview';
 import { addDays, formatLocalTime, dayStart } from '../../utils/dateUtils';
 import { formatTripDuration, isPlaceholderName } from '../../utils/stats';
 import { getCategoryMeta, normalizeCategory } from '../../utils/focusCategories';
 import { isUnnamedFocus } from '../../utils/focusRules';
 
-export default function TimeReview({ initialPeriod, now, status, refresh, records, focusSessions, onClose, onNavigate, onTrip }) {
+export default function TimeReview({ initialPeriod, initialDate = null, now, status, refresh, records, focusSessions, plans = [], onClose, onNavigate, onTrip }) {
   const page = usePage(true, onClose);
   const { colors, reduced } = useTheme();
   const { t, lang, formatDate } = useI18n();
@@ -33,7 +36,7 @@ export default function TimeReview({ initialPeriod, now, status, refresh, record
   const [period, setPeriod] = useState(initialPeriod);
   const calendarCache = useRef(null);
   const [calendar, setCalendar] = useState(false);
-  const [anchor, setAnchor] = useState(null);
+  const [anchor, setAnchor] = useState(initialDate);
   const [origin, setOrigin] = useState(null);
   const [chart, setChart] = useState(null);
   const [requestedFilter, setFilter] = useState(null);
@@ -49,7 +52,6 @@ export default function TimeReview({ initialPeriod, now, status, refresh, record
   const date = Math.min(anchor ?? now, now);
 
   useEffect(() => {
-    refresh();
     const timer = setInterval(refresh, 60000);
     return () => clearInterval(timer);
   }, [refresh]);
@@ -67,6 +69,15 @@ export default function TimeReview({ initialPeriod, now, status, refresh, record
   const report = useMemo(() => buildReview({ records, focusSessions }, date, period, now, chart, activeId),
     [records, focusSessions, date, period, now, chart, activeId]);
   const { start, end, current, sessions, trips, days, metric, totals, peaks, longest, delta, insight } = report;
+  const day = dayKey(start);
+  const daily = useMemo(() => {
+    if (week) return [];
+    const log = habitLogs(plans.filter(r => r.day === day || r.kind === 'link'), sessions);
+    return plans.filter(h => h.kind === 'habit').map(h => {
+      const entry = log.get(h.id)?.get(day);
+      return { h, entry, amount: entry?.amount || 0, goal: habitTarget(h, day) };
+    }).filter(row => row.goal || row.amount);
+  }, [plans, sessions, day, week]);
   const periods = useIndicator(period);
   const metrics = useIndicator(metric);
   const { dateStyle, contentStyle } = useContentTransition(start, period);
@@ -113,7 +124,7 @@ export default function TimeReview({ initialPeriod, now, status, refresh, record
     setFilter(null);
     setCompare(restore?.compare ?? false);
   }
-  const previous = !filter && report.canGoBack ? () => change(period, addDays(date, week ? -7 : -1)) : null;
+  const previous = !filter && (report.canGoBack || (!week && plans.some(h => h.kind === 'habit' && h.day < day))) ? () => change(period, addDays(date, week ? -7 : -1)) : null;
   const next = !filter && !current ? () => change(period, Math.min(now, addDays(date, week ? 7 : 1))) : null;
   const swipe = useReviewSwipe(width, reduced, previous, next);
   function back() {
@@ -359,7 +370,7 @@ export default function TimeReview({ initialPeriod, now, status, refresh, record
         trip.count > 1 && t('review_lastPoint', { time: formatLocalTime(trip.endTs) }),
         trip.tripId === activeId && t('home.tripOngoing'),
       ].filter(Boolean).join(' · ') : categoryName(session.category) + ' · ' +
-        t(session.partial ? 'insights_partial' : 'review_ended');
+        t(session.countUp ? 'today_up' : session.partial ? 'insights_partial' : 'review_ended');
       const last = index === rows.length - 1;
       return (
         <TimelineEvent elapsed={elapsed} index={index} last={last} clock={clock}
@@ -382,7 +393,7 @@ export default function TimeReview({ initialPeriod, now, status, refresh, record
         <Text style={sub}>{week ? formatDate(new Date(time)) + ' · ' : ''}{formatLocalTime(time)}
           {trip && trip.count > 1 ? ' – ' + endDate + formatLocalTime(trip.endTs) : ''}
           {trip && trip.tripId === activeId ? ' · ' + t('home.tripOngoing') : ''}
-          {session?.partial ? ' · ' + t('insights_partial') : ''}</Text>
+          {session?.countUp ? ' · ' + t('today_up') : session?.partial ? ' · ' + t('insights_partial') : ''}</Text>
         <View style={s.row}>
           <Text style={[s.bold, { flexShrink: 1, color: tint(trip ? 'travel' : 'focus') }]}>
             {trip ? tripLabel(trip) + ' ›' : task}
@@ -417,7 +428,17 @@ export default function TimeReview({ initialPeriod, now, status, refresh, record
         {!current && !filter && button(t(week ? 'insights.rangeWeek' : 'insights.rangeToday'), () => change(period, null))}
       </View>
       <Animated.View style={[s.gap, contentStyle, swipe.style]}>
-        {report.empty ? <View style={card} {...swipe.handlers}>
+        {!filter && daily.length > 0 && <View style={card} {...swipe.handlers}>
+          <Text style={[s.title, ink]}>{t('today_habits')}  {daily.filter(row => row.goal && row.amount >= row.goal).length} / {daily.filter(row => row.goal).length}</Text>
+          {daily.map(({h, amount, goal, entry}) => <View key={h.id} style={s.row}>
+            <View style={{flex: 1}}>
+              <Text style={ink}>{goal && amount >= goal ? '✓  ' : ''}{h.name}</Text>
+              {!!entry && <Text style={sub}>{habitSources(h, entry, t)}</Text>}
+            </View>
+            <Text style={sub}>{goal ? progressLabel(h, amount, goal, t) : quantity(h, amount, t)}</Text>
+          </View>)}
+        </View>}
+        {report.empty ? daily.length ? null : <View style={card} {...swipe.handlers}>
           <Text style={[s.title, ink]}>{t('review_empty')}</Text>
           {button(t('tab_focus'), () => onNavigate('Home'))}
           {button(t('tab_travel'), () => onNavigate('Travel'))}
@@ -475,7 +496,7 @@ export default function TimeReview({ initialPeriod, now, status, refresh, record
           </View>
         ) : <ActivityIndicator color={colors.primary} />}
         <Dialog visible={calendar} sheet onClose={() => setCalendar(false)}>
-          {calendar && <ReviewCalendar cache={calendarCache} date={date} now={now} week={week} records={records} sessions={focusSessions}
+          {calendar && <ReviewCalendar plans={week ? undefined : plans} cache={calendarCache} date={date} now={now} week={week} records={records} sessions={focusSessions}
             onClose={() => setCalendar(false)} onPick={value => {
               setCalendar(false);
               change(period, value);

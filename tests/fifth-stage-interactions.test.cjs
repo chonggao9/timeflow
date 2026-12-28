@@ -74,7 +74,7 @@ test('输入框聚焦、错误优先和清空后焦点，密码、禁用、空�
   const calls = [];
   let focused = false;
   const { Field } = loadWithAdapters('src/components/Controls.js', {
-    ...base, './Surface': { Touch: 'button' }, './usePresence': {},
+    ...base, './Surface': { Touch: 'button' }, './usePresence': {}, './TouchModal':'modal',
     react: { useState: () => [focused, x => { focused = x; }],
       useRef: () => ({ current: { focus: () => calls.push('focus') } }) },
   });

@@ -194,7 +194,7 @@ function controls(file, dark = false, window = { width: 375, fontScale: 1 }) {
   const colors = createThemeColors(dark);
   const modules = {
     react: { ...require('react'), useRef: current => ({ current }), useState: x => [x, () => {}], useLayoutEffect() {} },
-    './usePresence': visible => ({ present: visible, progress: { value: 1 } }),
+    './usePresence': visible => ({ present: visible, progress: { value: 1 } }), './TouchModal':'Modal',
     'react-native': {
       useWindowDimensions: () => window,
       StyleSheet: { create: styles => styles }, Platform: { OS: 'android' },
@@ -274,7 +274,9 @@ test('text fields preserve native editing options and modal back respects busy s
       const modal = Dialog({ sheet, busy, visible: true, onClose: () => closed++ });
       modal.props.onRequestClose();
       assert.equal(closed, busy ? 0 : 1);
-      const [mask, panel] = modal.props.children.props.children;
+      const [content, guard] = modal.props.children;
+      assert.ok(!guard);
+      const [mask, panel] = content.props.children;
       assert.equal(mask.props.disabled, busy);
       assert.equal(mask.props.accessible, false);
       assert.equal(panel.props.children.type, 'ScrollView');

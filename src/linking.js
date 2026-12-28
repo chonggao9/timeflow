@@ -8,14 +8,16 @@ let handledId;
 
 function consumeNotification(response) {
   const request = response?.notification?.request;
-  if (!request || !request.identifier || request.identifier === handledId) return null;
+  if (!request?.identifier) return null;
+  const eventId = request.identifier + ':' + response.notification.date;
+  if (eventId === handledId) return null;
   const channel = request.trigger?.channelId;
   let destination = request.content?.data?.destination;
   // 已排期的旧版通知没有 destination。
   if (!destination && channel === TRIP_REMINDER_CHANNEL_ID) destination = 'checkin';
   if (!destination && [CHANNEL_ID, CHANNEL_SOUND, CHANNEL_VIBRATE, CHANNEL_SILENT].includes(channel)) destination = 'focus';
-  if (destination !== 'focus' && destination !== 'checkin') return null;
-  handledId = request.identifier;
+  if (destination !== 'focus' && destination !== 'checkin' && destination !== 'habits') return null;
+  handledId = eventId;
   Notifications.clearLastNotificationResponse();
   return prefix + destination;
 }
@@ -37,6 +39,7 @@ export const linking = {
   },
   getStateFromPath(path) {
     const [target, query] = String(path || '').replace(/^\/+/, '').split('?');
+    if (target === 'habits') return { routes: [{ name: 'Today', params: { manage: true } }] };
     const travel = target === 'checkin' || target === 'travel' ||
       (target === 'Home' && new URLSearchParams(query).get('scene') === 'travel');
     return { routes: [{ name: travel ? 'Travel' : 'Home' }] };

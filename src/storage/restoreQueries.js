@@ -1,4 +1,6 @@
 // @ts-check
+import { validPlans } from '../utils/planner.js';
+import { readPlans } from './planQueries.js';
 import { focusValues } from './focusQueries.js';
 // @ts-check
 import { refreshTripBounds } from './travelQueries.js';
@@ -10,7 +12,7 @@ import { refreshTripBounds } from './travelQueries.js';
  * @returns {Promise<import('../types').BackupPreview['tables']>}
  */
 export async function countRestoreImpact(db, data) {
-  /** @param {'trips'|'records'|'focus_sessions'|'route_templates'} table @param {{id:string}[]} rows */
+  /** @param {'trips'|'records'|'focus_sessions'|'route_templates'|'plans'} table @param {{id:string}[]} rows */
   async function impact(table, rows) {
     const ids = [...new Set(rows.map(row => row.id))];
     const { total } = await db.getFirstAsync(`SELECT COUNT(*) AS total FROM ${table}`);
@@ -23,7 +25,12 @@ export async function countRestoreImpact(db, data) {
     }
     return { removed: total - shared, added: ids.length - shared, shared };
   }
+  async function planImpact() {
+    const plans = await impact('plans',data.plans || []);
+    return data.plans || plans.removed ? {plans} : {};
+  }
   return {
+    ...await planImpact(),
     ...(data.routes ? { routes: await impact('route_templates', data.routes) } : {}),
     records: await impact('records', data.records),
     trips: await impact('trips', data.trips),
@@ -74,7 +81,22 @@ export async function insertPayloadRows(db, payload, merge, batch) {
       }
     }
     const batchSize = batch ? 100 : 1;
+    const existing = new Set();
+    if (merge && payload.plans) {
+      for (const row of payload.plans) {
+        if (row.kind === 'link' && await db.getFirstAsync('SELECT id FROM focus_sessions WHERE id=?',row.focusId ?? null)) existing.add(row.id);
+      }
+    }
     await insertRows(db, payload, insert, batchSize, merge);
+    for (const row of payload.plans || []) {
+      if (existing.has(row.id)) continue;
+      await insert('INSERT INTO plans(id,body,focus_id) VALUES(?,?,?)',[row.id,JSON.stringify(row),row.kind === 'link' ? row.focusId : null]);
+    }
+    if (merge && payload.plans?.length) {
+      const combined = await readPlans(db);
+      const sessions = await db.getAllAsync('SELECT focus_id AS id FROM plans WHERE focus_id IS NOT NULL');
+      if (!validPlans(combined,sessions)) throw new Error('PLAN_CONFLICT');
+    }
   } finally {
     await Promise.all([...statements.values()].map(statement => statement.finalizeAsync()));
   }

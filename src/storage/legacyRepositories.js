@@ -1,4 +1,5 @@
 // @ts-check
+import { readPlans, saveLinked } from './planQueries.js';
 // 仅供分阶段回退。保留原有调用顺序，放量验收后按业务逐项移除。
 import { readGuide, readRoutes, writeGuide } from './routeState.js';
 import { countRestoreImpact, insertPayloadRows, readBackupRevision } from './restoreQueries.js';
@@ -33,6 +34,7 @@ export function legacyFocus({ getDb, runWrite, withWriteTransaction, withIsolate
    * @returns {Promise<void>}
    */
   async function saveFocusSession(record) {
+    if (record.taskId || record.habitId || record.countUp) return withWriteTransaction(db => saveLinked(db,record));
     await runWrite(
       'INSERT INTO focus_sessions (id, timestamp, goal_name, duration, category, note, partial) VALUES (?, ?, ?, ?, ?, ?, ?) ON CONFLICT(id) DO NOTHING',
       record.id, record.timestamp, record.goalName ?? null, record.duration ?? 0, record.category ?? null, record.note ?? null, record.partial ? 1 : 0
@@ -193,7 +195,7 @@ export function legacySnapshot({ getDb, withIsolatedTransaction }) {
       SELECT (SELECT COUNT(*) FROM records) AS records,
              (SELECT COUNT(*) FROM focus_sessions) AS focus,
              (SELECT COUNT(*) FROM trips) AS trips
-             ${includeRoutes ? ", (SELECT COUNT(*) FROM route_templates) AS routes" : ""}
+             ${includeRoutes ? ", (SELECT COUNT(*) FROM route_templates) AS routes, (SELECT COUNT(*) FROM plans) AS plans" : ""}
     `);
   }
 
@@ -255,7 +257,7 @@ export function legacyBackup({ getDb, withIsolatedTransaction, withWriteTransact
   function readBackupTables() {
     return withIsolatedTransaction('read', async (db) => ({
       revision: await readBackupRevision(db),
-      routes: await readRoutes(db), guidance: await readGuide(db),
+      plans: await readPlans(db), routes: await readRoutes(db), guidance: await readGuide(db),
       trips: await readTrips(db),
       ...await readHistory(db),
     }));
@@ -276,6 +278,7 @@ export function legacyBackup({ getDb, withIsolatedTransaction, withWriteTransact
   function readBackupIds() {
     return withIsolatedTransaction('read', async db => ({
       revision: await readBackupRevision(db),
+      plans: await db.getAllAsync('SELECT id FROM plans'),
       routes: await db.getAllAsync('SELECT id FROM route_templates'),
       trips: await db.getAllAsync('SELECT id FROM trips'),
       records: await db.getAllAsync('SELECT id FROM records'),
@@ -297,6 +300,7 @@ export function legacyBackup({ getDb, withIsolatedTransaction, withWriteTransact
   async function clearAll(expected = undefined) {
     return commitBackupChange(expected, async (db) => {
       await db.runAsync('DELETE FROM trips');
+      await db.runAsync('DELETE FROM plans');
       await db.runAsync('DELETE FROM focus_sessions');
     });
   }
@@ -307,6 +311,7 @@ export function legacyBackup({ getDb, withIsolatedTransaction, withWriteTransact
   async function replaceAllData(payload, expected = undefined, guidance = null) {
     return commitBackupChange(expected, async (db) => {
       await db.runAsync('DELETE FROM records');
+      await db.runAsync('DELETE FROM plans');
       await db.runAsync('DELETE FROM focus_sessions');
       await db.runAsync('DELETE FROM trips');
       await insertPayloadRows(db, payload, false, batchReplace);

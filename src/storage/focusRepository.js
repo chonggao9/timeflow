@@ -1,4 +1,5 @@
 // @ts-check
+import { saveLinked } from './planQueries.js';
 import { dayStart } from '../utils/dateUtils.js';
 import { focusValues, renameFocusRows, readFocusPageRows, readFocusSessions, readFocusSessionsBetween } from './focusQueries.js';
 
@@ -24,6 +25,7 @@ export function createFocusRepository({ read, readSnapshot, runWrite, withWriteT
    * @returns {Promise<void>}
    */
   async function saveFocusSession(record) {
+    if (record.taskId || record.habitId || record.countUp) return withWriteTransaction(db => saveLinked(db,record));
     await runWrite(
       'INSERT INTO focus_sessions (id, timestamp, goal_name, duration, category, note, partial) VALUES (?, ?, ?, ?, ?, ?, ?) ON CONFLICT(id) DO NOTHING',
       ...focusValues(record)

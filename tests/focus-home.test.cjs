@@ -111,7 +111,7 @@ test('背景声音显示八个本地化名称，小屏或大字切换两列，�
     const selected = [];
     const { default: Picker } = loadWithAdapters('src/components/pomodoro/AmbientPicker.js', {
       'react/jsx-runtime': { jsx, jsxs: jsx },
-      react: { useState: () => [open, next => { open = next; }] },
+      react: { useState: () => [open, next => { open = next; }], useEffect() {} },
       'react-native': { StyleSheet: { create: styles => styles }, useWindowDimensions: () => ({ width, fontScale }) },
       '@expo/vector-icons': {}, '../Surface': { Touch: 'press' }, '../Controls': { Dialog: 'dialog' },
       '../../theme/ThemeContext': { useTheme: () => ({ colors: {} }) },
@@ -224,4 +224,88 @@ test('待机细环无进度指针，运行显示剩余比例，暂停或减少�
   circles({ ratio: 0.25, breathe: true });
   assert.equal(timings, before);
   assert.equal(repeats, beforeRepeats);
+});
+
+test('专注待机页自定义时长、目标编辑与背景声音共用互斥槽，不叠开弹层', () => {
+  const jsx = (type, props) => ({ type, props });
+  const state = [];
+  let cursor;
+  let owner = null;
+  const acquireSheet = name => {
+    if (owner && owner !== name) return false;
+    owner = name;
+    return true;
+  };
+  const releaseSheet = name => {
+    if (owner === name) owner = null;
+  };
+  const { default: Idle } = loadWithAdapters('src/components/pomodoro/FocusIdleView.js', {
+    'react/jsx-runtime': { jsx, jsxs: jsx },
+    react: {
+      useEffect() {},
+      useState(initial) {
+        const i = cursor++;
+        if (!(i in state)) state[i] = initial;
+        return [state[i], value => { state[i] = value; }];
+      },
+    },
+    'react-native': { StyleSheet: { create: s => s }, useWindowDimensions: () => ({ height: 700, width: 390 }) },
+    'react-native-reanimated': {}, 'react-native-gesture-handler': {}, '@expo/vector-icons': {},
+    '../Controls': { Btn: 'btn', Field: 'field', Dialog: 'dialog' },
+    '../../utils/focusRules': require('../src/utils/focusRules.js'),
+    '../../utils/focusCategories': require('../src/utils/focusCategories.js'),
+    '../../pomodoro/engine': require('../src/pomodoro/engine.js'),
+    '../../theme': require('../src/theme.js'),
+    './FocusDial': { default: 'dial', __esModule: true }, '../Surface': { Touch: 'press' },
+  });
+  let ambientOpen = false;
+  const { default: Picker } = loadWithAdapters('src/components/pomodoro/AmbientPicker.js', {
+    'react/jsx-runtime': { jsx, jsxs: jsx },
+    react: { useEffect() {}, useState: () => [ambientOpen, v => { ambientOpen = v; }] },
+    'react-native': { StyleSheet: { create: s => s }, useWindowDimensions: () => ({ width: 390, fontScale: 1 }) },
+    '@expo/vector-icons': {}, '../Surface': { Touch: 'press' }, '../Controls': { Dialog: 'dialog' },
+    '../../theme/ThemeContext': { useTheme: () => ({ colors: {} }) },
+    '../../i18n/LanguageContext': { useI18n: () => ({ t: k => translate('zh', k) }) },
+  });
+  function renderIdle() {
+    cursor = 0;
+    const nodes = [];
+    const visit = n => {
+      if (Array.isArray(n)) return n.forEach(visit);
+      if (!n?.props) return;
+      nodes.push(n);
+      visit(n.props.children);
+    };
+    visit(Idle({
+      colors: {}, selectedCategoryMeta: { color: '#3A62D8', name: '工作' },
+      t: (k, p) => translate('zh', k, p), durationMin: 25, todayCount: 0,
+      goalName: '阅读', category: 'work', onOpenHistory() {},
+      onChangeGoal() {}, onSelectCategory() {}, onSelectDuration() {},
+      acquireSheet, releaseSheet,
+    }));
+    return nodes;
+  }
+  const renderAmbient = () => Picker({ value: 'none', onSelect() {}, acquireSheet, releaseSheet }).props.children;
+  const dialogs = () => renderIdle().filter(n => n.type === 'dialog').map(n => n.props.visible);
+
+  // 打开自定义时长后，目标编辑和背景声音均被拒绝。
+  const more = () => renderIdle().find(n => n.type === 'press' && n.props.accessibilityLabel === translate('zh', 'focus_more'));
+  more().props.onPress();
+  renderIdle().find(n => n.type === 'dial').props.onEdit();
+  renderAmbient()[0].props.onPress();
+  assert.deepEqual(dialogs(), [false, true]);
+  assert.equal(renderAmbient()[1].props.visible, false);
+
+  // 关闭自定义时长后，背景声音打开，此时目标编辑与自定义时长均被拒绝。
+  renderIdle().filter(n => n.type === 'dialog')[1].props.onClose();
+  renderAmbient()[0].props.onPress();
+  renderIdle().find(n => n.type === 'dial').props.onEdit();
+  more().props.onPress();
+  assert.deepEqual(dialogs(), [false, false]);
+  assert.equal(renderAmbient()[1].props.visible, true);
+
+  // 关闭背景声音后，目标编辑可正常打开。
+  renderAmbient()[1].props.onClose();
+  renderIdle().find(n => n.type === 'dial').props.onEdit();
+  assert.deepEqual(dialogs(), [true, false]);
 });

@@ -18,8 +18,6 @@ export async function settleAndPersist(now = Date.now()) {
   if (!result.ok && !result.pendingWrite) {
     return { state: result.state, harvested: null };
   }
-  // 已排期的结束通知：到点 OS 自会弹出；结算后取消残留排期（如恢复时已超过 endAt）
-  await cancelEndNotification(state);
   return { state: result.state, harvested, pendingWrite: result.pendingWrite };
 }
 
@@ -28,9 +26,16 @@ export async function settleAndPersist(now = Date.now()) {
  * @param {import('../types').PomodoroState} state
  * @param {{title: string, body: string}} [texts]
  * @param {import('../types').PomodoroState | null} [prev]
+ * @param {boolean} [refresh]
  */
-export async function reconcileEndNotification(state, texts, prev = null) {
-  const synced = await syncNotifications(state, texts, prev);
+export async function reconcileEndNotification(state, texts, prev = null, refresh = false) {
+  const synced = await syncNotifications(state, texts, prev, refresh);
+  if (refresh && state.running && state.notifId && synced.notifId === state.notifId) {
+    // 同编号重排不写状态。若其间已经暂停或加时，清掉晚到的旧排期。
+    const current = await loadState();
+    if (current.notifId !== state.notifId) await cancelEndNotification(state);
+    return current;
+  }
   if (synced.notifId === state.notifId) return state;
 
   const result = await saveStateCAS(state.updatedAt, (current) => ({

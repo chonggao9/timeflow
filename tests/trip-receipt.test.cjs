@@ -48,7 +48,7 @@ test('小票只缩略顶部地址，保留完整长图和可达的操作区', ()
     'react-native': { useWindowDimensions: () => window, StyleSheet: {}, ScrollView: 'scroll', Text: 'text' },
     'react-native-svg': {}, 'react-native-view-shot': {}, 'expo-file-system': {},
     'expo-sharing': {}, 'expo-media-library': {}, 'expo-clipboard': {},
-    './Surface': {}, './Controls': { Btn: 'button' }, './ModeIcon': {},
+    './Surface': {}, './Controls': { Btn: 'button' }, './ModeIcon': {}, './TouchModal': 'modal',
     '../theme': require('../src/theme.js'),
     '../theme/ThemeContext': { useTheme: () => ({ colors: createThemeColors(dark), layout: layoutForWidth(window.width) }) },
     '../i18n/LanguageContext': { useI18n: () => ({ lang, formatDate: () => '12/18', t: (key, args) => translate(lang, key, args) }) },

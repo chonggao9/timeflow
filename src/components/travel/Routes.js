@@ -213,32 +213,69 @@ function RouteProgress({ ratio }) {
   );
 }
 
-export function RouteRow({ onCover, guide, recent, disabled, places, refresh, onStart, onTemporary, onTarget }) {
+export function RouteRow({ onCover, guide, recent, disabled, places, refresh, onStart, onTemporary, onTarget, openOverlay, onRequestOpen, onRequestClose }) {
   const { t } = useI18n();
   const { colors } = useTheme();
+  const controlled = typeof onRequestOpen === 'function';
   const [routes, setRoutes] = useState(null);
   const [query, setQuery] = useState('');
   const searchable = routes?.length >= 5;
   const term = searchable ? query.trim().toLowerCase() : '';
   const matches = term ? routes.filter(route => route.name.toLowerCase().includes(term)
     || route.stops.some(stop => stop.label.toLowerCase().includes(term))) : routes;
-  const closeRoutes = () => { setQuery(''); setRoutes(null); };
-  const routesPage = usePage(!!routes, closeRoutes);
+  const closeRoutes = () => {
+    setQuery('');
+    setRoutes(null);
+    if (controlled) onRequestClose?.('routes');
+  };
+  const routesPage = usePage(!!routes && (!controlled || openOverlay === 'routes'), closeRoutes);
   const [editor, setEditor] = useState(null);
-  const [adjusting, setAdjusting] = useState(false);
+  const [localAdjusting, setLocalAdjusting] = useState(false);
+  const adjusting = controlled ? openOverlay === 'adjusting' : localAdjusting;
+  const setAdjusting = next => {
+    if (controlled) {
+      if (next) onRequestOpen('adjusting');
+      else onRequestClose?.('adjusting');
+    } else {
+      setLocalAdjusting(next);
+    }
+  };
   const covered = !!routes || adjusting;
   React.useEffect(() => {
-    onCover(covered);
-    return () => onCover(false);
+    onCover?.(covered);
+    return () => onCover?.(false);
   }, [covered, onCover]);
   const ink = { color: colors.primaryStrong };
+  const loadSeq = useRef(0);
   const load = async () => {
+    const seq = ++loadSeq.current;
     try {
       const list = await listRoutes();
+      if (seq !== loadSeq.current) return;
       if (list.length < 5) setQuery('');
       setRoutes(list);
     }
-    catch { Alert.alert(t('trip.refreshHint')); }
+    catch {
+      if (seq !== loadSeq.current) return;
+      if (controlled) onRequestClose?.('routes');
+      Alert.alert(t('trip.refreshHint'));
+    }
+  };
+  React.useEffect(() => {
+    if (!controlled) return undefined;
+    if (openOverlay === 'routes') {
+      load();
+      return () => { loadSeq.current++; };
+    }
+    loadSeq.current++;
+    setQuery('');
+    setRoutes(null);
+    setEditor(null);
+    return undefined;
+  }, [controlled, openOverlay]);
+  const openRoutes = () => {
+    if (controlled) onRequestOpen('routes');
+    else load();
   };
   const changed = () => { load(); refresh(true); };
   const remove = route => Alert.alert(route.name, t('route_delete'), [
@@ -286,7 +323,7 @@ export function RouteRow({ onCover, guide, recent, disabled, places, refresh, on
   const start = item => t('route_start', { place: item.stops[0].label });
   return <>
     <View style={s.row}>
-      <Touch style={[s.tap, s.grow]} disabled={disabled} accessibilityState={{ disabled }} onPress={load}>
+      <Touch style={[s.tap, s.grow]} disabled={disabled} accessibilityState={{ disabled }} onPress={openRoutes}>
         <Text style={[s.link, ink]}>{recent ? recent.name + ' · ' + t('route_all') + ' ›' : '＋ ' + t('route_title')}</Text>
       </Touch>
       {recent && <Touch style={s.tap} disabled={disabled} accessibilityState={{ disabled }} accessibilityLabel={start(recent)} onPress={() => onStart(recent)}>

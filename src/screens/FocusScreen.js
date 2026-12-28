@@ -43,6 +43,7 @@ export default function FocusScreen({ navigation, route }) {
     try {
       await saveFocusSession({
         id: data.sessionId,
+        taskId:data.taskId, habitId:data.habitId, countUp:data.countUp, complete:data.complete,
         timestamp: sessionTs,
         goalName: data.goalName,
         duration: data.duration,
@@ -74,6 +75,7 @@ export default function FocusScreen({ navigation, route }) {
   return (
     <Scene style={{ flex: 1, backgroundColor: colors.background }}>
       <PomodoroTimer
+        navigation={navigation} requestedPlan={route.params?.plan}
         topInset={insets.top}
         dateLabel={formatDate(new Date())}
         themeAction={

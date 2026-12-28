@@ -5,7 +5,7 @@ import { SafeAreaProvider, useSafeAreaInsets } from 'react-native-safe-area-cont
 import { GestureHandlerRootView } from 'react-native-gesture-handler';
 import { Ionicons } from '@expo/vector-icons';
 import { StatusBar } from 'expo-status-bar';
-import { ActivityIndicator, Alert, Platform, View, Text, Modal, TouchableOpacity, StyleSheet, BackHandler, ScrollView } from 'react-native';
+import { ActivityIndicator, Alert, AppState, Platform, View, Text, TouchableOpacity, StyleSheet, BackHandler, ScrollView } from 'react-native';
 import * as Clipboard from 'expo-clipboard';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import * as SplashScreen from 'expo-splash-screen';
@@ -13,8 +13,9 @@ import * as NavigationBar from 'expo-navigation-bar';
 import FocusScreen from './src/screens/FocusScreen';
 import TravelScreen from './src/screens/TravelScreen';
 import { HomeDataProvider } from './src/screens/home/HomeData';
+import { syncHabitReminders } from './src/services/habitReminders';
 import { linking } from './src/linking';
-import InsightsScreen from './src/screens/InsightsScreen';
+import TodayScreen from './src/screens/TodayScreen';
 import ProfileScreen from './src/screens/ProfileScreen';
 import { usePrivacyConsent } from './src/usePrivacyConsent';
 import PrivacyAgreement from './src/screens/PrivacyAgreement';
@@ -29,6 +30,7 @@ import { initBackupSchedule } from './src/backup/schedule';
 import { ReduceMotion, ReducedMotionConfig } from 'react-native-reanimated';
 import { DockIcon, DockIndicator } from './src/components/DockMotion';
 import { Touch } from './src/components/Surface';
+import TouchModal from './src/components/TouchModal';
 
 SplashScreen.preventAutoHideAsync().catch(() => {});
 
@@ -80,11 +82,15 @@ function TabNavigator() {
   const { t } = useI18n();
   const { colors } = useTheme();
   return (
-    <Tab.Navigator sceneContainerStyle={{ backgroundColor: colors.background }} backBehavior="history" tabBar={props => <Dock {...props} />}
+    <Tab.Navigator initialRouteName="Today" sceneContainerStyle={{ backgroundColor: colors.background }} backBehavior="history" tabBar={props => <Dock {...props} />}
       screenOptions={{
         headerShown: false,
       }}
     >
+      <Tab.Screen name="Today" component={TodayScreen} options={{
+        tabBarLabel: t('today_title'),
+        tabBarIcon: ({focused,color}) => <Ionicons name={focused ? 'calendar' : 'calendar-outline'} size={22} color={color} />,
+      }} />
       <Tab.Screen
         name="Home"
         component={FocusScreen}
@@ -104,16 +110,6 @@ function TabNavigator() {
           tabBarLabel: t('tab_travel'),
           tabBarIcon: ({ focused, color }) => (
             <Ionicons name={focused ? 'car' : 'car-outline'} size={22} color={color} />
-          ),
-        }}
-      />
-      <Tab.Screen
-        name="Insights"
-        component={InsightsScreen}
-        options={{
-          tabBarLabel: t('tab.insights'),
-          tabBarIcon: ({ focused, color }) => (
-            <Ionicons name={focused ? 'stats-chart' : 'stats-chart-outline'} size={22} color={color} />
           ),
         }}
       />
@@ -139,7 +135,7 @@ function PrivacyModal({ status, onAgree }) {
   const failed = status === 'failed';
 
   return (
-    <Modal visible transparent animationType="fade" statusBarTranslucent onRequestClose={() => showDoc ? setShowDoc(false) : BackHandler.exitApp()}>
+    <TouchModal visible transparent animationType="fade" statusBarTranslucent onRequestClose={() => showDoc ? setShowDoc(false) : BackHandler.exitApp()}>
       <View style={[privacyStyles.overlay, { backgroundColor: colors.scrim }]}>
         <ScrollView style={[privacyStyles.box, { backgroundColor: colors.card }]} contentContainerStyle={privacyStyles.body}>
             <Text style={[privacyStyles.title, { color: colors.textPrimary }]}>
@@ -190,10 +186,10 @@ function PrivacyModal({ status, onAgree }) {
         </ScrollView>
       </View>
 
-      <Modal visible={showDoc} statusBarTranslucent animationType="slide" onRequestClose={() => setShowDoc(false)}>
+      <TouchModal visible={showDoc} statusBarTranslucent animationType="slide" onRequestClose={() => setShowDoc(false)}>
         <PrivacyAgreement onClose={() => setShowDoc(false)} />
-      </Modal>
-    </Modal>
+      </TouchModal>
+    </TouchModal>
   );
 }
 
@@ -291,6 +287,15 @@ function AppInner() {
 
     initBackupSchedule();
   }, [privacyAgreed]);
+
+  useEffect(() => {
+    if (!privacyAgreed) return;
+    syncHabitReminders(t);
+    const subscription = AppState.addEventListener('change', state => {
+      if (state === 'active') syncHabitReminders(t);
+    });
+    return () => subscription.remove();
+  }, [privacyAgreed, t]);
 
   const navTheme = React.useMemo(() => {
     const base = isDark ? DarkTheme : DefaultTheme;

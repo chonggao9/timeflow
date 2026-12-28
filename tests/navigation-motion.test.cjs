@@ -16,11 +16,58 @@ test('底栏胶囊随实际栏宽和当前索引定位，过渡拉伸，落点�
   assert.ok(dockTransform(1.5, 80, 0.5)[1].scaleX > 1);
 });
 
+test('系统返回先取消本窗口未松开的手势，正常抬手和窗口卸载后不重复处理', () => {
+  const events = [], queued = [], handlers = {};
+  const jsx = (type, props) => ({ type, props });
+  let cleanup;
+  const gesture = {
+    onTouchesDown(fn) { handlers.down = fn; return this; },
+    onTouchesUp(fn) { handlers.up = fn; return this; },
+    onFinalize(fn) { handlers.finalize = fn; return this; },
+  };
+  const {default: TouchModal} = loadWithAdapters('src/components/TouchModal.js', {
+    react: { useMemo: fn => fn(), useRef: current => ({current}), useLayoutEffect: fn => {cleanup=fn();} },
+    'react/jsx-runtime': { jsx, jsxs: jsx },
+    'react-native': { Modal:'modal', View:'view', StyleSheet:{create:x=>x} },
+    'react-native-gesture-handler': { Gesture:{Manual:()=>gesture}, State:{ACTIVE:4,END:5} },
+    'react-native-reanimated': {
+      useSharedValue: value=>({value}), runOnUI: fn=>fn, runOnJS: fn=>()=>queued.push(fn),
+      setGestureState: (tag,state)=>events.push([tag,state]),
+    },
+  });
+  const modal=TouchModal({visible:true,onRequestClose:()=>events.push('close')});
+  handlers.down({handlerTag:73});
+  handlers.up({numberOfTouches:1},{fail:()=>assert.fail('仍有一指未松开')});
+  modal.props.onRequestClose();
+  modal.props.onRequestClose();
+  queued.splice(0).forEach(fn=>fn());
+  assert.deepEqual(events.splice(0),[[73,4],[73,5],'close']);
+  handlers.down({handlerTag:74});
+  handlers.up({numberOfTouches:0},{fail:()=>handlers.finalize()});
+  modal.props.onRequestClose();
+  queued.splice(0).forEach(fn=>fn());
+  assert.deepEqual(events.splice(0),['close']);
+  modal.props.onRequestClose();
+  cleanup();
+  queued.splice(0).forEach(fn=>fn());
+  assert.deepEqual(events,[]);
+});
+
+test('业务页面统一使用 TouchModal，不直接挂载原生 Modal', () => {
+  const fs = require('node:fs');
+  const path = require('node:path');
+  const root = path.join(__dirname, '..');
+  const raw = fs.globSync(['App.js', 'src/**/*.js'], { cwd: root })
+    .filter(file => file.replace(/\\/g, '/') !== 'src/components/TouchModal.js')
+    .filter(file => /<Modal\b/.test(fs.readFileSync(path.join(root, file), 'utf8')));
+  assert.deepEqual(raw, []);
+});
+
 test('全屏详情退出时保留内容，关闭只执行一次，减少动态效果直接关闭', () => {
   let closing = false, present = true, calls = 0, reduced = false;
   const { usePage } = loadWithAdapters('src/components/Page.js', {
     react: { useState: () => [closing, v => { closing = v; }], useEffect: fn => fn() },
-    'react-native': {}, 'react/jsx-runtime': {}, 'react-native-reanimated': {},
+    'react-native': {}, 'react/jsx-runtime': {}, 'react-native-reanimated': {}, './TouchModal':'modal',
     '../theme/ThemeContext': { useTheme: () => ({ reduced }) },
     './usePresence': (visible, skip, enter, exit) => {
       assert.deepEqual([visible, skip, enter, exit], [!closing, reduced, 260, 220]);
@@ -40,6 +87,81 @@ test('全屏详情退出时保留内容，关闭只执行一次，减少动态�
   reduced = true;
   render().close();
   assert.equal(calls, 2);
+});
+
+test('全屏页、弹窗和底部面板退出时，窗口和内容都不接管新手势', () => {
+  const jsx = (type, props) => ({ type, props });
+  const presence = loadWithAdapters('src/components/usePresence.js', { react: {}, 'react-native-reanimated': {} });
+  const adapters = {
+    react: { useRef: current => ({ current }), useLayoutEffect() {} }, './TouchModal':'modal',
+    'react/jsx-runtime': { jsx, jsxs: jsx },
+    'react-native': {
+      Modal: 'modal', View: 'view', Platform: { OS: 'android' },
+      StyleSheet: { create: styles => styles, absoluteFill: { position: 'absolute' } },
+      useWindowDimensions: () => ({ width: 360 }),
+    },
+    'react-native-reanimated': {
+      createAnimatedComponent: component => component,
+      useAnimatedStyle: () => ({}), useSharedValue: value => ({ value }),
+    },
+    '../theme/ThemeContext': { useTheme: () => ({ colors: { shadow: {} }, layout: {} }) },
+    './usePresence': { __esModule: true, ...presence, default: () => ({ present: true }) },
+    '../theme': require('../src/theme.js'), './Surface': {}, '@expo/vector-icons': {}, '../i18n/LanguageContext': {},
+  };
+  const { default: Page } = loadWithAdapters('src/components/Page.js', adapters);
+  const { Dialog } = loadWithAdapters('src/components/Controls.js', adapters);
+  for (const render of [
+    closing => Page({ page: { visible: true, closing } }),
+    closing => Dialog({ visible: !closing }),
+    closing => Dialog({ visible: !closing, sheet: true }),
+  ]) {
+    const [content, guard] = render(true).props.children;
+    assert.equal(content.props.pointerEvents, 'none');
+    assert.equal(guard.props.collapsable, false);
+    assert.equal(guard.props.accessible, false);
+    let stopped = false;
+    const claimed = guard.props.onStartShouldSetResponderCapture({ stopPropagation() { stopped = true; } });
+    assert.equal(stopped, true, 'Modal 不能在退出时成为响应者');
+    assert.equal(claimed, false, '退出中的拦截层也不能成为响应者');
+    const [reopened, overlay] = render(false).props.children;
+    assert.equal(reopened.props.pointerEvents, 'auto');
+    assert.ok(!overlay);
+  }
+});
+
+test('退出动效没有完成回调时释放弹层，重新打开不被旧退出关闭', t => {
+  t.mock.timers.enable({ apis: ['setTimeout'] });
+  let mounted = true, cleanup, animationEnd;
+  const generation = { current: 0 }, progress = { value: 1 };
+  const { default: usePresence } = loadWithAdapters('src/components/usePresence.js', {
+    react: {
+      useState: () => [mounted, value => { mounted = value; }],
+      useRef: () => generation,
+      useLayoutEffect: run => { cleanup?.(); cleanup = run(); },
+    },
+    'react-native-reanimated': {
+      runOnJS: fn => fn,
+      useSharedValue: () => progress,
+      withTiming: (value, _options, callback) => {
+        animationEnd = callback;
+        return value;
+      },
+    },
+  });
+  const render = visible => usePresence(visible, false, 260, 220);
+  assert.equal(render(true).present, true);
+  assert.equal(render(false).present, true);
+  animationEnd(false);
+  t.mock.timers.tick(400);
+  assert.equal(render(false).present, false);
+  render(true);
+  render(false);
+  const oldEnd = animationEnd;
+  render(true);
+  oldEnd(true);
+  t.mock.timers.tick(400);
+  assert.equal(mounted, true);
+  cleanup();
 });
 
 test('首次从我的进入统计向左取景，从专注进入反向，地图和减少动效保持静止', () => {

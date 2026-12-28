@@ -85,10 +85,9 @@ export function summarizeFocus(filteredRecords) {
   for (const r of filteredRecords) {
     const sec = Number(r.duration) || 0;
     totalDurationSec += sec;
-    if (r.partial) {
-      partialCount++;
-    } else {
-      completedPomodoros++;
+    if (!r.countUp) {
+      if (r.partial) partialCount++;
+      else completedPomodoros++;
     }
     if (sec > maxSessionSec) {
       maxSessionSec = sec;
@@ -128,7 +127,7 @@ export function computeFocusMetrics(focusRecords = [], daysCountOrRange = 1, now
   const dailyAvgSec = Math.round(totalDurationSec / Math.max(1, daysCount));
   const avgPomodoroMin = completedPomodoros > 0
     ? Math.round(
-        (filteredRecords.filter(r => !r.partial).reduce((s, r) => s + (Number(r.duration) || 0), 0) / completedPomodoros) / 60
+        (filteredRecords.filter(r => !r.partial && !r.countUp).reduce((s, r) => s + (Number(r.duration) || 0), 0) / completedPomodoros) / 60
       )
     : 0;
 
@@ -192,6 +191,7 @@ export function computeFocusMetrics(focusRecords = [], daysCountOrRange = 1, now
     totalDurationSec,
     completedPomodoros,
     partialCount,
+    countUpCount: filteredRecords.filter(r => r.countUp).length,
     maxSessionSec,
     dailyAvgSec,
     avgPomodoroMin,
@@ -320,8 +320,9 @@ export function formatShortDuration(sec) {
   const s = Math.max(0, Math.floor(Number(sec) || 0));
   if (s === 0) return '0m';
   if (s < 60) return '<1m';
-  const h = Math.floor(s / 3600);
-  const m = Math.floor((s % 3600) / 60);
+  const minutes = Math.round(s / 60);
+  const h = Math.floor(minutes / 60);
+  const m = minutes % 60;
   if (h > 0) return m > 0 ? `${h}h ${m}m` : `${h}h`;
   return `${m}m`;
 }

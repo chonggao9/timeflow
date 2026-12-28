@@ -24,6 +24,7 @@ export function CountTiles({ counts }) {
     { label: t('dataBackup.tileRecords'), value: counts?.records ?? 0 },
     { label: t('dataBackup.tileFocus'), value: counts?.focus ?? 0 },
     { label: t('dataBackup.tileTrips'), value: counts?.trips ?? 0 },
+    ...(counts?.plans != null ? [{ label: t('today_data'), value: counts.plans }] : []),
     ...(counts?.routes != null ? [{ label: t('route_title'), value: counts.routes }] : []),
   ];
   return (

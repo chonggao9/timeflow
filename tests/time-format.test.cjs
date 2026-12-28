@@ -16,12 +16,15 @@ test('本地时刻固定为 HH:mm，番茄跨午夜时区分开始日期与结�
   assert.equal(formatLocalTime(new Date(2026, 0, 2, 23, 59).getTime()), '23:59');
 });
 
-test('图表时长与历史时长各自保留舍入和零值文案', () => {
+test('统计与回顾累计秒数后四舍五入，保留不足一分钟与零值文案', () => {
   assert.equal(formatShortDuration(0), '0m');
   assert.equal(formatDuration(0, 'en'), '--');
   assert.equal(formatShortDuration(59), '<1m');
   assert.equal(formatDuration(59, 'en'), '1 min');
   assert.equal(formatDuration(59, 'zh'), '1分钟');
-  assert.equal(formatShortDuration(3599), '59m');
+  assert.equal(formatShortDuration(1469), '24m');
+  assert.equal(formatShortDuration(1470), '25m');
+  assert.equal(formatShortDuration(1499), '25m');
+  assert.equal(formatShortDuration(3599), '1h');
   assert.equal(formatDuration(3599, 'en'), '1h');
 });

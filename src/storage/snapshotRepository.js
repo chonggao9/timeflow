@@ -1,4 +1,5 @@
 // @ts-check
+import { readPlans } from './planQueries.js';
 import { readGuide, readRoutes } from './routeState.js';
 import { DAY_MS, dayStart, addDays, startOfCalendarRange } from '../utils/dateUtils.js';
 import { readFocusSessions, readFocusSessionsBetween } from './focusQueries.js';
@@ -12,11 +13,12 @@ export async function readHistory(db) {
   };
 }
 
-/** @typedef {{tab: 'focus'|'travel', range: string, now: number}} InsightScope */
+/** @typedef {{tab: 'focus'|'travel', range: string, now: number} | 'review'} InsightScope */
 
 /** @param {import('expo-sqlite').SQLiteDatabase} db @param {InsightScope} [scope] */
 export async function readInsights(db, scope) {
   if (!scope) return readHistory(db);
+  if (scope === 'review') return { ...await readHistory(db), plans: await readPlans(db) };
   const { tab, range, now } = scope;
   const start = startOfCalendarRange(now, range);
   const end = dayStart(now, 1);
@@ -41,7 +43,7 @@ export function createSnapshotRepository({ read, readSnapshot }) {
       SELECT (SELECT COUNT(*) FROM records) AS records,
              (SELECT COUNT(*) FROM focus_sessions) AS focus,
              (SELECT COUNT(*) FROM trips) AS trips
-             ${includeRoutes ? ", (SELECT COUNT(*) FROM route_templates) AS routes" : ""}
+             ${includeRoutes ? ", (SELECT COUNT(*) FROM route_templates) AS routes, (SELECT COUNT(*) FROM plans) AS plans" : ""}
     `)));
     if (!counts) throw new Error('Missing data counts');
     return counts;

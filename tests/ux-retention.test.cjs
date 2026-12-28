@@ -179,17 +179,20 @@ test('专注撤销条独立于滚动内容，过期移除按钮并原位显示�
   assert.equal(render(0, true)[1].props.children.props.children.props.children, 'pomodoro.pausedLabel');
 });
 
-test('统计失败隐藏旧值可重试，批量改名核对范围和版本，地点与任务改名防重复提交', async () => {
+test('统计与回顾独立加载和返回，筛选防覆盖，失败可重试，批量改名核对版本并防重复提交', async () => {
   const slots = [];
   let cursor, onFocus, result, revision = 'v1';
   const placeWrites = [], gate = Promise.withResolvers();
   const writes = [];
   const adapters = harness();
   let pathRuns = 0;
-  const { default: Screen } = loadWithAdapters('src/screens/InsightsScreen.js', {
+  const saved = { tab: Promise.withResolvers(), range: Promise.withResolvers() };
+  const reads = [];
+  const effects = [];
+  const { default: Screen, TimeReviewScreen } = loadWithAdapters('src/screens/InsightsScreen.js', {
     'react/jsx-runtime': adapters['react/jsx-runtime'],
     react: {
-      useEffect() {}, useCallback: fn => fn, useMemo(fn, deps) {
+      Fragment: 'fragment', useEffect(fn) { effects.push(fn); }, useCallback: fn => fn, useMemo(fn, deps) {
         const i = cursor++;
         if (!slots[i] || !deps.every((v, j) => Object.is(v, slots[i].deps[j]))) slots[i] = { deps, value: fn() };
         return slots[i].value;
@@ -205,7 +208,13 @@ test('统计失败隐藏旧值可重试，批量改名核对范围和版本，�
       AppState: { addEventListener() {} }, useWindowDimensions: () => ({ width: 320, fontScale: 1.5 }) },
     '@react-navigation/native': { useFocusEffect: fn => { onFocus = fn; } },
     'react-native-safe-area-context': { useSafeAreaInsets: () => ({ top: 0, bottom: 0 }) },
-    '@react-native-async-storage/async-storage': { setItem: async () => {} }, '@expo/vector-icons': {},
+    '@react-native-async-storage/async-storage': {
+      getItem(key) {
+        reads.push(key);
+        return saved[key.split('_').at(-1)].promise;
+      },
+      setItem: async () => {},
+    }, '@expo/vector-icons': {},
     '../storage/store': { getDataRevision: async () => revision,
       updateRecord(id, patch) {
         placeWrites.push([id, patch]);
@@ -246,10 +255,11 @@ test('统计失败隐藏旧值可重试，批量改名核对范围和版本，�
   });
   const render = () => {
     cursor = 0;
-    return Screen({}).props.children;
+    return Screen({}).props.children.flatMap(n => n?.type === 'fragment' ? n.props.children : [n]);
   };
   const content = () => render().find(n => n?.type === 'scroll').props.children.at(-1).props.children;
   assert.equal(content().type, 'spinner');
+  effects.splice(0).forEach(fn => fn());
   for (const next of [{ revision: 'v1', focusSessions: [{ id: 1 }], records: [] }, null]) {
     result = undefined;
     onFocus();
@@ -264,56 +274,25 @@ test('统计失败隐藏旧值可重试，批量改名核对范围和版本，�
     assert.equal(content().props.focusSessions[0].id, 1);
   }
 
-  const report = () => render().find(n => n?.type === 'review');
   const toolbar = () => render().find(n => n?.type === 'scroll').props.children[0].props.children;
   assert.equal(content().props.reviewEntry, undefined);
-  for (const [index, range, period] of [[0, 'today', 'day'], [2, 'month', 'week'], [3, 'all', 'day'], [1, 'week', 'week']]) {
-    const [strip] = toolbar();
+  for (const [index, range] of [[0, 'today'], [2, 'month'], [3, 'all'], [1, 'week']]) {
+    const strip = toolbar();
     const chips = row => row.props.children.flat().filter(n => n?.type === 'chip');
     assert.equal(strip.props.horizontal, true);
     assert.deepEqual(chips(strip).map(n => n.props.label), ['Today', 'Week', 'Month', 'All']);
     assert.deepEqual(chips(strip).map(n => n.props.accessibilityLabel), ['Today', 'This Week', 'This Month', 'All Time']);
     chips(strip)[index].props.onPress();
-    const [ranges, , entry] = toolbar();
+    const ranges = toolbar();
     assert.equal(chips(ranges)[index].props.selected, true);
     const offsets = [];
     ranges.props.ref.current = { scrollTo: ({ x }) => offsets.push(x) };
     ranges.props.onLayout({ nativeEvent: { layout: { width: 180 } } });
     chips(ranges)[index].props.onLayout({ nativeEvent: { layout: { x: index * 72, width: 64 } } });
     assert.equal(offsets.at(-1), Math.max(0, index * 72 + 64 - 180));
-    assert.equal(entry.props.accessibilityLabel, 'Time review');
-    assert.equal(entry.props.children[1].props.children, 'Review');
-    entry.props.onPress();
-    assert.equal(report().props.initialPeriod, period);
-    report().props.onClose();
+    assert.equal(render().some(n => n?.type === 'review'), false);
     assert.equal(content().props.range, range);
   }
-  toolbar()[2].props.onPress();
-  assert.equal(report().props.initialPeriod, 'week');
-  assert.equal(report().props.focusSessions[0].id, 1);
-  const row = { id: 'r', tripId: 'review-t', timestamp: 5, locationName: 'A' };
-  const trip = { tripId: row.tripId, records: [row] };
-  report().props.onTrip(trip, 0, 10);
-  const detail = () => render().find(n => n?.type === 'page' && n.props.page.visible)?.props.children.props.children;
-  result = { revision: 'new', focusSessions: [], records: [{ ...row, locationName: 'B' }, { ...row, id: 'later', timestamp: 11 }] };
-  await report().props.refresh();
-  assert.equal(detail()?.type, 'detail');
-  assert.deepEqual(detail().props.trip.records.map(r => r.locationName), ['B']);
-  const draft = { name: 'Draft' };
-  detail().props.onEditRoute(draft);
-  const editor = () => render().find(n => n?.type === 'editor');
-  result = undefined;
-  await report().props.refresh();
-  assert.equal(editor().props.initial, draft);
-  result = { revision: 'deleted', records: [], focusSessions: [] };
-  await report().props.refresh();
-  assert.equal(editor().props.initial, draft);
-  assert.notEqual(detail()?.type, 'detail');
-  editor().props.onClose();
-  render().find(n => n?.type === 'page' && n.props.page.visible).props.onRequestClose();
-  report().props.onClose();
-  assert.equal(report(), undefined);
-  assert.equal(content().props.range, 'week');
   revision = 'v2';
   result = { revision, records: [], focusSessions: [
     { goalName: ' Read ', timestamp: Date.now() }, { goalName: 'Read', timestamp: 1 },
@@ -376,19 +355,104 @@ test('统计失败隐藏旧值可重试，批量改名核对范围和版本，�
   open('B');
   assert.equal(field().value, '');
 
-  // 十万条记录的同一快照，回顾刷新不重新分组或计算路径。
+  // 十万条记录的同一快照，回前台刷新不重新分组或计算路径。
   const largeSnapshot = Array.from({ length: 100000 }, (_, i) => ({ id: String(i), timestamp: i + 1, tripId: 'perf' }));
   result = { revision: 'large', records: largeSnapshot, focusSessions: [] };
-  toolbar()[2].props.onPress();
-  await report().props.refresh();
-  toolbar()[0].props.children.flat().filter(n => n?.type === 'chip')[3].props.onPress();
-  render()[0].props.children[2].props.children[0].props.children[2].props.onPress();
+  onFocus();
+  await new Promise(resolve => setImmediate(resolve));
+  toolbar().props.children.flat().filter(n => n?.type === 'chip')[3].props.onPress();
+  render()[0].props.children[3].props.children[0].props.children[2].props.onPress();
+  assert.equal(content().props.range, 'all');
+  assert.equal(typeof content().props.onStartRenameRecord, 'function');
   const trips = content().props.allTrips;
   assert.equal(pathRuns, 1);
   assert.equal(trips[0].records.length, largeSnapshot.length);
-  await report().props.refresh();
+  saved.range.resolve('month');
+  saved.tab.resolve('focus');
+  await new Promise(resolve => setImmediate(resolve));
+  assert.deepEqual(reads, ['timeflow_insights_tab', 'timeflow_insights_range']);
+  assert.equal(content().props.range, 'all');
+  assert.equal(content().props.allTrips, trips);
+  onFocus();
+  await new Promise(resolve => setImmediate(resolve));
   assert.equal(content().props.allTrips, trips);
   assert.equal(pathRuns, 1);
+
+  // 只点过分段时，时间范围仍应恢复，反之亦然。
+  for (const switchTab of [true, false]) {
+    slots.length = 0;
+    effects.length = 0;
+    saved.tab = Promise.withResolvers();
+    saved.range = Promise.withResolvers();
+    render();
+    effects.splice(0).forEach(fn => fn());
+    onFocus();
+    if (switchTab) {
+      render()[0].props.children[3].props.children[0].props.children[2].props.onPress();
+    } else {
+      toolbar().props.children.flat().find(n => n?.type === 'chip').props.onPress();
+    }
+    saved.range.resolve('month');
+    saved.tab.resolve(switchTab ? 'focus' : 'travel');
+    await new Promise(resolve => setImmediate(resolve));
+    assert.equal(content().props.range, switchTab ? 'month' : 'today');
+    assert.ok(content().props.allTrips);
+  }
+
+  slots.length = 0;
+  effects.length = 0;
+  reads.length = 0;
+  let returned = 0;
+  const direct = () => {
+    cursor = 0;
+    const tree = TimeReviewScreen({ reviewDate: 5, onBack: () => { returned++; } });
+    assert.equal(tree.type, 'fragment');
+    return tree.props.children;
+  };
+  const directReview = () => direct().find(n => n?.type === 'review');
+  assert.equal(direct().some(n => n?.type === 'scroll' || n?.type === 'page'), false);
+  assert.equal(directReview().props.initialPeriod, 'day');
+  assert.equal(directReview().props.initialDate, 5);
+  effects.splice(0).forEach(fn => fn());
+  assert.equal(reads.length, 0);
+  const row = { id: 'r', tripId: 'review-t', timestamp: 5, locationName: 'A' };
+  const trip = { tripId: row.tripId, records: [row] };
+  result = { revision: 'first', records: [row], focusSessions: [{ id: 1 }] };
+  onFocus();
+  await new Promise(resolve => setImmediate(resolve));
+  assert.equal(directReview().props.status, 'ready');
+  assert.equal(directReview().props.focusSessions[0].id, 1);
+  directReview().props.onTrip(trip, 0, 10);
+  const detail = () => direct().find(n => n?.type === 'page' && n.props.page.visible)?.props.children.props.children;
+  result = { revision: 'new', focusSessions: [], records: [{ ...row, locationName: 'B' }, { ...row, id: 'later', timestamp: 11 }] };
+  await directReview().props.refresh();
+  assert.equal(detail()?.type, 'detail');
+  assert.deepEqual(detail().props.trip.records.map(r => r.locationName), ['B']);
+  const draft = { name: 'Draft' };
+  detail().props.onEditRoute(draft);
+  const editor = () => direct().find(n => n?.type === 'editor');
+  result = undefined;
+  await directReview().props.refresh();
+  assert.equal(editor().props.initial, draft);
+  result = { revision: 'deleted', records: [], focusSessions: [] };
+  await directReview().props.refresh();
+  assert.equal(editor().props.initial, draft);
+  assert.notEqual(detail()?.type, 'detail');
+  editor().props.onClose();
+  direct().find(n => n?.type === 'page' && n.props.page.visible).props.onRequestClose();
+  assert.equal(direct().some(n => n?.type === 'page'), false);
+  assert.equal(returned, 0);
+  result = { revision: 'direct', records: [row], focusSessions: [] };
+  await directReview().props.refresh();
+  directReview().props.onTrip(trip, 0, 10);
+  const directDetail = () => direct().find(n => n?.type === 'page');
+  assert.equal(directDetail().props.page.visible, true);
+  directDetail().props.onRequestClose();
+  assert.equal(directDetail(), undefined);
+  assert.equal(directReview().props.initialPeriod, 'day');
+  assert.equal(returned, 0);
+  directReview().props.onClose();
+  assert.equal(returned, 1);
 });
 
 test('未访问的页签不消耗提示，跳过和重进不重复展示，两项任务独立', async () => {

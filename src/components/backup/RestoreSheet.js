@@ -158,11 +158,12 @@ export default function RestoreSheet({ visible, source, onReleaseSource, onClose
             <Option value="replace" title={t('restore.modeReplaceTitle')} body={replaceBody} />
             <Option value="merge" title={t('restore.modeMergeTitle')} body={mergeBody} />
           </View>
+          {pkg.v < 3 && preview?.tables?.plans?.removed > 0 && <SafeNote text={t('today_legacy')} />}
           {pkg.v === 1 && <SafeNote text={t('route_legacy')} />}
           {Object.entries(preview.tables).map(([table, impact]) => (
             <Text style={{ color: colors.textSecondary, fontSize: 13 }} key={table}>
               {t('backup_impact', { name: table === 'records' ? t('dataBackup.tileRecords')
-                : table === 'routes' ? t('route_title') : table === 'trips' ? t('dataBackup.tileTrips') : t('dataBackup.tileFocus'),
+                : table === 'plans' ? t('today_data') : table === 'routes' ? t('route_title') : table === 'trips' ? t('dataBackup.tileTrips') : t('dataBackup.tileFocus'),
               add: impact.added, remove: mode === 'merge' ? 0 : impact.removed, same: impact.shared })}
             </Text>
           ))}

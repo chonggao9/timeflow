@@ -86,6 +86,7 @@ function openFixture(t, sql = '', hooks = {}) {
     },
     '../utils/travelRules': require('../../src/utils/travelRules.js'),
     './repositoryFlags': { ...require('../../src/storage/repositoryFlags.js'), ...hooks.flags },
+    './planQueries': require('../../src/storage/planQueries.js'),
     './focusRepository': require('../../src/storage/focusRepository.js'),
     './snapshotRepository': require('../../src/storage/snapshotRepository.js'),
     './routeRepository': require('../../src/storage/routeRepository.js'),

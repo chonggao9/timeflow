@@ -18,7 +18,10 @@ for (const enabled of [false, true]) {
     assert.notEqual(data.revision, empty.revision);
     assert.notEqual(computeContentHash(data), computeContentHash(empty));
     const pkg = buildPackage(data);
-    assert.equal(pkg.v, 2);
+    assert.equal(pkg.v, 3);
+    const v2 = buildPackage({...data, plans:undefined});
+    assert.equal(v2.v, 2);
+    assert.ok(validatePackage(v2).ok);
     assert.ok(validatePackage(pkg).ok);
     for (const routes of [undefined, [], [route, route], [{ ...route, stops: [] }],
       [{ ...route, stops: route.stops.map(s => ({ ...s, lat: 1 })) }]]) {

@@ -58,6 +58,7 @@ export function createState(opts = {}) {
     notifId: null,
     pendingHarvests: [],
     runMs: null,
+    elapsedMs: 0, resumedAt: null, countUp: false,
     blocked: false,
   };
 }
@@ -85,14 +86,26 @@ export function start(state, now, sessionId = null) {
     blocked: false,
     startTs: s.startTs || now,
     sessionId: s.sessionId || sessionId || `focus-${s.startTs || now}`,
-    endAt: now + remaining,
+    endAt: s.countUp ? null : now + remaining,
+    ...(s.countUp ? { resumedAt: now } : {}),
     remainingMs: remaining,
     notifId: null,
   };
 }
 
+/** @param {import('../types').PomodoroState} state @param {number} now */
+function elapsedMs(state, now) {
+  return (state.elapsedMs || 0) + (state.running ? Math.max(0, now - (state.resumedAt ?? now)) : 0);
+}
+
+/** @param {import('../types').PomodoroState} state @param {number} now */
+export function elapsedSeconds(state, now) {
+  return Math.floor(elapsedMs(state,now)/1000);
+}
+
 export function pause(state, now) {
   if (!state.running) return state;
+  if (state.countUp) return {...state, running:false, elapsedMs:elapsedMs(state,now), resumedAt:null};
   if (isEnded(state, now)) return { ...state, remainingMs: 0 };
   const remaining = Math.max(0, (state.endAt || now) - now);
   return { ...state, running: false, endAt: null, remainingMs: remaining, notifId: null };
@@ -110,6 +123,7 @@ export function reset(state, now) {
     startTs: null,
     notifId: null,
     runMs: null,
+    elapsedMs: 0, resumedAt: null, countUp: false,
     blocked: false,
   };
   next.remainingMs = durationMs(next);
@@ -129,6 +143,7 @@ export function switchMode(state, mode, now) {
     startTs: null,
     notifId: null,
     runMs: null,
+    elapsedMs: 0, resumedAt: null, countUp: false,
     blocked: false,
   };
   next.remainingMs = durationMs(next);
@@ -173,7 +188,8 @@ export function settle(state, now) {
     running: false,
     endAt: null,
     settledEndAt: endedAt,
-    notifId: null,
+    // 系统可能尚未投递，保留 notifId 供下一次主动切换时清理。
+    notifId: s.notifId,
     sessionId: null,
     startTs: null,
   };
@@ -190,6 +206,8 @@ export function settle(state, now) {
       sessionId: state.sessionId || `focus-${state.startTs || endedAt}`,
       startTs: state.startTs || endedAt - durationMs(state),
       endAt: endedAt,
+      ...(state.taskId ? {taskId:state.taskId,minutes:state.minutes,used:state.used} : {}),
+      ...(state.habitId ? {habitId:state.habitId} : {}),
       durationSec: Math.round(durationMs(state) / 1000), // 满时长，含 extraMs，非墙钟差值
       category: state.category,
       goalName: state.goalName,
@@ -305,7 +323,7 @@ export function normalizeState(raw, now, opts = {}) {
     base.completedToday = Math.max(0, Number(base.completedToday) || 0);
     if (!Array.isArray(base.pendingHarvests)) base.pendingHarvests = [];
     if (!['focus', 'short', 'long'].includes(base.mode)) base.mode = 'focus';
-    base.running = !!base.running && base.endAt != null;
+    base.running = !!base.running && (base.countUp ? Number.isFinite(base.resumedAt) : base.endAt != null);
     if (!base.running) base.endAt = null;
     base.runMs = (typeof raw.runMs === 'number' && raw.runMs > 0) ? raw.runMs : null;
     base.blocked = !!raw.blocked;

@@ -7,7 +7,7 @@ import { useI18n } from '../../i18n/LanguageContext';
 import { useTheme } from '../../theme/ThemeContext';
 import { dayStart, startOfMonth, startOfWeek } from '../../utils/dateUtils';
 
-export default function ReviewCalendar({ cache, date, now, week, records, sessions, onClose, onPick }) {
+export default function ReviewCalendar({ cache, date, now, week, records, sessions, plans, onClose, onPick }) {
   const { colors } = useTheme();
   const { lang, t } = useI18n();
   const [month, setMonth] = useState(() => startOfMonth(date));
@@ -15,7 +15,7 @@ export default function ReviewCalendar({ cache, date, now, week, records, sessio
   const zone = Intl.DateTimeFormat().resolvedOptions().timeZone;
   const { first, marked } = useMemo(() => {
     const last = cache.current;
-    if (last && last.records === records && last.sessions === sessions && last.today === today &&
+    if (last && last.records === records && last.sessions === sessions && last.plans === plans && last.today === today &&
         last.zone === zone && now >= last.now && now < last.nextRecord) return last;
     let first = today;
     let nextRecord = Infinity;
@@ -31,9 +31,16 @@ export default function ReviewCalendar({ cache, date, now, week, records, sessio
         marked.add(day);
       }
     }
-    cache.current = { first, marked, today, records, sessions, now, nextRecord, zone };
+    for (const row of plans || []) {
+      if (row.kind === 'habit') first = Math.min(first, Date.parse(row.day + 'T00:00:00'));
+      if ((row.kind === 'check' && row.amount) || (row.kind === 'manual' && row.habitId)) {
+        const day = Date.parse(row.day + 'T00:00:00');
+        if (day <= today) marked.add(day);
+      }
+    }
+    cache.current = { first, marked, today, records, sessions, plans, now, nextRecord, zone };
     return cache.current;
-  }, [cache, today, records, sessions, now, zone]);
+  }, [cache, today, records, sessions, plans, now, zone]);
   const lower = week ? +startOfWeek(first) : first;
   const selected = week ? +startOfWeek(date) : dayStart(date);
   const grid = +startOfWeek(month);

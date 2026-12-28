@@ -1,11 +1,11 @@
 // 行程轨迹支持本地示意图和 Google Maps。
 import { Touch } from '../components/Surface';
+import TouchModal from '../components/TouchModal';
 import React, { useMemo, useState } from 'react';
 import {
   View,
   Text,
   StyleSheet,
-  Modal,
   ScrollView,
   Platform,
   useWindowDimensions,
@@ -196,7 +196,7 @@ export default function RouteMapScreen({ visible, onClose, tripRecords }) {
   }, [canvasSize]);
 
   return (
-    <Modal
+    <TouchModal
       visible={visible}
       animationType={reduced ? 'none' : 'slide'}
       onRequestClose={onClose}
@@ -558,7 +558,7 @@ export default function RouteMapScreen({ visible, onClose, tripRecords }) {
           </TripMap>
         )}
       </View>
-    </Modal>
+    </TouchModal>
   );
 }
 

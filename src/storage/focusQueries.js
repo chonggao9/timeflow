@@ -66,7 +66,7 @@ export async function readFocusPageRows(db, query, cursor) {
  * @returns {Promise<import('../types').FocusSession[]>}
  */
 export function readFocusSessions(db) {
-  return db.getAllAsync(`SELECT ${FOCUS_COLS} FROM focus_sessions ORDER BY timestamp ASC`);
+  return readWithModes(db,'',[]);
 }
 
 /**
@@ -76,10 +76,19 @@ export function readFocusSessions(db) {
  * @returns {Promise<import('../types').FocusSession[]>}
  */
 export function readFocusSessionsBetween(db, start, end) {
-  return db.getAllAsync(
-    `SELECT ${FOCUS_COLS} FROM focus_sessions WHERE timestamp >= ? AND timestamp < ? ORDER BY timestamp ASC`,
-    start, end
-  );
+  return readWithModes(db,'WHERE timestamp >= ? AND timestamp < ?',[start,end]);
+}
+
+/** @param {import('expo-sqlite').SQLiteDatabase} db @param {string} where @param {number[]} args
+ * @returns {Promise<import('../types').FocusSession[]>} */
+async function readWithModes(db,where,args) {
+  const rows = await db.getAllAsync(`SELECT ${FOCUS_COLS}, (SELECT body FROM plans WHERE focus_id=focus_sessions.id) AS link
+    FROM focus_sessions ${where} ORDER BY timestamp ASC`,...args);
+  for (const row of rows) {
+    if (row.link && JSON.parse(row.link).countUp) row.countUp = true;
+    delete row.link;
+  }
+  return rows;
 }
 
 /** @param {import('../types').FocusSession} f */

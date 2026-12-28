@@ -25,6 +25,8 @@ import { useTheme } from '../theme/ThemeContext';
 import PrivacyAgreement from './PrivacyAgreement';
 import { useBackupOverview } from '../backup/useBackupOverview';
 import BackupStatusCard from '../components/backup/BackupStatusCard';
+import HabitsScreen from './HabitsScreen';
+import InsightsScreen, { TimeReviewScreen } from './InsightsScreen';
 import DataBackupScreen from './DataBackupScreen';
 
 function Row({ icon, label, value, onPress, busy = false, announce = false }) {
@@ -56,7 +58,29 @@ const LANG_OPTIONS = [
   ...languages.map(key => ({ key, labelKey: languageKey(key) })),
 ];
 
-export default function ProfileScreen() {
+function StatisticsPage({ navigation, onClose }) {
+  const page = usePage(true, onClose);
+  return (
+    <Page page={page} onRequestClose={page.close}>
+      <InsightsScreen navigation={navigation} onBack={page.close} />
+    </Page>
+  );
+}
+
+export default function ProfileScreen({ navigation } = {}) {
+  const [target, setTarget] = useState(null);
+  const destination = target?.name;
+  // 同一帧只接收第一个入口，旧窗口的回调不能关闭后来重开的同名窗口。
+  const openDestination = name => setTarget(current => current ?? { name });
+  const closeDestination = useCallback(() => {
+    setTarget(current => current === target ? null : current);
+  }, [target]);
+  const insightsNavigation = {
+    navigate(target) {
+      closeDestination();
+      navigation.navigate(target);
+    },
+  };
   const insets = useSafeAreaInsets();
   const { t, lang, isSystem, setLang } = useI18n();
   const { width, fontScale } = useWindowDimensions();
@@ -65,10 +89,7 @@ export default function ProfileScreen() {
   const styles = useMemo(() => makeStyles(colors, layout), [colors, layout]);
 
   const [nickname, setNickname] = useState('');
-  const [showPrivacy, setShowPrivacy] = useState(false);
-  const privacy = usePage(showPrivacy, () => setShowPrivacy(false));
-  const [showLang, setShowLang] = useState(false);
-  const [showTheme, setShowTheme] = useState(false);
+  const privacy = usePage(destination === 'privacy', closeDestination);
   const setting = useRef(false);
   const [settingBusy, setSettingBusy] = useState(false);
   const savePreference = async (kind, value) => {
@@ -78,7 +99,7 @@ export default function ProfileScreen() {
     try {
       if (kind === 'language') {
         await setLang(value);
-        setShowLang(false);
+        closeDestination();
       } else {
         await setTheme(value);
       }
@@ -90,14 +111,12 @@ export default function ProfileScreen() {
     }
   };
 
-  const [showLocationDebug, setShowLocationDebug] = useState(false);
   const [diagRunning, setDiagRunning] = useState(false);
 
   const [streakDays, setStreakDays] = useState(0);
-  const [showEditNickname, setShowEditNickname] = useState(false);
   const [nicknameDraft, setNicknameDraft] = useState('');
 
-  const [showDataBackup, setShowDataBackup] = useState(false);
+  const showDataBackup = destination === 'backup';
   const overview = useBackupOverview(showDataBackup, nickname, isSystem ? 'system' : lang, mode);
 
   const profileRequest = useRef(0);
@@ -111,7 +130,10 @@ export default function ProfileScreen() {
     setNickname(p?.nickname || '');
     setStreakDays(streak);
   }, []);
-  useFocusEffect(useCallback(() => { loadProfile().catch(() => {}); }, [loadProfile]));
+  useFocusEffect(useCallback(() => {
+    loadProfile().catch(() => {});
+    return () => setTarget(current => current?.name === 'backup' ? current : null);
+  }, [loadProfile]));
 
   const persistNickname = async () => {
     if (saving.current) return;
@@ -122,7 +144,7 @@ export default function ProfileScreen() {
       const saved = await saveProfile({ nickname: nicknameDraft.trim() });
       profileRequest.current++;
       setNickname(saved.nickname);
-      setShowEditNickname(false);
+      closeDestination();
     } catch {
       setNicknameError(true);
     } finally {
@@ -171,6 +193,28 @@ export default function ProfileScreen() {
   const languageValue = isSystem ? t('language.system') : t(languageKey(lang));
   const themeValue = t(mode === 'system' ? 'theme.system' : mode === 'dark' ? 'theme.dark' : 'theme.light');
 
+  function shortcut(destination, label) {
+    const review = destination === 'review';
+    const tint = review ? colors.primaryTint : colors.infoBg;
+    return (
+      <Touch cardFeedback accessibilityRole="button" accessibilityLabel={label}
+        onPress={() => openDestination(destination)}
+        style={[styles.shortcut, stackAppearance ? styles.shortcutRow : styles.shortcutTile]}>
+        <View importantForAccessibility="no-hide-descendants" style={[styles.shortcutIcon, { backgroundColor: tint }]}>
+          {review ? <>
+            <Ionicons name="calendar-clear-outline" size={24} color={colors.primary2} style={{ marginRight: 3 }} />
+            <View style={[styles.clock, { backgroundColor: tint }]}>
+              <Ionicons name="time" size={16} color={colors.primary2} />
+            </View>
+          </> : <Ionicons name="bar-chart" size={23} color={colors.info} />}
+        </View>
+        <Text style={[styles.shortcutLabel, stackAppearance && { flex: 1 }]}>{label}</Text>
+        <Ionicons name="chevron-forward" size={16} color={colors.textSecondary}
+          style={stackAppearance ? undefined : styles.shortcutArrow} />
+      </Touch>
+    );
+  }
+
   return (
     <Scene style={styles.screen}>
       <View style={[styles.header, { paddingTop: insets.top + 10 }]}>
@@ -207,7 +251,7 @@ export default function ProfileScreen() {
             onPress={() => {
               setNicknameError(false);
               setNicknameDraft(nickname);
-              setShowEditNickname(true);
+              openDestination('nickname');
             }}
             activeOpacity={0.7}
           >
@@ -215,12 +259,19 @@ export default function ProfileScreen() {
           </Touch>
         </View>
 
-        {/* 2. 备份状态卡：整卡进「数据与备份」；按钮原地备份 */}
+        {/* 备份状态卡：整卡进「数据与备份」；按钮原地备份 */}
         <BackupStatusCard
           state={overview.state}
-          onPress={() => setShowDataBackup(true)}
+          onPress={() => openDestination('backup')}
           onQuick={overview.start}
         />
+        <View style={[styles.shortcuts, stackAppearance && { flexDirection: 'column' }]}>
+          {shortcut('statistics', t('tab.insights'))}
+          {shortcut('review', t('review_title'))}
+        </View>
+        <View style={styles.card}>
+          <Row icon="repeat-outline" label={t('today_habits')} onPress={() => openDestination('habits')} />
+        </View>
 
         {/* 3. 分组一：通用 */}
         <Text style={styles.sectionHeader}>{t('profile.sectionGeneral')}</Text>
@@ -229,14 +280,14 @@ export default function ProfileScreen() {
             icon="language-outline"
             label={t('profile.language')}
             value={languageValue}
-            onPress={() => setShowLang(true)}
+            onPress={() => openDestination('language')}
           />
           <View style={styles.divider} />
           <Row
             icon="color-palette-outline"
             label={t('theme.appearanceSection')}
             value={themeValue}
-            onPress={() => setShowTheme(true)}
+            onPress={() => openDestination('theme')}
           />
         </View>
 
@@ -246,7 +297,7 @@ export default function ProfileScreen() {
           <Row
             icon="locate-outline"
             label={t('profile.locationDebug')}
-            onPress={() => setShowLocationDebug(true)}
+            onPress={() => openDestination('location')}
           />
         </View>
 
@@ -265,7 +316,7 @@ export default function ProfileScreen() {
           <Row
             icon="shield-outline"
             label={t('profile.privacy')}
-            onPress={() => setShowPrivacy(true)}
+            onPress={() => openDestination('privacy')}
           />
         </View>
 
@@ -278,7 +329,7 @@ export default function ProfileScreen() {
       </Page>
 
       {/* 语言选择 Modal */}
-      <Dialog sheet visible={showLang} busy={settingBusy} onClose={() => setShowLang(false)}>
+      <Dialog sheet visible={destination === 'language'} busy={settingBusy} onClose={closeDestination}>
         <Text style={styles.dialogTitle}>{t('profile.languageTitle')}</Text>
         {LANG_OPTIONS.map((opt) => {
           const active = isSystem ? opt.key === 'system' : lang === opt.key;
@@ -298,11 +349,11 @@ export default function ProfileScreen() {
             </Touch>
           );
         })}
-        <Btn variant="ghost" disabled={settingBusy} label={t('common.cancel')} onPress={() => setShowLang(false)} />
+        <Btn variant="ghost" disabled={settingBusy} label={t('common.cancel')} onPress={closeDestination} />
       </Dialog>
 
       {/* 外观设置 */}
-      <Dialog sheet visible={showTheme} busy={settingBusy} onClose={() => setShowTheme(false)}>
+      <Dialog sheet visible={destination === 'theme'} busy={settingBusy} onClose={closeDestination}>
         <Text style={styles.dialogTitle}>{t('theme.appearanceSection')}</Text>
 
         <View style={{ flexDirection: stackAppearance ? 'column' : 'row', gap: 8 }}>
@@ -333,11 +384,11 @@ export default function ProfileScreen() {
           })}
         </View>
 
-        <Btn disabled={settingBusy} label={t('common.done')} onPress={() => setShowTheme(false)} />
+        <Btn disabled={settingBusy} label={t('common.done')} onPress={closeDestination} />
       </Dialog>
 
       {/* 昵称编辑 Modal */}
-      <Dialog busy={savingNickname} visible={showEditNickname} onClose={() => setShowEditNickname(false)}>
+      <Dialog busy={savingNickname} visible={destination === 'nickname'} onClose={closeDestination}>
         <Text style={styles.dialogTitle}>{t('profile.nickname')}</Text>
         <Field clearable label={t('profile.nickname')}
           editable={!savingNickname}
@@ -349,34 +400,36 @@ export default function ProfileScreen() {
         />
         {nicknameError && <Text accessibilityLiveRegion="polite" style={{ color: colors.err }}>{t('home.failBody')}</Text>}
         <View style={styles.dialogRow}>
-          <Btn variant="ghost" disabled={savingNickname} label={t('common.cancel')} onPress={() => setShowEditNickname(false)} />
+          <Btn variant="ghost" disabled={savingNickname} label={t('common.cancel')} onPress={closeDestination} />
           <Btn loading={savingNickname} label={t('common.save')} onPress={persistNickname} />
         </View>
       </Dialog>
 
       {/* 位置排查诊断 Modal */}
-      <Dialog visible={showLocationDebug} onClose={() => setShowLocationDebug(false)}>
+      <Dialog visible={destination === 'location'} onClose={closeDestination}>
         <Text style={styles.dialogTitle}>{t('profile.locationDebug')}</Text>
         <Text style={styles.dialogSub}>
           {t('profile.locationDebugSub')}
         </Text>
         <View style={styles.dialogRow}>
-          <Btn variant="ghost" label={t('common.cancel')} onPress={() => setShowLocationDebug(false)} />
+          <Btn variant="ghost" label={t('common.cancel')} onPress={closeDestination} />
           <Btn label={diagRunning ? t('profile.locationDiagRunning') : t('profile.locationDiag')}
             loading={diagRunning} onPress={() => {
-              setShowLocationDebug(false);
+              closeDestination();
               handleLocationDiag();
             }} />
         </View>
       </Dialog>
 
-      {/* 数据与备份（全屏 Modal，沿用项目挂载惯例） */}
+      {destination === 'habits' && <HabitsScreen navigation={navigation} onClose={closeDestination} />}
+      {destination === 'statistics' && <StatisticsPage navigation={insightsNavigation} onClose={closeDestination} />}
+      {destination === 'review' && <TimeReviewScreen navigation={insightsNavigation} onBack={closeDestination} />}
       <DataBackupScreen
         overview={overview}
         visible={showDataBackup}
         onReload={loadProfile}
         onClose={() => {
-          setShowDataBackup(false);
+          closeDestination();
           // 恢复/清空/撤销后连续天数可能已变化：返回时重新加载
           loadProfile().catch(() => {});
         }}
@@ -435,6 +488,28 @@ const makeStyles = (colors, layout) => StyleSheet.create({
     backgroundColor: colors.card,
   },
 
+  shortcuts: { flexDirection: 'row', gap: 10, marginTop: 4, marginBottom: 10 },
+  shortcut: {
+    minHeight: 64,
+    backgroundColor: colors.card,
+    borderRadius: radius.lg,
+    borderWidth: StyleSheet.hairlineWidth,
+    borderColor: colors.hairline,
+    paddingHorizontal: 16,
+    gap: 10,
+  },
+  shortcutTile: { flex: 1, paddingVertical: 14, alignItems: 'flex-start' },
+  shortcutRow: { flexDirection: 'row', alignItems: 'center', paddingVertical: 10, gap: 12 },
+  shortcutIcon: {
+    width: 40, height: 40, borderRadius: radius.sm,
+    alignItems: 'center', justifyContent: 'center',
+  },
+  clock: {
+    position: 'absolute', bottom: 4, right: 3, width: 18, height: 18, borderRadius: 9,
+    alignItems: 'center', justifyContent: 'center',
+  },
+  shortcutLabel: { ...typography.section, color: colors.textPrimary, maxWidth: '100%' },
+  shortcutArrow: { position: 'absolute', right: 14, top: 26 },
   card: {
     backgroundColor: colors.card,
     borderRadius: radius.lg,

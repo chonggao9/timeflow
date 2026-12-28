@@ -19,6 +19,7 @@ import { planPrune } from '../backup/plan';
 import { collectData } from '../backup/backup';
 import { buildCsv } from '../backup/csv';
 import { updateBackupState } from '../backup/state';
+import { syncHabitReminders } from '../services/habitReminders';
 import { scheduleTripReminder } from '../services/tripNotifications';
 import { useRestoreRefresh } from './home/HomeData';
 import { clearWithBackup, dismissRestoreUndo, undoRestore } from '../backup/restore';
@@ -64,6 +65,7 @@ export default function DataBackupScreen({ overview, visible, onReload, onClose 
 
   const reloadMode = useRestoreRefresh(visible && !!restoreSrc);
   const refreshAfterChange = async () => {
+    syncHabitReminders(t);
     scheduleTripReminder(t('notification.tripReminderTitle'), t('notification.tripReminderBody'));
     try {
       await Promise.all([onReload(), reloadMode(), reloadLanguage(), reloadTheme()]);
@@ -125,7 +127,7 @@ export default function DataBackupScreen({ overview, visible, onReload, onClose 
         refresh();
         return;
       }
-      if (pkg.v === 2 && !await new Promise(resolve => Alert.alert(t('dataBackup.saveFile'), t('route_backup'), [
+      if (pkg.v >= 2 && !await new Promise(resolve => Alert.alert(t('dataBackup.saveFile'), t('route_backup') + ' ' + t('today_backup'), [
         { text: t('common.cancel'), style: 'cancel', onPress: () => resolve(false) },
         { text: t('common.confirm'), onPress: () => resolve(true) },
       ]))) return;
@@ -225,7 +227,7 @@ export default function DataBackupScreen({ overview, visible, onReload, onClose 
           showsVerticalScrollIndicator={false}
         >
           <HeroCard state={state} exporting={exporting} onExport={handleExportCsv} />
-          <Text style={styles.copyNote}>{t('route_backup')}</Text>
+          <Text style={styles.copyNote}>{t('route_backup') + ' ' + t('today_backup')}</Text>
           {!!state.feedback && <Text accessibilityLiveRegion="polite" style={styles.copyNote}>{t(state.feedback)}</Text>}
           {refreshFailed && (
             <GroupRow icon="refresh" label={t('backup_refresh')} note={t('backup_refreshFailed')} onPress={refreshAfterChange} last />

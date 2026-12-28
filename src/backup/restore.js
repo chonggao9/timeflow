@@ -50,10 +50,11 @@ export async function previewRestore(pkg, active = () => true) {
   const identify = exact ? JSON.stringify : computeBackupFingerprint;
   const snapshot = exact ? json : await previewFingerprint(json, active);
   return { tables, revision, prefs, matchesPackage: candidate => identify(candidate) === snapshot,
-    replaceOverwritten: records.removed + trips.removed + focusSessions.removed + (tables.routes?.removed || 0),
-    mergeAdded: records.added + trips.added + focusSessions.added + (tables.routes?.added || 0),
+    replaceOverwritten: records.removed + trips.removed + focusSessions.removed + (tables.plans?.removed || 0) + (tables.routes?.removed || 0),
+    mergeAdded: records.added + trips.added + focusSessions.added + (tables.plans?.added || 0) + (tables.routes?.added || 0),
     currentCounts: { records: records.removed + records.shared, trips: trips.removed + trips.shared,
       focus: focusSessions.removed + focusSessions.shared,
+      ...(tables.plans ? {plans: tables.plans.removed + tables.plans.shared} : {}),
       ...(tables.routes ? { routes: tables.routes.removed + tables.routes.shared } : {}) } };
 }
 
@@ -61,11 +62,11 @@ export async function previewRestore(pkg, active = () => true) {
 async function legacyImpact(data) {
   const current = await readBackupIds();
   function impact(table) {
-    const plan = planRestore(current[table].map(row => row.id), data[table].map(row => row.id));
+    const plan = planRestore((current[table] || []).map(row => row.id), (data[table] || []).map(row => row.id));
     return { removed: plan.replaceOverwritten, added: plan.mergeAdded,
-      shared: current[table].length - plan.replaceOverwritten };
+      shared: (current[table] || []).length - plan.replaceOverwritten };
   }
-  const tables = { ...(data.routes ? { routes: impact('routes') } : {}), records: impact('records'), trips: impact('trips'), focusSessions: impact('focusSessions') };
+  const tables = { ...(data.plans || current.plans?.length ? {plans:impact("plans")} : {}), ...(data.routes ? { routes: impact('routes') } : {}), records: impact('records'), trips: impact('trips'), focusSessions: impact('focusSessions') };
   return { tables, revision: current.revision };
 }
 

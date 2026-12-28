@@ -5,6 +5,7 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
 import * as SQLite from 'expo-sqlite';
 import { TRANSPORT_MODES } from '../utils/travelRules';
 import { batchMerge, batchReplace, focus, travel, snapshot, backup } from './repositoryFlags';
+import { createPlanRepository } from './planQueries';
 import { createRouteRepository } from './routeRepository';
 import { createFocusRepository } from './focusRepository';
 import { legacyFocus, legacyTravel, legacySnapshot, legacyBackup } from './legacyRepositories';
@@ -13,7 +14,7 @@ import { createSnapshotRepository } from './snapshotRepository';
 import { createBackupRepository } from './backupRepository';
 
 const DB_NAME = 'timeflow.db';
-const DB_VERSION = 4;
+const DB_VERSION = 5;
 const CONNECTION_SQL = 'PRAGMA busy_timeout = 3000; PRAGMA foreign_keys = ON;';
 // 时间点为 Unix 毫秒，duration 为整秒。SQLite 的 INTEGER 亲和性本身不拒绝小数。
 const timeCheck = column => `typeof(${column}) = 'integer' AND ${column} BETWEEN -8640000000000000 AND 8640000000000000`;
@@ -56,6 +57,11 @@ const SCHEMA_SQL = `
   );
   CREATE INDEX IF NOT EXISTS idx_focus_ts ON focus_sessions(timestamp);
 
+  CREATE TABLE IF NOT EXISTS plans (
+    id TEXT PRIMARY KEY NOT NULL, body TEXT NOT NULL,
+    focus_id TEXT UNIQUE REFERENCES focus_sessions(id) ON DELETE CASCADE
+  );
+
   CREATE TABLE IF NOT EXISTS route_templates (
     id TEXT PRIMARY KEY NOT NULL, name TEXT NOT NULL, stops_json TEXT NOT NULL,
     created_at INTEGER NOT NULL, updated_at INTEGER NOT NULL, last_used_at INTEGER
@@ -79,7 +85,7 @@ const SCHEMA_SQL = `
   );
   INSERT OR IGNORE INTO data_revision (id, version) VALUES (1, 0);
 
-  ${['trips', 'records', 'focus_sessions', 'route_templates'].flatMap((table) =>
+  ${['trips', 'records', 'focus_sessions', 'route_templates', 'plans'].flatMap((table) =>
     ['INSERT', 'UPDATE', 'DELETE'].map((action) => `
       CREATE TRIGGER IF NOT EXISTS ${table}_revision_${action.toLowerCase()}
       AFTER ${action} ON ${table}
@@ -107,7 +113,7 @@ function getDb() {
           // 取到写锁后复查，另一连接可能已完成初始化。
           const { user_version: version } = await db.getFirstAsync('PRAGMA user_version');
           if (version === 2) await upgradeV2(db);
-          else if (version === 3) await db.execAsync(SCHEMA_SQL);
+          else if (version === 3 || version === 4) await db.execAsync(SCHEMA_SQL);
           else if (version === 0 && !await db.getFirstAsync("SELECT 1 FROM sqlite_master WHERE type='table' AND name='records'")) {
             await db.execAsync(SCHEMA_SQL);
           } else if (version !== DB_VERSION) {
@@ -235,6 +241,8 @@ async function upgradeV2(db) {
     UPDATE data_revision SET version = version + 1 WHERE id = 1;
   `);
 }
+
+export const { changePlans, readPlanner, readReminderHabits } = createPlanRepository(access);
 
 export const {
   listRoutes, saveRoute, deleteRoute, getGuidance, adjustRoute, routeCheckIn, readRouteSource,

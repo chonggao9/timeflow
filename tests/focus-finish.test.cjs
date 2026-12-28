@@ -3,7 +3,7 @@ const assert = require('node:assert/strict');
 const { loadWithAdapters } = require('./fixtures/load-with-adapters.cjs');
 const engine = require('../src/pomodoro/engine.js');
 
-async function session(state, onSaveFocus) {
+async function session(state, onSaveFocus, notifications) {
   let cursor;
   const effects = [];
   let appChange, focused = true;
@@ -24,18 +24,20 @@ async function session(state, onSaveFocus) {
       useMemo: fn => fn(), useCallback: fn => fn, useEffect: fn => effects.push(fn),
     },
     'react/jsx-runtime': { jsx, jsxs: jsx },
-    'react-native': { StyleSheet: { create: s => s }, Platform: {}, AppState: { currentState: 'active', addEventListener(_, fn) { appChange = fn; } } },
+    'react-native': { StyleSheet: { create: s => s }, Platform: notifications ? { OS: 'android', Version: 33 } : {},
+      BackHandler: { addEventListener() {} }, AppState: { currentState: 'active', addEventListener(_, fn) { appChange = fn; } } },
     'react-native-gesture-handler': { Gesture: { Pan: () => gesture } },
     'react-native-reanimated': { useSharedValue: value => ({ value }) },
     '@expo/vector-icons': {}, 'react-native-safe-area-context': { useSafeAreaInsets: () => ({}) },
     '@react-navigation/native': { useIsFocused: () => focused },
-    'expo-haptics': { ImpactFeedbackStyle: {}, NotificationFeedbackType: {} }, 'expo-notifications': {},
+    'expo-haptics': { ImpactFeedbackStyle: {}, NotificationFeedbackType: {} }, 'expo-notifications': notifications || {},
     '@react-native-async-storage/async-storage': { setItem: async () => {}, getItem: async () => null },
     '../utils/focusRules': require('../src/utils/focusRules.js'), '../utils/analytics': { summarizeFocus: () => ({}) },
-    '../utils/focusCategories': require('../src/utils/focusCategories.js'), '../utils/dateUtils': {}, '../utils/stats': {},
+    '../utils/focusCategories': require('../src/utils/focusCategories.js'), '../utils/dateUtils': require('../src/utils/dateUtils.js'), '../utils/stats': {},
     '../theme': { motion: {} }, '../theme/ThemeContext': { useTheme: () => ({ colors: {}, setImmersive() {} }) },
     '../i18n/LanguageContext': { useI18n: () => ({ t: (key, params) => key.startsWith('pomodoro.ends') ? params.time : key }) },
     '../storage/preferenceKeys': {}, '../pomodoro/notifications': { ensureNotificationSetup() {} }, '../pomodoro/engine': engine,
+    './Surface': { Touch: 'touch' }, '../pomodoro/reminderAccess': { getReminderIssue: async () => null },
     '../pomodoro/stateStore': { loadState: async () => state, saveState: async s => { state = s; } },
     '../pomodoro/settle': {
       settleAndPersist: async now => { const result = engine.settle(state, now); state = result.state; return result; },
@@ -46,7 +48,7 @@ async function session(state, onSaveFocus) {
       persistEngine: async next => { engineRef.current = next; state = next; return next; }, clearPauseReminder() {}, remindIfPaused() {},
     }) },
     './Feedback': { useToast: () => ({ show: text => messages.push(text) }) },
-    './Controls': {}, './FocusHistoryModal': {}, './pomodoro/AmbientPicker': {},
+    './Controls': { Dialog: 'dialog', Btn: 'btn' }, './FocusHistoryModal': 'history', './pomodoro/AmbientPicker': 'ambient',
     './AbandonActionModal': 'end', './pomodoro/FocusIdleView': 'idle', './pomodoro/FocusRunningView': 'run',
     './pomodoro/FocusHarvestView': 'done', './pomodoro/FocusRestView': 'rest',
   });
@@ -61,6 +63,30 @@ async function session(state, onSaveFocus) {
   await new Promise(resolve => setImmediate(resolve));
   return { render, messages, state: () => state, appChange, focus: value => { focused = value; } };
 }
+
+test('Android 13 通知未允许但可申请时先解释，拒绝后仍可计时，永久拒绝不反复弹窗', async () => {
+  let requests = 0;
+  const notifications = {
+    getPermissionsAsync: async () => ({ status: 'denied', canAskAgain: true }),
+    requestPermissionsAsync: async () => { requests++; return { status: 'denied' }; },
+  };
+  const ui = await session(engine.createState(), null, notifications);
+  await ui.render().idle.onStartFocus();
+  const dialog = ui.render().dialog;
+  assert.equal(dialog.visible, true);
+  assert.equal(ui.state().running, false);
+  assert.equal(requests, 0);
+  await dialog.children.find(child => child.props.label === 'pomodoro.permAllow').props.onPress();
+  await new Promise(resolve => setImmediate(resolve));
+  assert.equal(requests, 1);
+  assert.equal(ui.state().running, true);
+  notifications.getPermissionsAsync = async () => ({ status: 'denied', canAskAgain: false });
+  const blocked = await session(engine.createState(), null, notifications);
+  await blocked.render().idle.onStartFocus();
+  await new Promise(resolve => setImmediate(resolve));
+  assert.equal(blocked.state().running, true);
+  assert.equal(requests, 1);
+});
 
 test('切页和进入后台停用光晕，返回前台保持原计时截止时间', async () => {
   const now = Date.now();
@@ -175,4 +201,61 @@ test('专注撤销在布局后计时，重复布局不重置，延迟回调按�
   await ui.render().run.onUndoStart();
   assert.equal(ui.render().run.undoCountdown, 0);
   assert.equal(ui.state().running, true);
+});
+
+test('正计时恢复、跨分钟暂停、结束失败重试保留关联且不进入休息', async () => {
+  const now=Date.now();
+  const state=engine.start({...engine.createState({now}),countUp:true,taskId:'t',habitId:'h'},now-91000,'up');
+  const saved=engine.normalizeState(JSON.parse(JSON.stringify(state)),now);
+  assert.equal(saved.running,true);
+  const writes=[];
+  const ui=await session(engine.pause(saved,now),async row=>{writes.push(row);return writes.length>1;});
+  assert.equal(ui.render().run.timeLeftSec,91);
+  await ui.render().run.onFinish();
+  assert.equal(ui.render().done.countUp,true);
+  ui.render().done.onComplete();
+  await ui.render().done.onSaveOnly();
+  assert.equal(ui.render().done.saveFailed,true);
+  await ui.render().done.onSaveOnly();
+  assert.deepEqual(writes[0],writes[1]);
+  assert.equal(writes[0].taskId,'t');
+  assert.equal(writes[0].habitId,'h');
+  assert.equal(writes[0].countUp,true);
+  assert.equal(writes[0].complete,true);
+  assert.equal(writes[0].partial,false);
+  assert.equal(writes[0].duration,91);
+  assert.equal(ui.state().completedToday,0);
+  assert.ok(ui.render().idle);
+});
+
+test('专注页历史、权限说明与运行态编辑目标、放弃确认严格互斥', async () => {
+  const notifications = {
+    getPermissionsAsync: async () => ({ status: 'undetermined', canAskAgain: true }),
+    requestPermissionsAsync: async () => ({ status: 'denied' }),
+  };
+  const ui = await session(engine.createState(), null, notifications);
+  // 1. 先开历史，紧接着点目标/自定义时长/开始专注，全部被拒绝。
+  ui.render().idle.onOpenHistory();
+  assert.equal(ui.render().history.visible, true);
+  assert.equal(ui.render().idle.acquireSheet('custom'), false);
+  assert.equal(ui.render().idle.acquireSheet('goal'), false);
+  await ui.render().idle.onStartFocus();
+  assert.equal(ui.render().dialog.visible, false);
+  assert.equal(ui.state().running, false);
+  // 关闭历史后可正常打开其他弹层。
+  ui.render().history.onClose();
+  assert.equal(ui.render().history.visible, false);
+  assert.equal(ui.render().idle.acquireSheet('custom'), true);
+  ui.render().idle.releaseSheet('custom');
+
+  // 2. 运行态下，编辑目标与放弃确认互斥。
+  const now = Date.now();
+  const running = await session(engine.start(engine.createState({ now }), now, 'run-1'));
+  running.render().run.onEditGoal();
+  running.render().run.onAbandon();
+  assert.equal(running.render().dialog.visible, true);
+  assert.equal(running.render().end.visible, false);
+  running.render().dialog.onClose();
+  running.render().run.onAbandon();
+  assert.equal(running.render().end.visible, true);
 });
