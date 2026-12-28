@@ -33,6 +33,7 @@
     },
     "plugins": [
       "./plugins/withRemoveMediaPermissions",
+      "./plugins/withAndroidBackCompat",
       [
         "expo-splash-screen",
         {
