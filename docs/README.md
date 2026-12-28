@@ -12,8 +12,9 @@
 | 新增界面如何设计与验收？ | [界面与交互规范](specs/ui-ux.md) |
 | 微交互与沉浸式动效如何复测？ | [组件与动效规范](specs/ui-ux.md#组件参考与微交互)、[整包验收与回归用例](backlog.md#微交互与沉浸式动效验收) |
 | 点击无反应、返回后漏点和弹层叠加如何排查？ | [全局交互稳定性方案](changes/interaction-stability/proposal.md)、[复现与验收进度](changes/interaction-stability/progress.md) |
+| 系统侧滑返回后，为什么无法再次打开每日习惯？ | [Android 返回兼容方案](changes/android-back-gesture/proposal.md)、[测试包与原机复测](changes/android-back-gesture/progress.md) |
 | 全 App 产品体验如何审查？ | [任务与验收方案](changes/product-experience/proposal.md)、[证据与进度](changes/product-experience/progress.md) |
-| 2.2.0 怎样安排任务、记录习惯和补记投入？ | [今日与专注](specs/ui-ux.md#今日与专注)、[整体验收](changes/today-2.2.0/progress.md) |
+| 2.2.0 怎样安排任务、记录习惯和补记投入？ | [今日与专注](specs/ui-ux.md#今日与专注)、[整体验收](changes/today-2.2.0/progress.md)、[审查修复与验证](changes/review-2.2.0/progress.md) |
 | 每日习惯如何打卡、补记和设置提醒？ | [交互规范](specs/ui-ux.md#每日习惯)、[方案](changes/habits-2.2.0/proposal.md)、[验证进度](changes/habits-2.2.0/progress.md) |
 | 每日时间轴与每周洞察如何计算和验收？ | [时间回顾](specs/ui-ux.md#时间回顾)、[设计与进度](changes/review-insights/progress.md) |
 | 如何保存常用路线和按站打卡？ | [交互与回归](specs/ui-ux.md#常用路线与快捷打卡)、[备份兼容](specs/backup.md)、[验收进度](changes/time-management-01/progress.md) |

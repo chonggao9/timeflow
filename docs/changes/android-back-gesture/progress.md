@@ -1,6 +1,6 @@
 # Android 手势返回兼容验证
 
-基准提交 `c1a16def917ddd86654a685f708e88a5a199dbd5`。保留上轮审查修复。用户已确认[兼容方案](proposal.md)及本地 APK 构建，手机 Android 版本未知。
+本轮基于 `c1a16de` 工作区，包含[四项审查修复](../review-2.2.0/progress.md)（`978ab64`）和[返回兼容改动](proposal.md)（`022a5ac`）。两次测试包均为 2.2.0（39），核对时使用文件名和 SHA-256。手机 Android 版本未知。
 
 ## 已验证
 

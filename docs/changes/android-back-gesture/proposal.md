@@ -6,7 +6,7 @@
 
 从「我的」进入「每日习惯」，用手机返回手势退出后，再点无法打开。切到「今天」再回「我的」可恢复。页内返回正常。
 
-上次测试包目标 API 36，清单未声明返回兼容开关。React Native 0.79.6 的 Android Modal 依赖按键事件触发 `onRequestClose`。[Android 16 变更说明](https://developer.android.com/about/versions/16/behavior-changes-16#predictive-back)指出，目标 API 36 的应用在 Android 16 上默认不再收到旧返回按键事件。如果系统直接关闭窗口，「我的」仍保留已打开的目标，直到切换标签才清空。需在原设备验证这条路径。
+原 [review 测试包](../review-2.2.0/progress.md)目标 API 36，清单未声明返回兼容开关。React Native 0.79.6 的 Android Modal 依赖按键事件触发 `onRequestClose`。[Android 16 变更说明](https://developer.android.com/about/versions/16/behavior-changes-16#predictive-back)指出，目标 API 36 的应用在 Android 16 上默认不再收到旧返回按键事件。如果系统直接关闭窗口，「我的」仍保留已打开的目标，直到切换标签才清空。组件测试复现了缺少回调时的现象，原机系统版本和事件日志未知。
 
 ## 验收标准
 

@@ -40,6 +40,8 @@
 
 APK 使用 Android Build Tools 的 aapt 检查包名、版本及调试标志，用 apksigner 验签。根目录已有同名 APK 时还会比对签名证书，校验失败保留原文件。成功后输出根目录文件名及 SHA-256。不同版本升级仍需自行比对证书。
 
+当前 React Native 0.79.6 的弹窗依赖返回按键回调。重新预构建后，用 `aapt dump xmltree <APK路径> AndroidManifest.xml` 核对应用节点的 `android:enableOnBackInvokedCallback` 为 `false`（布尔值 `0x0`）。[Expo 插件](../../plugins/withAndroidBackCompat.js)暂时关闭系统预测性返回动画，保留系统侧滑和应用内转场。升级框架、准备移除此配置时，按[返回兼容方案](../changes/android-back-gesture/proposal.md#实机验证)复测。
+
 AAB 生成后复制到根目录并输出 SHA-256，上传前继续以下检查。
 
 - 用 bundletool 的 validate 和 dump manifest 核对 AAB 结构、包名、版本与目标 SDK。检查 ABI 和原生库，记录成品 SHA-256。
