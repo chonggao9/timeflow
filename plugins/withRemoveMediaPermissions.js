@@ -11,6 +11,8 @@ module.exports = function withRemoveMediaPermissions(config) {
     }
 
     const removePerms = [
+      'android.permission.RECORD_AUDIO',
+      'android.permission.SYSTEM_ALERT_WINDOW',
       'android.permission.READ_MEDIA_IMAGES',
       'android.permission.READ_MEDIA_VIDEO',
       'android.permission.READ_MEDIA_AUDIO',
@@ -33,6 +35,13 @@ module.exports = function withRemoveMediaPermissions(config) {
         });
       }
     });
+
+    // expo-media-library 17 在 Android 13 之前创建小票图片时检查写权限。
+    for (const permission of manifest['uses-permission']) {
+      if (permission.$['android:name'] === 'android.permission.WRITE_EXTERNAL_STORAGE') {
+        permission.$['android:maxSdkVersion'] = '32';
+      }
+    }
 
     return cfg;
   });

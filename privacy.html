@@ -11,6 +11,8 @@
   }
   * { box-sizing: border-box; }
   html { scroll-behavior: smooth; }
+  @media (prefers-reduced-motion: reduce) { html { scroll-behavior: auto; } }
+  h2[id] { scroll-margin-top: 72px; }
   body { margin:0; background:var(--bg); color:var(--ink); font-family:-apple-system,BlinkMacSystemFont,"Segoe UI","PingFang SC","Hiragino Sans GB","Microsoft YaHei",sans-serif; line-height:1.75; }
   .topbar { position:sticky; top:0; z-index:10; background:var(--glass); backdrop-filter:blur(8px); border-bottom:1px solid var(--line); }
   .topbar-inner { max-width:760px; margin:0 auto; padding:12px 20px; display:flex; align-items:center; justify-content:space-between; gap:12px; }
@@ -47,60 +49,47 @@
 
     <div id="zh-content" class="card">
       <h1>TimeFlow 隐私政策</h1>
-      <p class="date">更新日期：2026 年 12 月 16 日 · 随本版本生效</p>
-      <p>TimeFlow（时光流）高度重视用户隐私与个人数据安全。本隐私政策依据《中华人民共和国个人信息保护法》以及 Google Play 开发者政策核心原则制定，详细说明我们在您使用 TimeFlow 时的个人信息处理实践。请在使用本应用前仔细阅读并充分理解。</p>
+      <p class="date">更新日期：2026 年 12 月 28 日 · 随本版本生效</p>
+      <p>本政策说明 TimeFlow 2.2.0 如何使用、保存和删除您的信息。使用本应用无需注册账号。</p>
 
       <h2>一、我们处理的信息（最小必要原则）</h2>
-      <p>TimeFlow 坚持「数据本地优先与最小必要」原则，仅在实现核心行程打卡功能时处理极简信息：</p>
       <ul>
-        <li><b>位置信息（敏感个人信息，ACCESS_FINE_LOCATION / ACCESS_COARSE_LOCATION）</b>：前台打卡、近期打卡补位或定位排查时获取位置。<b>TimeFlow 绝不在后台静默追踪您的实时位置，不使用后台定位权限（ACCESS_BACKGROUND_LOCATION）。</b>若您拒绝授予位置权限，您仍可正常使用本应用进行无坐标的手动打卡。</li>
-        <li><b>时间信息</b>：打卡操作发生的时间戳。</li>
-        <li><b>出行方式与标签</b>：您自主选择的出行方式（步行、骑行、自驾、打车、地铁、公交、高铁、飞机、轮渡）及您填写的地点别名（如「家」「公司」）或打卡备注。</li>
-        <li><b>应用偏好与配置</b>：您自设的应用语言、外观色彩模式、打卡偏好及 WebDAV 备份配置参数（如有）。</li>
+        <li>您输入的内容包括任务名称、日期和时间块，习惯目标、执行日、打卡和提醒时间，专注目标、时长、笔记及手动补记。</li>
+        <li>出行记录包括时间、路线、站名、交通方式、备注和可选坐标。应用还会保存昵称、语言、外观、出行偏好及您设置的 WebDAV 连接信息。</li>
       </ul>
-      <p>除上述功能必需项外，本应用不收集通讯录、短信、通话记录、设备唯一识别码（IMEI/IMSI）等任何与打卡无关的个人信息。当您主动使用小票生成功能时，相关图片和文本仅在您本机临时生成并保存。</p>
 
       <h2>二、第三方 SDK 及系统服务披露</h2>
-      <p>为向您提供快速、稳定的定位与逆地理编码解析能力，本应用集成了以下技术支持组件：</p>
       <ul>
-        <li>
-          <b>Android 系统定位与 Google Play 服务</b>
-          <ul>
-            <li>服务提供商：Google LLC</li>
-            <li>优先使用 Google Play 服务融合定位，不可用时尝试 Android 系统定位。系统地名解析可能将坐标发送至设备的地名服务提供方。</li>
-            <li>出行首页和轨迹详情加载 Google 地图时会向 Google 请求所查看区域的地图数据。</li>
-            <li>第三方隐私政策链接：<a href="https://policies.google.com/privacy" target="_blank" rel="noopener">https://policies.google.com/privacy</a></li>
-          </ul>
-        </li>
+        <li>定位优先使用 Google Play 服务，不可用时尝试 Android 系统定位。系统地名服务可能收到坐标以查询地址。加载地图时，Google 会收到所查看区域的请求，其地图组件还可能收集 IP 地址、设备信息、标识符和崩溃数据。</li>
+        <li>TimeFlow 没有自建业务服务器，不出售个人数据，不使用广告或行为分析服务。</li>
+        <li>有关 Google LLC 如何处理数据，请参阅<a href="https://policies.google.com/privacy" target="_blank" rel="noopener">Google 隐私政策</a>。</li>
       </ul>
-      <p><b>特别声明：</b>除上述定位、逆地理与地图组件外，TimeFlow <b>没有自建业务服务器</b>，不会将您的个人信息上传至任何集中式数据库；本应用<b>未集成任何第三方商业广告 SDK、未集成任何用户行为追踪/画像 SDK（如 Google Analytics、Firebase、Facebook SDK 等）</b>，不会出售您的个人数据。</p>
 
-      <h2>三、信息的存储、加密与安全</h2>
+      <h2>三、信息的存储与安全</h2>
       <ul>
-        <li><b>本机存储</b>：打卡、行程、常用路线与专注记录保存在应用的 SQLite 数据库中。本机备份是可直接阅读的 JSON 文件，可能包含路线名称、站名、交通方式、地点、坐标、笔记和偏好。请只向可信的目标分享。</li>
-        <li><b>定位服务</b>：位置和地址查询由设备上的定位及地名服务处理，可能需要网络。</li>
-        <li><b>WebDAV 私有云副本</b>：若您主动启用第三方 WebDAV 云端副本功能，备份文件（可直接阅读的明文 JSON，不含任何账号凭证）将直接上传至您指定的个人私有网盘（如坚果云、Nextcloud）。请确保该空间仅有您自己能访问；开发者无任何集中式服务器，无法访问您上传的任何文件。</li>
+        <li>记录保存在本机 SQLite 数据库中。Android 可能按您的系统设置备份或迁移应用数据。</li>
+        <li>本机、导出和云端备份都是未加密的明文 JSON，可能包含任务、习惯、补记、专注、路线、坐标、笔记、设备名称和偏好。请仅与可信对象分享。</li>
+        <li>启用 WebDAV 后，应用使用本机安全存储中的凭据连接您指定的服务器并上传副本。备份文件不含连接凭据。请使用 HTTPS，普通 HTTP 无法保护传输中的密码和文件。</li>
+        <li>本机自动备份通常保留 7 份，WebDAV 通常保留最近 3 份。请及时另存需要长期保留的副本。</li>
       </ul>
 
       <h2>四、信息的使用目的</h2>
-      <p>收集的信息仅用于在本地向您提供核心服务：呈现今日流体时间轴、历史行程回顾、A→B 定向通勤耗时分析与图谱洞察。我们不会将您的信息用于广告推送、营销推广或自动化信用评估等任何商业化决策。</p>
+      <p>应用在本机安排任务和提醒，计算习惯进度、专注和出行时长，生成时间轴、回顾和行程小票。您选择分享时，接收方可获得您分享的内容。</p>
 
       <h2>五、设备权限说明</h2>
       <ul>
-        <li><b>前台位置权限（ACCESS_FINE_LOCATION / ACCESS_COARSE_LOCATION）</b>：在打卡或定位排查时请求。您可随时在手机系统设置中撤回该授权，撤回后打卡功能依然可用，地名将默认显示为「未命名」。</li>
-        <li><b>后台位置权限（ACCESS_BACKGROUND_LOCATION）</b>：本应用<b>不申请、不使用</b>任何后台静默位置追踪权限。</li>
-        <li><b>媒体与相册存储权限（READ_MEDIA_IMAGES / WRITE_EXTERNAL_STORAGE / expo-media-library）</b>：仅在您主动点击「保存小票到本地」时调用，用于将应用生成的行程纪念小票高清图片（PNG）保存至您设备的系统相册（TimeFlow 专属相册）。<b>TimeFlow 绝不读取、访问、扫描或上传您相册中的任何已有私人照片或视频。</b>若您拒绝授予该权限，仅无法直接保存图片至相册，不影响任何其他核心记账打卡功能。</li>
-        <li><b>系统剪贴板（expo-clipboard）</b>：仅在您主动点击「分享小票」时，将当前小票的格式化纯文本明细写入系统剪贴板，方便您在其他应用中粘贴发送。<b>TimeFlow 绝不读取您的系统剪贴板历史记录。</b></li>
+        <li><b>前台位置</b> <small>(ACCESS_FINE_LOCATION / ACCESS_COARSE_LOCATION)</small><br>前台位置用于打卡、补全近期打卡或定位排查，可选择近似或精确位置。应用不申请后台定位。拒绝后仍可手动打卡。</li>
+        <li><b>通知和精确闹钟</b> <small>(POST_NOTIFICATIONS / SCHEDULE_EXACT_ALARM)</small><br>本地通知用于专注、休息、出行和习惯提醒。锁屏可能显示习惯名称。Android 12 及以上可授权「闹钟和提醒」以准时提醒。您可在系统设置中撤销授权，提醒可能延迟或不显示。</li>
+        <li><b>小票保存和分享</b> <small>(WRITE_EXTERNAL_STORAGE)</small><br>保存小票图片时，Android 12L 及以下可能请求存储写权限。拒绝后可尝试系统分享。应用不扫描已有照片。分享小票会将文字写入剪贴板。环境音仅播放，不录音。</li>
       </ul>
 
       <h2 id="delete">六、您的权利与数据删除机制（Data Deletion）</h2>
-      <p>依据法律法规及 Google Play 用户数据政策，您对自己的数据拥有完整的控制权：</p>
       <ul>
-        <li><b>单条记录删除</b>：在首页时间轴中可就地左滑或点击删除任意误触打卡点。</li>
-        <li><b>清空记录</b>：在「我的 → 数据与备份 → 更多管理 → 清空所有打卡记录」确认后，应用会先创建安全副本，再清空打卡、行程和专注记录。常用路线、偏好和备份仍会保留。可在出行页单独删除常用路线。可在「备份记录」中恢复或删除本机副本。</li>
-        <li><b>卸载应用</b>：卸载会移除应用私有目录中的数据和本机备份。已导出或上传的副本需在相应位置另行删除。</li>
-        <li><b>云端副本</b>：启用 WebDAV 后，清空或恢复前的安全副本也可能上传。关闭云端副本会停止后续上传，保留本机连接配置和已上传的文件。要删除云端文件，请在网盘的 <code>timeflow/</code> 目录中删除相应的 <code>timeflow-*.json</code>。</li>
-        <li><b>数据导出与权利请求</b>：您可在设置中导出全部打卡明细。若有任何数据处理疑问或权利行使需求，可通过官方邮箱与开发者联系。</li>
+        <li>本机记录保留到您删除、覆盖或卸载应用。在「我的 → 数据与备份 → 更多管理 → 清空所有记录」确认后，应用先创建安全副本，再清空任务、习惯及打卡、手动补记、专注和出行记录。常用路线可在出行页单独删除。</li>
+        <li>清空记录会保留常用路线和偏好设置。</li>
+        <li>清空不会删除已有备份。可在「备份记录」中恢复或删除本机副本。卸载会移除应用私有数据。已导出的文件、小票和系统备份需另行管理。</li>
+        <li>启用 WebDAV 后，清空或恢复前的安全副本也可能上传。关闭上传会保留连接设置和已上传文件。请在服务器的 <code>timeflow/</code> 目录中删除云端副本。</li>
+        <li>如需协助导出或删除数据，请联系 <a href="mailto:chonggao9@gmail.com">chonggao9@gmail.com</a>。</li>
       </ul>
 
       <h2>七、未成年人隐私保护</h2>
@@ -116,62 +105,49 @@
       <p class="footer">感谢你对 TimeFlow 的信任与支持。</p>
     </div>
 
-    <div id="en-content" class="card hidden">
+    <div id="en-content" class="card hidden" lang="en">
       <h1>TimeFlow Privacy Policy</h1>
-      <p class="date">Updated December 16, 2026 · Effective with this version</p>
-      <p>TimeFlow ("we", "us", or "our") deeply respects and protects your privacy and personal data. This Privacy Policy is formulated in compliance with applicable data protection laws and Google Play Developer Policies. It describes how your personal data is processed when you use TimeFlow. Please read this policy carefully before using the app.</p>
+      <p class="date">Updated December 28, 2026 · Effective with this version</p>
+      <p>This policy explains how TimeFlow 2.2.0 uses, stores and deletes your information. You can use the app without a TimeFlow account.</p>
 
       <h2>1. Information We Process (Data Minimization)</h2>
-      <p>TimeFlow strictly adheres to the "local-first" and data minimization principles. We only process minimal data strictly necessary for milestone tracking:</p>
       <ul>
-        <li><b>Location Data (Sensitive Personal Information, ACCESS_FINE_LOCATION / ACCESS_COARSE_LOCATION)</b>: Location is used for foreground check-ins, completing recent check-ins and diagnostics. <b>TimeFlow NEVER tracks your location silently in the background, and does NOT request or use background location permission (ACCESS_BACKGROUND_LOCATION).</b> If you deny location permission, you can still use the app with manual place names.</li>
-        <li><b>Timestamp</b>: The exact date and time of each check-in event.</li>
-        <li><b>Transport Mode &amp; Custom Labels</b>: Your selected transport mode (Walk, Bike, Drive, Taxi, Subway, Transit, Train, Flight, Boat), place aliases (such as "Home" or "Office"), and custom notes.</li>
-        <li><b>Preferences &amp; Configuration</b>: Language selection, theme appearance, and optional WebDAV sync settings.</li>
+        <li>You can enter task names, dates and time blocks, habit goals, schedules, check-ins and reminder times, focus goals, durations, notes and manual time entries.</li>
+        <li>Trip records include times, routes, stops, transport modes, notes and optional coordinates. The app also saves your nickname, language, appearance, travel preferences and any WebDAV connection settings you provide.</li>
       </ul>
-      <p>We do not collect contacts, SMS, photos, phone status, hardware IDs (IMEI/IMSI), or any sensitive data unrelated to milestone tracking. When you use the trip receipt feature, the receipt image and text are rendered and stored solely on your local device.</p>
 
       <h2>2. Third-Party SDKs &amp; Service Providers</h2>
-      <p>To provide reliable location retrieval and reverse geocoding across regions, TimeFlow integrates the following components:</p>
       <ul>
-        <li>
-          <b>Android location and Google Play services</b>
-          <ul>
-            <li>Provider: Google LLC</li>
-            <li>We use Google Play services for fused location with Android location providers as fallback. Android Geocoder may send coordinates to the device’s geocoding provider.</li>
-            <li>Travel previews and route details request map data from Google for the area in view when loading Google Maps.</li>
-            <li>Privacy Policy: <a href="https://policies.google.com/privacy" target="_blank" rel="noopener">https://policies.google.com/privacy</a></li>
-          </ul>
-        </li>
+        <li>The app uses Google Play services for location and falls back to Android location providers. Your geocoding provider may receive coordinates to find an address. Google receives requests for the map area you view. Its Maps SDK may also collect your IP address, device information, identifiers and crash data.</li>
+        <li>TimeFlow has no backend of its own. We do not sell personal data or use advertising or behavioral analytics services.</li>
+        <li>See <a href="https://policies.google.com/privacy" target="_blank" rel="noopener">Google’s privacy policy</a> for how Google LLC handles data.</li>
       </ul>
-      <p><b>Important Disclosure:</b> Other than the location and map components listed above, TimeFlow <b>operates with NO centralized backend servers</b> and stores no user data on remote databases. Furthermore, TimeFlow contains <b>ZERO advertising SDKs, and ZERO behavioral analytics or tracking SDKs (such as Google Analytics, Firebase, Facebook SDK, etc.)</b>. We never sell, rent, or trade your personal data.</p>
 
-      <h2>3. Data Storage, Encryption &amp; Security</h2>
+      <h2>3. Storage and Security</h2>
       <ul>
-        <li><b>Local storage</b>: TimeFlow stores check-ins, trips, saved routes and focus sessions in a local SQLite database. Backups are readable JSON files that may include route names, stops, transport modes, place names, coordinates, notes and preferences. Share them only with trusted destinations.</li>
-        <li><b>Location services</b>: Device location and geocoding services may require network access.</li>
-        <li><b>WebDAV Private Cloud Copy</b>: If you choose to enable the optional WebDAV cloud copy feature, backup files (plain, readable JSON containing no account credentials) are uploaded directly to your designated self-hosted or private WebDAV cloud storage (e.g. Nextcloud, Jianguoyun). Please ensure that space is accessible only by you. The developer has no centralized servers and cannot access any files you upload.</li>
+        <li>Records are stored in a local SQLite database. Android may back up or transfer app data according to your system settings.</li>
+        <li>Local, exported and cloud backups are unencrypted JSON files. They may include tasks, habits, manual entries, focus sessions, routes, coordinates, notes, device name and preferences. Share them only with people or services you trust.</li>
+        <li>When you enable WebDAV, the app uses credentials from secure storage on your device to connect and upload copies to your server. Backup files exclude these credentials. Use HTTPS. Plain HTTP leaves passwords and files exposed in transit.</li>
+        <li>The app normally keeps up to 7 automatic local backups and the latest 3 WebDAV copies. Save a separate copy for long-term storage.</li>
       </ul>
 
       <h2>4. Purpose of Data Use</h2>
-      <p>Data processed by TimeFlow is used solely on your local device to generate your daily fluid timeline, trip duration insights, and commuting patterns. We do not use your data for advertising, profiling, or automated credit assessment.</p>
+      <p>On your device, the app schedules tasks and reminders, calculates habit progress, focus time and travel time, and creates timelines, reviews and trip receipts. When you share content, the recipient receives the items you select.</p>
 
       <h2>5. Device Permissions</h2>
       <ul>
-        <li><b>Foreground Location Permission (ACCESS_FINE_LOCATION / ACCESS_COARSE_LOCATION)</b>: Requested for check-ins or location diagnostics. You can revoke this permission at any time in system settings without breaking core manual logging functionality.</li>
-        <li><b>Background Location (ACCESS_BACKGROUND_LOCATION)</b>: TimeFlow <b>neither declares nor uses</b> background location tracking.</li>
-        <li><b>Photos &amp; Media Storage Permissions (READ_MEDIA_IMAGES / WRITE_EXTERNAL_STORAGE / expo-media-library)</b>: Requested strictly when you actively tap the "Save Locally" button on a trip receipt, solely to save the generated trip receipt image (PNG) into your device's photo gallery under a dedicated "TimeFlow" album. <b>TimeFlow NEVER reads, scans, accesses, or uploads any of your existing personal photos or videos.</b> Denying this permission only prevents direct image export to your gallery and will not affect any core tracking or logging features.</li>
-        <li><b>System Clipboard (expo-clipboard)</b>: Used solely when you actively tap the "Share Receipt" button to write formatted receipt summary text to your system clipboard for easy pasting into your communication apps. <b>TimeFlow NEVER reads, inspects, or transmits your clipboard history.</b></li>
+        <li><b>Foreground location</b> <small>(ACCESS_FINE_LOCATION / ACCESS_COARSE_LOCATION)</small><br>The app uses approximate or precise foreground location for check-ins, completing recent check-ins and diagnostics. It does not request background location. You can still check in manually if you decline.</li>
+        <li><b>Notifications and exact alarms</b> <small>(POST_NOTIFICATIONS / SCHEDULE_EXACT_ALARM)</small><br>Local notifications remind you about focus sessions, breaks, trips and habits. Habit names may appear on the lock screen. On Android 12 and later, “Alarms &amp; reminders” allows precise timing. You can revoke access in system settings. Reminders may then be late or missing.</li>
+        <li><b>Saving and sharing receipts</b> <small>(WRITE_EXTERNAL_STORAGE)</small><br>Saving a receipt image may require storage write access on Android 12L and earlier. If you decline, you can try the system share sheet. The app does not scan existing photos. Sharing a receipt copies its text to the clipboard. Ambient sounds play without recording audio.</li>
       </ul>
 
       <h2 id="delete-en">6. Your Rights &amp; Data Deletion Policy</h2>
-      <p>In full compliance with Google Play User Data Policies and global privacy regulations, you have comprehensive control over your data:</p>
       <ul>
-        <li><b>Granular In-App Deletion</b>: Swipe or tap to delete any single milestone or trip directly from the timeline.</li>
-        <li><b>Clearing records</b>: Choose “Profile → Data &amp; Backup → More options → Clear All Check-ins” and confirm. The app creates a safety copy before clearing check-ins, trips and focus sessions. Saved routes, preferences and backups remain. Delete saved routes separately in Travel. Use Backup History to restore or delete local copies.</li>
-        <li><b>Uninstalling the app</b>: Uninstalling removes app-private data and local backups. Delete exported or uploaded copies separately where you saved them.</li>
-        <li><b>Cloud copies</b>: When WebDAV is enabled, safety copies made before clearing or restoring records may also be uploaded. Disabling Cloud Copy stops future uploads and keeps the connection settings and existing cloud files. To remove cloud copies, delete the relevant <code>timeflow-*.json</code> files in your WebDAV <code>timeflow/</code> folder.</li>
-        <li><b>Developer Contact for Data Inquiries</b>: Although we hold no server copies of your data, you can email us at <code>chonggao9@gmail.com</code> for any data deletion assistance or privacy inquiries.</li>
+        <li>Local records remain until you delete or replace them or uninstall the app. Confirm “Profile → Data &amp; Backup → More options → Clear all records” to create a safety copy and then clear tasks, habits and their check-ins, manual entries, focus sessions and travel records. Delete saved routes separately in Travel.</li>
+        <li>Saved routes and preferences remain after you clear records.</li>
+        <li>Clearing records keeps backups. Restore or delete local copies in Backup History. Uninstalling removes app-private data. Manage exported files, saved receipts and system backups separately.</li>
+        <li>WebDAV may also upload safety copies made before clearing or restoring data. Turning uploads off keeps connection settings and uploaded files. Delete cloud copies in the <code>timeflow/</code> folder on your server.</li>
+        <li>For help exporting or deleting your data, contact <a href="mailto:chonggao9@gmail.com">chonggao9@gmail.com</a>.</li>
       </ul>
 
       <h2>7. Children's Privacy</h2>
@@ -208,7 +184,7 @@
       if (window.location.hash.indexOf('delete') !== -1) {
         setTimeout(function () {
           var targetEl = targetLang === 'en' ? (document.getElementById('delete-en') || document.getElementById('delete')) : document.getElementById('delete');
-          if (targetEl) targetEl.scrollIntoView({ behavior: 'smooth' });
+          if (targetEl) targetEl.scrollIntoView();
         }, 100);
       }
     })();

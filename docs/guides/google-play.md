@@ -42,6 +42,8 @@ APK 使用 Android Build Tools 的 aapt 检查包名、版本及调试标志，�
 
 当前 React Native 0.79.6 的弹窗依赖返回按键回调。重新预构建后，用 `aapt dump xmltree <APK路径> AndroidManifest.xml` 核对应用节点的 `android:enableOnBackInvokedCallback` 为 `false`（布尔值 `0x0`）。[Expo 插件](../../plugins/withAndroidBackCompat.js)暂时关闭系统预测性返回动画，保留系统侧滑和应用内转场。升级框架、准备移除此配置时，按[返回兼容方案](../changes/android-back-gesture/proposal.md#实机验证)复测。
 
+按[权限与隐私方案](../changes/permissions-privacy-2.2.0/proposal.md)检查成品清单。应无录音、悬浮窗、后台定位和媒体读取声明。小票保存的 `WRITE_EXTERNAL_STORAGE` 上限为 API 32，保留前台粗略及精确定位、通知与 `SCHEDULE_EXACT_ALARM`。升级 expo-media-library 后重新核对创建图片时的权限检查。更新隐私政策时同步网页、应用内九语和 Play 数据安全表，核对线上页面与删除入口。
+
 AAB 生成后复制到根目录并输出 SHA-256，上传前继续以下检查。
 
 - 用 bundletool 的 validate 和 dump manifest 核对 AAB 结构、包名、版本与目标 SDK。检查 ABI 和原生库，记录成品 SHA-256。

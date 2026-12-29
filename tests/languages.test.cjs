@@ -68,6 +68,29 @@ test('九种语言的词条、占位符、清空确认词和隐私章节完整',
   }
 });
 
+test('九语隐私政策给出实际清空路径，网页与应用内备份、权限及删除说明一致', () => {
+  const html = require('node:fs').readFileSync(require.resolve('../privacy.html'), 'utf8');
+  const text = html.replace(/<[^>]*>/g, '').replaceAll('&amp;', '&');
+  for (const lang of languages) {
+    const dict = translations[lang];
+    const path = [dict['dataBackup.navTitle'], dict.backup_more, dict['dataBackup.clearAll']].join(' → ');
+    assert.ok(dict.privacy_body6.includes(path), lang);
+    assert.ok(dict.privacy_body6.includes(dict['dataBackup.versionsTitle']), lang);
+    assert.match(dict.privacy_notice, /JSON/, lang);
+    assert.match(dict.privacy_notice, /WebDAV/, lang);
+    assert.match(dict.privacy_body3, /HTTPS/, lang);
+    assert.match(dict.privacy_body5, /Android 12L/, lang);
+  }
+  for (const lang of ['zh', 'en']) {
+    assert.ok(html.includes(lang === 'zh' ? 'id="delete"' : 'id="delete-en"'));
+    for (const key of ['privacy_date', 'privacy_body3', 'privacy_body5', 'privacy_body6']) {
+      for (const line of translations[lang][key].split('\n')) {
+        assert.ok(text.includes(line), lang + ' ' + key);
+      }
+    }
+  }
+});
+
 test('系统语言按文字和地区匹配，未知语言回退英文', () => {
   for (const [tag, expected] of Object.entries({
     'zh-Hant': 'zh-TW', 'zh_HK': 'zh-TW', 'zh-MO': 'zh-TW', 'zh-Hans-TW': 'zh',
