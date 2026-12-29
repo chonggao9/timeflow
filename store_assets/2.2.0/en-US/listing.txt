@@ -1,0 +1,21 @@
+TimeFlow Pomodoro Planner
+
+Plan tasks, track habits and review time spent focusing and commuting.
+
+Want to read for 30 minutes a day? Start a focus timer from your reading habit and read for 20 minutes on the train. If you read for another 10 minutes at home without the timer, log them manually. You’ll reach your reading goal while your focus timer records just the 20 minutes you timed.
+
+Plan your day
+List your tasks in Today and mark what matters most. Switch to the timeline to drag tasks into time slots. Keep ideas in the inbox until you know when to tackle them.
+
+Start a focus session from a task
+Use a Pomodoro countdown when you have a set amount of time, or start the stopwatch to see how long a task takes. Pick a category and an ambient sound. When you finish, you can mark the task complete as you save the session.
+
+Build habits on your schedule
+Choose days of the week, set a goal in minutes or repetitions and add an optional reminder. The calendar shows both partial and completed days. Scheduled days off keep your streak intact.
+
+Look back at your day
+Save a regular route and tap to check in at each stop. Skip or add stops as plans change. In Profile, open Stats to see how you spent your time or Time review to see focus sessions and trips on one timeline. Tap a day in the weekly report to see its details.
+
+Local storage and backups
+No account is required. Tasks, habits and focus timers work offline. You can check in manually without location access. TimeFlow does not request background location. Maps and address lookups may use the internet.
+Records are stored on your device. Export a backup or upload a copy to your own WebDAV server. Local and cloud backups are unencrypted JSON files that may contain locations and notes. Keep them somewhere safe.

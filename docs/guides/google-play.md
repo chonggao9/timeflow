@@ -19,7 +19,7 @@
 | `python -B scripts/generate_splash.py` | [透明启动标志](../../assets/splash.png) |
 | `node --test tests/brand-assets.test.cjs` | 图标尺寸、配色、透明区域和自适应图标安全区 |
 
-变更图标或启动资源后，在独立目录重新执行 Expo Android 预构建并安装候选包，按[品牌与启动验收](../specs/ui-ux.md#品牌与启动验收)检查。打开[商店预览](../../store_assets/store_listing_preview.html)，核对图标、单独维护的[双语置顶图与平板设计稿](../../store_assets/2.1.0/README.md)和中英文文案。宣传截图需从候选包分别采集中英文真机画面，上传前检查个人信息和位置数据。
+变更图标或启动资源后，在独立目录重新执行 Expo Android 预构建并安装候选包，按[品牌与启动验收](../specs/ui-ux.md#品牌与启动验收)检查。打开[商店预览](../../store_assets/store_listing_preview.html)，切换语言核对图标、置顶图和[2.2.0 中英文详情与设计稿](../../store_assets/2.2.0/README.md)。当前手机、平板截图及横版稿使用候选包的模拟器画面。上传前分别采集中英文真机画面，核对界面、文字裁切、个人信息和位置数据。
 
 ## 定位与地图配置
 

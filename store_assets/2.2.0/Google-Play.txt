@@ -1,0 +1,18 @@
+<zh-CN>
+• 新增「今天」首页，用清单安排任务，在时间轴上对照计划与实际记录。
+• 在「每日习惯」按次数或时长设定目标，设置提醒，查看打卡日历和连续达标天数。
+• 正计时和倒计时都能关联任务和时长类习惯。忘记计时也能手动补记，补记时长单独统计。
+• 「统计」和「时间回顾」已移至「我的」。切换底栏时页面不再横移，侧滑返回后也能再次打开「每日习惯」。
+• 移除了录音和悬浮窗权限，更新了隐私政策。
+
+支持导入未加密的 v1、v2 JSON 备份。新版备份需用 TimeFlow 2.2.0 或更高版本恢复。
+</zh-CN>
+<en-US>
+• Plan tasks in the new Today tab with a list or timeline.
+• Set habit goals and reminders. See your streaks and check-in calendar.
+• Link timers to tasks or timed habits. Log missed time separately.
+• Stats and Time review moved to Profile. Switching tabs no longer shifts the page. You can reopen Habits after swiping back.
+• Removed microphone and overlay permissions. Updated the privacy policy.
+
+You can import unencrypted v1/v2 JSON backups. New backups require version 2.2.0 or later.
+</en-US>

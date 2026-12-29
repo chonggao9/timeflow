@@ -1,0 +1,7 @@
+• Plan tasks in the new Today tab with a list or timeline.
+• Set habit goals and reminders. See your streaks and check-in calendar.
+• Link timers to tasks or timed habits. Log missed time separately.
+• Stats and Time review moved to Profile. Switching tabs no longer shifts the page. You can reopen Habits after swiping back.
+• Removed microphone and overlay permissions. Updated the privacy policy.
+
+You can import unencrypted v1/v2 JSON backups. New backups require version 2.2.0 or later.
