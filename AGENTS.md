@@ -35,12 +35,31 @@
 先查[文档导航](docs/README.md)，按任务读取相关规范、实现和测试。
 
 - UI、交互、品牌资源 → [界面规范](docs/specs/ui-ux.md)
+- 产品原型、设计稿迭代 → [产品设计稿索引](prototypes/README.md)
+- Google Play 文案、图片、预览、打包 → [商店物料索引](store_assets/README.md)
 - 模块边界、存储 → [架构地图](docs/architecture.md)
 - 备份、恢复 → [备份规格](docs/specs/backup.md)
 - 定位 → [定位规格](docs/specs/location.md)
 - Android 构建、签名、发布 → [发布指南](docs/guides/google-play.md)
+- APK、AAB 查找、交付和归档 → [安装包索引](docs/releases/README.md)
 
 涉及持久化格式、数据库迁移或旧数据时，核对兼容性测试和回退路径。按文档导航的维护条件同步受影响的文档。
+
+### 设计稿与商店物料
+
+- 开工先看对应索引，核对当前修订、最后确认版和状态。找不到确认记录就标明未知，不能按文件时间、分支或压缩包名称推断。原型演示不改变产品规格。
+- 产品设计稿统一放在 `prototypes/`，最新稿固定为 [index.html](prototypes/index.html)。Web 和 Android 共用版本号，如 `3.0-01`。同步更新两端预览和演示资源。状态分为草稿、已确认、已归档。
+- 商店物料统一放在 `store_assets/`，最新预览固定为 [index.html](store_assets/index.html)。按应用版本、语言和用途存放，修订号如 `2.2.0-Store-01`，只改文案也要区分已交付版本。状态分为制作中、待确认、已确认、已上传、已归档。确认须有用户依据，上传须有实际记录，记录修订号、日期和语言。
+- 覆盖已交付或已确认版本前，先在对应 `archive/` 登记并验证可还原快照，含源文件、引用资源和预览。可用自包含 ZIP 或固定 Git 提交与恢复命令。原快照只读，回退另建修订。未经用户明确授权不删除历史资产。
+- 每次迭代同步索引中的编号、日期、状态、变化和快照入口，核对文案、资源链接和离线预览。源稿和索引随项目管理，禁止把唯一副本留在根目录、其他工作区、临时目录或 `dist/`。交付包按需输出到 `dist/<版本>/`，遵守第 1 节的提交、推送和发布授权边界。
+
+### Android 安装包
+
+- 项目本地和云端打包每轮只自动递增 Android `versionCode`。仅用户明确指定时用 `--version X.Y.Z` 手动调整 `versionName`，禁止自动改补丁号。单打用 `npm run build:local` 或 `npm run build:aab`，同轮交付 APK 和 AAB 必须用 `npm run build:both` 共用一个编号。打包授权不包含云端发布。
+- 交付前按[版本分配与归档](docs/guides/google-play.md#构建与校验)核对编号、签名与完整性。无 Git 的隔离构建需用 `TIMEFLOW_MAIN_WORKTREE` 指回主工作区，共用编号锁与归档。不得手动回收已交付编号。
+- 取包或构建前先查[安装包索引](docs/releases/README.md)和[校验清单](docs/releases/SHA256SUMS.txt)。用 `git worktree list` 第一行定位主工作区，统一入口为该工作区的 `dist/Android.html`。本地包归入 `dist/<版本>/android/`，历史包归入该目录的 `archive/`。临时工作区、根目录及 Gradle 输出只作构建来源。
+- 覆盖已有产物前先归档并回读核对。以包内包名、版本名、版本代码、签名及完整 SHA-256 区分文件。相同摘要去重，不同摘要保留独立文件。不得按 latest、时间或相同版本号推断最新包或 APK 与 AAB 的对应关系。
+- 交付时更新索引、完整清单与本地入口，分别记录来源提交或用途、实机反馈、Play 候选与实际上传状态。无证据标未知。Git 仅保存索引、校验清单和验收依据，不提交安装包、含包压缩文件或签名材料。原件清理、构建工具修改及发布仍遵守第 1 节。
 
 ## 4. 任务流程
 

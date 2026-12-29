@@ -1,0 +1,277 @@
+<!doctype html>
+<html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>TimeFlow 3.0 · Web 与 Android · 本地原型 01</title>
+<link rel="icon" href="assets/icon.png">
+<style>
+*{box-sizing:border-box}body{margin:0;--paper:#f1efea;--card:#faf8f4;--bg:#fefdf9;--line:#e6e4df;--ink:#273044;--sub:#60697c;--blue:#384fae;--tint:#e1e5f7;--teal:#21675d;--mint:#d8ece7;--red:#af3e42;--peach:#fbe8da;--copper:#8b4f27;--lilac:#ede6f9;--plum:#725291;--rail:214px;--side:292px;--hour:clamp(67px,8.5vh,92px);background:var(--paper);color:var(--ink);font:14px/1.5 "Segoe UI","Microsoft YaHei UI","Microsoft YaHei",sans-serif;font-variant-numeric:tabular-nums}
+body.dark{color-scheme:dark;--paper:#191f2b;--card:#242d3b;--bg:#202836;--line:#374150;--ink:#e4e8ef;--sub:#afbbcb;--blue:#b1c1ff;--tint:#303e61;--teal:#91d8ca;--mint:#203e40;--red:#ffabae;--peach:#493632;--copper:#f9be95;--lilac:#3b3353;--plum:#dabefa}
+button,input,select{color:inherit;font:inherit;border:0;background:none}button{display:inline-flex;align-items:center;justify-content:center;gap:7px;cursor:pointer;border-radius:9px;padding:8px 11px;min-height:36px;transition:background .15s}button:hover{background:var(--line)}button:focus-visible,input:focus-visible,select:focus-visible{outline:3px solid var(--blue);outline-offset:1px}button:disabled{opacity:.5;cursor:default}svg{width:19px;height:19px;flex:none;stroke:currentColor;fill:none;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+.row,.between,.logo,.nav,.tabs,.entry,.tools{display:flex;align-items:center;gap:10px}.between{justify-content:space-between}.wrap{flex-wrap:wrap}.grow{flex:1;min-width:0}.stack{display:grid;gap:12px}.muted,small,p{color:var(--sub)}small,.tiny{font-size:12px}p{line-height:1.7;margin:6px 0 14px}h1,h2,h3{margin:0;line-height:1.4}h1{font-size:23px}h2{font-size:17px}h3{font-size:15px}.blue{color:var(--blue)}.teal{color:var(--teal)}.red{color:var(--red)}.strong,b{font-weight:650}.icon{padding:6px;min-width:34px}.main{background:linear-gradient(110deg,#405ac4,#6052bf);color:white;font-weight:600;padding:10px 16px}.main:hover{background:#374cad}.border,input,select{border:1px solid var(--line);background:var(--bg);border-radius:9px}.tabs{gap:2px;padding:3px;background:var(--paper);border-radius:10px}.tabs button{font-size:13px;min-height:30px;padding:5px 11px;color:var(--sub)}.tabs .on{background:var(--bg);color:var(--ink);box-shadow:0 1px 4px #1b26491c;font-weight:600}.tabs svg,small svg,.tiny svg{width:16px;height:16px}.ellipsis{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#app{height:100dvh;display:flex}.rail{width:var(--rail);flex:none;padding:24px 16px 16px;display:flex;flex-direction:column;gap:22px;overflow:auto;border-right:1px solid var(--line);background:var(--card)}.logo{font-size:22px;letter-spacing:-.6px;font-weight:700;padding:0 8px}.logo img{width:35px;border-radius:10px}.nav{flex-direction:column;gap:4px}.nav button,.wide{width:100%;justify-content:flex-start;text-align:left}.nav button{gap:14px;font-size:15px;min-height:43px;padding:9px 14px}.nav .on,.on.chip{color:var(--blue);background:var(--tint);font-weight:600}.mini{padding-top:16px;border-top:1px solid var(--line)}.dates{display:grid;grid-template-columns:repeat(7,1fr);text-align:center;gap:5px 0;margin-top:10px}.dates>*{font-size:12px;line-height:25px}.dates button{min-height:25px;padding:0;border-radius:8px}.dates .selected{color:white;background:#4058ba}.dates .adj{opacity:.58}.railFoot{margin-top:auto}.avatar{border-radius:50%;background:linear-gradient(125deg,#4e6cce,#8163c7);color:white;display:inline-grid;place-items:center;width:34px;height:34px;flex:none}.profile{padding:14px 4px 3px;border-top:1px solid var(--line);border-radius:0;gap:9px}
+.workspace{flex:1;min-width:0;display:flex;flex-direction:column;background:var(--bg)}header{min-height:74px;display:flex;align-items:center;gap:12px;padding:14px 24px;border-bottom:1px solid var(--line);flex-wrap:wrap}header>.tools:last-child{margin-left:auto}.tools{gap:6px}.desk{flex:1;min-height:0;display:flex}.agenda{min-width:0;flex:1;overflow:auto}.aside{width:var(--side);padding:20px;overflow:auto;flex:none;border-left:1px solid var(--line);background:var(--card)}.agendaBar{padding:16px 22px 13px}.dot{display:inline-block;width:8px;height:8px;border-radius:50%;background:var(--edge);flex:none}.legend{display:flex;align-items:center;gap:6px}.legends{gap:16px}.category0{--fill:var(--tint);--text:var(--blue);--edge:#6076ce}.category1{--fill:var(--mint);--text:var(--teal);--edge:#40968a}.category2{--fill:var(--peach);--text:var(--copper);--edge:#d89251}.category3{--fill:var(--lilac);--text:var(--plum);--edge:#9871c8}
+.grid{display:grid;grid-template-columns:54px repeat(var(--days),minmax(0,1fr));position:relative}.weekhead{position:sticky;top:0;z-index:5;background:var(--bg);border-bottom:1px solid var(--line)}.weekday{flex-direction:column;gap:3px;padding:6px 0 12px;border-radius:0}.weekday strong{font-size:20px;line-height:34px;width:34px;border-radius:50%;font-weight:550}.weekday.today strong{background:#445fc7;color:white}.weekday.today small{color:var(--blue);font-weight:bold}.weekday.selected{box-shadow:inset 0 -2px var(--blue)}.col,.times{height:calc(13 * var(--hour));position:relative}.times div{text-align:right;padding-right:9px;color:var(--sub);font-size:11px;height:var(--hour);transform:translateY(-8px)}.times div:first-child{transform:translateY(2px)}.col{border-left:1px solid var(--line)}.col.active{background:color-mix(in srgb,var(--tint) 25%,transparent)}.slot{width:100%;height:var(--hour);border-bottom:1px solid var(--line);border-radius:0;display:block;padding:0;color:transparent}.slot:hover,.slot:focus-visible{background:var(--paper);color:var(--sub)}.block{position:absolute;align-items:flex-start;justify-content:flex-start;flex-direction:column;gap:2px;min-height:0;overflow:hidden;border-radius:7px;background:var(--fill);color:var(--text);border-left:3px solid var(--edge);padding:6px 5px 3px 7px;line-height:1.35;font-size:13px;text-align:left}.block:hover{background:var(--fill);box-shadow:inset 0 0 0 1px var(--text)}.block b{max-width:100%;overflow-wrap:anywhere}.block span{font-size:11px;white-space:nowrap}.now{position:absolute;z-index:2;border-top:2px solid #e06b58;left:0;right:0;pointer-events:none}.now:before{content:"";position:absolute;left:-4px;top:-5px;width:8px;height:8px;border-radius:50%;background:#e06b58}.now em{position:absolute;left:3px;top:-22px;font:600 11px/22px 'Segoe UI';color:var(--red);background:var(--bg);padding:0 4px;border-radius:4px}
+.focus{border-radius:18px;background:linear-gradient(180deg,#edf0fbf0,#edf0fb9c 47%,#eef2fd0a 82%),url(assets/today/morning.jpg) center bottom/cover;color:#273451;overflow:hidden;padding:16px 16px 22px;text-align:center;min-height:234px}.dark .phoneHero p{color:#34445a}.dark .focus{background:linear-gradient(#242d3bee,transparent),url(assets/today/night.jpg) center/cover;color:#eff2ff}.focus small{color:inherit}.clock{font:550 48px/1.2 'Segoe UI',sans-serif;letter-spacing:-2px;font-variant-numeric:tabular-nums;margin:16px 0 3px}.focus .row{justify-content:center;margin-top:19px}.focus .main{border-radius:24px;min-width:118px}.focus .icon{background:#faf8f4ee;color:#273044;border-radius:50%;width:42px;height:42px}.section{margin:24px 0 10px}.entry{width:100%;min-height:51px;border-bottom:1px solid var(--line);gap:8px;padding:5px 0}.entry .grow{overflow-wrap:anywhere}.entry:last-child{border:0}.entry button.grow{justify-content:flex-start;text-align:left;padding:4px 0;display:block}.check{border:1.5px solid var(--sub);min-height:18px;width:18px;height:18px;border-radius:6px;padding:0;flex:none}.check svg{width:14px;height:14px}.check.done{border-color:var(--blue);color:var(--bg);background:var(--blue)}.strike{text-decoration:line-through;color:var(--sub)}.track{background:var(--line);height:5px;overflow:hidden;border-radius:6px}.track i{height:100%;display:block;background:var(--blue);border-radius:6px}.panel{border-radius:16px;background:var(--bg);border:1px solid var(--line);padding:20px}.content{max-width:960px;margin:auto;padding:30px;overflow-wrap:anywhere}.content .focus{max-width:520px;margin:auto;padding:28px 16px;min-height:300px}.content .clock{font-size:64px}.chart{height:174px;display:flex;align-items:end;gap:12px;justify-content:space-around}.bar{padding:2px;min-width:0;flex:1;max-width:72px;background:var(--tint);border-radius:7px 7px 0 0;min-height:16px}.bar.on{background:#536bcb;color:white}.bubble{padding:7px;background:var(--fill);color:var(--text);display:inline-flex;border-radius:10px}.quiet{padding:24px 4px;text-align:center;color:var(--sub)}
+dialog{background:var(--card);color:var(--ink);border:none;border-radius:20px;width:min(430px,94vw);max-height:91dvh;padding:22px;box-shadow:0 20px 80px #111a3440}dialog::backdrop{background:#18233959;backdrop-filter:blur(3px)}dialog form{display:grid;gap:14px;margin-top:16px}label{display:grid;gap:6px}input,select{width:100%;padding:11px;min-width:0}input[type=checkbox],input[type=radio]{width:18px;height:18px;flex:none;accent-color:#425bbd}option{background:var(--bg)}.choice{display:flex;gap:10px;align-items:flex-start;cursor:pointer;border:1px solid var(--line);border-radius:12px;padding:12px}.choice:has(:checked){background:var(--tint);border-color:var(--blue)}dialog .row>*{min-width:0;flex:1}.snack{position:fixed;bottom:24px;left:50%;transform:translateX(-50%);padding:12px 20px;background:var(--ink);color:var(--bg);border-radius:12px;z-index:10;width:max-content;max-width:88vw;box-shadow:0 5px 20px #19223524}
+
+.android{flex-direction:column;align-items:center;justify-content:center;gap:14px}.devicebar{display:flex;align-items:center;gap:14px;max-width:100%}.phone{width:min(392px,100%);height:min(824px,calc(100dvh - 95px));display:flex;flex-direction:column;min-height:0;overflow:hidden;border:7px solid #252b39;border-radius:36px;box-shadow:0 15px 45px #11234d20;background:var(--paper)}.phoneTop{padding:10px 18px 0}.phone main{overflow:auto;flex:1}.phone .content{padding:14px}.phone .panel{padding:14px}.phone nav{display:flex;justify-content:space-around;background:var(--card);padding:7px 0 12px}.phone nav button{flex-direction:column;font-size:12px;gap:4px;flex:1}.phone nav .on{background:var(--tint);color:var(--blue)}.phone .focus{min-height:222px;padding:17px}.phone .clock{font-size:48px}.phone button:not(.check){min-height:43px}.check{position:relative}.check:after{content:'';position:absolute;inset:-9px}.phone .entry{gap:12px}.phone .check{margin-left:5px}.phoneHero{background:linear-gradient(110deg,#f8f8f7e8,#fff0),url(assets/today/morning.jpg) center 70%/cover;color:#253455;border-radius:18px;padding:20px}.phoneHero button{background:#faf8f4e8}.panel>.section:first-child{margin-top:0}.phone .entry{min-height:56px}.block{cursor:grab}.col.dragover{background:var(--tint)}.block:active{cursor:grabbing}.times{height:auto}.phone .entry button.grow{padding-left:4px}.phone .check:after{inset:-11px}.phone .content .focus .row{flex-wrap:wrap}.mobileOnly{display:none}
+@media(max-width:1250px){body{--rail:185px;--side:252px}.rail,.aside{padding:15px 12px}header{padding:12px 16px;gap:8px}.legends{gap:10px}.block{font-size:12px;padding-left:4px}.block span{font-size:10px}.agendaBar{padding:12px}.tools{gap:2px}}
+@media(max-width:1130px){body{--rail:64px;--side:241px}.rail{padding:18px 8px}.rail .hide,.mini,.rail .nav span,.railFoot .hide{display:none}.rail .nav button,.railFoot button,.logo{justify-content:center;padding:8px}.railFoot .nav{margin-bottom:12px}.tools .syncLabel{display:none}.profile>svg{display:none}.block{border-left-width:2px}}
+@media(max-width:930px){.aside{display:none}header{gap:6px}header h1{font-size:19px}.tools .tabs button{font-size:0;gap:0}.tools button{padding:8px}.mobileOnly{display:inline-flex}}
+@media(max-width:720px){#app:not(.android){flex-direction:column}.workspace{order:-1;min-height:0}.rail{flex-direction:row;align-items:center;padding:5px;width:100%;gap:4px;overflow:auto;flex-shrink:0;border-top:1px solid var(--line)}.rail .nav{flex-direction:row;gap:0}.railFoot,.railFoot .nav{margin:0!important;display:flex}.rail .logo,.rail .hideSmall{display:none}.rail .profile{width:40px}.railFoot .nav button:first-child{display:none}.rail button{padding:4px!important;min-width:36px!important}.railFoot .nav button{min-width:32px!important}.rail>.nav{min-width:216px}.rail button{min-width:40px}.rail>.nav{flex:1;justify-content:space-around}header{padding:8px 10px;min-height:auto}header .tools{width:100%;justify-content:space-between;margin:0}.tools .tabs button{font-size:12px;gap:5px}.agendaBar{gap:7px;flex-wrap:wrap}.content{padding:14px}.panel{padding:12px}.weekmode{min-width:680px}.legends{gap:8px}.phone{border:0;border-radius:0;height:100%;box-shadow:none}.android{gap:0;justify-content:flex-start}.devicebar{padding:4px 6px;gap:6px}.devicebar .hide{display:none}.android .tabs button{padding:4px 8px}.snack{bottom:85px}dialog{padding:17px}.section{margin-top:17px}}
+@media(prefers-reduced-motion:reduce){*{transition:none!important;scroll-behavior:auto!important}}
+</style></head><body>
+<div id="app"></div><dialog id="modal" aria-labelledby="title"></dialog><div id="toast" role="status"></div>
+<script>
+const paths={
+calendar:'M4 5h16v16H4z M4 10h16 M8 3v4 M16 3v4 M8 14h2m4 0h2m-8 3h2',
+list:'M10 6h11M10 12h11M10 18h11M3 5l2 2 3-4M3 12l2 2 3-4M3 18l2 2 3-4',
+habit:'M20 9a9 9 0 1 1-5-5 M8 11l4 4 9-11',
+stats:'M4 20V10h3v10zM11 20V4h3v16zM18 20V8h3v12z',
+route:'M7 7a2.5 2.5 0 1 1 0-.1M22 18a2.5 2.5 0 1 1 0-.1M8 7h8a3 3 0 0 1 0 6H8a2.5 2.5 0 0 0 0 5h8',
+timer:'M21 13a9 9 0 1 1-18 0 9 9 0 1 1 18 0M10 1h4M12 9v4l3 2M19 6l2-2',
+cloud:'M6 18a5 5 0 0 1-1-9 7 7 0 0 1 13-1 5 5 0 0 1 1 10M9 16l3 3 6-7',
+sun:'M17 12a5 5 0 1 1-10 0 5 5 0 1 1 10 0M12 2v2m0 16v2M2 12h2m16 0h2M5 5l1 1m12 12 1 1M5 19l1-1M18 6l1-1',
+moon:'M21 14A9 9 0 0 1 10 3a9 9 0 1 0 11 11Z',
+web:'M2 4h20v13H2zM12 17v4m-5 0h10',phone:'M6 2h12v20H6z M11 19h2',
+plus:'M12 4v16M4 12h16',prev:'M15 6l-6 6 6 6',next:'M9 6l6 6-6 6',close:'M6 6l12 12M6 18 18 6',
+play:'M7 4v16l13-8Z',pause:'M8 5v14M16 5v14',stop:'M6 6h12v12H6z',check:'M4 12l5 5L20 6',
+user:'M16 8a4 4 0 1 1-8 0 4 4 0 1 1 8 0M4 21a8 7 0 0 1 16 0',
+lock:'M5 10h14v11H5zM8 10V7a4 4 0 0 1 8 0v3M12 14v3',
+book:'M12 6Q6 3 2 5v14q4-2 10 1 6-3 10-1V5q-4-2-10 1v14',
+cup:'M6 4h12l-2 17H8zM7 12q3-2 5 0t5 0',more:'M4 12h1m6 0h1m6 0h1',
+restore:'M3 4v6h6M3 10a9 9 0 1 1 1 7M12 7v5l3 2',sync:'M3 10a9 9 0 0 1 17-3l1 3m0-6v6h-6M21 14a9 9 0 0 1-17 3l-1-3m0 6v-6h6',
+box:'M3 4h18v5H3zM5 9v11h14V9M10 13h4',leaf:'M4 19C0 5 12 7 21 3c0 14-5 19-17 16ZM3 21l12-10',
+info:'M21 12a9 9 0 1 1-18 0 9 9 0 1 1 18 0M12 11v5M12 7v.3'
+}
+const $=id=>document.getElementById(id),ic=k=>'<svg aria-hidden="true" viewBox="0 0 24 24"><path d="'+paths[k]+'"/></svg>',
+esc=x=>String(x).replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('"','&quot;'),
+btn=(a,label,cls='',hint='')=>'<button type="button" data-a="'+a+'" class="'+cls+'"'+(hint?' aria-label="'+esc(hint)+'" title="'+esc(hint)+'"':'')+'>'+label+'</button>',
+icon=(a,k,t,c='')=>btn(a,ic(k),'icon '+c,t),heading=(l,r='')=>'<div class="between section"><h2>'+l+'</h2>'+r+'</div>',
+cats=['工作','出行','生活','学习'],pages=['计划日历','任务清单','每日习惯','时间回顾','出行记录','专注','我的'],icons=['calendar','list','habit','stats','route','timer','user'],week='一二三四五六日'.split(''),pad=x=>String(x).padStart(2,'0'),
+date=n=>new Date(2026,11,29+n,12),iso=n=>{let d=date(n);return d.getFullYear()+'-'+pad(d.getMonth()+1)+'-'+pad(d.getDate())},offset=s=>Math.round((new Date(s+'T12:00:00')-date(0))/86400000),day=n=>(date(n).getDay()+6)%7,hm=m=>pad(Math.floor(m/60))+':'+pad(m%60),short=n=>(date(n).getMonth()+1)+'月'+date(n).getDate()+'日';
+function initial(){return {tasks:[
+[-1,510,60,'晨间通勤',1,1],[-1,600,90,'周计划梳理',0,1],[-1,750,60,'午间散步',2,1],[-1,870,105,'用户访谈',0,1],[-1,1080,60,'摄影课',3,1],
+[0,480,60,'地铁通勤',1,1],[0,555,60,'设计例会',0,1],[0,645,90,'首页交互设计',0],[0,780,60,'午后阅读',3],[0,870,90,'团队评审',0],[0,1050,60,'回家',1],[0,null,30,'整理灵感素材',3],
+[1,540,90,'需求梳理',0],[1,660,60,'英语听力',3],[1,840,120,'组件库更新',0],[1,1020,75,'力量训练',2],
+[2,495,60,'骑行上班',1],[2,600,90,'原型走查',0],[2,780,90,'年度复盘',3],[2,930,60,'版本发布',0],[2,1080,120,'跨年聚餐',2],
+[3,570,90,'新年慢跑',2],[3,720,60,'去书店',1],[3,810,120,'读书分享会',3],
+[4,510,75,'去山脚',1],[4,615,165,'郊野徒步',2],[4,870,60,'下午茶',2],
+[5,600,90,'整理房间',2],[5,780,90,'街头摄影',3],[5,960,75,'下周计划',0]
+].map(([d,m,len,name,c,done],id)=>({id,d,m,len,name,c,done:!!done})),hab:{'0':[1,3,0]},timer:null,history:[{uid:1,d:0,name:'整理调研笔记',sec:2700},{uid:2,d:0,name:'周会准备',sec:1800},{uid:3,d:-1,name:'访谈记录整理',sec:4200},{uid:4,d:-1,name:'周计划梳理',sec:5100}],cloud:true,encrypted:false,offline:false,pending:0,trash:[],local:[],guestHab:{},guestHistory:[],last:'10:42',linked:true}}
+const KEY='timeflow-prototype-v01'
+let state=initial(),phone=location.hash==='#android',page=0,sel=0,mode=innerWidth<720?'day':'week',dark=false,toastID
+try{let saved=JSON.parse(localStorage.getItem(KEY));if(saved){state=saved.state;dark=saved.dark}}catch{}
+const tasks=()=>state.cloud?state.tasks:state.local,habits=()=>state.cloud?state.hab:state.guestHab,historyRows=()=>state.cloud?state.history:state.guestHistory,
+task=id=>tasks().find(t=>t.id===id),daily=(d=sel)=>tasks().filter(t=>t.d===d).sort((a,b)=>(a.m??9999)-(b.m??9999)),
+status=()=>!state.cloud?'仅本机':state.offline?'离线'+(state.pending?' · '+state.pending+' 项待同步':''):'已同步',
+platform=()=>'<div class="tabs">'+btn('web',ic('web')+'Web',phone?'':'on')+btn('android',ic('phone')+'Android',phone?'on':'')+'</div>',
+theme=()=>icon('theme',dark?'sun':'moon',dark?'浅色主题':'深色主题')
+function save(){try{localStorage.setItem(KEY,JSON.stringify({state,dark}))}catch{notice('本地存储不可用，刷新后会重置')}}
+function notice(t){clearTimeout(toastID);$('toast').className='snack';$('toast').textContent=t;toastID=setTimeout(()=>{$('toast').className='';$('toast').textContent=''},2700)}
+function change(msg){if(state.cloud){if(state.offline)state.pending++;else state.last='10:42'}save();render();notice(msg+(state.offline&&state.cloud?' · 等待联网':''))}
+function modal(title,body,form=''){
+ $('modal').innerHTML='<div class="between"><h2 id="title">'+title+'</h2>'+icon('close','close','关闭')+'</div>'+(form?'<form data-form="'+form+'">'+body+'</form>':'<div class="stack" style="margin-top:14px">'+body+'</div>')
+ if(!$('modal').open)$('modal').showModal()
+ $('modal').scrollTop=0
+}
+const line=(a,k,name,value='')=>btn(a,ic(k)+'<span class="grow">'+name+'</span><small>'+value+'</small>'+ic('next'),'wide')
+function mini(){
+ let start=sel-date(sel).getDate()+1;start-=day(start)
+ return '<div class="mini"><div class="between"><b>'+date(sel).getFullYear()+' 年 '+(date(sel).getMonth()+1)+' 月</b><div>'+icon('month:-1','prev','上月')+icon('month:1','next','下月')+'</div></div><div class="dates">'+week.map(w=>'<small>'+w+'</small>').join('')+Array.from({length:42},(_,i)=>{let d=i+start;return btn('date:'+d,date(d).getDate(),sel===d?'selected':date(d).getMonth()!==date(sel).getMonth()?'adj muted':d===0?'blue strong':'',iso(d))}).join('')+'</div></div>'
+}
+function rail(){
+ return '<aside class="rail"><div class="logo"><img alt="" src="assets/icon.png">TimeFlow</div><nav class="nav">'+pages.slice(0,6).map((p,i)=>btn('page:'+i,ic(icons[i])+'<span>'+p+'</span>',page===i?'on':'',p)).join('')+'</nav>'+mini()+'<div class="railFoot"><div class="nav">'+btn('settings',ic('cloud')+'<span>数据与同步</span>','','数据与同步')+btn('about',ic('info')+'<span>本地原型 · 01</span>','muted tiny','原型说明与重置')+'</div>'+btn('page:6','<span class="avatar">'+(state.cloud?'林':'客')+'</span><div class="grow hide"><b>'+(state.cloud?'林小满':'本机用户')+'</b><br><small>'+(state.cloud?'个人空间':'未登录')+'</small></div>'+ic('more'),'wide profile','我的')+'</div></aside>'
+}
+
+function agenda(){
+ let count=mode==='day'?1:7,start=count===1?sel:sel-day(sel),ds=Array.from({length:count},(_,i)=>start+i)
+ let top=Math.min(480,...ds.flatMap(d=>daily(d).map(t=>Math.floor((t.m??480)/60)*60))),end=Math.max(1260,...ds.flatMap(d=>daily(d).map(t=>Math.ceil(((t.m??0)+t.len)/60)*60))),hours=(end-top)/60
+ function column(d){
+  let timed=daily(d).filter(t=>t.m!==null),groups=[]
+  for(let t of timed){let g=groups.at(-1);if(!g||g.end<=t.m){g={end:0,items:[],lanes:[]};groups.push(g)}
+   let lane=g.lanes.findIndex(e=>e<=t.m);if(lane<0)lane=g.lanes.length
+   g.end=Math.max(g.end,t.m+t.len);g.lanes[lane]=t.m+t.len;g.items.push([t,lane])}
+  let blocks=groups.map(g=>g.items.map(([t,l])=>'<button draggable="true" class="block category'+t.c+'" title="'+esc(t.name)+' '+hm(t.m)+'–'+hm(t.m+t.len)+'" data-a="edit:'+t.id+'" style="top:calc(var(--hour)*'+(t.m-top)/60+' + 2px);height:max(19px,calc(var(--hour)*'+t.len/60+' - 4px));left:calc('+100*l/g.lanes.length+'% + 3px);width:calc('+100/g.lanes.length+'% - 6px)"><b>'+(t.done?'✓ ':'')+esc(t.name)+'</b><span>'+hm(t.m)+' – '+hm(t.m+t.len)+'</span></button>').join('')).join('')
+  return '<div data-day="'+d+'" data-top="'+top+'" class="col '+(d===sel?'active':'')+'" style="height:calc(var(--hour)*'+hours+')">'+Array.from({length:hours},(_,i)=>btn('add:'+d+':'+(top+i*60),'+','slot',short(d)+' '+hm(top+i*60)+' 添加任务')).join('')+blocks+(d===0?'<div class="now" style="top:calc(var(--hour)*'+(642-top)/60+')"><em>10:42</em></div>':'')+'</div>'
+ }
+ return '<div class="between agendaBar"><div class="row legends">'+cats.map((c,i)=>'<span class="legend category'+i+' tiny muted"><i class="dot"></i>'+c+'</span>').join('')+'</div><div class="tabs">'+btn('week','周视图',count===7?'on':'')+btn('day','日视图',count===1?'on':'')+'</div></div><div class="'+(count===7?'weekmode':'')+'" style="--days:'+count+'"><div class="grid weekhead"><div></div>'+ds.map(d=>btn('date:'+d,'<small>周'+week[day(d)]+'</small><strong>'+date(d).getDate()+'</strong>','weekday '+(d===0?'today ':'')+(d===sel?'selected':''),iso(d))).join('')+'</div><div class="grid"><div class="times">'+Array.from({length:hours},(_,i)=>'<div>'+hm(top+60*i)+'</div>').join('')+'</div>'+ds.map(column).join('')+'</div></div>'
+}
+function taskRows(list){
+ return list.map(t=>'<div class="entry">'+btn('toggle:'+t.id,t.done?ic('check'):'','check '+(t.done?'done':''),(t.done?'取消完成':'完成')+t.name)+btn('edit:'+t.id,'<div class="'+(t.done?'strike':'')+'">'+esc(t.name)+'</div><small>'+(t.m===null?'未排时':hm(t.m))+' · '+t.len+' 分钟</small>','grow')+(!t.done?icon('start:'+t.id,'play','专注 · '+t.name,'blue'):ic('check'))+'</div>').join('')||'<div class="quiet">这一天还没有安排</div>'
+}
+function taskList(){
+ let list=daily(),done=list.filter(t=>t.done).length
+ return heading((sel===0?'今日':short(sel))+'任务 <small>'+done+' / '+list.length+'</small>',icon('add','plus','添加任务','blue'))+'<div class="track"><i style="width:'+100*done/(list.length||1)+'%"></i></div>'+taskRows(list)
+}
+const habitNames=['晨间拉伸','喝水','睡前阅读'],targets=[1,8,1]
+function habitRows(){
+ const h=habits()[sel]||[0,0,0]
+ return habitNames.map((name,i)=>'<div class="entry category'+[2,1,3][i]+'"><span class="bubble">'+ic(['leaf','cup','book'][i])+'</span><span class="grow">'+name+'</span><small>'+h[i]+' / '+targets[i]+'</small>'+icon('habit:'+i,h[i]>=targets[i]?'check':'plus',h[i]>=targets[i]?'撤销'+name:name+'打卡',h[i]>=targets[i]?'teal':'blue')+'</div>').join('')
+}
+const remaining=()=>state.timer?Math.max(0,state.timer.left-(state.timer.at?Math.floor((Date.now()-state.timer.at)/1000):0)):1500
+function clock(){let s=remaining();return pad(Math.floor(s/60))+':'+pad(s%60)}
+function focus(){
+ const t=state.timer,a=t?.at,name=t?.name||daily().find(r=>!r.done)?.name||'自由专注'
+ return '<div class="focus"><div class="between"><b class="row">'+ic('timer')+' 专注计时</b>'+btn('page:5',t?(t.owner+' · '+(a?'专注中':'已暂停')):'详细 '+ic('next'),'tiny')+'</div><div id="clock" class="clock">'+clock()+'</div><div class="ellipsis">'+esc(name)+'</div><div class="row">'+btn(t?'pause':'start',ic(a?'pause':'play')+(t?(a?'暂停':'继续'):'开始专注'),'main')+(t?icon('finish','stop','结束专注'):'')+'</div></div>'
+}
+function side(){return '<aside class="aside">'+focus()+taskList()+heading('每日习惯',icon('page:2','next','查看习惯'))+habitRows()+'</aside>'}
+function profile(){
+ return '<div class="stack"><div class="panel"><div class="row"><span class="avatar">'+(state.cloud?'林':'客')+'</span><div><h2>'+(state.cloud?'林小满':'本机用户')+'</h2><small>'+(state.cloud?'xiaoman@example.test · 演示账号':'仅保存在此设备')+'</small></div></div></div><div class="panel">'+line('settings','cloud','数据与同步',status())+(state.cloud?line('privacy','lock','端到端加密',state.encrypted?'开':'关')+line('devices','web','已登录设备',state.linked?'2':'1'):'')+line('backup','box','文件与高级备份')+line('trash','restore','最近删除',state.trash.filter(t=>t.cloud===state.cloud).length)+line('about','info','本地原型','01')+'</div>'+btn(state.cloud?'logout':'login',state.cloud?'退出账号':'登录并开启同步',state.cloud?'border red':'main')+'</div>'
+}
+function review(){
+ let start=sel-day(sel),minutes=d=>historyRows().filter(r=>r.d===d).reduce((n,r)=>n+Math.floor(r.sec/60),0)
+ let values=week.map((_,i)=>minutes(start+i)),total=values.reduce((x,y)=>x+y,0)
+ return '<div class="panel"><small>本周专注 · '+short(start)+' – '+short(start+6)+'</small><h1>'+Math.floor(total/60)+' 小时 '+total%60+' 分钟</h1><div class="chart">'+values.map((v,i)=>'<button data-a="pick:'+(start+i)+'" class="bar '+(i===day(sel)?'on':'')+'" style="height:'+Math.max(23,135*v/Math.max(1,...values))+'px" aria-label="周'+week[i]+v+'分钟">'+v+'</button>').join('')+'</div><div class="between">'+week.map(w=>'<small style="text-align:center;flex:1">'+w+'</small>').join('')+'</div></div>'+heading(short(sel)+' · '+minutes(sel)+' 分钟专注')+historyList()+heading('已完成任务')+taskRows(daily().filter(t=>t.done))
+}
+function historyList(){return historyRows().filter(x=>x.d===sel).map(x=>'<div class="entry">'+ic('timer')+'<span class="grow">'+esc(x.name)+'</span>'+clockText(x.sec)+'</div>').join('')}
+function clockText(n){return n%60===0?n/60+' 分钟':Math.floor(n/60)+' 分 '+n%60+' 秒'}
+const trips=[
+ {d:0,name:'早间通勤',points:[['08:03','河滨公园','步行'],['08:12','市民广场站','地铁'],['08:38','科技园站','步行'],['08:46','设计中心','抵达']]},
+ {d:-1,name:'下班回家',points:[['17:32','设计中心','公交'],['18:06','河滨公园','抵达']]},
+ {d:-1,name:'早间通勤',points:[['08:32','河滨公园','地铁'],['09:13','设计中心','抵达']]}
+]
+function travel(){
+ let rows=trips.map((t,i)=>!state.cloud||t.d!==sel?'':btn('trip:'+i,
+  '<span class="bubble category1">'+ic('route')+'</span><span class="grow"><b>'+t.name+'</b><br><small>'+t.points[0][1]+' → '+t.points.at(-1)[1]+'</small><br><small>'+t.points[0][0]+' – '+t.points.at(-1)[0]+' · '+t.points.length+' 个站点</small></span>'+ic('next'),'wide entry')).join('')
+ return '<div class="panel"><h2>'+short(sel)+' · 行程历史</h2>'+(rows||'<div class="quiet">当天还没有行程记录</div>')+'</div>'+heading('出行计划',icon('add:'+sel+':480:1','plus','添加出行计划'))+taskRows(daily().filter(t=>t.c===1))
+}
+function view(){
+ let content=''
+ if(page===0)content='<div class="phoneHero"><h1>'+short(sel)+' · 周'+week[day(sel)]+'</h1><p>已完成 '+daily().filter(t=>t.done).length+' 项计划</p>'+btn('page:5',ic('timer')+(state.timer?'接续专注 · '+clock():'开始专注'))+'</div><div class="between">'+line('settings','cloud',status(),state.cloud?'Web · Android':'')+'</div><div class="panel">'+taskList()+'</div>'+line('page:3','stats','时间回顾')+heading('每日习惯',icon('page:2','next','查看全部'))+'<div class="panel">'+habitRows()+'</div>'
+ if(page===1)content='<div class="panel">'+taskList()+'</div>'
+ if(page===2)content='<div class="panel"><h2>'+short(sel)+' · 每日习惯</h2>'+habitRows()+'</div>'+heading('本周打卡')+week.map((w,i)=>{let d=sel-day(sel)+i;return line('pick:'+d,'habit','周'+w+' · '+short(d),(habits()[d]||[]).filter((v,j)=>v>=targets[j]).length+' / 3 项')}).join('')
+ if(page===3)content=review()
+ if(page===4)content=travel()
+ if(page===5)content=focus()+heading('选择专注任务')+taskRows(daily().filter(t=>!t.done))+heading('专注记录')+historyList()
+ if(page===6)content=profile()
+ return '<div class="content">'+content+'</div>'
+}
+function arrows(){return '<div class="tools">'+icon('move:-1','prev','向前')+btn('today','今天','border')+icon('move:1','next','向后')+'</div>'}
+function render(keep=true){
+ let old=document.querySelector('main'),scroll=keep?old?.scrollTop:0,x=keep?old?.scrollLeft:0,railY=document.querySelector('.rail')?.scrollTop,asideY=document.querySelector('.aside')?.scrollTop
+ document.body.className=dark?'dark':'';$('app').className=phone?'android':''
+ let d=date(sel),title=page?pages[page]:d.getFullYear()+' 年 '+(d.getMonth()+1)+' 月'
+ $('app').innerHTML=phone?'<div class="devicebar"><b class="hide">TimeFlow</b>'+platform()+theme()+icon('about','info','本地原型 01')+'</div><div class="phone"><div class="phoneTop between"><b>'+(page?pages[page]:'TimeFlow')+'</b>'+(page<5?arrows():icon('settings','cloud','同步设置'))+'</div><main>'+view()+'</main><nav>'+[0,5,4,6].map(i=>btn('page:'+i,ic(icons[i])+['今天','','','','出行','专注','我的'][i],page===i?'on':'')).join('')+'</nav></div>':
+ rail()+'<div class="workspace"><header><h1>'+title+'</h1>'+(page<5?arrows():'')+(page>0&&page<5?'<small>'+short(sel)+'</small>':'')+'<div class="tools">'+btn('settings',ic('cloud')+'<span class="syncLabel">'+status()+'</span>','teal tiny','数据与同步 · '+status())+theme()+platform()+btn('add',ic('plus')+'新建任务','main')+'</div></header><div class="desk"><main class="agenda">'+(page===0?agenda():view())+'</main>'+(page===0?side():'')+'</div></div>'
+ let main=document.querySelector('main');main.scrollTop=scroll||0;main.scrollLeft=x||0
+ if(!phone){document.querySelector('.rail').scrollTop=railY||0;let aside=document.querySelector('.aside');if(aside)aside.scrollTop=asideY||0}
+}
+
+function editor(t,d,m,c=0){
+ let dayVal=t?.d??d??sel,start=t?t.m:m
+ modal(t?'编辑安排':'新建任务','<input name="id" type="hidden" value="'+(t?.id??'')+'"><label>任务名称<input name="name" required maxlength="60" autofocus placeholder="想完成什么？" value="'+esc(t?.name||'')+'"></label><label>日期<input type="date" required name="date" min="2000-01-01" max="2100-12-31" value="'+iso(dayVal)+'"></label><div class="row"><label>开始时间<input type="time" name="start" value="'+(start==null?'':hm(start))+'"></label><label>预计分钟<input type="number" required min="1" max="1440" name="len" value="'+(t?.len||60)+'"></label></div><label>分类<select name="cat">'+cats.map((n,i)=>'<option value="'+i+'" '+((t?.c??c)===i?'selected':'')+'>'+n+'</option>').join('')+'</select></label><small>时间留空可加入当天清单。演示数据仅保存在此浏览器。</small><div class="row">'+(t?btn('delete:'+t.id,'删除','red border'):'')+'<button class="main">保存任务</button></div>','task')
+}
+function choice(k,v,title,note,yes=false){return '<label class="choice"><input type="radio" name="'+k+'" value="'+v+'" '+(yes?'checked':'')+' required><span><b>'+title+'</b><br><small>'+note+'</small></span></label>'}
+function encryption(){return '<label class="choice"><input id="encrypt" type="checkbox" '+(state.encrypted?'checked':'')+'><span><b>端到端加密</b><br><small>关闭为标准模式，开启为高级模式。高级模式换机需恢复凭据。此开关只演示界面。</small></span></label>'}
+function settings(){
+ modal('数据与同步','<div class="panel"><h2 class="row teal">'+ic('cloud')+status()+'</h2><p>'+(state.cloud?(state.offline?'变化保存在本机，恢复联网后补传。':'上次演示同步 '+state.last+' · '+(state.encrypted?'高级模式':'标准模式')):'当前使用独立的游客空间。')+'</p>'+btn(state.cloud?'sync':'login',state.cloud?(state.offline?'模拟恢复联网并同步':'立即同步'):'登录并开启同步','main')+'</div>'+
+ (state.cloud?line('offline','sync','模拟离线',state.offline?'已开启':'已关闭')+line('privacy','lock','端到端加密',state.encrypted?'开':'关')+line('devices','web','已登录设备',state.linked?'2 台':'1 台'):'')+line('trash','restore','最近删除')+line('backup','box','文件与高级备份')+btn(state.cloud?'logout':'about',state.cloud?'退出账号':'原型说明',state.cloud?'red':'blue')+'<small>本地演示 · 不发送网络请求，不执行真实加密。</small>')
+}
+function login(){
+ let same=state.local.filter(t=>state.tasks.some(r=>r.id===t.id)).length
+ modal('首次登录 · 合并预览','<small>演示账号　xiaoman@example.test</small><div class="panel stack"><div class="between">本机任务<b>'+state.local.length+' 项</b></div><div class="between">账号任务<b>'+state.tasks.length+' 项</b></div><div class="between">相同编号<b>'+same+' 项</b></div></div>'+choice('merge','yes','合并本机数据','复制独立任务和专注记录，保留游客空间。重复编号以账号记录为准。')+choice('merge','no','仅使用账号数据','本机数据留在游客空间，退出后可以继续使用。')+encryption()+'<small>本地模拟。仅演示任务与专注历史的合并，不处理真实账号或文件。</small><button class="main">确认并进入账号</button>','login')
+}
+function logout(){
+ if(state.timer)return modal('专注尚未结束','<p>先结束本次专注，避免切换空间后丢失记录。</p>'+btn('page:5','返回专注','main'))
+ modal('退出账号','<p>'+(state.pending?'本机还有 '+state.pending+' 项未同步，当前仅可保留副本。':'退出后回到独立的游客空间，账号中的记录会保留。')+'</p>'+choice('copy','keep','保留本机副本','再次登录可继续使用。',true)+(state.pending?btn('sync','先恢复联网并同步','blue'):choice('copy','remove','移除此设备的副本','仅模拟移除缓存，不删除账号内的数据。'))+'<button class="main">确认退出</button>','logout')
+}
+function runTimer(id){
+ if(state.timer){page=5;render(false);return}
+ let t=task(id)||daily().find(r=>!r.done)
+ state.timer={id:t?.id,name:t?.name||'自由专注',left:1500,at:Date.now(),owner:phone?'Android':'Web'}
+ change('专注已开始 · 可切换设备继续')
+}
+function finish(){
+ let t=state.timer;if(!t)return
+ modal('结束专注','<b>'+esc(t.name)+'</b><p>已专注 '+clockText(1500-remaining())+'，暂停时间不计入。</p>'+(task(t.id)?'<label class="choice"><input type="checkbox" id="complete">同时完成关联任务</label>':'')+btn('record','保存专注记录','main')+btn('discard','放弃本次记录','red'))
+}
+function action(data){
+ let [a,...params]=data.split(':'),[v,m,c]=params.map(Number),t=task(v)
+ if(a==='close'){ $('modal').close();return }
+ if(a==='trip'){
+  let r=trips[v]
+  return modal(r.name,'<small>'+short(sel)+' · Android 打卡记录</small>'+r.points.map(([time,place,way])=>'<div class="entry"><b class="teal">'+time+'</b><span class="grow">'+place+'</span><small>'+way+'</small></div>').join('')+btn('close','返回行程','border'))
+ }
+ if(a==='settings')return settings()
+ if(a==='login')return state.timer?modal('专注进行中','<p>请先结束本次专注，再切换数据空间。</p>'+btn('page:5','返回专注','main')):login()
+ if(a==='logout')return logout()
+ if(a==='privacy')return modal('隐私保护',encryption()+'<small>此选项不改变已有文件和 WebDAV 明文副本。</small>'+btn('privacySave','保存设置','main'))
+ if(a==='backup')return modal('文件与高级备份','<div class="panel stack"><b>本机文件</b><small>保留原有 JSON 导入、导出与安全副本。</small><b>WebDAV 云端副本</b><small>与账号同步独立。传统备份仍为明文文件。</small></div><small>仅展示入口说明，未读写任何文件或网盘。</small>'+btn('settings','返回数据与同步','border'))
+ if(a==='devices')return modal('已登录设备','<div class="panel stack"><div class="row">'+ic('web')+' Web · Chrome '+(!phone?'（当前）':'')+'</div><div class="row">'+ic('phone')+' Android · Pixel '+(phone?'（当前）':'')+'</div></div><small>本地原型共享一份状态，切换预览即可接续演示。</small>'+btn(phone?'web':'android','切换至 '+(phone?'Web':'Android'),'main'))
+ if(a==='trash')return modal('最近删除',state.trash.filter(r=>r.cloud===state.cloud).map(r=>'<div class="between"><span class="ellipsis">'+esc(r.name)+'</span>'+btn('recover:'+r.id,'恢复','blue')+'</div>').join('')||'<div class="quiet">没有已删除的任务</div>')
+ if(a==='about')return modal('TimeFlow 3.0 · 原型 01','<p>Web 和 Android 共用一组演示数据。今天固定为 2026 年 12 月 29 日 10:42，专注按真实时间计时。</p><small>仅在当前浏览器保存。账号、网络、加密与设备均为模拟，不要录入真实隐私信息。</small>'+btn('guest','体验首次登录与合并','main')+btn('settings','数据与同步','border')+btn('reset','重置演示数据','red'))
+ if(a==='reset'||a==='guest')return modal('重置本地演示','<p>将替换你在本原型中录入的演示内容，不影响 TimeFlow 正式数据。</p>'+btn(a==='guest'?'toGuest':'resetYes','确认重置','main')+btn('close','取消'))
+ if(a==='add')return editor(null,v,m,c)
+ if(a==='edit')return editor(t)
+ if(a==='finish')return finish()
+ if(a==='delete')return modal('移至最近删除？','<p>'+esc(t.name)+' · 可从最近删除中恢复。</p>'+btn('deleteYes:'+v,'移至最近删除','main')+btn('edit:'+v,'取消'))
+ $('modal').close()
+ switch(a){
+ case 'theme':dark=!dark;save();render();return
+ case 'web':case 'android':phone=a==='android';location.hash=phone?'android':'web';if(phone&&page===1)page=0;if(state.timer)page=5;break
+ case 'page':page=v;break
+ case 'date':sel=v;if(page>4)page=0;break
+ case 'pick':sel=v;break
+ case 'month':sel=Math.round((new Date(date(sel).getFullYear(),date(sel).getMonth()+v,1,12)-date(0))/86400000);if(page>4)page=0;break
+ case 'move':sel+=v*(!phone&&!page&&mode==='week'?7:1);break
+ case 'today':sel=0;break
+ case 'day':case 'week':mode=a;break
+ case 'toggle':t.done=!t.done;return change(t.done?'已完成':'已恢复为待办')
+ case 'habit':{let h=habits()[sel]??=[0,0,0];h[v]=h[v]===targets[v]?0:h[v]+1;return change(h[v]?'打卡已保存':'已重置当日打卡')}
+ case 'start':return runTimer(v)
+ case 'pause':{let r=state.timer;if(!r)return;if(!remaining())return finish();r.left=remaining();r.at=r.at?0:Date.now();r.owner=phone?'Android':'Web';return change(r.at?'继续专注':'已暂停')}
+ case 'record':case 'discard':{let r=state.timer;if(!r)return
+  if(a==='record'){historyRows().unshift({uid:Date.now(),d:0,name:r.name,sec:1500-remaining()});if($('complete')?.checked&&task(r.id))task(r.id).done=true}
+  state.timer=null;sel=0;return change(a==='record'?'专注已保存到今天':'已放弃本次专注')}
+ case 'deleteYes':state.trash.unshift({...t,cloud:state.cloud});tasks().splice(tasks().indexOf(t),1);return change('已移至最近删除')
+ case 'recover':{let i=state.trash.findIndex(r=>r.id===v&&r.cloud===state.cloud);tasks().push(state.trash.splice(i,1)[0]);return change('任务已恢复')}
+ case 'privacySave':state.encrypted=$('encrypt').checked;save();render();return notice(state.encrypted?'高级模式 · 模拟加密开启':'标准模式 · 模拟加密关闭')
+ case 'offline':case 'sync':state.offline=a==='offline'&&!state.offline;if(!state.offline)state.pending=0;save();render();return state.offline?notice('已模拟离线'):change('演示同步完成')
+ case 'toGuest':case 'resetYes':state=initial();page=sel=0;if(a==='toGuest'){state.cloud=false;state.local=[{id:900,d:0,m:720,len:45,name:'本机读书笔记',c:3,done:false}]}
+ save();render(false);if(!state.cloud)login();else notice('已重置演示数据');return
+ }
+ render(false)
+}
+let dragID=null
+document.addEventListener('dragstart',e=>{
+ let block=e.target.closest('.block');if(!block)return
+ dragID=Number(block.dataset.a.split(':')[1]);e.dataTransfer.setData('text/plain',String(dragID))
+})
+document.addEventListener('dragover',e=>{
+ let col=e.target.closest('.col');if(!col||dragID===null)return
+ e.preventDefault();col.classList.add('dragover')
+})
+document.addEventListener('dragleave',e=>e.target.closest('.col')?.classList.remove('dragover'))
+document.addEventListener('dragend',()=>{dragID=null;document.querySelectorAll('.dragover').forEach(el=>el.classList.remove('dragover'))})
+document.addEventListener('drop',e=>{
+ let col=e.target.closest('.col'),r=task(dragID);if(!col||!r)return
+ e.preventDefault();let y=e.clientY-col.getBoundingClientRect().top
+ r.m=Math.min(1440-r.len,Number(col.dataset.top)+15*Math.round(4*y/col.querySelector('.slot').offsetHeight))
+ sel=r.d=Number(col.dataset.day);dragID=null;change(short(sel)+' · '+hm(r.m)+' 已重新排时')
+})
+document.addEventListener('click',e=>{let b=e.target.closest('[data-a]');if(!b)return
+ let keyboard=e.detail===0,actionId=b.dataset.a
+ action(actionId)
+ if(keyboard&&!$('modal').open&&!b.isConnected)document.querySelector('[data-a="'+actionId+'"]')?.focus({preventScroll:true})
+})
+$('modal').addEventListener('submit',e=>{
+ e.preventDefault();let f=e.target,p=Object.fromEntries(new FormData(f))
+ if(f.dataset.form==='task'){
+  let m=p.start?p.start.split(':').map(Number):null,start=m?m[0]*60+m[1]:null
+  let err=!p.name.trim()?'请输入任务名称':start!==null&&start+Number(p.len)>1440?'请将结束时间设在当日内':''
+  if(err){let input=!p.name.trim()?f.elements.name:f.elements.len;input.setCustomValidity(err);input.reportValidity();f.oninput=()=>input.setCustomValidity('');return}
+  let row=p.id===''?{id:Date.now(),done:false}:task(Number(p.id))
+  sel=offset(p.date);Object.assign(row,{name:p.name.trim(),d:sel,m:start,len:Number(p.len),c:Number(p.cat)})
+  if(p.id==='')tasks().push(row)
+  if(start===null&&!phone)page=1;else if(page!==0&&page!==1&&!(page===4&&row.c===1))page=0
+  $('modal').close();change('任务已保存');return
+ }
+ if(f.dataset.form==='login'){
+  state.cloud=true;state.encrypted=$('encrypt').checked
+  if(p.merge==='yes'){for(let t of state.local)if(!task(t.id))state.tasks.push({...t});for(let r of state.guestHistory)if(!state.history.some(x=>x.uid===r.uid))state.history.push({...r})}
+ }else{state.cloud=false;state.offline=false}
+ $('modal').close();sel=page=0;save();render(false);notice(state.cloud?(p.merge==='yes'?'已合并本机数据':'已进入账号空间'):(p.copy==='keep'?'已退出 · 保留本机副本':'已退出 · 模拟移除副本'))
+})
+setInterval(()=>{let el=$('clock');if(el)el.textContent=clock();let current=document.querySelector('.phoneHero button');if(current&&state.timer)current.lastChild.nodeValue='接续专注 · '+clock();if(state.timer?.at&&!remaining()){state.timer.at=0;state.timer.left=0;save();render();if(!$('modal').open)finish()}},1000)
+render(false)
+</script></body></html>

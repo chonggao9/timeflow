@@ -2,7 +2,7 @@
 
 功能级设计提案，已确认 A＋A。实施情况见[进度](progress.md)。基于 d48af3b 及当前工作区的回顾页。仅交付设计，未调整线上规则。
 
-[打开交互稿](preview.html) · [暖纸](light.png) · [暮蓝](dark.png) · [现有规范](../../specs/ui-ux.md#时间回顾)
+[打开交互稿](../../../prototypes/archive/2.x/review-insights/preview.html) · [暖纸](../../../prototypes/archive/2.x/review-insights/light.png) · [暮蓝](../../../prototypes/archive/2.x/review-insights/dark.png) · [现有规范](../../specs/ui-ux.md#时间回顾)
 
 ## 使用场景
 

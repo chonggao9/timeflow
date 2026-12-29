@@ -1,0 +1,44 @@
+<!doctype html>
+<html lang="zh-CN">
+<meta charset="utf-8">
+<title>TimeFlow 2.2.0 · 平板横版源稿</title>
+<style id="layout"></style>
+<div class="art"></div>
+<main>
+  <div class="brand"><img src="../../app_icon_512x512.png" alt="">TimeFlow</div>
+  <h3></h3><h1></h1><p></p>
+</main>
+<img class="device" alt="">
+<script>
+const scenes=[
+ ['01-today','morning','#ffe7ca','#1a3244','#116165','今天','安排今天的事','列出待办，标出重点。\n选一项任务，直接开始专注。','Today','Plan your day','List your tasks and flag priorities.\nStart a timer right from your list.'],
+ ['02-focus','night','#1d2d50','#f8faff','#b6d2ff','专注计时','留出一段专注时间','设个倒计时，或用正计时\n看看一件事实际花了多久。','Focus','Make time to focus','Set a countdown or use the stopwatch\nto see how long a task takes.'],
+ ['04-calendar','afternoon','#d8e6fa','#182b49','#254c9b','每日习惯','每天读一点','给阅读设个目标，\n用月历回看达标的日子。','Daily habits','Read a little each day','Set a reading goal. Check the calendar\nto see when you reached it.'],
+ ['05-weekly','dusk','#f1d4da','#382443','#783857','每周报告','回看这一周','对比每天的专注和出行时间，\n轻点一天，查看当天记录。','Weekly report','Look back at your week','Compare focus and travel time.\nTap a day to see its details.']
+];
+
+const query = new URLSearchParams(location.search);
+const zh = query.get('lang') !== 'en-US';
+const locale = zh ? 'zh-CN' : 'en-US';
+const i = Math.max(0, scenes.findIndex(([file]) => file === query.get('scene')));
+const [file,bg,tint,ink,accent] = scenes[i];
+const [topic,title,sub] = scenes[i].slice(zh ? 5 : 8);
+document.documentElement.lang = locale;
+document.querySelector('h3').textContent = topic;
+document.querySelector('h1').textContent = title;
+document.querySelector('p').textContent = sub;
+document.querySelector('.device').src = '../' + locale + '/tablet/' + file + '.png';
+document.querySelector('#layout').textContent = `
+ *{margin:0;box-sizing:border-box}
+ body{font-family:"Segoe UI","Microsoft YaHei UI",sans-serif;color:${ink};background:${tint};overflow:hidden}
+ .art{position:absolute;inset:auto 0 0;height:54vh;background:url('backgrounds/${bg}.jpg') right bottom / cover no-repeat;mask-image:linear-gradient(transparent,black 40%)}
+ .brand{display:flex;align-items:center;gap:1.7vh;font-size:4vh;font-weight:700;letter-spacing:-.15vh}
+ .brand img{width:6.5vh;border-radius:1.55vh}
+ main{position:absolute;left:8.4vw;top:10vh}
+ h3{font-size:3.25vh;letter-spacing:${zh?'.28vh':'.01vh'};color:${accent};margin-top:10vh}
+ h1{font-size:${zh?'8.1vh':i===3?'6.9vh':'7.5vh'};line-height:1.22;letter-spacing:-.30vh;margin:2vh 0 3vh}
+ p{font-size:3.5vh;font-weight:500;line-height:1.6;white-space:pre}
+ .device{position:absolute;right:9.2vw;top:4.8vh;height:90.4vh;border:1.22vh solid #192233;border-radius:2.65vh;box-shadow:0 0 0 .14vh #8693aa,0 2.6vh 5vh #151b3444,0 .4vh .8vh #12173366}
+ `;
+</script>
+</html>

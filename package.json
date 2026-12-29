@@ -13,8 +13,9 @@
     "check:i18n": "node scripts/check_i18n.js",
     "typecheck": "tsc --noEmit -p tsconfig.json",
     "release": "node scripts/release.js",
-    "build:local": "npm run audit && node tools/build-release.cjs",
-    "build:aab": "npm run build:local -- --aab",
+    "build:local": "node tools/build-release.cjs",
+    "build:aab": "node tools/build-release.cjs --aab",
+    "build:both": "node tools/build-release.cjs --both",
     "ios": "expo run:ios"
   },
   "dependencies": {

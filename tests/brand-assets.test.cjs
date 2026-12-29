@@ -18,7 +18,7 @@ function png(file, size) {
 }
 
 test('保留原生明暗启动背景与新版应用首屏配色，图标、启动标志与商店母版采用同一主按钮渐变', () => {
-  const listing = fs.readFileSync(path.join(__dirname, '../store_assets/store_listing_preview.html'), 'utf8');
+  const listing = fs.readFileSync(path.join(__dirname, '../store_assets/index.html'), 'utf8');
   assert.match(listing, /src="app_icon_512x512\.png"/);
   assert.match(listing, /href="app_icon_512x512\.png" download="app_icon_512x512\.png"/);
   assert.doesNotMatch(listing, /screenshot_\d|exportCanvas|exportShot/);

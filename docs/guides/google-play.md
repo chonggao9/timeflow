@@ -7,7 +7,9 @@
 3. [本地构建工具](../../tools/build-release.cjs)仅在缺少 Gradle Wrapper 时调用 Expo 生成原生工程。变更原生依赖或 Expo 插件后，重新预构建并核对最终产物的权限和插件输出。手工修改原生工程或插件前遵守[开发规则](../../AGENTS.md)。
 4. 核对本机 release 签名配置。[Gradle 初始化脚本](../../tools/release.gradle)拒绝缺少签名配置或使用默认 debug 签名的 release 构建。不要将私钥、口令或本机签名文件写入仓库。
 
-仅在明确授权升版、EAS 构建和发布 GitHub Release 后运行 `npm run release`。[发布脚本](../../scripts/release.js)默认将补丁号和 Android versionCode 各加一，可用 `--version` 指定版本名。先按目标版本准备 release_notes.txt，并在本机配置 ANDROID_SIGNER_SHA256、Android SDK 和 Java。脚本同步 app.json、package.json 和锁文件后运行完整审计，只下载本次 EAS 返回的 APK，检查包名、版本和签名。仅显式传入 `--commit` 才会提交这三个文件及发布说明，追加 `--push` 才会推送。GitHub 草稿在上传校验通过后公开，失败时先核对本地产物及远端草稿再重试。Play 更新仍按下列步骤执行。
+仅在明确授权 EAS 构建和发布 GitHub Release 后运行 `npm run release`。[发布脚本](../../scripts/release.js)与本地共用编号分配，走 EAS preview，默认保留版本名。先按目标版本准备 release_notes.txt，配置 ANDROID_SIGNER_SHA256、Android SDK 和 Java。GitHub 标签使用版本名，应用内更新检查也按标签判断新旧。需要发新标签时，手动指定未用过的更高版本名，例如 `npm run release -- --version 2.2.1`。仅增加版本代码不会触发按版本名比较的更新提示。
+
+脚本只下载当次 EAS 返回的 APK，核对包名、版本及签名。仅显式传入 `--commit` 才会提交三份配置和发布说明，追加 `--push` 才会推送。GitHub 草稿在上传校验通过后公开。归档后的提交、推送或发布失败不回收编号，重试前先核对产物及远端草稿。Play 更新仍按下列步骤执行。
 
 ## 品牌资源与截图
 
@@ -19,7 +21,7 @@
 | `python -B scripts/generate_splash.py` | [透明启动标志](../../assets/splash.png) |
 | `node --test tests/brand-assets.test.cjs` | 图标尺寸、配色、透明区域和自适应图标安全区 |
 
-变更图标或启动资源后，在独立目录重新执行 Expo Android 预构建并安装候选包，按[品牌与启动验收](../specs/ui-ux.md#品牌与启动验收)检查。打开[商店预览](../../store_assets/store_listing_preview.html)，切换语言核对图标、置顶图和[2.2.0 中英文详情与设计稿](../../store_assets/2.2.0/README.md)。当前手机、平板截图及横版稿使用候选包的模拟器画面。上传前分别采集中英文真机画面，核对界面、文字裁切、个人信息和位置数据。
+变更图标或启动资源后，在独立目录重新执行 Expo Android 预构建并安装候选包，按[品牌与启动验收](../specs/ui-ux.md#品牌与启动验收)检查。从[物料索引](../../store_assets/README.md)核对应用版本、物料修订号与状态，打开[商店预览](../../store_assets/index.html)，切换语言核对图标、置顶图、截图和文案。当前手机、平板截图及横版稿使用候选包的模拟器画面。上传前分别采集中英文真机画面，核对界面、文字裁切、个人信息和位置数据。
 
 ## 定位与地图配置
 
@@ -31,26 +33,37 @@
 
 ## 构建与校验
 
+开始构建前先查[安装包索引](../releases/README.md)，保留即将被覆盖的旧产物。构建后按本节验签，核对文件摘要并归档到主工作区。实机反馈、Play 候选和已上传记录分别维护。
+
 | 用途 | 本地命令 | Gradle 任务 |
 | --- | --- | --- |
 | 设备测试 | `npm run build:local` | `assembleRelease` |
 | Play 上传 | `npm run build:aab` | `bundleRelease` |
+| 同批 APK 和 AAB | `npm run build:both` | 同一次 Gradle 调用执行上述两项 |
 
-两个命令均先执行完整的 `npm run audit`，再检查包清单与 Expo 版本。构建成功后会覆盖根目录同名产物，需保留旧包时先另名备份或在独立目录构建。Gradle 使用构建缓存，最多并发四个工作线程。构建时从 app.json 注入版本名与 versionCode，不修改原生版本文件。直接运行 Gradle 时需带上 `-I ../tools/release.gradle`（从 android 目录运行）。
+每次独立调用分配一个新 `versionCode`，同批双包只分配一次。已有 2.2.0（39）时，连续两轮默认得到 2.2.0（40）和 2.2.0（41）。要手动改版本名，在命令后加 `-- --version 2.2.1`，例如 `npm run build:both -- --version 2.2.1`。版本名和代码写入 app.json，版本名同步到 npm 清单和锁文件。脚本只同步发布说明版本行，文案由发布人复核。调试、审计、物料打包与直接调用 Gradle 不经过分配器。
 
-APK 使用 Android Build Tools 的 aapt 检查包名、版本及调试标志，用 apksigner 验签。根目录已有同名 APK 时还会比对签名证书，校验失败保留原文件。成功后输出根目录文件名及 SHA-256。不同版本升级仍需自行比对证书。
+[版本分配器](../../tools/android-version.cjs)用主工作区的 `dist/.android-build.lock` 防止并发打包。取同一包名的工作区配置、归档及校验清单中的最大已知编号加一。无 Git 的独立构建副本应设置 `TIMEFLOW_MAIN_WORKTREE` 指向原仓库主工作区，否则仅能识别副本内的编号。不会在线查询 Play 或另一台电脑，发布前仍要核对已用代码。若进程异常中断，检查锁内的进程号、配置及实际产物，确认无构建进行后再处理残留锁。
+
+更新版本后运行 `npm run audit`。本地 Gradle 通过 `tools/release.gradle` 从 app.json 注入版本，不修改原生版本文件。构建或验签报错时恢复本轮写入且未被其他人修改的配置。发现并发编辑时保留用户改动并停止交付。成功后按文件摘要归档到主工作区 `dist/<版本>/android/`，同步本地入口和校验清单。新构建不自动替代上一已验收包。
+
+APK 使用 Android Build Tools 的 aapt 检查包名、版本及调试标志，用 apksigner 验签。根目录若有旧格式同版本名 APK，仍比对签名证书。不同版本升级需自行比对证书。
 
 当前 React Native 0.79.6 的弹窗依赖返回按键回调。重新预构建后，用 `aapt dump xmltree <APK路径> AndroidManifest.xml` 核对应用节点的 `android:enableOnBackInvokedCallback` 为 `false`（布尔值 `0x0`）。[Expo 插件](../../plugins/withAndroidBackCompat.js)暂时关闭系统预测性返回动画，保留系统侧滑和应用内转场。升级框架、准备移除此配置时，按[返回兼容方案](../changes/android-back-gesture/proposal.md#实机验证)复测。
 
 按[权限与隐私方案](../changes/permissions-privacy-2.2.0/proposal.md)检查成品清单。应无录音、悬浮窗、后台定位和媒体读取声明。小票保存的 `WRITE_EXTERNAL_STORAGE` 上限为 API 32，保留前台粗略及精确定位、通知与 `SCHEDULE_EXACT_ALARM`。升级 expo-media-library 后重新核对创建图片时的权限检查。更新隐私政策时同步网页、应用内九语和 Play 数据安全表，核对线上页面与删除入口。
 
-AAB 生成后复制到根目录并输出 SHA-256，上传前继续以下检查。
+打 AAB 前将 `BUNDLETOOL_JAR` 指向本机可信的 bundletool 完整 JAR 文件，或将 bundletool 命令加入 PATH。脚本检查包内版本、包名、调试标记、结构及签名，双包还会比对两者的签名。上传前继续以下检查。
 
 - 用 bundletool 的 validate 和 dump manifest 核对 AAB 结构、包名、版本与目标 SDK。检查 ABI 和原生库，记录成品 SHA-256。
 - 用 `jarsigner -verify` 验签，用 `keytool -printcert -jarfile` 读取证书，与 Play Console **上传证书**比对。设备覆盖测试另核对已安装应用的签名。遇到警告保留输出并复核。
 - 在测试轨道验证旧版本升级、数据保留、专注通知、打卡和恢复。未通过项记录到[任务池](../backlog.md)。
 
 ## 本地验收记录
+
+### 2.2.0（39）候选包
+
+见[实测 APK、候选 AAB 与归档核对记录](../releases/README.md)。两份文件对应 `5d9ef90`。根目录中同名带 latest 的 APK 和 AAB 来自不同构建。
 
 ### 2.1.0（38）候选包
 
@@ -77,4 +90,4 @@ AAB 生成后复制到根目录并输出 SHA-256，上传前继续以下检查�
 
 ## 发布前
 
-核对[隐私政策](../../privacy.html)、权限和数据安全表，检查[商店素材](../../store_assets/)是否仍符合实际界面。本地打包、提交或推送代码不包含升版、上传或发布授权，这些操作须分别获得明确授权。记录轨道、审核结果及对应提交，不能用本地构建成功代替上架确认。
+核对[隐私政策](../../privacy.html)、权限和数据安全表，检查[商店素材](../../store_assets/README.md)是否仍符合实际界面。本地打包、提交或推送代码不包含升版、上传或发布授权，这些操作须分别获得明确授权。记录轨道、审核结果及对应提交，不能用本地构建成功代替上架确认。

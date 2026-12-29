@@ -2,10 +2,9 @@
 const { execFileSync, execSync } = require('node:child_process');
 const fs = require('node:fs');
 const path = require('node:path');
-const { createHash } = require('node:crypto');
-const { expo } = require('../app.json');
+const { parseArgs } = require('node:util');
+const { withAndroidBuild } = require('./android-version.cjs');
 
-const aab = process.argv.includes('--aab');
 const windows = process.platform === 'win32';
 /** @type {NodeJS.ProcessEnv} */
 const env = { ...process.env, NODE_ENV: 'production' };
@@ -14,37 +13,89 @@ if (windows) {
   env.ANDROID_HOME ||= 'D:\\Android\\Sdk';
   env.JAVA_HOME ||= 'D:\\Java\\jdk-17';
 }
-if (expo.version !== require('../package.json').version) throw new Error('Version mismatch: package.json / app.json');
-if (!fs.existsSync('android/gradlew')) {
-  execSync('npx expo prebuild --platform android --no-install', { env, stdio: 'inherit' });
-}
-const wrapper = windows ? '.\\gradlew.bat' : './gradlew';
-const task = aab ? 'bundleRelease' : 'assembleRelease';
-execSync(`${wrapper} -I ../tools/release.gradle :app:${task} --build-cache --max-workers=4`, {
-  cwd: 'android', env, stdio: 'inherit',
-});
+const jdk = name => env.JAVA_HOME ? path.join(env.JAVA_HOME, 'bin', name) : name;
+const run = (file, args) => execFileSync(file, args, { env, encoding: 'utf8', maxBuffer: 8 * 1024 * 1024 });
 
-const dir = 'android/app/build/outputs';
-const source = aab ? `${dir}/bundle/release/app-release.aab` : `${dir}/apk/release/app-release.apk`;
-const target = `timeflow-v${expo.version}${path.extname(source)}`;
-if (!aab) {
+/** @param {typeof import('../app.json').expo} expo @param {string} source */
+function verifyApk(expo, source) {
   const sdk = env.ANDROID_HOME || env.ANDROID_SDK_ROOT;
   const config = expo.plugins.find(plugin => plugin[0] === 'expo-build-properties')?.[1];
   if (!sdk || !config || typeof config !== 'object' || !('android' in config)) {
     throw new Error('Check ANDROID_HOME and expo-build-properties in app.json');
   }
   const bin = path.join(sdk, 'build-tools', config.android.buildToolsVersion);
-  const info = execFileSync(path.join(bin, windows ? 'aapt.exe' : 'aapt'), ['dump', 'badging', source], { encoding: 'utf8' });
-  const expected = `package: name='${expo.android.package}' versionCode='${expo.android.versionCode}' versionName='${expo.version}'`;
-  if (!info.startsWith(expected) || info.includes('application-debuggable')) throw new Error(info.split('\n')[0]);
-  const java = env.JAVA_HOME ? path.join(env.JAVA_HOME, 'bin', 'java') : 'java';
+  const info = run(path.join(bin, windows ? 'aapt.exe' : 'aapt'), ['dump', 'badging', source]);
+  const expected = "package: name='" + expo.android.package + "' versionCode='" + expo.android.versionCode + "' versionName='" + expo.version + "'";
+  if (!info.startsWith(expected) || info.includes('application-debuggable')) throw new Error('APK 包名、版本或调试标志不符');
   const verify = ['-jar', path.join(bin, 'lib', 'apksigner.jar'), 'verify', '--print-certs'];
-  /** @param {string} file */
-  const fingerprint = file => execFileSync(java, [...verify, file], { encoding: 'utf8' })
-    .match(/Signer #1 certificate SHA-256 digest: (\w+)/)?.[1];
+  const fingerprint = file => run(jdk('java'), [...verify, file]).match(/Signer #1 certificate SHA-256 digest: (\w+)/)?.[1];
   const signer = fingerprint(source);
-  if (!signer || (fs.existsSync(target) && signer !== fingerprint(target))) throw new Error('APK signer mismatch');
-  console.log(expected, 'Signer SHA-256', signer);
+  const previous = 'timeflow-v' + expo.version + '.apk';
+  if (!signer || (fs.existsSync(previous) && signer !== fingerprint(previous))) throw new Error('APK signer mismatch');
+  return signer.toLowerCase();
 }
-fs.copyFileSync(source, target);
-console.log(target, 'SHA-256', createHash('sha256').update(fs.readFileSync(target)).digest('hex'));
+
+/** @param {typeof import('../app.json').expo} expo @param {string} source */
+function verifyAab(expo, source) {
+  const bundletool = args => env.BUNDLETOOL_JAR
+    ? run(jdk('java'), ['-jar', env.BUNDLETOOL_JAR, ...args])
+    : run('bundletool', args);
+  const bundle = '--bundle=' + source;
+  bundletool(['validate', bundle]);
+  const manifest = bundletool(['dump', 'manifest', bundle]);
+  const tag = manifest.match(/<manifest\b[^>]*>/)?.[0] || '';
+  if (!tag.includes('package="' + expo.android.package + '"') ||
+      !tag.includes('android:versionCode="' + expo.android.versionCode + '"') ||
+      !tag.includes('android:versionName="' + expo.version + '"') ||
+      manifest.includes('android:debuggable="true"')) throw new Error('AAB 包名、版本或调试标志不符');
+  const check = run(jdk('jarsigner'), ['-J-Duser.language=en', '-verify', source]);
+  console.log(check.trim());
+  if (!/^jar verified\./m.test(check) || check.includes('unsigned entries')) throw new Error('AAB 验签失败');
+  const cert = run(jdk('keytool'), ['-J-Duser.language=en', '-printcert', '-jarfile', source]);
+  const signer = cert.match(/SHA256:\s*([\da-f:]+)/i)?.[1].replaceAll(':', '').toLowerCase();
+  if (signer?.length !== 64) throw new Error('无法确认 AAB 签名');
+  return signer;
+}
+
+async function main() {
+  const { values } = parseArgs({ options: {
+    aab: { type: 'boolean' }, both: { type: 'boolean' }, version: { type: 'string' },
+  } });
+  if (values.aab && values.both) throw new Error('--aab 与 --both 不能同时使用');
+  const apk = !values.aab;
+  const aab = values.aab || values.both;
+  const result = await withAndroidBuild(process.cwd(), values.version, expo => {
+    console.log('TimeFlow', expo.version, 'versionCode', expo.android.versionCode);
+    execSync('npm run audit', { stdio: 'inherit' });
+    if (!fs.existsSync('android/gradlew')) {
+      execSync('npx expo prebuild --platform android --no-install', { env, stdio: 'inherit' });
+    }
+    const wrapper = windows ? '.\\gradlew.bat' : './gradlew';
+    const tasks = [apk && ':app:assembleRelease', aab && ':app:bundleRelease'].filter(Boolean).join(' ');
+    execSync(wrapper + ' -I ../tools/release.gradle ' + tasks + ' --build-cache --max-workers=4', {
+      cwd: 'android', env, stdio: 'inherit',
+    });
+    const dir = 'android/app/build/outputs/';
+    const sources = [];
+    let signer;
+    if (apk) {
+      const file = dir + 'apk/release/app-release.apk';
+      signer = verifyApk(expo, file);
+      sources.push(file);
+    }
+    if (aab) {
+      const file = dir + 'bundle/release/app-release.aab';
+      const aabSigner = verifyAab(expo, file);
+      if (signer && signer !== aabSigner) throw new Error('APK 和 AAB 签名不一致');
+      sources.push(file);
+    }
+    return sources;
+  });
+  for (const file of result.files) console.log('已归档', file);
+}
+
+module.exports = { verifyApk, verifyAab };
+if (require.main === module) main().catch(error => {
+  console.error(error.message);
+  process.exitCode = 1;
+});

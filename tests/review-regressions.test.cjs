@@ -185,7 +185,7 @@ test('发版同步版本，仅接受当次返回的唯一匹配产物，上传�
   assert.throws(() => verifySigner(cert + '\n' + cert, signer));
   const data = [{ expo: { version: '1.0.0', android: { versionCode: 1 } } }, {}, { packages: { '': {} } }];
   assert.throws(() => prepareVersions(data, 'old'));
-  const expo = prepareVersions(data, 'TimeFlow v1.0.1 Release Notes (Google Play - versionCode: 2)');
+  const expo = prepareVersions(data, 'TimeFlow v1.0.1 Release Notes (Google Play - versionCode: 2)', '1.0.1');
   assert.equal(expo.android.versionCode, 2);
   for (const obj of [expo, data[1], data[2], data[2].packages['']]) assert.equal(obj.version, '1.0.1');
   const build = { id: 'one', platform: 'ANDROID', status: 'FINISHED', appVersion: expo.version,

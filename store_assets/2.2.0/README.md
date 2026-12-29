@@ -1,20 +1,20 @@
 # TimeFlow 2.2.0 商店详情
 
-版本代码 39。以下为待录入的主商店详情文案。[双语预览与复制](../store_listing_preview.html#listing)可切换语言。各字段文件可直接复制，合订稿按名称、简短说明、完整说明排列。
+**2.2.0-Store-01 · 待确认**　版本代码 39。采集与发布状态见[物料索引](../README.md)，本轮[版本记录](archive/README.md)和[设计源稿](source/README.md)单独保存。以下为待录入的主商店详情文案。[双语预览与复制](../index.html#listing)可切换语言。各语言的 `text/` 目录以 title、short、full 三个字段为准。合订稿与离线预览随字段同步更新。
 
 | 语言 | 名称 | 简短说明 | 完整说明 | 合订稿 |
 | --- | --- | --- | --- | --- |
-| 简体中文 | [名称](zh-CN/title.txt) | [简短说明](zh-CN/short.txt) | [完整说明](zh-CN/full.txt) | [中文](zh-CN/listing.txt) |
-| 英语（美国） | [名称](en-US/title.txt) | [简短说明](en-US/short.txt) | [完整说明](en-US/full.txt) | [English](en-US/listing.txt) |
+| 简体中文 | [名称](zh-CN/text/title.txt) | [简短说明](zh-CN/text/short.txt) | [完整说明](zh-CN/text/full.txt) | [中文](zh-CN/text/listing.txt) |
+| 英语（美国） | [名称](en-US/text/title.txt) | [简短说明](en-US/text/short.txt) | [完整说明](en-US/text/full.txt) | [English](en-US/text/listing.txt) |
 
 ## 宣传图与截图
 
-[商店设计稿](../store_listing_preview.html#gallery)支持切换语言和画幅、查看原图和下载 PNG。两种语言共用[应用图标](../app_icon_512x512.png)。
+[商店设计稿](../index.html#gallery)支持切换语言和画幅、查看原图和下载 PNG。两种语言共用[应用图标](../app_icon_512x512.png)。
 
 | 语言 | 置顶图 | 手机截图 | 平板截图 | 横版设计稿 | 四图预览 |
 | --- | --- | --- | --- | --- | --- |
-| 简体中文 | [1024 × 500](zh-CN/feature-1024x500.png) | [7 张](zh-CN/phone/) | [7 张](zh-CN/tablet/) | [16∶10](zh-CN/tablet-designs/16x10/) · [16∶9](zh-CN/tablet-designs/16x9/) | [中文](zh-CN/preview.jpg) |
-| 英语（美国） | [1024 × 500](en-US/feature-1024x500.png) | [7 张](en-US/phone/) | [7 张](en-US/tablet/) | [16∶10](en-US/tablet-designs/16x10/) · [16∶9](en-US/tablet-designs/16x9/) | [English](en-US/preview.jpg) |
+| 简体中文 | [1024 × 500](zh-CN/feature/feature-1024x500.png) | [7 张](zh-CN/phone/) | [7 张](zh-CN/tablet/) | [16∶10](zh-CN/tablet-designs/16x10/) · [16∶9](zh-CN/tablet-designs/16x9/) | [中文](zh-CN/preview.jpg) |
+| 英语（美国） | [1024 × 500](en-US/feature/feature-1024x500.png) | [7 张](en-US/phone/) | [7 张](en-US/tablet/) | [16∶10](en-US/tablet-designs/16x10/) · [16∶9](en-US/tablet-designs/16x9/) | [English](en-US/preview.jpg) |
 
 竖版截图来自 `5d9ef90` 的 2.2.0（39）候选 APK，在 Android 15 模拟器上使用虚构数据采集。手机为 1080 × 1920，平板为 1440 × 2560。前六张依次为今日计划、专注、每日习惯、打卡月历、每周报告和统计。最后一张在手机展示时间轴，在平板展示每日回顾。
 

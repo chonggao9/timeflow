@@ -1,0 +1,569 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>TimeFlow 2.2.0 · Google Play 商店详情</title>
+  <style>
+    :root {
+      --bg: #090B10;
+      --surface: #131620;
+      --surface-card: #1B2030;
+      --primary: #2B50EC;
+      --accent: #A1B8FF;
+      --gradient: linear-gradient(#2B50EC, #4F46E5);
+      --primary-strong: #243EAC;
+      --primary-soft: rgba(161, 184, 255, 0.15);
+      --text: #F8FAFC;
+      --text-sub: #9AA6BC;
+      --text-muted: #9AA6BC;
+      --border: #2B3142;
+      --radius-lg: 20px;
+      --radius-md: 14px;
+      --app-bg: #F5F6FA;
+      --app-surface: #FFFFFF;
+      --app-ink: #0F172A;
+      --app-ink2: #526077;
+      --app-ink3: #526077;
+      --app-line: #DFE4EF;
+      --app-primary: #2B50EC;
+      --app-soft: #E8EDFF;
+      --app-success: #207148;
+    }
+
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      font-family: 'Segoe UI', 'Microsoft YaHei UI', system-ui, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      line-height: 1.5;
+      padding: 40px 24px 80px;
+    }
+
+    .container {
+      max-width: 1360px;
+      margin: 0 auto;
+    }
+
+    /* 顶部 Hero 区域 */
+    .header {
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+      margin-bottom: 40px;
+      padding-bottom: 24px;
+      border-bottom: 1px solid var(--border);
+    }
+    .badge-pill {
+      align-self: flex-start;
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      background: var(--primary-soft);
+      color: var(--accent);
+      padding: 6px 14px;
+      border-radius: 999px;
+      font-size: 13px;
+      font-weight: 700;
+      letter-spacing: 0.5px;
+    }
+    .header h1 {
+      font-size: 32px;
+      font-weight: 800;
+      letter-spacing: -0.8px;
+    }
+    .header p {
+      color: var(--text-sub);
+      font-size: 15px;
+      max-width: 840px;
+    }
+
+    /* 区域标题 */
+    .section-title {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      margin: 44px 0 20px;
+    }
+    .section-title h2 {
+      font-size: 22px;
+      font-weight: 700;
+      display: flex;
+      align-items: center;
+      gap: 10px;
+    }
+    .spec-tag {
+      font-size: 12px;
+      background: var(--surface-card);
+      color: var(--text-sub);
+      padding: 4px 10px;
+      border-radius: 6px;
+      border: 1px solid var(--border);
+      font-weight: 600;
+    }
+
+    /* 品牌资产展示网格 (Icon + Feature Graphic) */
+    .brand-grid {
+      display: grid;
+      grid-template-columns: 1fr 2fr;
+      gap: 24px;
+    }
+    .gallery {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(min(100%, 238px), 1fr));
+      gap: 24px 16px;
+    }
+    .gallery.wide { grid-template-columns: repeat(auto-fit, minmax(min(100%, 480px), 1fr)); }
+    .gallery img { display: block; width: 100%; border-radius: 12px; }
+    .gallery a { color: var(--accent); text-decoration: none; }
+    .gallery a:hover { text-decoration: underline; }
+    .caption { display: flex; align-items: center; justify-content: space-between; gap: 6px; font-size: 14px; margin-top: 10px; }
+    .note { color: var(--text-sub); font-size: 14px; margin-bottom: 16px; }
+    .copy-tabs, .section-title, .card-header { flex-wrap: wrap; gap: 8px; }
+    .copy-tab-btn[aria-pressed="true"] { background: var(--gradient); color: white; border-color: var(--primary); }
+    .languages { position: sticky; top: 0; z-index: 2; padding: 12px 0; background: var(--bg); }
+    [id] { scroll-margin-top: 80px; }
+    .card { min-width: 0; }
+    @media (max-width: 900px) {
+      .brand-grid { grid-template-columns: 1fr; }
+    }
+    .card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-lg);
+      padding: 24px;
+      display: flex;
+      flex-direction: column;
+    }
+    .card-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      margin-bottom: 16px;
+    }
+    .card-title {
+      font-size: 16px;
+      font-weight: 700;
+    }
+    .asset-box {
+      border-radius: var(--radius-md);
+      overflow: hidden;
+      background: #000;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      border: 1px solid var(--border);
+      position: relative;
+    }
+    .asset-box img {
+      width: 100%;
+      height: 100%;
+      object-fit: contain;
+      display: block;
+    }
+    .btn-row {
+      margin-top: 16px;
+      display: flex;
+      gap: 10px;
+    }
+    .btn {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 6px;
+      background: var(--surface-card);
+      color: var(--text);
+      text-decoration: none;
+      padding: 9px 16px;
+      border-radius: 10px;
+      font-size: 13px;
+      font-weight: 600;
+      border: 1px solid var(--border);
+      cursor: pointer;
+      transition: all 0.2s;
+    }
+    .btn:hover {
+      background: var(--gradient);
+      color: #fff;
+      border-color: var(--primary);
+    }
+    .btn-primary {
+      background: var(--gradient);
+      color: #fff;
+      border-color: var(--primary);
+    }
+    .btn-primary:hover {
+      background: var(--primary-strong);
+    }
+
+    /* 商店文案资料表单 (Copy Box) */
+    .copy-tabs {
+      display: flex;
+      gap: 8px;
+      margin-bottom: 16px;
+    }
+    .copy-tab-btn {
+      padding: 8px 18px;
+      border-radius: 8px;
+      border: 1px solid var(--border);
+      background: var(--surface);
+      color: var(--text-sub);
+      font-size: 14px;
+      font-weight: 600;
+      cursor: pointer;
+    }
+    .copy-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 20px;
+    }
+    @media (max-width: 900px) {
+      .copy-grid { grid-template-columns: 1fr; }
+    }
+    .copy-item {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-md);
+      padding: 18px;
+      display: flex;
+      flex-direction: column;
+    }
+    .copy-item-head {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 10px;
+    }
+    .copy-label {
+      font-size: 13px;
+      font-weight: 700;
+      color: var(--text-sub);
+    }
+    .copy-counter {
+      font-size: 11px;
+      color: var(--text-muted);
+    }
+    .copy-content {
+      overflow-wrap: anywhere;
+      background: var(--surface-card);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 12px;
+      font-size: 13px;
+      color: var(--text);
+      font-family: inherit;
+      white-space: pre-wrap;
+      max-height: 260px;
+      overflow-y: auto;
+      line-height: 1.6;
+    }
+    .copy-btn {
+      margin-top: 10px;
+      align-self: flex-end;
+      padding: 6px 12px;
+      font-size: 12px;
+    }
+
+    /* 快捷提示卡片 */
+    .tips-box {
+      margin-top: 40px;
+      background: rgba(161, 184, 255, 0.08);
+      border: 1px solid rgba(161, 184, 255, 0.25);
+      border-radius: var(--radius-lg);
+      padding: 24px;
+      display: flex;
+      gap: 16px;
+    }
+    .tips-box-icon {
+      font-size: 28px;
+      flex-shrink: 0;
+    }
+    .tips-box-content h3 {
+      font-size: 16px;
+      color: var(--accent);
+      margin-bottom: 6px;
+      font-weight: 700;
+    }
+    .tips-box-content p {
+      font-size: 13.5px;
+      color: var(--text-sub);
+      line-height: 1.6;
+    }
+    .tips-box-content code {
+      background: rgba(0,0,0,0.4);
+      padding: 2px 6px;
+      border-radius: 4px;
+      color: #fff;
+      font-family: monospace;
+    }
+    @media (max-width: 600px) {
+      body { padding: 20px 12px 40px; }
+      .section-title, .card-header, .copy-tabs, .copy-item-head { flex-wrap: wrap; gap: 8px; }
+      .card, .copy-item, .tips-box { min-width: 0; padding: 12px; }
+      .header h1 { font-size: 24px; }
+      .copy-tab-btn { padding: 8px; }
+    }
+  </style>
+</head>
+<body>
+
+  <div class="container">
+
+    <!-- 顶栏标题 -->
+    <header class="header">
+      <div class="badge-pill">GOOGLE PLAY · 2.2.0-Store-01 · 待确认</div>
+      <h1>TimeFlow 2.2.0 · Google Play 商店详情</h1>
+      <p>版本代码 39 · <a href="#gallery" style="color:var(--accent)">浏览截图与横版设计稿</a> · <a href="#listing" style="color:var(--accent)">复制中英文文案</a> · <a href="2.2.0/Google-Play.txt" style="color:var(--accent)">查看双语更新说明</a></p>
+    </header>
+
+    <div class="copy-tabs languages" role="group" aria-label="商店素材语言">
+      <button class="copy-tab-btn" aria-pressed="true" onclick="switchLang('zh', this)">中文（简体）</button>
+      <button class="copy-tab-btn" aria-pressed="false" onclick="switchLang('en', this)">English (US)</button>
+    </div>
+
+    <!-- 一、品牌与置顶图 -->
+    <div class="section-title">
+      <h2>1. 应用图标与置顶图</h2>
+    </div>
+
+    <div class="brand-grid">
+      <!-- 512x512 图标 -->
+      <div class="card">
+        <div class="card-header">
+          <span class="card-title">应用图标 (App Icon)</span>
+          <span class="spec-tag">512 × 512 px · PNG</span>
+        </div>
+        <div class="asset-box" style="aspect-ratio: 1 / 1;">
+          <img src="app_icon_512x512.png" alt="TimeFlow App Icon" id="appIconImg" />
+        </div>
+        <div class="btn-row">
+          <a href="app_icon_512x512.png" download="app_icon_512x512.png" class="btn btn-primary" style="flex: 1;">
+            📥 下载图标 (512x512)
+          </a>
+        </div>
+      </div>
+
+      <!-- 1024x500 置顶大图 -->
+      <div class="card">
+        <div class="card-header">
+          <span class="card-title">2.2.0 置顶图</span>
+          <span class="spec-tag">1024 × 500 px · RGB PNG</span>
+        </div>
+        <div class="asset-box" style="aspect-ratio: 1024 / 500;">
+          <img src="2.2.0/zh-CN/feature/feature-1024x500.png" alt="TimeFlow · 安排今天，专注当下" id="featureGraphicImg" />
+        </div>
+        <div class="btn-row">
+          <a href="2.2.0/zh-CN/feature/feature-1024x500.png" id="featureDownload" download="feature-1024x500.png" class="btn btn-primary" style="flex: 1;">
+            📥 下载置顶大图 (1024x500)
+          </a>
+        </div>
+      </div>
+    </div>
+
+    <div class="section-title" id="gallery">
+      <h2>2. 截图与横版设计稿</h2>
+      <span class="spec-tag" id="dimensions" aria-live="polite"></span>
+    </div>
+    <div class="copy-tabs" role="group" aria-label="设备和画幅">
+      <button class="copy-tab-btn" aria-pressed="true" onclick="switchFormat('phone', this)">手机</button>
+      <button class="copy-tab-btn" aria-pressed="false" onclick="switchFormat('tablet', this)">平板</button>
+      <button class="copy-tab-btn" aria-pressed="false" onclick="switchFormat('tablet-designs/16x10', this)">横版 16∶10</button>
+      <button class="copy-tab-btn" aria-pressed="false" onclick="switchFormat('tablet-designs/16x9', this)">横版 16∶9</button>
+    </div>
+    <p class="note">画面来自 Android 15 模拟器上的 2.2.0 候选包，使用示例数据。点击图片查看原图。上传前请用真机复核并检查隐私信息。</p>
+    <div class="gallery" id="shots"></div>
+
+    <div class="section-title" id="listing">
+      <h2>3. 商店详情文案</h2>
+      <span class="spec-tag">点击一键复制至剪贴板</span>
+    </div>
+
+    <div class="copy-grid" id="copyContainer">
+      <!-- 动态根据当前语言渲染 -->
+    </div>
+
+    <!-- 关键注意事项卡片 -->
+    <div class="tips-box">
+      <div class="tips-box-icon">⚠️</div>
+      <div class="tips-box-content">
+        <h3>提交前核对</h3>
+        <p>
+          1. 这份文案适用于 2.2.0。提交前核对正式版可用功能、置顶图和截图，避免提前展示新功能。<br>
+          2. 在 Play 管理中心核对两种语言的简短说明和完整说明，移除旧版加密备份和完全离线的描述。<br>
+          3. 数据安全表需核对前台近似和精确定位、地图服务、明文 JSON 备份与可选的 WebDAV 上传。
+        </p>
+      </div>
+    </div>
+
+  </div>
+
+  <script>
+    const COPY_DATA = {
+      zh: {
+        title: "TimeFlow 番茄钟与每日计划",
+        shortDesc: "用清单和时间轴安排任务，记录专注与习惯打卡。回看每天的学习、工作和通勤时间。",
+        category: "效率 (Productivity)",
+        tags: "每日计划、专注计时、习惯打卡、通勤、时间记录",
+        fullDesc: `每天想读 30 分钟书，时间却很零碎？从「每日习惯」开始专注，通勤路上读 20 分钟，晚上再读 10 分钟。哪怕晚上忘了开计时，也能手动补记。这样阅读目标就达成了，专注计时仍是 20 分钟。
+
+安排今天的任务
+先把待办写进清单，标出重点。时间确定后，切到时间轴，拖动任务调整时段。还没想好哪天做的事，可以先放进收集箱。
+
+从任务开始专注
+时间有限时用番茄钟倒计时，想知道一件事实际花了多久就用正计时。选好分类，打开喜欢的背景音，结束时可以一起勾选完成任务。
+
+按自己的节奏养成习惯
+选择每周哪几天练习，按次数或时长设定目标，也可以添加提醒。月历会标出完成和部分完成的日子，计划中的休息日不会中断连续记录。
+
+回看专注和出行
+把常走的路线保存下来，到站轻点打卡，临时改道时可以跳站或加站。在「我的」里打开「统计」查看时间分布，或进入「时间回顾」，在同一条时间轴上查看专注和行程。点选周报中的一天，就能回看当天的记录。
+
+本机记录与备份
+无需注册账号。计划、习惯和专注计时可离线使用。不授权位置也能手动打卡，应用不申请后台定位。地图和地址查询可能联网。
+记录保存在本机。你可以导出备份，也可以选择将副本上传到自己的 WebDAV 服务器。本机和云端备份都是未加密的 JSON 文件，可能包含地点和笔记，请妥善保管。`
+      },
+      en: {
+        title: "TimeFlow Pomodoro Planner",
+        shortDesc: "Plan tasks, track habits and review time spent focusing and commuting.",
+        category: "Productivity",
+        tags: "Daily planning, Focus timer, Habits, Commuting, Time tracking",
+        fullDesc: `Want to read for 30 minutes a day? Start a focus timer from your reading habit and read for 20 minutes on the train. If you read for another 10 minutes at home without the timer, log them manually. You’ll reach your reading goal while your focus timer records just the 20 minutes you timed.
+
+Plan your day
+List your tasks in Today and mark what matters most. Switch to the timeline to drag tasks into time slots. Keep ideas in the inbox until you know when to tackle them.
+
+Start a focus session from a task
+Use a Pomodoro countdown when you have a set amount of time, or start the stopwatch to see how long a task takes. Pick a category and an ambient sound. When you finish, you can mark the task complete as you save the session.
+
+Build habits on your schedule
+Choose days of the week, set a goal in minutes or repetitions and add an optional reminder. The calendar shows both partial and completed days. Scheduled days off keep your streak intact.
+
+Look back at your day
+Save a regular route and tap to check in at each stop. Skip or add stops as plans change. In Profile, open Stats to see how you spent your time or Time review to see focus sessions and trips on one timeline. Tap a day in the weekly report to see its details.
+
+Local storage and backups
+No account is required. Tasks, habits and focus timers work offline. You can check in manually without location access. TimeFlow does not request background location. Maps and address lookups may use the internet.
+Records are stored on your device. Export a backup or upload a copy to your own WebDAV server. Local and cloud backups are unencrypted JSON files that may contain locations and notes. Keep them somewhere safe.`
+      }
+    };
+
+    let currentLang = 'zh';
+    let format = 'phone';
+    const formats = {
+      phone: '1080 × 1920', tablet: '1440 × 2560',
+      'tablet-designs/16x10': '2560 × 1600', 'tablet-designs/16x9': '2848 × 1602'
+    };
+    const screens = [
+      ['01-today', '今日计划', 'Today'],
+      ['02-focus', '专注计时', 'Focus timer'],
+      ['03-habits', '每日习惯', 'Daily habits'],
+      ['04-calendar', '打卡月历', 'Habit calendar'],
+      ['05-weekly', '每周报告', 'Weekly report'],
+      ['06-stats', '统计', 'Stats']
+    ];
+
+    function renderImages() {
+      const zh = currentLang === 'zh';
+      const locale = zh ? 'zh-CN' : 'en-US';
+      const base = '2.2.0/' + locale + '/';
+      const feature = document.getElementById('featureGraphicImg');
+      feature.src = base + 'feature/feature-1024x500.png';
+      feature.alt = zh ? 'TimeFlow · 安排今天，专注当下' : 'TimeFlow · Plan your day. Find your focus.';
+      const download = document.getElementById('featureDownload');
+      download.href = feature.src;
+      download.download = locale + '-feature-1024x500.png';
+      const wide = format.startsWith('tablet-designs/');
+      const last = format === 'phone' ? ['07-timeline', '时间轴', 'Timeline'] : ['07-daily', '每日回顾', 'Daily review'];
+      const items = wide ? [screens[0], screens[1], screens[3], screens[4]] : [...screens, last];
+      const gallery = document.getElementById('shots');
+      gallery.classList.toggle('wide', wide);
+      document.getElementById('dimensions').textContent = items.length + ' 张 · ' + formats[format] + ' px';
+      gallery.innerHTML = items.map(([name, cn, en]) => {
+        const label = zh ? cn : en;
+        const file = base + format + '/' + name + '.png';
+        const filename = locale + '-' + format.split('/').pop() + '-' + name + '.png';
+        return `<figure>
+          <a href="${file}" target="_blank" rel="noopener"><img src="${file}" alt="${label}" lang="${locale}"></a>
+          <figcaption class="caption"><span lang="${locale}">${label}</span>
+            <a href="${file}" download="${filename}" aria-label="下载 ${label}">下载 PNG</a>
+          </figcaption></figure>`;
+      }).join('');
+    }
+
+    function renderCopy() {
+      const d = COPY_DATA[currentLang];
+      const container = document.getElementById('copyContainer');
+      container.innerHTML = `
+        <div class="copy-item">
+          <div class="copy-item-head">
+            <span class="copy-label">应用名称 (App Title)</span>
+            <span class="copy-counter">${d.title.length} / 30</span>
+          </div>
+          <div class="copy-content" id="f-title">${d.title}</div>
+          <button class="btn copy-btn" onclick="copyText('f-title')">📋 复制名称</button>
+        </div>
+
+        <div class="copy-item">
+          <div class="copy-item-head">
+            <span class="copy-label">简短说明 (Short Description)</span>
+            <span class="copy-counter">${d.shortDesc.length} / 80</span>
+          </div>
+          <div class="copy-content" id="f-short">${d.shortDesc}</div>
+          <button class="btn copy-btn" onclick="copyText('f-short')">📋 复制简短说明</button>
+        </div>
+
+        <div class="copy-item">
+          <div class="copy-item-head">
+            <span class="copy-label">分类建议与隐私政策</span>
+            <span class="copy-counter">标签以后台选项为准</span>
+          </div>
+          <div class="copy-content" id="f-cat">分类：${d.category}\n标签：${d.tags}\n隐私政策网址：https://chonggao9.github.io/timeflow/privacy.html</div>
+          <button class="btn copy-btn" onclick="copyText('f-cat')">📋 复制分类信息</button>
+        </div>
+
+        <div class="copy-item">
+          <div class="copy-item-head">
+            <span class="copy-label">完整说明 (Full Description)</span>
+            <span class="copy-counter">${d.fullDesc.length} / 4000</span>
+          </div>
+          <div class="copy-content" id="f-full">${d.fullDesc}</div>
+          <button class="btn copy-btn" onclick="copyText('f-full')">📋 复制完整说明</button>
+        </div>
+      `;
+    }
+
+    function markSelected(selected) {
+      selected.parentElement.querySelectorAll('button').forEach(btn => {
+        btn.setAttribute('aria-pressed', String(btn === selected));
+      });
+    }
+
+    function switchFormat(value, selected) {
+      format = value;
+      markSelected(selected);
+      renderImages();
+    }
+
+    function switchLang(lang, selected) {
+      currentLang = lang;
+      markSelected(selected);
+      renderImages();
+      renderCopy();
+    }
+
+    async function copyText(id) {
+      const field = document.getElementById(id);
+      try {
+        await navigator.clipboard.writeText(field.textContent);
+        alert('已复制，可粘贴到 Google Play 管理中心。');
+      } catch {
+        alert('浏览器未允许复制。关闭提示后，请手动复制选中的内容。');
+        window.getSelection().selectAllChildren(field);
+      }
+    }
+
+    renderImages();
+    renderCopy();
+  </script>
+</body>
+</html>

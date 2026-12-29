@@ -1,9 +1,10 @@
 # TimeFlow 文档导航
 
-按问题查找当前实现和验收依据。旧原型、历史截图和已撤档的决策可通过 Git 历史追溯。
+按问题查找当前实现和验收依据。设计稿和商店物料分开管理，已撤档的决策可通过 Git 历史追溯。
 
 | 问题 | 入口 |
 | --- | --- |
+| 最新设计稿和历史版本在哪里？ | [产品原型索引](../prototypes/README.md) · [打开当前 Web 与 Android 原型](../prototypes/index.html) |
 | 产品做什么、不做什么？ | [产品说明](product.md) |
 | 如何安装和运行？ | [项目说明](../README.md) |
 | Agent 可以改哪些文件，交付前要做什么？ | [开发规则](../AGENTS.md) |
@@ -30,7 +31,9 @@
 | 构建版本、依赖和命令在哪里维护？ | [Expo 配置](../app.json)、[地图配置](../app.config.js)、[包清单](../package.json)、[依赖锁](../package-lock.json) |
 | 图标、启动页和商店图片如何更新？ | [品牌资源与截图](guides/google-play.md#品牌资源与截图)、[品牌资源测试](../tests/brand-assets.test.cjs) |
 | 怎样构建、验签和更新？ | [Android 与 Google Play](guides/google-play.md) |
-| 如何核对商店素材？ | [商店设计稿与截图](../store_assets/store_listing_preview.html#gallery)、[2.2.0 中英文详情](../store_assets/2.2.0/README.md)和[发布说明](../release_notes.txt)需按候选提交复核，上架状态以 Play Console 为准 |
+| 每次打包怎样分配版本？ | [本地与云端构建规则](guides/google-play.md#构建与校验)、[版本方案](changes/android-build-version/proposal.md)与[验证记录](changes/android-build-version/progress.md) |
+| 实测 APK 和 Play 候选 AAB 在哪里？ | [安装包索引与历史验收](releases/README.md) · [文件校验清单](releases/SHA256SUMS.txt) |
+| 如何核对商店素材？ | [商店物料索引](../store_assets/README.md)、[当前双语预览](../store_assets/index.html#gallery)和[发布说明](../release_notes.txt)需按候选提交复核，上架状态以 Play Console 为准 |
 | 隐私说明在哪里？ | [隐私政策](../privacy.html) |
 
 ## 如何维护
@@ -39,6 +42,7 @@
 
 | 变更条件 | 更新位置 |
 | --- | --- |
+| 设计稿或商店物料迭代 | 先查[资产管理规则](../AGENTS.md#设计稿与商店物料)，同步所属目录的索引、源稿、预览、状态和快照 |
 | 用户可观察的业务行为变化 | 对应 `specs/` 规格，写明场景、期望结果和测试。新主题在本页加入口 |
 | 模块职责或数据所有权变化 | [架构地图](architecture.md)及相关依赖图 |
 | 安装、构建或发布操作变化 | [快速开始](../README.md#快速开始)或 `guides/` 对应指南 |

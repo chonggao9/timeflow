@@ -1,6 +1,6 @@
 # 工程方案 · 常用路线与时间回顾
 
-[产品草案](proposal.md) · [交互稿](preview.html)　以下为设计建议，未执行迁移或变更应用。
+[产品草案](proposal.md) · [交互稿](../../../prototypes/archive/2.x/time-management-01/preview.html)　以下为设计建议，未执行迁移或变更应用。
 
 ## 1. 接入点与现状
 

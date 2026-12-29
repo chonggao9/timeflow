@@ -5,7 +5,7 @@ const test = require('node:test');
 
 const root = path.resolve(__dirname, '..');
 const read = file => fs.readFileSync(path.join(root, file), 'utf8');
-const documents = fs.globSync(['*.md', 'docs/**/*.md', 'store_assets/**/*.md'], { cwd: root });
+const documents = fs.globSync(['*.md', 'docs/**/*.md', 'store_assets/**/*.md', 'prototypes/**/*.md'], { cwd: root });
 
 test('文档中的相对链接可达，不依赖开发者本机路径', () => {
   const errors = [];
@@ -27,6 +27,28 @@ test('文档中的相对链接可达，不依赖开发者本机路径', () => {
 test('Claude 入口只引用共享规则', () => {
   assert.equal(read('CLAUDE.md').trim(), '@AGENTS.md');
   assert.ok(read('AGENTS.md').trim());
+});
+
+test('商店当前修订的双语预览、合订稿和发布说明与独立字段一致', () => {
+  const text = file => read(file).replace(/\r\n/g, '\n').trim();
+  const preview = text('store_assets/index.html');
+  const revision = preview.match(/(\d+\.\d+\.\d+)-Store-\d+/);
+  assert.ok(revision, '预览缺少物料修订号');
+  const base = 'store_assets/' + revision[1];
+  for (const file of ['store_assets/README.md', base + '/README.md']) {
+    assert.ok(text(file).includes(revision[0]), file);
+  }
+  const releases = ['zh-CN', 'en-US'].map(lang => {
+    const field = name => text(base + '/' + lang + '/text/' + name + '.txt');
+    const fields = ['title', 'short', 'full'].map(field);
+    for (const value of fields) assert.ok(value && preview.includes(value), lang + ' 预览文案');
+    assert.equal(field('listing'), fields.join('\n\n'), lang + ' 合订稿');
+    return '<' + lang + '>\n' + field('release-notes') + '\n</' + lang + '>';
+  }).join('\n');
+  assert.equal(text(base + '/Google-Play.txt'), releases);
+  if (JSON.parse(read('app.json')).expo.version === revision[1]) {
+    assert.ok(text('release_notes.txt').endsWith(releases), '项目发布说明与商店记录不符');
+  }
 });
 
 test('主规则中的 npm run 命令均指向已声明的脚本', () => {

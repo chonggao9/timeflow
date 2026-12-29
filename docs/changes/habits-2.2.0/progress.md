@@ -1,6 +1,6 @@
 # 每日习惯实施记录
 
-基准提交 `0a98906c0d66f02477371cc16f85fa647fe8167f`。保留已有 2.2.0（39）工作区变更。遵循[确认原型](../today-2.2.0/habits.html)和[实施方案](proposal.md)。
+基准提交 `0a98906c0d66f02477371cc16f85fa647fe8167f`。保留已有 2.2.0（39）工作区变更。遵循[确认原型](../../../prototypes/archive/2.x/today-2.2.0/habits.html)和[实施方案](proposal.md)。
 
 ## 已完成
 

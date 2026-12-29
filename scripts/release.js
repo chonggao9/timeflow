@@ -5,7 +5,7 @@
  * 流程：升版本号 → EAS 构建 Android APK → 下载 → 发布 GitHub Release + 上传 APK
  *
  * 用法：
- *   npm run release                   # 自动 patch+1（1.0.11 → 1.0.12）
+ *   npm run release                   # 自动递增 versionCode，版本名保持不变
  *   npm run release -- --version 1.1.0    # 指定版本号
  *   npm run release -- --commit --push    # 同时提交并推送版本文件和说明
  *
@@ -13,13 +13,14 @@
  *   EXPO_TOKEN  EAS 访问令牌（构建用；expo.dev/settings/access-tokens）
  *   GH_TOKEN    GitHub classic token（repo 权限；github.com/settings/tokens）
  *
- * ANDROID_SIGNER_SHA256 指定预期签名证书摘要。先准备匹配目标版本的 release_notes.txt。
+ * ANDROID_SIGNER_SHA256 指定预期签名证书摘要。先准备本次的 release_notes.txt。
  * 前置要求：本地已登录/可调 EAS（eas CLI 在 PATH）；构建走 eas.json 的 preview profile（APK）。
  */
 const { execSync, execFileSync } = require('child_process');
 const fs = require('fs');
 const path = require('path');
 
+const { prepareVersions, withAndroidBuild, VersionError } = require('../tools/android-version.cjs');
 const ROOT = path.resolve(__dirname, '..');
 const REPO = 'chonggao9/timeflow';
 
@@ -75,19 +76,6 @@ function check(ok, message) {
   if (!ok) throw new ReleaseError(message);
 }
 
-function prepareVersions([app, pkg, lock], notes, requested) {
-  const { expo } = app;
-  const [major, minor, patch] = expo.version.split('.').map(Number);
-  const version = requested ?? [major, minor, patch + 1].join('.');
-  const code = expo.android.versionCode + 1;
-  check(/^\d+\.\d+\.\d+$/.test(version) && Number.isSafeInteger(code), '版本无效');
-  const header = notes.match(/^TimeFlow v(\S+) Release Notes \(Google Play - versionCode: (\d+)\)\r?$/m);
-  check(header?.[1] === version && Number(header[2]) === code, '请先准备对应版本及 versionCode 的 release_notes.txt');
-  expo.version = pkg.version = lock.version = lock.packages[''].version = version;
-  expo.android.versionCode = code;
-  return expo;
-}
-
 function artifactUrl(builds, version) {
   const b = builds?.[0];
   check(Array.isArray(builds) && builds.length === 1 && b?.id && b.status === 'FINISHED' &&
@@ -139,23 +127,12 @@ async function main() {
   for (const flag of ['--version', '--notes', '--notes-file']) {
     check(!args.includes(flag) || (val(flag)?.trim() && !val(flag).startsWith('--')), '参数缺失');
   }
-  const files = ['app.json', 'package.json', 'package-lock.json'];
-  const paths = files.map(file => path.join(ROOT, file));
-  const originals = paths.map(file => fs.readFileSync(file, 'utf8'));
-  const data = originals.map(source => JSON.parse(source));
-  const notes = fs.readFileSync(path.join(ROOT, 'release_notes.txt'), 'utf8');
-  const body = notesArg || (notesFileArg ? fs.readFileSync(notesFileArg, 'utf8') : notes);
-  check(body.trim(), '发布说明为空');
-  const expo = prepareVersions(data, notes, versionArg);
-  const name = 'timeflow-v' + expo.version + '.apk';
-  const dest = path.join(ROOT, name);
-  check(!fs.existsSync(dest), '目标 APK 已存在');
   const run = cmd => execSync(cmd, { cwd: ROOT, stdio: 'inherit' });
   if (doCommit) run('git diff --quiet HEAD -- app.json package.json package-lock.json');
-  const updated = data.map(value => JSON.stringify(value, null, 2) + '\n');
-  let bytes;
-  try {
-    paths.forEach((file, i) => fs.writeFileSync(file, updated[i]));
+  let body, temporary;
+  const { expo, files } = await withAndroidBuild(ROOT, versionArg, async (expo, notes) => {
+    body = notesArg || (notesFileArg ? fs.readFileSync(notesFileArg, 'utf8') : notes);
+    check(body.trim(), '发布说明为空');
     step('运行完整审计');
     run('npm run audit');
     step('构建 Android APK');
@@ -164,23 +141,17 @@ async function main() {
     });
     const response = await fetch(artifactUrl(JSON.parse(output), expo.version));
     check(response.ok, '下载失败');
-    bytes = Buffer.from(await response.arrayBuffer());
-    const temporary = dest + '.partial';
-    fs.writeFileSync(temporary, bytes, { flag: 'wx' });
-    try {
-      verifyApk(temporary, expo, signer);
-      fs.copyFileSync(temporary, dest, fs.constants.COPYFILE_EXCL);
-    } finally {
-      fs.unlinkSync(temporary);
-    }
-    check(paths.every((file, i) => fs.readFileSync(file, 'utf8') === updated[i]) &&
-      fs.readFileSync(path.join(ROOT, 'release_notes.txt'), 'utf8') === notes, '构建期间版本或说明被修改');
-  } catch (error) {
-    paths.forEach((file, i) => {
-      if (fs.readFileSync(file, 'utf8') === updated[i]) fs.writeFileSync(file, originals[i]);
-    });
-    throw error;
-  }
+    const bytes = Buffer.from(await response.arrayBuffer());
+    const download = path.join(ROOT, 'TimeFlow-' + expo.version + '-' + expo.android.versionCode + '-eas.partial.apk');
+    fs.writeFileSync(download, bytes, { flag: 'wx' });
+    temporary = download;
+    verifyApk(download, expo, signer);
+    return [download];
+  }).finally(() => {
+    if (temporary) fs.unlinkSync(temporary);
+  });
+  const name = path.basename(files[0]);
+  const bytes = fs.readFileSync(files[0]);
   if (doCommit) run('git commit --only -m "release v' + expo.version + '" -- app.json package.json package-lock.json release_notes.txt');
   if (doPush) run('git push');
   step('创建草稿并上传已验证的 APK');
@@ -190,5 +161,5 @@ async function main() {
 
 module.exports = { prepareVersions, artifactUrl, verifySigner, publish };
 if (require.main === module) main().catch(error => {
-  fail(error instanceof ReleaseError ? error.message : '操作失败，请检查构建环境、版本文件及草稿状态');
+  fail(error instanceof ReleaseError || error instanceof VersionError ? error.message : '操作失败，请检查构建环境、版本文件及草稿状态');
 });
