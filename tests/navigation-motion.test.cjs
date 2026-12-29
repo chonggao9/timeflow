@@ -164,12 +164,12 @@ test('退出动效没有完成回调时释放弹层，重新打开不被旧退�
   cleanup();
 });
 
-test('首次从我的进入统计向左取景，从专注进入反向，地图和减少动效保持静止', () => {
-  const routes = ['Home', 'Travel', 'Insights', 'Profile'].map(name => ({ name, key: name }));
+test('四个主页双向切换与重复点击时，正文原位显示，背景和内容不淡入', () => {
+  const routes = ['Today', 'Home', 'Travel', 'Profile'].map(name => ({ name, key: name }));
   let index, from, reduced, offset;
   const { Scene } = loadWithAdapters('src/components/Surface.js', {
     react: { useRef: current => ({ current }), useLayoutEffect: run => run() },
-    'react/jsx-runtime': { jsx: () => null }, 'react-native-svg': {}, 'react-native': { StyleSheet: { create: s => s } },
+    'react/jsx-runtime': { jsx: (type, props) => props }, 'react-native-svg': {}, 'react-native': { View: 'view' },
     '../theme': {}, '../theme/ThemeContext': { useTheme: () => ({ reduced }) },
     '@react-navigation/native': {
       useRoute: () => routes[index],
@@ -178,13 +178,22 @@ test('首次从我的进入统计向左取景，从专注进入反向，地图�
     },
     'react-native-reanimated': {
       createAnimatedComponent: v => v, useSharedValue: value => (offset = { value }),
-      useAnimatedStyle: fn => fn(), withTiming: (_, opts) => { assert.equal(opts.duration, 200); return offset.value; },
+      // 停在动画起点，避免只检查回到原位后的样式。
+      useAnimatedStyle: fn => fn(), withTiming: () => offset.value,
     },
   });
-  for (const [a, b, skip, expected] of [[3, 2, false, -12], [0, 2, false, 12], [3, 1, false, 0], [0, 3, true, 0]]) {
-    from = a; index = b; reduced = skip;
-    Scene({});
-    assert.equal(offset.value, expected);
+  const { createThemeColors } = require('../src/theme.js');
+  for (reduced of [false, true]) for (const dark of [false, true]) {
+    const style = { flex: 1, backgroundColor: createThemeColors(dark).background, paddingTop: 24 };
+    for (from of routes.keys()) for (index of routes.keys()) {
+      const children = routes[index].name;
+      const page = Scene({ style, children });
+      const { transform = [], opacity = 1, ...layout } = Object.assign({}, ...[page.style].flat());
+      const shift = transform.find(item => 'translateX' in item)?.translateX ?? 0;
+      assert.deepEqual([shift, opacity], [0, 1], routes[from].name + ' → ' + children);
+      assert.deepEqual(layout, style);
+      assert.equal(page.children, children);
+    }
   }
 });
 

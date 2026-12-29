@@ -2,43 +2,13 @@
 import React from 'react';
 import { StyleSheet, TouchableOpacity, View, PanResponder } from 'react-native';
 import Animated, { useAnimatedStyle, useSharedValue, withSpring, withTiming } from 'react-native-reanimated';
-import { useNavigation, useNavigationState, useRoute } from '@react-navigation/native';
 import Svg, { Defs, LinearGradient, Rect, Stop } from 'react-native-svg';
 import { motion, radius } from '../theme';
 import { useTheme } from '../theme/ThemeContext';
 
 /** @param {{children: React.ReactNode, style: import('react-native').StyleProp<import('react-native').ViewStyle>}} props */
 export function Scene({ children, style }) {
-  const { reduced } = useTheme();
-  const index = useNavigationState(state => state.index);
-  const { routes = [], history } = useNavigation().getState() ?? {};
-  const route = useRoute();
-  const focused = routes[index]?.key === route.key;
-  // A lazily mounted tab has no local previous index yet.
-  const previous = history?.[history.length - 2];
-  const last = React.useRef(previous && typeof previous === 'object' && 'key' in previous
-    ? routes.findIndex(item => item.key === previous.key) : index);
-  const offset = useSharedValue(0);
-  React.useLayoutEffect(() => {
-    const direction = Math.sign(index - last.current);
-    last.current = index;
-    // Keep the native map stationary when switching tabs.
-    if (!focused || reduced || route.name === 'Travel' || !direction) {
-      offset.value = 0;
-      return;
-    }
-    offset.value = direction * 12;
-    offset.value = withTiming(0, { duration: 200 });
-  }, [index, focused, reduced, route.name, offset]);
-  const slide = useAnimatedStyle(() => ({
-    transform: [{ translateX: offset.value }],
-    opacity: 1 - Math.abs(offset.value) / 12 * 0.08,
-  }));
-  return (
-    <Animated.View style={[style, slide]}>
-      {children}
-    </Animated.View>
-  );
+  return <View style={style}>{children}</View>;
 }
 
 export function Gradient({ stops, rounded = 0, diagonal = false }) {
