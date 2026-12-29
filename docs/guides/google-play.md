@@ -4,10 +4,10 @@
 
 1. 从干净的候选提交开始，记录提交号。在 [app.json](../../app.json) 核对包名、版本和 Android versionCode，并与 Play Console 已用版本代码比较。将中英文[更新说明](../../release_notes.txt)与候选版本对齐。
 2. 按[快速开始](../../README.md)安装依赖并执行完整审计。Windows 设置 JAVA_HOME、ANDROID_HOME、GRADLE_USER_HOME。Kotlin 遇到跨盘 relativeTo 错误时，将 Gradle 缓存与工程放在同一盘符。
-3. [本地构建工具](../../tools/build-release.cjs)仅在缺少 Gradle Wrapper 时调用 Expo 生成原生工程。变更原生依赖或 Expo 插件后，重新预构建并核对最终产物的权限和插件输出。手工修改原生工程或插件前遵守[开发规则](../../AGENTS.md)。
+3. 正式候选在独立目录按锁文件安装依赖，从候选提交重新生成 Android 工程。无 Git 的副本按[构建与校验](#构建与校验)指定主工作区。[本地构建工具](../../tools/build-release.cjs)仅在缺少 Gradle Wrapper 时调用 Expo。旧工程可能保留过期的权限或返回配置，Git 工作区干净也不能排除此风险。手工修改原生工程或插件前遵守[开发规则](../../AGENTS.md)。
 4. 核对本机 release 签名配置。[Gradle 初始化脚本](../../tools/release.gradle)拒绝缺少签名配置或使用默认 debug 签名的 release 构建。不要将私钥、口令或本机签名文件写入仓库。
 
-仅在明确授权 EAS 构建和发布 GitHub Release 后运行 `npm run release`。[发布脚本](../../scripts/release.js)与本地共用编号分配，走 EAS preview，默认保留版本名。先按目标版本准备 release_notes.txt，配置 ANDROID_SIGNER_SHA256、Android SDK 和 Java。GitHub 标签使用版本名，应用内更新检查也按标签判断新旧。需要发新标签时，手动指定未用过的更高版本名，例如 `npm run release -- --version 2.2.1`。仅增加版本代码不会触发按版本名比较的更新提示。
+仅在[P0 发布检查](../backlog.md#p0-发布检查)通过且明确授权 EAS 构建和发布 GitHub Release 后运行 `npm run release`。[发布脚本](../../scripts/release.js)与本地共用编号分配，走 EAS preview，默认保留版本名。先按目标版本准备 release_notes.txt，配置 ANDROID_SIGNER_SHA256、Android SDK 和 Java。GitHub 标签使用版本名，应用内更新检查也按标签判断新旧。需要发新标签时，手动指定未用过的更高版本名，例如 `npm run release -- --version 2.2.1`。仅增加版本代码不会触发按版本名比较的更新提示。
 
 脚本只下载当次 EAS 返回的 APK，核对包名、版本及签名。仅显式传入 `--commit` 才会提交三份配置和发布说明，追加 `--push` 才会推送。GitHub 草稿在上传校验通过后公开。归档后的提交、推送或发布失败不回收编号，重试前先核对产物及远端草稿。Play 更新仍按下列步骤执行。
 
@@ -49,7 +49,9 @@
 
 APK 使用 Android Build Tools 的 aapt 检查包名、版本及调试标志，用 apksigner 验签。根目录若有旧格式同版本名 APK，仍比对签名证书。不同版本升级需自行比对证书。
 
-当前 React Native 0.79.6 的弹窗依赖返回按键回调。重新预构建后，用 `aapt dump xmltree <APK路径> AndroidManifest.xml` 核对应用节点的 `android:enableOnBackInvokedCallback` 为 `false`（布尔值 `0x0`）。[Expo 插件](../../plugins/withAndroidBackCompat.js)暂时关闭系统预测性返回动画，保留系统侧滑和应用内转场。升级框架、准备移除此配置时，按[返回兼容方案](../changes/android-back-gesture/proposal.md#实机验证)复测。
+交付前逐包核对实际清单。APK 用 `aapt dump xmltree <APK路径> AndroidManifest.xml` 和 `aapt dump permissions <APK路径>`，AAB 用 `bundletool dump manifest --bundle=<AAB路径>`。下列两项需人工复核，不符时停止交付。配置测试和脚本验签通过仍须核对成品。
+
+当前 React Native 0.79.6 的弹窗依赖返回按键回调。核对应用节点的 `android:enableOnBackInvokedCallback` 为 `false`（布尔值 `0x0`），主 Activity 不得覆盖为开启。[Expo 插件](../../plugins/withAndroidBackCompat.js)暂时关闭系统预测性返回动画，保留系统侧滑和应用内转场。升级框架、准备移除此配置时，按[返回兼容方案](../changes/android-back-gesture/proposal.md#实机验证)复测。
 
 按[权限与隐私方案](../changes/permissions-privacy-2.2.0/proposal.md)检查成品清单。应无录音、悬浮窗、后台定位和媒体读取声明。小票保存的 `WRITE_EXTERNAL_STORAGE` 上限为 API 32，保留前台粗略及精确定位、通知与 `SCHEDULE_EXACT_ALARM`。升级 expo-media-library 后重新核对创建图片时的权限检查。更新隐私政策时同步网页、应用内九语和 Play 数据安全表，核对线上页面与删除入口。
 
@@ -89,6 +91,8 @@ APK 使用 Android Build Tools 的 aapt 检查包名、版本及调试标志，�
 本地构建前审计通过，Node 测试 187 项通过。已核对 APK 中的 Google 地图配置、前台精确与近似定位权限，未申请后台定位。未记录设备型号和逐项测试结果，专项验收及托管 CI 见[任务池](../backlog.md)。此包未上传商店。
 
 ## 发布前
+
+先查任务池的 [P0 发布检查](../backlog.md#p0-发布检查)。内部测试可在获授权后用于补齐证据。公开发布前逐项核对适用候选、结果和证据，任一项未关闭时暂缓发布。现有脚本不会自动判断这些条件。
 
 1. 从[安装包索引](../releases/README.md)选取候选 AAB，按[完整清单](../releases/SHA256SUMS.txt)复核 SHA-256。确认对应的实测 APK、来源提交和验收结果。分两次调用单包命令会分配两个编号，不能按相同版本名配对。
 2. 核对[隐私政策](../../privacy.html)、权限和数据安全表，检查[商店素材](../../store_assets/README.md)是否仍符合实际界面。分别记录应用版本名、版本代码和物料修订号。

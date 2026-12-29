@@ -57,7 +57,7 @@ npm run android
 
 ## 参与开发
 
-先读[开发规范](AGENTS.md)。依赖和可用命令见 [package.json](package.json)。
+先按[开发规则](AGENTS.md)判断任务级别和授权范围，再从[开发流程](docs/guides/development.md)选择适用的实现、验收和交付步骤。依赖和可用命令见 [package.json](package.json)。
 
 | 要找的内容 | 预览与记录 |
 | --- | --- |

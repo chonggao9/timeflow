@@ -4,10 +4,11 @@
 
 | 问题 | 入口 |
 | --- | --- |
-| 最新设计稿和历史版本在哪里？ | [产品原型索引](../prototypes/README.md) · [打开当前 Web 与 Android 原型](../prototypes/index.html) |
+| 涉及交互如何出稿，去哪里找确认稿？ | [UI 稿要求](specs/ui-ux.md#交互出稿要求) · [修订、确认与归档](../prototypes/README.md) · [当前 Web 与 Android 原型](../prototypes/index.html) |
 | 产品做什么、不做什么？ | [产品说明](product.md) |
 | 如何安装和运行？ | [项目说明](../README.md) |
-| Agent 可以改哪些文件，交付前要做什么？ | [开发规则](../AGENTS.md) |
+| 如何判断任务级别，哪些动作需要授权？ | [开发规则](../AGENTS.md) |
+| 一次迭代从需求到交付怎么走？ | [开发流程与验证选择](guides/development.md) · [高风险方案模板](changes/_template.md) |
 | 数据归谁管理，哪些决策仍有影响？ | [架构地图](architecture.md)、[架构决策](decisions/README.md) |
 | SQLite V5 如何升级、验证和回退？ | [存储决策与升级验收](decisions/storage.md)、[仓储回归测试](../tests/storage-schema.test.cjs) |
 | 新增界面如何设计与验收？ | [界面与交互规范](specs/ui-ux.md) |
@@ -27,7 +28,7 @@
 | 如何分步启用或回退恢复优化？ | [开关与放行条件](changes/backup/restore-rollout.md) |
 | 备份重写验证了什么？ | [变更与设备验收](changes/backup/proposal.md)、[性能基线与复测方法](changes/backup/measurements.md) |
 | 如何核对 10 万条恢复和统计开销？ | [大数据量专项方案](changes/large-data-performance/proposal.md)、[对照结果与复测](changes/large-data-performance/progress.md) |
-| 哪些风险仍待验证？ | [任务池](backlog.md) |
+| 哪些风险仍待验证，能否公开发布？ | [任务池](backlog.md) · [P0 发布检查](backlog.md#p0-发布检查) |
 | 构建版本、依赖和命令在哪里维护？ | [Expo 配置](../app.json)、[地图配置](../app.config.js)、[包清单](../package.json)、[依赖锁](../package-lock.json) |
 | 图标、启动页和商店图片如何更新？ | [品牌资源与截图](guides/google-play.md#品牌资源与截图)、[品牌资源测试](../tests/brand-assets.test.cjs) |
 | 怎样构建、验签和更新？ | [Android 与 Google Play](guides/google-play.md) |
@@ -42,7 +43,8 @@
 
 | 变更条件 | 更新位置 |
 | --- | --- |
-| 设计稿或商店物料迭代 | 先查[资产管理规则](../AGENTS.md#设计稿与商店物料)，同步所属目录的索引、源稿、预览、状态和快照 |
+| 涉及交互的开发或修复 | 实施前核对[产品 UI 稿](../prototypes/README.md#如何迭代)。新稿先登记并确认，复用稿注明适用修订和范围，验收对照同一份稿 |
+| 设计稿或商店物料迭代 | 按[资产管理规则](../AGENTS.md#设计稿与商店物料)同步所属目录的索引、源稿、预览、状态和快照 |
 | 用户可观察的业务行为变化 | 对应 `specs/` 规格，写明场景、期望结果和测试。新主题在本页加入口 |
 | 模块职责或数据所有权变化 | [架构地图](architecture.md)及相关依赖图 |
 | 安装、构建或发布操作变化 | [快速开始](../README.md#快速开始)或 `guides/` 对应指南 |
@@ -52,8 +54,7 @@
 
 ## 开发与交接
 
-- 任务分级和流程见[开发规则](../AGENTS.md)，高风险任务使用[方案模板](changes/_template.md)。
+- 按[开发流程交接](guides/development.md#怎样交接)。小型修复无需另写任务文档或 Git 变更流水账。勿改其他任务记录。
 - 任务关闭后，仍有效的行为写入 `specs/`，取舍写入 `decisions/`，过期的过程记录在用户确认后删除。
-- 小型修复无需另写任务文档或 Git 变更流水账。分阶段任务用 `proposal.md` 记录方案，交接时在同目录的 `progress.md` 留下基准提交、已验证结果和下一步。勿改其他任务记录。
 - 决策标题用 `## 决策 NNN · 标题`。先查[编号索引](decisions/README.md)，也要检查并行分支是否占用了同一编号。
 - `npm run docs:check` 检查本地 Markdown 行内链接的文件路径、共享规则入口、主规则中的 npm 脚本名、决策编号和发布说明版本。它随 `npm run audit` 进入 CI。外部网页、锚点和业务语义仍须人工复核。
